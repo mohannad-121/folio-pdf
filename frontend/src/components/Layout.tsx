@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { Code2 as Github, LogIn, Menu, Search, Sparkles, User as UserIcon, X } from 'lucide-react'
 import clsx from 'clsx'
+import { PLUGIN_NAV } from '../lib/plugins'
 import { useThemeEffect } from '../lib/theme'
 import { useAccountsEnabled, useAuth, useAuthBootstrap } from '../lib/auth'
 import { registerNavigate, useCheckout } from '../lib/paddle'
@@ -31,6 +32,7 @@ const BASE_NAV: { to: string; label: string }[] = [
   { to: '/tools/sign', label: 'Sign' },
 ]
 const PRICING_NAV = { to: '/pricing', label: 'Pricing' }
+const pluginNav = (signedIn: boolean) => PLUGIN_NAV.filter((n) => !n.requiresAuth || signedIn).map((n) => ({ to: n.to, label: n.label }))
 
 export default function Layout() {
   useThemeEffect()
@@ -41,7 +43,7 @@ export default function Layout() {
   const user = useAuth((s) => s.me?.user ?? null)
   const accounts = useAccountsEnabled()
   const openAuth = useCheckout((s) => s.openAuth)
-  const NAV = billing ? [...BASE_NAV, PRICING_NAV] : BASE_NAV
+  const NAV = [...BASE_NAV, ...pluginNav(!!user), ...(billing ? [PRICING_NAV] : [])]
   const { pathname } = useLocation()
   const outlet = useOutlet()
   const reduce = useReducedMotion()

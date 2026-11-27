@@ -257,6 +257,9 @@ def init_db(url: str | None = None) -> Engine:
             conn.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
     else:
         _retire_legacy_sqlite_accounts(_engine)
+    from . import models as _models  # noqa: PLC0415 - registers feature tables on Base before create_all
+
+    _models.load_all()
     Base.metadata.create_all(_engine)
     if schema:
         _harden_postgres_schema(_engine, schema)

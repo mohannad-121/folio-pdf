@@ -14,6 +14,7 @@ function Lazy({ children }: { children: ReactNode }) {
 }
 import { ViewerPage } from './viewer'
 import { ToolPage } from './tools'
+import { PLUGIN_ROUTES } from './lib/plugins'
 
 /**
  * Routes. Page transitions (fade + slide, keyed on pathname) live in Layout so the
@@ -33,8 +34,15 @@ export default function App() {
         <Route path="login" element={<Lazy><AuthPage mode="signin" /></Lazy>} />
         <Route path="signup" element={<Lazy><AuthPage mode="signup" /></Lazy>} />
         <Route path="forgot" element={<Lazy><AuthPage mode="forgot" /></Lazy>} />
+        {/* Feature pages registered via pages/plugins/*.tsx (see lib/plugins.ts) */}
+        {PLUGIN_ROUTES.filter((r) => !r.bare).map((r) => (
+          <Route key={r.path} path={r.path} element={<Lazy><r.Component /></Lazy>} />
+        ))}
         <Route path="*" element={<NotFound />} />
       </Route>
+      {PLUGIN_ROUTES.filter((r) => r.bare).map((r) => (
+        <Route key={r.path} path={r.path} element={<Lazy><r.Component /></Lazy>} />
+      ))}
     </Routes>
   )
 }

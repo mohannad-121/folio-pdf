@@ -40,8 +40,40 @@ def register_all(app: FastAPI) -> list[str]:
         except Exception as e:  # noqa: BLE001 - a broken optional dependency must not take the API down
             log.warning("Tool module %s failed to import and was skipped: %s", mod_info.name, e)
             continue
+        _merge_plan_metadata(mod)
         router = getattr(mod, "router", None)
         if isinstance(router, APIRouter):
             app.include_router(router, dependencies=[Depends(enforce_tool)])
             registered.append(mod_info.name)
     return registered
+
+
+def _merge_plan_metadata(mod) -> None:
+    """Let a tool module declare its own plan gating without editing ``app.plans``.
+
+    A module may define any of these module-level names; they are merged into the
+    matching table in :mod:`app.plans` at import time:
+
+    * ``TOOL_TIERS: dict[str, Tier]`` - tool id -> minimum tier
+    * ``TOOL_LABELS: dict[str, str]`` - tool id -> human label for upgrade prompts
+    * ``ROUTE_TOOLS: dict[tuple[str, str], str]`` - ("POST", "/api/x/y") -> tool id
+    * ``MULTI_INPUT_TOOLS: set[str]`` - tools that legitimately take several files
+    * ``NON_TASK_TOOLS: set[str]`` - POST endpoints that do not count as a daily task
+    * ``FEATURES: dict[str, list[str]]`` - tier -> extra bullet points for the pricing page
+    """
+    for name in ("TOOL_TIERS", "TOOL_LABELS", "ROUTE_TOOLS"):
+        extra = getattr(mod, name, None)
+        if isinstance(extra, dict):
+            getattr(plans, name).update(extra)
+    for name in ("MULTI_INPUT_TOOLS", "NON_TASK_TOOLS"):
+        extra = getattr(mod, name, None)
+        if extra:
+            target = getattr(plans, name)
+            if isinstance(target, set):
+                target.update(extra)
+            else:  # tuple / frozenset: rebind
+                setattr(plans, name, type(target)(tuple(target) + tuple(x for x in extra if x not in target)))
+    feats = getattr(mod, "FEATURES", None)
+    if isinstance(feats, dict):
+        for tier, items in feats.items():
+            plans.FEATURES.setdefault(tier, []).extend(i for i in items if i not in plans.FEATURES.get(tier, []))

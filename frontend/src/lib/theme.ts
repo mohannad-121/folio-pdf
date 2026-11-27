@@ -132,6 +132,9 @@ const HUES: Record<ToolCategory, string> = {
   security: 'red',
   'forms-sign': 'teal',
   review: 'fuchsia',
+  production: 'amber',
+  collaborate: 'cyan',
+  automate: 'indigo',
 }
 
 /** Editorial copy for category section headers (eyebrow + one-line blurb). */
@@ -144,6 +147,9 @@ export const CATEGORY_META: Record<ToolCategory, { eyebrow: string; blurb: strin
   security: { eyebrow: 'Lock it down', blurb: 'Add passwords and permissions, black out private details and strip hidden data.', icon: 'ShieldCheck' },
   'forms-sign': { eyebrow: 'Forms & signatures', blurb: 'Sign, stamp and fill forms, add certified signatures and verify who signed what.', icon: 'PenLine' },
   review: { eyebrow: 'Inspect & compare', blurb: 'Diff versions, audit accessibility, inspect internals and count words.', icon: 'GitCompare' },
+  production: { eyebrow: 'Prepress & print', blurb: 'Preflight, page boxes, printer marks, separations, PDF/X and Bates numbering for professional output.', icon: 'Printer' },
+  collaborate: { eyebrow: 'Share & sign together', blurb: 'Share links, collect comments, request signatures and keep your documents in one library.', icon: 'Users' },
+  automate: { eyebrow: 'Automate & understand', blurb: 'Saved actions, batch recipes, the REST API and AI that reads, summarises and edits for you.', icon: 'Sparkles' },
 }
 
 const cache = new Map<ToolCategory, Accent>()
@@ -183,4 +189,7 @@ export const _CATEGORY_CLASS_SAFELIST = [
   'from-cat-security-500 to-cat-security-700 bg-cat-security-100 text-cat-security-700 dark:bg-cat-security-500/15 dark:text-cat-security-400 text-cat-security-600 bg-cat-security-500 ring-cat-security-500 border-cat-security-500',
   'from-cat-forms-sign-500 to-cat-forms-sign-700 bg-cat-forms-sign-100 text-cat-forms-sign-700 dark:bg-cat-forms-sign-500/15 dark:text-cat-forms-sign-400 text-cat-forms-sign-600 bg-cat-forms-sign-500 ring-cat-forms-sign-500 border-cat-forms-sign-500',
   'from-cat-review-500 to-cat-review-700 bg-cat-review-100 text-cat-review-700 dark:bg-cat-review-500/15 dark:text-cat-review-400 text-cat-review-600 bg-cat-review-500 ring-cat-review-500 border-cat-review-500',
+  'from-cat-production-500 to-cat-production-700 bg-cat-production-100 text-cat-production-700 dark:bg-cat-production-500/15 dark:text-cat-production-400 text-cat-production-600 bg-cat-production-500 ring-cat-production-500 border-cat-production-500',
+  'from-cat-collaborate-500 to-cat-collaborate-700 bg-cat-collaborate-100 text-cat-collaborate-700 dark:bg-cat-collaborate-500/15 dark:text-cat-collaborate-400 text-cat-collaborate-600 bg-cat-collaborate-500 ring-cat-collaborate-500 border-cat-collaborate-500',
+  'from-cat-automate-500 to-cat-automate-700 bg-cat-automate-100 text-cat-automate-700 dark:bg-cat-automate-500/15 dark:text-cat-automate-400 text-cat-automate-600 bg-cat-automate-500 ring-cat-automate-500 border-cat-automate-500',
 ].join(' ')

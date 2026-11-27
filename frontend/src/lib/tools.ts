@@ -13,6 +13,9 @@ export type ToolCategory =
   | 'security'
   | 'forms-sign'
   | 'review'
+  | 'production'
+  | 'collaborate'
+  | 'automate'
 
 export const CATEGORY_LABELS: Record<ToolCategory, string> = {
   organize: 'Organize',
@@ -23,6 +26,9 @@ export const CATEGORY_LABELS: Record<ToolCategory, string> = {
   security: 'Security',
   'forms-sign': 'Forms & Sign',
   review: 'Review & Compare',
+  production: 'Print Production',
+  collaborate: 'Share & Collaborate',
+  automate: 'Automate & AI',
 }
 
 /** What the tool accepts as input. */
@@ -62,7 +68,16 @@ export interface ToolDef {
   featured?: boolean
 }
 
-export const TOOLS: ToolDef[] = [
+/**
+ * Feature modules add tools by creating `lib/tools/<feature>.ts` that exports `TOOLS: ToolDef[]`
+ * (and optionally `TOOL_ORDER: string[]`). They are merged into the catalog here, so a new
+ * feature never has to edit this file.
+ */
+const FEATURE_MODULES = import.meta.glob<{ TOOLS?: ToolDef[]; TOOL_ORDER?: string[] }>('./tools/*.ts', { eager: true })
+const FEATURE_TOOLS: ToolDef[] = Object.values(FEATURE_MODULES).flatMap((m) => m.TOOLS ?? [])
+const FEATURE_ORDER: string[] = Object.values(FEATURE_MODULES).flatMap((m) => m.TOOL_ORDER ?? [])
+
+const CORE_TOOLS: ToolDef[] = [
   // ---- Organize ----------------------------------------------------------
   {
     id: 'merge',
@@ -765,6 +780,8 @@ export const TOOLS: ToolDef[] = [
   },
 ]
 
+export const TOOLS: ToolDef[] = [...CORE_TOOLS, ...FEATURE_TOOLS]
+
 export const TOOLS_BY_ID: Record<string, ToolDef> = Object.fromEntries(TOOLS.map((t) => [t.id, t]))
 
 /**
@@ -788,6 +805,7 @@ const TOOL_ORDER: string[] = [
   'protect', 'unlock', 'redact', 'sanitize',
   // review
   'view', 'compare', 'inspect', 'accessibility', 'word-count',
+  ...FEATURE_ORDER,
 ] // prettier-ignore
 
 const TOOL_RANK = new Map(TOOL_ORDER.map((id, i) => [id, i]))
@@ -799,7 +817,7 @@ export function toolsInCategory(cat: ToolCategory): ToolDef[] {
 }
 
 /** Categories in display order, following the most common workflows. */
-export const CATEGORY_ORDER: ToolCategory[] = [
+const ALL_CATEGORIES: ToolCategory[] = [
   'organize',
   'convert-to',
   'convert-from',
@@ -808,4 +826,10 @@ export const CATEGORY_ORDER: ToolCategory[] = [
   'optimize',
   'security',
   'review',
+  'production',
+  'collaborate',
+  'automate',
 ]
+
+/** Only categories that currently contain at least one tool are shown in the UI. */
+export const CATEGORY_ORDER: ToolCategory[] = ALL_CATEGORIES.filter((c) => TOOLS.some((t) => t.category === c))
