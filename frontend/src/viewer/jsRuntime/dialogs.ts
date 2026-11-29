@@ -3,7 +3,7 @@
  * app.launchURL (or a URI / SubmitForm action) leaves the document. They are rendered by a small
  * host component mounted on demand, so the runtime can await them from anywhere.
  *
- * Every dialog says it comes from the document, so a script cannot pass itself off as Folio.
+ * Every dialog says it comes from the document, so a script cannot pass itself off as AM PDF Editor.
  */
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'

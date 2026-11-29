@@ -1,4 +1,4 @@
-# Folio PDF SDKs
+# AM PDF Editor SDKs
 
 Two kinds of client live here:
 
@@ -45,7 +45,7 @@ API keys belong to an account: create one under Account → API keys (the Max pl
 
 ## Webhooks
 
-Folio signs every webhook it sends with `X-Folio-Signature: sha256=<hex HMAC-SHA256 of the raw body>`. There are two kinds:
+AM PDF Editor signs every webhook it sends with `X-Folio-Signature: sha256=<hex HMAC-SHA256 of the raw body>`. There are two kinds:
 
 - **Job webhooks:** add `callback_url` to the request body of a tool.
 - **Account-event webhooks:** subscribe on the Developers page or with `POST /api/developer/webhooks`. The events include `share.viewed`, `library.document.created` and `esign.envelope.completed`.

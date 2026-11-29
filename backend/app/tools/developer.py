@@ -163,7 +163,7 @@ def webhook_test(body: WebhookTestIn, owner: str = Depends(_owner)):
         "job_id": job_id,
         "state": "done",
         "progress": 1.0,
-        "message": "This is a test delivery from Folio PDF",
+        "message": "This is a test delivery from AM PDF Editor",
         "result": {"outputs": [], "data": {"test": True}, "warnings": []},
         "error": None,
     }
@@ -366,7 +366,7 @@ def _operation2(op: dict, operation_id: str, summary: str, spec: dict, refs: set
     return out
 
 
-def to_swagger2(spec: dict, host: str, scheme: str, title: str = "Folio PDF") -> dict:
+def to_swagger2(spec: dict, host: str, scheme: str, title: str = "AM PDF Editor") -> dict:
     """Convert the curated operations of an OpenAPI 3 document to a Swagger 2.0 document."""
     refs: set[str] = set()
     paths: dict = {}
@@ -390,10 +390,10 @@ def to_swagger2(spec: dict, host: str, scheme: str, title: str = "Folio PDF") ->
         "swagger": "2.0",
         "info": {
             "title": title,
-            "description": "Folio PDF actions: convert, merge, OCR, compress, extract and generate PDFs. "
+            "description": "AM PDF Editor actions: convert, merge, OCR, compress, extract and generate PDFs. "
             "Slow tools return a job; poll GetJob until state is done, then download the output.",
             "version": str(info.get("version") or "1.0"),
-            "contact": {"name": "Folio PDF", "url": "https://github.com/mohannad-121/folio-pdf"},
+            "contact": {"name": "AM PDF Editor", "url": "https://github.com/mohannad-121/folio-pdf"},
         },
         "host": host,
         "basePath": "/",
@@ -405,7 +405,7 @@ def to_swagger2(spec: dict, host: str, scheme: str, title: str = "Folio PDF") ->
                 "type": "apiKey",
                 "in": "header",
                 "name": "Authorization",
-                "description": "Bearer followed by a Folio API key, e.g. 'Bearer folio_xxx'.",
+                "description": "Bearer followed by an AM PDF Editor API key, e.g. 'Bearer folio_xxx'.",
             }
         },
         "security": [{"apiKey": []}],

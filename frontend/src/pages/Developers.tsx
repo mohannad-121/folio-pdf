@@ -440,13 +440,13 @@ function webhookVerify(lang: Lang): string {
 }
 
 function pythonClient(base: string): string {
-  return `"""Minimal Folio PDF API client.
+  return `"""Minimal AM PDF Editor API client.
 
 Generated from ${base}/developers. Requires httpx (pip install httpx).
 
-    from folio_client import Folio
+    from folio_client import AM PDF Editor
 
-    with Folio(api_key="folio_...") as folio:
+    with AM PDF Editor(api_key="folio_...") as folio:
         f = folio.upload("report.pdf")[0]
         result = folio.run("/api/optimize/compress", file_id=f["file_id"], level="medium")
         folio.download(result["outputs"][0], "report-small.pdf")
@@ -474,14 +474,14 @@ class FolioError(RuntimeError):
         super().__init__(f"HTTP {status}: {message}")
 
 
-class Folio:
+class AM PDF Editor:
     def __init__(self, base_url: str | None = None, api_key: str | None = None, timeout: float = 120.0):
         self.base_url = (base_url or os.environ.get("FOLIO_URL") or DEFAULT_URL).rstrip("/")
         key = api_key or os.environ.get("FOLIO_API_KEY")
         headers = {"Authorization": f"Bearer {key}"} if key else {}
         self._http = httpx.Client(base_url=self.base_url, headers=headers, timeout=timeout)
 
-    def __enter__(self) -> Folio:
+    def __enter__(self) -> AM PDF Editor:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -568,7 +568,7 @@ if __name__ == "__main__":
 
     if len(sys.argv) < 2:
         sys.exit("usage: python folio_client.py input.pdf [output.pdf]")
-    with Folio() as folio:
+    with AM PDF Editor() as folio:
         uploaded = folio.upload(sys.argv[1])[0]
         result = folio.run("/api/optimize/compress", file_id=uploaded["file_id"], level="medium")
         saved = folio.download(result["outputs"][0], sys.argv[2] if len(sys.argv) > 2 else "compressed.pdf")
@@ -1513,11 +1513,11 @@ export default function Developers() {
                   {[
                     ['page=3', 'Start on page 3'],
                     ['toolbar=0', 'Hide the toolbar'],
-                    ['download=0 · print=0 · search=0 · open=0', 'Hide the download, print, search and “Open in Folio” controls'],
+                    ['download=0 · print=0 · search=0 · open=0', 'Hide the download, print, search and “Open in AM PDF Editor” controls'],
                     ['zoom=width|page|125', 'Initial zoom (fit width by default)'],
                     ['theme=auto|light|dark', 'Color theme'],
                     ['q=invoice', 'Search on load'],
-                    ['annotations=1', 'Comment tool: readers click the page to add notes; they are sent to your page (annotationsChanged), never stored by Folio'],
+                    ['annotations=1', 'Comment tool: readers click the page to add notes; they are sent to your page (annotationsChanged), never stored by AM PDF Editor'],
                     ['origin=https://your.site', 'Only post events to (and accept commands from) that origin; embed.js sets it'],
                   ].map(([k, v]) => (
                     <tr key={k}>

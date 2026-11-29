@@ -2465,7 +2465,7 @@ def _trap_xmp_description(payload: dict[str, Any]) -> str:
 
 
 def _merge_xmp(existing: str, description: str) -> str:
-    """Insert a description into an XMP packet (replacing an earlier Folio trap description)."""
+    """Insert a description into an XMP packet (replacing an earlier AM PDF Editor trap description)."""
     existing = re.sub(r'<rdf:Description[^>]*xmlns:folio="[^"]*"[^>]*>.*?</rdf:Description>', "", existing, flags=re.S)
     if "</rdf:RDF>" in existing:
         return existing.replace("</rdf:RDF>", description + "</rdf:RDF>", 1)
@@ -2483,7 +2483,7 @@ def assign_trap_preset(
 ):
     """Record a trap preset in the PDF (Info ``/FolioTrapPreset`` + XMP) for the RIP operator.
 
-    Folio does not trap: trapping is done by the RIP at output time. This stamps the chosen
+    AM PDF Editor does not trap: trapping is done by the RIP at output time. This stamps the chosen
     parameters into the document so prepress can read them (``/Trapped`` is left untouched).
     """
     owner = principal.subject
@@ -2517,14 +2517,14 @@ def assign_trap_preset(
         payload: dict[str, Any] = {
             **preset.model_dump(),
             "pages": [i + 1 for i in idx],
-            "generator": "Folio PDF",
+            "generator": "AM PDF Editor",
             "assigned_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "note": "Trap parameters for the RIP; the document itself is not trapped.",
         }
         encoded = json.dumps(payload, separators=(",", ":"))
         typ, val = doc.xref_get_key(-1, "Info")
         if typ != "xref":
-            doc.set_metadata({**doc.metadata, "producer": doc.metadata.get("producer") or "Folio PDF"})
+            doc.set_metadata({**doc.metadata, "producer": doc.metadata.get("producer") or "AM PDF Editor"})
             typ, val = doc.xref_get_key(-1, "Info")
         if typ != "xref":
             raise HTTPException(

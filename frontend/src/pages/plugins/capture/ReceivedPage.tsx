@@ -23,10 +23,10 @@ type State =
 
 const isPdf = (it: InboxItem) => it.type === 'application/pdf' || /\.pdf$/i.test(it.name)
 const ERRORS: Record<string, string> = {
-  empty: 'Nothing was shared. Share a PDF or a photo with Folio and try again.',
+  empty: 'Nothing was shared. Share a PDF or a photo with AM PDF Editor and try again.',
   too_large: 'The shared file is larger than this server allows.',
   too_many: 'Too many files were shared at once. Share up to 20 at a time.',
-  unsupported: 'Folio can open shared PDFs and photos. That file type is not supported.',
+  unsupported: 'AM PDF Editor can open shared PDFs and photos. That file type is not supported.',
 }
 const FILE_ID = /^[0-9a-f]{32}$/
 const fileIsPdf = (f: FileOut) => f.content_type === 'application/pdf' || /\.pdf$/i.test(f.name)

@@ -286,7 +286,7 @@ def _load_signer(req: DigitalSignRequest, tmpdir: str):
             raise HTTPException(status_code=400, detail="Could not load certificate (wrong password?)")
     else:
         self_signed = True
-        p12, _ = generate_self_signed(req.signer_name or "Folio User", b"folio")
+        p12, _ = generate_self_signed(req.signer_name or "AM PDF Editor User", b"folio")
         p = Path(tmpdir) / "self.p12"
         p.write_bytes(p12)
         signer = signers.SimpleSigner.load_pkcs12(pfx_file=str(p), passphrase=b"folio")

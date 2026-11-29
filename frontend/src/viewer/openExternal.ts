@@ -143,7 +143,7 @@ function launch(href: string) {
 export async function openExternal(raw: string, opts: OpenExternalOptions = {}): Promise<boolean> {
   const check = checkLink(raw)
   if (!check.ok) {
-    if (check.reason === 'scheme') notify('warning', `Blocked a ${check.scheme ?? 'script'} link. Folio never opens script, local file or data links from documents.`)
+    if (check.reason === 'scheme') notify('warning', `Blocked a ${check.scheme ?? 'script'} link. AM PDF Editor never opens script, local file or data links from documents.`)
     else if (check.reason === 'blocked') notify('info', `Links to ${check.key} are blocked in Trust Manager.`)
     else notify('warning', 'That link is not a valid web address.')
     return false

@@ -80,7 +80,7 @@ export default function Layout() {
           <Link to="/" className="group flex items-center gap-2.5 rounded-md font-semibold tracking-tight">
             <BrandMark />
             <span>
-              Folio<span className="text-muted-2 transition-colors group-hover:text-brand-500"> PDF</span>
+              AM<span className="text-muted-2 transition-colors group-hover:text-brand-500"> PDF Editor</span>
             </span>
           </Link>
 
@@ -216,7 +216,7 @@ export default function Layout() {
             <div className="flex items-center gap-2">
               <BrandMark size="sm" />
               <span>
-                Folio PDF <span className="text-muted-2">v{VERSION}</span> — {accounts ? t('layout.footerHosted') : t('layout.footerSelf')}
+                AM PDF Editor <span className="text-muted-2">v{VERSION}</span> — {accounts ? t('layout.footerHosted') : t('layout.footerSelf')}
               </span>
             </div>
             <div className="flex items-center gap-4">

@@ -1083,7 +1083,7 @@ def plan_actions(body: PlanIn, request: Request, principal: Principal = Depends(
         "file_ids": ids,
         "instruction": body.instruction,
         "steps": steps,
-        "message": text or (None if steps else "I could not map that request to a Folio tool."),
+        "message": text or (None if steps else "I could not map that request to an AM PDF Editor tool."),
         "warnings": warnings,
         "usage": usage.as_dict(),
     }

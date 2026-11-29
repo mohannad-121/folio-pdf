@@ -1,4 +1,4 @@
-"""Folio AI: the AI Assistant, generative summaries, AI writing, natural-language actions, PDF Spaces,
+"""AM PDF Editor AI: the AI Assistant, generative summaries, AI writing, natural-language actions, PDF Spaces,
 audio overviews and document-to-presentation.
 
 Everything here is optional and off until configured:

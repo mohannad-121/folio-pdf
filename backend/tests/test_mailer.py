@@ -15,7 +15,7 @@ def test_send_without_smtp_writes_outbox():
     msg = email.message_from_bytes(open(r.outbox_path, "rb").read())
     assert msg["To"] == "bob@example.com"
     assert "\n" not in msg["Subject"] and msg["Bcc"] is None
-    assert "Alice via Folio PDF" in msg["From"]
+    assert "Alice via AM PDF Editor" in msg["From"]
 
 
 @pytest.mark.parametrize("bad", ["", "nope", "a@b", "x@y.com, z@w.com", "a b@c.com"])

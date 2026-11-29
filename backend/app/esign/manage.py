@@ -828,8 +828,8 @@ def _owner_identity(db: Session, owner: str) -> tuple[str, str]:
     uid = valid_uuid(owner)
     u = db.get(User, uid) if uid else None
     if u is not None:
-        return (u.name or u.email or "Folio PDF user"), u.email or ""
-    return esign_settings.sender_name or "Folio PDF", esign_settings.sender_email or ""
+        return (u.name or u.email or "AM PDF Editor user"), u.email or ""
+    return esign_settings.sender_name or "AM PDF Editor", esign_settings.sender_email or ""
 
 
 @router.get("/form/{token}")

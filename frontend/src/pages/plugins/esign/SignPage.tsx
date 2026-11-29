@@ -72,7 +72,7 @@ export function BrandedShell({ children, branding, label = 'secure signing' }: {
       <header className="border-b-2 border-b-brand-600 bg-surface">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 text-sm font-semibold">
           {logo ? <img src={logo} alt={company || tr('esign.signPage.senderLogo')} className="h-8 max-w-[12rem] object-contain" /> : <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" />}
-          {company ? <span className="truncate">{company}</span> : !logo && <span>Folio PDF</span>}
+          {company ? <span className="truncate">{company}</span> : !logo && <span>AM PDF Editor</span>}
           <span className="font-normal text-muted">{label}</span>
         </div>
       </header>

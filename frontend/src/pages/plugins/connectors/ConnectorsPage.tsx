@@ -1,6 +1,6 @@
 /**
  * Cloud storage: connect Google Drive, Dropbox, OneDrive/SharePoint and Box, browse them, import
- * files into Folio (open in the viewer or send to a tool) and save Folio files back.
+ * files into AM PDF Editor (open in the viewer or send to a tool) and save AM PDF Editor files back.
  * Also serves the tool cards /tools/cloud-import and /tools/cloud-export.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'

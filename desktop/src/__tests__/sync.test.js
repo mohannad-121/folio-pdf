@@ -100,5 +100,5 @@ test('createSync reports a missing server without throwing', async () => {
   const sync = createSync({ localBase: () => 'http://x', server: () => null, loadState: () => ({}), saveState: () => {} });
   const status = await sync.run();
   assert.equal(status.state, 'error');
-  assert.match(status.message, /No Folio server/);
+  assert.match(status.message, /No AM PDF Editor server/);
 });

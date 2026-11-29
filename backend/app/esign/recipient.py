@@ -321,7 +321,8 @@ def send_otp(token: str, request: Request, db: Session = Depends(get_db)):
     p.otp_attempts, p.otp_sent_at = 0, now
     minutes = esign_settings.otp_minutes
     if p.auth_method == "sms_otp":
-        delivered = flow.send_sms(p.phone, f"Your Folio PDF signing code is {code}. It expires in {minutes} minutes.")
+        message = f"Your AM PDF Editor signing code is {code}. It expires in {minutes} minutes."
+        delivered = flow.send_sms(p.phone, message)
         channel, hint = "sms", p.phone[:3] + "***" + p.phone[-2:]
     else:
         text = (

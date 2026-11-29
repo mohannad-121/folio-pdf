@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec for the Folio backend sidecar (desktop app).
+"""PyInstaller spec for the AM PDF Editor backend sidecar (desktop app).
 
 Build (from backend/):   python -m PyInstaller folio.spec --noconfirm
 Output:                  dist/folio-server/folio-server[.exe]   (onedir: fast startup)

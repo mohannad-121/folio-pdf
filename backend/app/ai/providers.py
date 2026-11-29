@@ -1,4 +1,4 @@
-"""LLM providers for Folio AI: Anthropic Claude (default) and a local Ollama server (offline).
+"""LLM providers for AM PDF Editor AI: Anthropic Claude (default) and a local Ollama server (offline).
 
 Anthropic
 ---------
@@ -121,7 +121,7 @@ SETUP_MESSAGE = (
     "AI features are not configured on this server. Set ANTHROPIC_API_KEY (or FOLIO_ANTHROPIC_API_KEY) to use "
     "Claude, optionally FOLIO_AI_MODEL (default claude-opus-5-5); or run Ollama locally and set "
     "FOLIO_AI_PROVIDER=ollama, FOLIO_OLLAMA_URL (default http://127.0.0.1:11434) and FOLIO_OLLAMA_MODEL. "
-    "Then restart Folio."
+    "Then restart AM PDF Editor."
 )
 
 

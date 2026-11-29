@@ -129,7 +129,7 @@ export default function SharedAnswerPage() {
         )}
 
         <p className="text-center text-xs text-muted">
-          {t('ai.sharedAnswerPage.aiAnswersCanBeWrong')} <Link to="/" className="text-brand-700 underline dark:text-brand-300">Folio PDF</Link>
+          {t('ai.sharedAnswerPage.aiAnswersCanBeWrong')} <Link to="/" className="text-brand-700 underline dark:text-brand-300">AM PDF Editor</Link>
         </p>
       </div>
     </main>

@@ -311,12 +311,12 @@ def active_content(
     password: str | None = None,
     x_pdf_password: str | None = Header(default=None, max_length=1024),
 ):
-    """What Protected View would block in this PDF, where it came from, and its Folio policy id.
+    """What Protected View would block in this PDF, where it came from, and its AM PDF Editor policy id.
 
     The open password should be sent in the ``X-PDF-Password`` header (kept out of URLs, access
     logs and history); the ``password`` query parameter is still read for older clients.
 
-    ``policy`` is the document id a Folio-managed security policy embedded (``/FolioPolicy`` and
+    ``policy`` is the document id an AM PDF Editor-managed security policy embedded (``/FolioPolicy`` and
     XMP), for the viewer to check ``/api/policies/documents/{doc_id}/status`` before showing it.
     """
     sf = store.get(file_id)

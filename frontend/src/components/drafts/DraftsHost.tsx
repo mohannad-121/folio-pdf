@@ -184,7 +184,7 @@ function LaunchRestore() {
 
   const list = drafts.slice(0, 5)
   return (
-    <Dialog open={show && list.length > 0} onClose={() => setShow(false)} size="sm" title={d('drafts.launchTitle', 'Restore unsaved work?')} description={d('drafts.launchDesc', 'Folio kept these documents as drafts when it was last closed.')}>
+    <Dialog open={show && list.length > 0} onClose={() => setShow(false)} size="sm" title={d('drafts.launchTitle', 'Restore unsaved work?')} description={d('drafts.launchDesc', 'AM PDF Editor kept these documents as drafts when it was last closed.')}>
       <ul className="space-y-2">
         {list.map((x) => (
           <li key={x.id} className="flex items-center gap-3 rounded-lg border border-border p-2.5">

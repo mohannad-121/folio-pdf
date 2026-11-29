@@ -1,7 +1,7 @@
 {
   "name": "@folio-pdf/sdk",
   "version": "1.0.0",
-  "description": "Hand-written helpers for the Folio PDF REST API: upload, run tools, wait for jobs, download outputs, verify webhooks.",
+  "description": "Hand-written helpers for the AM PDF Editor REST API: upload, run tools, wait for jobs, download outputs, verify webhooks.",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.js",

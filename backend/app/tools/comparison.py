@@ -191,7 +191,7 @@ ASYNC_PAGE_THRESHOLD = 30  # total selected pages above which a request runs as 
 MAX_DIFF_PIXELS = 6_000_000  # per rendered page in the pixel diff
 GAP_RATIO = 0.4  # minimum word-sequence similarity for pairing heavily edited pages
 EXCERPT = 300
-AUTHOR = "Folio Compare"
+AUTHOR = "AM PDF Editor Compare"
 
 
 @dataclass(frozen=True)
@@ -1946,7 +1946,7 @@ def _sheet(
         if places["new"] and ch["new_rects"]:
             marks.add(ch["new_rects"], *places["new"], c_new, label)
     marks.commit(pg)
-    pg.insert_text((m, SHEET_H - 12), f"Folio Compare  -  sheet {k + 1} of {total}", fontsize=7.5, color=GRAY)
+    pg.insert_text((m, SHEET_H - 12), f"AM PDF Editor Compare  -  sheet {k + 1} of {total}", fontsize=7.5, color=GRAY)
 
 
 _LIST_CSS = (
@@ -2033,7 +2033,7 @@ def build_report(
     listed = changes[:MAX_REPORT_CHANGES]
     _change_list(report, listed, len(changes) - len(listed))
     report.set_metadata(
-        {"title": f"Comparison: {names[0]} vs {names[1]}", "creator": "Folio PDF", "producer": "Folio PDF"}
+        {"title": f"Comparison: {names[0]} vs {names[1]}", "creator": "AM PDF Editor", "producer": "AM PDF Editor"}
     )
     return report
 
@@ -2275,7 +2275,7 @@ def compare(req: CompareRequest):
 
 @router.post("/annotate", response_model=ToolResult | JobOut)
 def annotate(req: CompareRequest):
-    """Copy of the NEW document with every change marked up as review annotations by 'Folio Compare'."""
+    """Copy of the NEW document with every change marked up as review annotations by 'AM PDF Editor Compare'."""
     return _dispatch(req, annotate=True)
 
 

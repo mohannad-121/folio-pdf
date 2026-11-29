@@ -433,7 +433,7 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
           return
         }
         useShell.getState().setTabTitle(fileId, tabTitleOf(info))
-        // Folio-managed security policy (expiry, revocation, named readers) and Protected View data.
+        // AM PDF Editor-managed security policy (expiry, revocation, named readers) and Protected View data.
         const sec = await checkDocumentSecurity(fileId, password)
         if (gone()) return
         securityByFile.set(fileId, sec)

@@ -888,7 +888,7 @@ def test_external_flow_finishes_in_another_browser(local_client, cloud, provider
             follow_redirects=False,
         )
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
-    assert "is connected" in r.text and "go back to Folio" in r.text
+    assert "is connected" in r.text and "go back to AM PDF Editor" in r.text
     assert local_client.get(f"/api/connectors/{provider}/flow/{flow_id}").json()["status"] == "connected"
     provs = {p["id"]: p for p in local_client.get("/api/connectors/providers").json()["providers"]}
     assert provs[provider]["connected"]

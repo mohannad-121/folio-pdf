@@ -19,7 +19,7 @@ How a PDF carries multimedia (ISO 32000-2 13.6/13.7, Adobe Extension Level 3):
 * **Movie** and **Sound** annotations are PDF 1.2 relics; we list, extract and remove them.
 
 Every annotation gets a normal appearance stream (``/AP /N``) that shows the poster image, which is
-all that pdf.js itself displays. Folio's viewer overlays an HTML5 player on the annotation rectangle,
+all that pdf.js itself displays. AM PDF Editor's viewer overlays an HTML5 player on the annotation rectangle,
 fed by ``GET /api/media/{file_id}/stream/{annot_xref}`` (HTTP Range aware).
 
 Trim, chapters and the control skin: RichMedia keeps them in the FlashVars (``trimStart``,
@@ -106,7 +106,7 @@ FEATURES: dict[str, list[str]] = {
 }
 
 VIEWER_NOTE = (
-    "Folio's viewer plays embedded and linked video and audio in place (an HTML5 player over the "
+    "AM PDF Editor's viewer plays embedded and linked video and audio in place (an HTML5 player over the "
     "pdf.js page). Flash-only and 3D content still needs Adobe Acrobat or Acrobat Reader."
 )
 
@@ -374,7 +374,7 @@ def _inherited(page: Dictionary, key: str) -> Any:
 class PageGeom:
     """Displayed (rotated, cropbox-relative, top-left origin) <-> PDF user space for one page.
 
-    Rects in this API use the same convention as the rest of Folio: points, origin at the top-left
+    Rects in this API use the same convention as the rest of AM PDF Editor: points, origin at the top-left
     of the page as displayed. The unrotated frame is the cropbox with y flipped, and ``/Rotate``
     turns the page clockwise for display.
     """
@@ -1281,7 +1281,7 @@ def _same_spec(a: Any, b: Any) -> bool:
 def _primary_asset(content: Dictionary) -> tuple[str | None, Any, str]:
     """(asset name, file spec, kind) of the media a RichMedia annotation actually plays.
 
-    Folio writes the media as the instance's ``/Asset``. Acrobat's own "Add Video/Sound" instead
+    AM PDF Editor writes the media as the instance's ``/Asset``. Acrobat's own "Add Video/Sound" instead
     writes a ``/Video`` (or ``/Sound``) configuration whose instance is ``/Flash`` with ``/Asset``
     pointing at a player (VideoPlayer.swf / AudioPlayer.swf); the media is a second asset that the
     player finds through the FlashVars ``source=`` key. So: configuration subtype wins for kind, a

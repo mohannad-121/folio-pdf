@@ -1,4 +1,4 @@
-/** Parse and serialise redaction code lists (Folio JSON export, CSV, or "code | description" lines). */
+/** Parse and serialise redaction code lists (AM PDF Editor JSON export, CSV, or "code | description" lines). */
 import type { Code } from './policiesApi'
 import { translate } from '../../../lib/i18n'
 
@@ -46,7 +46,7 @@ export interface ParsedCodes {
   codes: Code[]
 }
 
-/** Accept a Folio JSON export ({codes: [...]}), a bare JSON array, or CSV with an optional header. */
+/** Accept an AM PDF Editor JSON export ({codes: [...]}), a bare JSON array, or CSV with an optional header. */
 export function parseCodeFile(text: string): ParsedCodes {
   const src = text.replace(/^﻿/, '')
   const trimmed = src.trim()

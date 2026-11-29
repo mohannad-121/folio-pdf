@@ -74,7 +74,7 @@ export const TOOLS: ToolDef[] = [
         ],
       },
       { type: 'pages', key: 'pages', label: 'Pages', default: 'all' },
-      { type: 'textarea', key: 'ignore_words', label: 'Ignore words', placeholder: 'Folio, PyMuPDF, ...', help: 'Comma or newline separated. Product names, people, places.' },
+      { type: 'textarea', key: 'ignore_words', label: 'Ignore words', placeholder: 'AM PDF Editor, PyMuPDF, ...', help: 'Comma or newline separated. Product names, people, places.' },
       { type: 'number', key: 'max_suggestions', label: 'Suggestions per word', min: 1, max: 10, step: 1, default: 5 },
       { type: 'checkbox', key: 'ignore_uppercase', label: 'Ignore words in ALL CAPS', default: true },
       { type: 'checkbox', key: 'ignore_capitalized', label: 'Ignore Capitalized words', default: false, help: 'Skips likely names.' },

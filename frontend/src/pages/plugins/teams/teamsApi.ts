@@ -43,7 +43,7 @@ export interface SsoConfig {
   verified_at: string | null
   last_checked_at: string | null
   last_error: string | null
-  /** Whether the Supabase project has a SAML provider for the domain ('unknown' = Folio can't ask). */
+  /** Whether the Supabase project has a SAML provider for the domain ('unknown' = AM PDF Editor can't ask). */
   provider_status?: 'registered' | 'missing' | 'unknown'
   provider_error?: string | null
   txt_record: TxtRecord | null

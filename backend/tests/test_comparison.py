@@ -280,7 +280,7 @@ def test_annotate(client, ab):
     assert out["name"] == "new-compared.pdf" and out["page_count"] == 5
     doc = _open(download(client, out))
     annots = [(page.number, a.type[1], a.info) for page in doc for a in page.annots()]
-    assert annots and all(info["title"] == "Folio Compare" for _, _, info in annots)
+    assert annots and all(info["title"] == "AM PDF Editor Compare" for _, _, info in annots)
     hl = [info for pno, t, info in annots if pno == 0 and t == "Highlight"]
     assert hl and "zeppelin" in hl[0]["content"] and w in hl[0]["content"]
     # inserted page is framed, moved page carries a note, the deletion is noted on the following page

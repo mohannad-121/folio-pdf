@@ -425,7 +425,7 @@ class _OC:
                     "/Type": Name.OCG,
                     "/Name": String(name),
                     "/Intent": Array(intents),
-                    "/Usage": Dictionary(CreatorInfo=Dictionary(Creator=String("Folio PDF"), Subtype=Name.Artwork)),
+                    "/Usage": Dictionary(CreatorInfo=Dictionary(Creator=String("AM PDF Editor"), Subtype=Name.Artwork)),
                 }
             )
         )

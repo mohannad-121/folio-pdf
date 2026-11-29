@@ -1,4 +1,4 @@
-/* Folio PDF service worker.
+/* AM PDF Editor service worker.
  *
  * - Hashed build assets (/assets/*) are cache-first: their names change whenever their content does.
  * - Page navigations are network-first; the last good index.html is the offline fallback (app shell).
@@ -27,13 +27,13 @@ const INBOX_STORE = 'items'
 const MAX_SHARE_BYTES = 200 * 1024 * 1024
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Offline - Folio PDF</title><style>
+<title>Offline - AM PDF Editor</title><style>
 :root{color-scheme:light dark;--bg:#fafafa;--fg:#111827;--muted:#6b7280;--brand:#355cff}
 @media (prefers-color-scheme:dark){:root{--bg:#0a0a0f;--fg:#f3f4f6;--muted:#9ca3af}}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;padding:24px;box-sizing:border-box}
 main{max-width:28rem;text-align:center}h1{font-size:1.4rem;margin:0 0 .5rem}p{color:var(--muted);margin:0 0 1.25rem}
 button{font:inherit;font-weight:600;background:var(--brand);color:#fff;border:0;border-radius:12px;padding:.75rem 1.5rem;min-height:48px;cursor:pointer}
-</style></head><body><main><h1>You are offline</h1><p>Folio needs a connection to its server to open this page. Check your network and try again.</p>
+</style></head><body><main><h1>You are offline</h1><p>AM PDF Editor needs a connection to its server to open this page. Check your network and try again.</p>
 <button onclick="location.reload()">Try again</button></main></body></html>`
 
 // ---- lifecycle ---------------------------------------------------------------------------------

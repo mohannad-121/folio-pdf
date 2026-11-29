@@ -1,6 +1,6 @@
 """File storage.
 
-Every file Folio touches (uploads and outputs) is stored under
+Every file AM PDF Editor touches (uploads and outputs) is stored under
 ``settings.data_dir/<file_id>/<original_name>`` and addressed by its ``file_id``.
 Tools receive input ``file_id``s and register their outputs through
 :func:`FileStore.register_output`, which returns a new ``file_id`` the frontend

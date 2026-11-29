@@ -2563,7 +2563,7 @@ def generate_id(req: GenerateIdRequest, principal: Principal = Depends(get_princ
         data["ca_subject"] = cas[0].subject.rfc4514_string()
         data["ca_fingerprint"] = _fingerprint(cas[0])
     warnings = [
-        "Keep the .p12 and its password safe; Folio never stores the password.",
+        "Keep the .p12 and its password safe; AM PDF Editor never stores the password.",
         "Recipients must add the " + ("CA certificate (.cer)" if cas else "certificate")
         + " to their trusted identities for your signatures to show as trusted.",
     ]

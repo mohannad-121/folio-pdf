@@ -1114,7 +1114,7 @@ def _fetch_url(url: str) -> tuple[str, str]:
     import httpx
 
     try:
-        with httpx.Client(follow_redirects=True, timeout=20.0, headers={"User-Agent": "Folio PDF"}) as c:
+        with httpx.Client(follow_redirects=True, timeout=20.0, headers={"User-Agent": "AM PDF Editor"}) as c:
             r = c.get(url)
             r.raise_for_status()
     except httpx.HTTPError as e:

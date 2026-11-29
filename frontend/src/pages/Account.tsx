@@ -275,7 +275,7 @@ function ProfileTab({ me }: { me: Me }) {
       const res = await sendJson<Me | { user: Me['user'] } | undefined>('PATCH', '/api/account', { name: name.trim() })
       if (res && 'plan' in res) setMe(res as Me)
       else await refresh()
-      // Keep the Supabase profile in sync (best effort; the backend copy is what Folio shows).
+      // Keep the Supabase profile in sync (best effort; the backend copy is what AM PDF Editor shows).
       void getSupabase().then((sb) => sb?.auth.updateUser({ data: { full_name: name.trim() } }))
       toast.success(tx('pages.account.nameUpdated'))
     } catch (err) {

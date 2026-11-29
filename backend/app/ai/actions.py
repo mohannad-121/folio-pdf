@@ -2,7 +2,7 @@
 
 The planner offers Claude a fixed whitelist of intents (edit/find/restyle text, compress, organize
 pages, convert, headers and footers, watermarks, page numbers, bookmarks, flatten, OCR, redact PII or
-redact what the user describes, protect, highlight, share). Each intent maps to a Folio tool endpoint that must
+redact what the user describes, protect, highlight, share). Each intent maps to an AM PDF Editor tool endpoint that must
 be present in the live OpenAPI catalog (:func:`app.tools.actions.build_catalog`), so a server without
 that tool never offers it. Tools are declared ``strict: true`` with ``tool_choice: auto``; the model's
 calls come back as a *proposal* only. ``execute`` re-validates every step against the whitelist and
@@ -259,7 +259,7 @@ def _c_style(a: dict[str, Any], fid: str):
 
 
 def _placeholders(text: str) -> str:
-    """Accept the common spellings of the page-count placeholder ({N}, {pages}) as Folio's {total}."""
+    """Accept the common spellings of the page-count placeholder ({N}, {pages}) as AM PDF Editor's {total}."""
     return text.replace("{N}", "{total}").replace("{pages}", "{total}")
 
 
@@ -671,7 +671,7 @@ def tool_defs(intents: list[Intent], catalog: dict[str, Any]) -> list[dict[str, 
         desc = i.description
         entry = catalog.get(i.endpoint or "") or {}
         if entry.get("summary"):
-            desc += f" (Folio tool: {entry['summary']})"
+            desc += f" (AM PDF Editor tool: {entry['summary']})"
         tools.append(
             {
                 "name": i.name,

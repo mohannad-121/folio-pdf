@@ -1,7 +1,7 @@
 """Form distribution and response tracking (Acrobat *Distribute* / *Tracker*).
 
 The owner sends a fillable PDF to a list of people; each recipient gets a personal link
-(``/f/{token}``) that opens the form in the browser, and submits it back to Folio's collector.
+(``/f/{token}``) that opens the form in the browser, and submits it back to AM PDF Editor's collector.
 Recipients can also submit from any PDF viewer through a form button whose SubmitForm URL is the
 collector, in FDF, XFDF, HTML (form-urlencoded) or PDF format.
 

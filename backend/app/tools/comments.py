@@ -1025,7 +1025,7 @@ def _drop_popup(doc: pymupdf.Document, page: pymupdf.Page, annot_xref: int) -> N
 
 
 def _add_state(doc: pymupdf.Document, target: _Entry, model: str, state: str, author: str | None) -> int:
-    who = author or "Folio"
+    who = author or "AM PDF Editor"
     text = f"{state} set by {who}" if model == "Review" else (f"{'Marked' if state == 'Marked' else 'Unmarked'} "
                                                              f"set by {who}")
     xref = _new_text_child(doc, target, text, author, STATE_FLAGS, rt=None)
@@ -2969,7 +2969,7 @@ class _Writer:
 # ---- right-to-left paragraphs (Arabic, Hebrew, Syriac, Thaana, N'Ko) ----------------------------
 
 _RTL_RE = re.compile(r"[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]")
-# Fonts tried for RTL paragraphs, in order: Noto families shipped next to Folio (FOLIO_FONTMATCH_NOTO_DIR,
+# Fonts tried for RTL paragraphs, in order: Noto families shipped next to AM PDF Editor (FOLIO_FONTMATCH_NOTO_DIR,
 # OCRmyPDF data, distro Noto packages), then common system fonts with complete Arabic/Hebrew cmaps.
 # The first one that has every glyph of the paragraph is used; when none does, MuPDF's own bundled
 # Noto Naskh Arabic / Noto Serif Hebrew fallback fonts are picked by the HTML layout.

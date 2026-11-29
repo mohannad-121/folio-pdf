@@ -4,8 +4,8 @@
  *   <CloudPicker mode="open" open={o} onClose={…} onPicked={(files) => …} />            // import
  *   <CloudPicker mode="save" open={o} onClose={…} fileId={f.file_id} defaultName={f.name} onSaved={…} />
  *
- * "open" imports the chosen files into Folio and hands back their FileOut records; "save" uploads
- * the Folio file `fileId` into the chosen folder.
+ * "open" imports the chosen files into AM PDF Editor and hands back their FileOut records; "save" uploads
+ * the AM PDF Editor file `fileId` into the chosen folder.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -36,7 +36,7 @@ export interface CloudPickerProps {
   onPicked?: (files: FileOut[]) => void
   /** save mode: the uploaded provider item. */
   onSaved?: (result: ExportResult) => void
-  /** save mode: the Folio file to upload. */
+  /** save mode: the AM PDF Editor file to upload. */
   fileId?: string
   /** save mode: suggested file name. */
   defaultName?: string

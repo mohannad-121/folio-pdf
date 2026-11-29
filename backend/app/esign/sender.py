@@ -29,8 +29,8 @@ STATUS_GROUPS = {
 def sender_identity(principal: Principal) -> tuple[str, str]:
     if principal.user is not None:
         email = principal.email or principal.user.email or ""
-        return (principal.user.name or email or "Folio PDF user"), email
-    return esign_settings.sender_name or "Folio PDF", esign_settings.sender_email or ""
+        return (principal.user.name or email or "AM PDF Editor user"), email
+    return esign_settings.sender_name or "AM PDF Editor", esign_settings.sender_email or ""
 
 
 def actor_of(principal: Principal) -> str:

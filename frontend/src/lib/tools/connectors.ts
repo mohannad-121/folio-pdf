@@ -20,7 +20,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'cloud-export',
     name: 'Save to Cloud',
-    description: 'Save a Folio result straight into a folder on Google Drive, Dropbox, OneDrive, SharePoint or Box.',
+    description: 'Save an AM PDF Editor result straight into a folder on Google Drive, Dropbox, OneDrive, SharePoint or Box.',
     category: 'collaborate',
     icon: 'CloudUpload',
     input: { kind: 'any' },

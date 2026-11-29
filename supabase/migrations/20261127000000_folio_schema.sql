@@ -1,4 +1,4 @@
--- Folio PDF: application tables in a dedicated "folio" schema.
+-- AM PDF Editor: application tables in a dedicated "folio" schema.
 --
 -- The backend creates these tables itself on first start (SQLAlchemy create_all), so running this
 -- file is optional. Paste it into the Supabase SQL Editor (or use `supabase db push`) if you prefer

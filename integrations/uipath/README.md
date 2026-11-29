@@ -1,6 +1,6 @@
-# Folio PDF in UiPath
+# AM PDF Editor in UiPath
 
-Every Folio tool is a plain HTTP endpoint, so UiPath Studio's **HTTP Request** activity is all you need. It comes in `UiPath.WebAPI.Activities`, the activity that replaced the older *HTTP Request (classic)*. Below are templates for the activities, plus a Swagger 2.0 description you can use to generate a typed library.
+Every AM PDF Editor tool is a plain HTTP endpoint, so UiPath Studio's **HTTP Request** activity is all you need. It comes in `UiPath.WebAPI.Activities`, the activity that replaced the older *HTTP Request (classic)*. Below are templates for the activities, plus a Swagger 2.0 description you can use to generate a typed library.
 
 ## Settings shared by every request
 

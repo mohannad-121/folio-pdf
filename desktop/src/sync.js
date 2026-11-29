@@ -1,5 +1,5 @@
 'use strict';
-// "Sync library": push the desktop's local Document Library to a connected Folio server.
+// "Sync library": push the desktop's local Document Library to a connected AM PDF Editor server.
 //
 // - Local documents the server has never seen are uploaded (POST /api/library/documents/upload).
 // - Documents synced before whose local copy changed since are pushed as a new version
@@ -171,7 +171,7 @@ function createSync(deps) {
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ file_id: stored.file_id, note: 'Synced from Folio PDF desktop', source: 'save' }),
+        body: JSON.stringify({ file_id: stored.file_id, note: 'Synced from AM PDF Editor desktop', source: 'save' }),
       },
       server.token,
     );
@@ -180,7 +180,7 @@ function createSync(deps) {
 
   async function runOnce() {
     const server = deps.server();
-    if (!server || !server.url) throw new Error('No Folio server is connected.');
+    if (!server || !server.url) throw new Error('No AM PDF Editor server is connected.');
     const base = trimSlash(deps.localBase());
     const remote = { url: trimSlash(server.url), token: server.token };
     setStatus({ state: 'running', message: 'Comparing libraries', progress: 0 });

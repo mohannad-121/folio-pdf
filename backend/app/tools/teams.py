@@ -19,12 +19,12 @@ Seats
     :func:`effective_tier_for`.
 
 SSO
-    Folio verifies that an org controls its email domain (DNS TXT ``folio-verify=<token>``) and
+    AM PDF Editor verifies that an org controls its email domain (DNS TXT ``folio-verify=<token>``) and
     stores the Supabase SAML provider id. The SAML identity provider itself must be registered in
     the Supabase project (``supabase sso add --type saml --domains <domain> ...``). With
-    ``FOLIO_SUPABASE_SECRET_KEY`` set, Folio checks the Admin API for a provider covering the
+    ``FOLIO_SUPABASE_SECRET_KEY`` set, AM PDF Editor checks the Admin API for a provider covering the
     domain and only advertises SSO on the login page when one exists. ``enforce`` applies to
-    Folio's own team endpoints (members of the domain must hold a SAML session to act in the org);
+    AM PDF Editor's own team endpoints (members of the domain must hold a SAML session to act in the org);
     it cannot stop a user from signing in to Supabase with a password - disable password sign-in
     for that domain in Supabase if you need that.
 
@@ -564,7 +564,7 @@ def _send_invite(org: Organization, inv: Invitation, token: str, inviter: Princi
     who = (inviter.user.name or inviter.user.email) if inviter.user else "A teammate"
     days = teams_settings.invite_ttl_days
     text = (
-        f"{who} invited you to join {org.name} on Folio PDF as {inv.role}.\n\n"
+        f"{who} invited you to join {org.name} on AM PDF Editor as {inv.role}.\n\n"
         f"Accept the invitation: {link}\n\n"
         f"Sign in (or create an account) with {inv.email} to accept. The link expires in {days} days.\n"
         "If you weren't expecting this, you can ignore this email."
@@ -572,7 +572,7 @@ def _send_invite(org: Organization, inv: Invitation, token: str, inviter: Princi
     e = html.escape
     body = (
         '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:auto;color:#0f172a">'
-        f'<h2 style="margin:0 0 12px">Join {e(org.name)} on Folio PDF</h2>'
+        f'<h2 style="margin:0 0 12px">Join {e(org.name)} on AM PDF Editor</h2>'
         f"<p>{e(who)} invited you to join <strong>{e(org.name)}</strong> as <strong>{e(inv.role)}</strong>.</p>"
         f'<p><a href="{e(link)}" style="display:inline-block;background:#4f46e5;color:#fff;padding:10px 18px;'
         'border-radius:8px;text-decoration:none">Accept invitation</a></p>'
@@ -582,7 +582,7 @@ def _send_invite(org: Organization, inv: Invitation, token: str, inviter: Princi
     try:
         res = mailer.send(
             inv.email,
-            f"{who} invited you to {org.name} on Folio PDF",
+            f"{who} invited you to {org.name} on AM PDF Editor",
             text,
             body,
             reply_to=inviter.user.email if inviter.user else None,
@@ -1489,7 +1489,7 @@ def _resolve_txt(name: str) -> list[str]:
 
 
 def _supabase_providers() -> list[dict] | None:
-    """SAML providers registered in the Supabase project, or ``None`` when Folio cannot ask
+    """SAML providers registered in the Supabase project, or ``None`` when AM PDF Editor cannot ask
     (no ``FOLIO_SUPABASE_SECRET_KEY``) or the Admin API failed. Tests monkeypatch this."""
     if not settings.supabase_secret_key:
         return None
@@ -1516,7 +1516,7 @@ def _check_provider(sso: dict) -> None:
 
     ``provider_status`` is ``registered`` (found; fills in ``provider_id`` when it was left blank),
     ``missing`` (Supabase answered and has none: the login page will not offer SSO) or ``unknown``
-    (Folio has no secret key to ask; SSO is offered and Supabase decides).
+    (AM PDF Editor has no secret key to ask; SSO is offered and Supabase decides).
     """
     providers = _supabase_providers()
     domain = sso.get("domain")

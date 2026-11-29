@@ -988,7 +988,7 @@ def render_cover(title: str, description: str, rows: list[dict[str, Any]]) -> by
         + f"</div><p class='meta'>{count} &#183; {human_size(total)}{folders} &#183; updated {created}</p>"
         + table
         + "<p class='foot'>This PDF is a portfolio: the files listed above are embedded inside it. Open it in "
-        "Adobe Acrobat or Reader to browse them, or use the attachments panel of any PDF viewer (or Folio's "
+        "Adobe Acrobat or Reader to browse them, or use the attachments panel of any PDF viewer (or AM PDF Editor's "
         "Extract Portfolio Files tool) to open or save each file.</p>"
     )
     story = pymupdf.Story(html=doc_html, user_css=_COVER_CSS)
@@ -1013,7 +1013,7 @@ def render_cover(title: str, description: str, rows: list[dict[str, Any]]) -> by
     writer.close()
     doc = pymupdf.open("pdf", buf.getvalue())
     try:
-        doc.set_metadata({"title": title or "Portfolio", "subject": description or "", "creator": "Folio PDF"})
+        doc.set_metadata({"title": title or "Portfolio", "subject": description or "", "creator": "AM PDF Editor"})
         if doc.page_count > 1:
             for i, page in enumerate(doc):
                 label = f"Page {i + 1} of {doc.page_count}"
@@ -1338,7 +1338,7 @@ def create_portfolio(req: CreateRequest):
         pdf.docinfo["/Title"] = String(title)
         if description:
             pdf.docinfo["/Subject"] = String(description)
-        pdf.docinfo["/Creator"] = String("Folio PDF")
+        pdf.docinfo["/Creator"] = String("AM PDF Editor")
 
         existing = read_portfolio(pdf)
         if existing.is_portfolio:
@@ -1854,7 +1854,7 @@ def convert_to_merged(req: MergeRequest):
             else:
                 warnings.append(f"{len(attachments)} file(s) could not become pages and were left out")
         meta = out.metadata or {}
-        meta.update({"title": title or Path(sf.name).stem, "creator": "Folio PDF"})
+        meta.update({"title": title or Path(sf.name).stem, "creator": "AM PDF Editor"})
         out.set_metadata(meta)
         result_sf = save_doc(out, with_suffix(sf.name, "-merged"))
         page_count = out.page_count

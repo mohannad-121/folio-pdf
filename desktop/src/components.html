@@ -91,16 +91,16 @@
       <h1>Optional components</h1>
     </header>
     <p class="lead">
-      Everything in Folio PDF works out of the box except a few tools that rely on free system programs. Install
+      Everything in AM PDF Editor works out of the box except a few tools that rely on free system programs. Install
       them to unlock those tools.
     </p>
     <div id="list"></div>
     <footer>
-      <p>After installing, restart Folio PDF so it detects the new programs.</p>
+      <p>After installing, restart AM PDF Editor so it detects the new programs.</p>
       <div class="links">
         <button id="refresh" type="button">Check again</button>
         <button id="logs" type="button">Open logs</button>
-        <button id="restart" type="button" class="primary">Restart Folio PDF</button>
+        <button id="restart" type="button" class="primary">Restart AM PDF Editor</button>
       </div>
     </footer>
 
@@ -157,7 +157,7 @@
       function render(health, error) {
         const list = document.getElementById('list');
         list.replaceChildren();
-        if (error) list.append(el('p', { class: 'err' }, `Could not reach the Folio engine: ${error}`));
+        if (error) list.append(el('p', { class: 'err' }, `Could not reach the AM PDF Editor engine: ${error}`));
         for (const c of COMPONENTS) {
           const state = health ? health[c.key] : undefined;
           const badge =

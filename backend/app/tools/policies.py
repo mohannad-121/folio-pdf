@@ -143,7 +143,8 @@ NON_TASK_TOOLS: set[str] = {
 FEATURES: dict[str, list[str]] = {
     "plus": [
         "Reusable security policies: save passwords and permissions once, apply them to many PDFs",
-        "Folio-managed policies: expiry, allowed readers and revocation checked when Folio opens the file",
+        "AM PDF Editor-managed policies: expiry, allowed readers and revocation checked when AM PDF Editor "
+        "opens the file",
     ],
     "pro": [
         "Certificate encryption: lock PDFs to specific recipients' Digital IDs, no password to share",
@@ -587,7 +588,7 @@ _EMAIL = re.compile(r"^[^@\s<>]{1,64}@[^@\s<>]{1,190}\.[^@\s<>]{2,63}$")
 
 
 def _clean_people(values: list[str] | None) -> list[str]:
-    """Allowed readers: lower-case e-mails (or Folio user ids), deduplicated; invalid entries refused."""
+    """Allowed readers: lower-case e-mails (or AM PDF Editor user ids), deduplicated; invalid entries refused."""
     out: list[str] = []
     for raw in values or []:
         v = str(raw).strip().lower()
@@ -607,7 +608,7 @@ class PolicySettings(BaseModel):
     encryption: EncryptionAlg = "aes-256"
     encrypt_metadata: bool = True
     recipients: list[Any] = Field(default_factory=list)
-    # Folio-managed policies only: checked by Folio readers through the document registry.
+    # AM PDF Editor-managed policies only: checked by AM PDF Editor readers through the document registry.
     expires_at: datetime | None = None
     allowed_users: list[str] = Field(default_factory=list, max_length=MAX_ALLOWED_USERS)
     expiry_action: ExpiryAction = "block"
@@ -793,10 +794,10 @@ def _normalise(body: PolicyIn, db: Session, owner: str) -> tuple[PolicySettings,
         if s.recipients:
             raise HTTPException(status_code=400, detail="Only certificate policies take recipients")
         if body.kind == "folio" and not s.owner_password:
-            s.owner_password = secrets.token_urlsafe(24)  # managed by Folio, never shown
+            s.owner_password = secrets.token_urlsafe(24)  # managed by AM PDF Editor, never shown
     if body.kind != "folio" and (s.expires_at or s.allowed_users):
         raise HTTPException(
-            status_code=400, detail="Expiry and allowed readers are only available on Folio-managed policies"
+            status_code=400, detail="Expiry and allowed readers are only available on AM PDF Editor-managed policies"
         )
     return s, warnings
 
@@ -852,7 +853,7 @@ class ApplyRequest(_Files):
     recipient_cert_file_id: str | None = None
     recipient_ids: list[str] | str | None = None
     ignore_key_usage: bool = False
-    # Folio-managed policies: who this copy is for and an optional earlier expiry for it alone.
+    # AM PDF Editor-managed policies: who this copy is for and an optional earlier expiry for it alone.
     document_recipients: list[str] | str | None = None
     document_expires_at: datetime | None = None
 
@@ -1039,11 +1040,12 @@ def import_policy(req: ImportRequest, principal: Principal = Depends(get_princip
         try:
             payload = json.loads(sf.fs_path.read_bytes().decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as e:
-            raise HTTPException(status_code=400, detail=f"{sf.name} is not a Folio policy file (invalid JSON)") from e
+            detail = f"{sf.name} is not an AM PDF Editor policy file (invalid JSON)"
+            raise HTTPException(status_code=400, detail=detail) from e
     else:
         raise HTTPException(status_code=400, detail="Provide file_id (an exported policy) or policy")
     if not isinstance(payload, dict) or "settings" not in payload or "kind" not in payload:
-        raise HTTPException(status_code=400, detail="Not a Folio security policy file")
+        raise HTTPException(status_code=400, detail="Not an AM PDF Editor security policy file")
     try:
         body = PolicyIn.model_validate(
             {
@@ -1597,7 +1599,7 @@ class CodeSetImportRequest(BaseModel):
 def import_code_set(
     req: CodeSetImportRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
-    """Import a Folio JSON export or a CSV (``code,description`` per row, optional header)."""
+    """Import an AM PDF Editor JSON export or a CSV (``code,description`` per row, optional header)."""
     sf = store.get(req.file_id)
     text = sf.fs_path.read_bytes().decode("utf-8-sig", errors="replace")
     name = req.name
@@ -2250,7 +2252,7 @@ def _author(req_author: str | None, principal: Principal) -> str:
     if req_author and req_author.strip():
         return req_author.strip()
     user = principal.user
-    return (getattr(user, "name", None) or principal.email or "Folio").strip()
+    return (getattr(user, "name", None) or principal.email or "AM PDF Editor").strip()
 
 
 def _code_summary(log: list[dict[str, Any]]) -> dict[str, int]:
@@ -2398,16 +2400,16 @@ def redact_coded(req: RedactCodedRequest, principal: Principal = Depends(get_pri
         doc.close()
 
 
-# ---- Folio-managed policies: document registry and revocation -----------------------------------
+# ---- AM PDF Editor-managed policies: document registry and revocation -----------------------------------
 #
 # Applying a "folio" policy writes a random document id into the file twice: XMP
 # (``folio:policyId`` / ``folio:docId`` in the https://folio-pdf.org/ns/policy/1.0/ namespace)
 # and a private catalog dictionary ``/FolioPolicy << /PolicyId /DocId /Version 1 >>``. The id is
-# registered here, and every Folio reader asks ``/documents/{doc_id}/status`` before showing the
+# registered here, and every AM PDF Editor reader asks ``/documents/{doc_id}/status`` before showing the
 # file. The check is evaluated against the policy *as it is now* (expiry, allowed readers), so
 # changing the policy or revoking a document takes effect on copies already sent out.
 #
-# Honest limit: this is cooperative. A reader that is not Folio (Acrobat, a browser, pdf.js
+# Honest limit: this is cooperative. A reader that is not AM PDF Editor (Acrobat, a browser, pdf.js
 # elsewhere) does not know about the registry and simply opens the file with its encryption
 # permissions; only certificate encryption keeps those readers out.
 
@@ -2417,7 +2419,7 @@ DocState = Literal["ok", "expired", "revoked", "forbidden"]
 
 
 def embed_policy_marker(data: bytes, policy_id: str, doc_id: str) -> bytes:
-    """``data`` with the Folio policy/document ids in XMP and in the catalog's ``/FolioPolicy``."""
+    """``data`` with the AM PDF Editor policy/document ids in XMP and in the catalog's ``/FolioPolicy``."""
     from pikepdf.models.metadata import PdfMetadata
 
     PdfMetadata.register_xml_namespace(FOLIO_POLICY_NS, "folio")
@@ -2446,7 +2448,7 @@ def _name_str(v: Any) -> str:
 
 
 def read_policy_marker(path: Any) -> dict[str, str] | None:
-    """``{"doc_id", "policy_id"}`` embedded by a Folio-managed policy, or ``None``.
+    """``{"doc_id", "policy_id"}`` embedded by an AM PDF Editor-managed policy, or ``None``.
 
     Reads the catalog key first and falls back to XMP. Cached by path, size and mtime, since share
     links and the viewer ask for the same files over and over.
@@ -2569,7 +2571,7 @@ def evaluate_document(
                     **base,
                     "state": "forbidden",
                     "read_only": True,
-                    "message": "This document is restricted to named readers. Sign in to Folio to open it.",
+                    "message": "This document is restricted to named readers. Sign in to AM PDF Editor to open it.",
                 }
             ids = {user.id.lower(), (user.email or "").strip().lower()} - {""}
             if not ids & allowed:
@@ -2905,7 +2907,7 @@ def policy_documents(
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ):
-    """Registry entries issued under one of the caller's Folio-managed policies."""
+    """Registry entries issued under one of the caller's AM PDF Editor-managed policies."""
     policy = _get_policy(db, principal.subject, policy_id)
     rows = db.scalars(
         select(PolicyDocument)
@@ -2920,12 +2922,13 @@ def policy_documents(
 def update_policy_access(
     policy_id: str, body: AccessIn, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
-    """Expiry and allowed readers of a Folio-managed policy (applies to documents already issued)."""
+    """Expiry and allowed readers of an AM PDF Editor-managed policy (applies to documents already issued)."""
     if policy_id in BUILTIN_POLICIES:
         raise HTTPException(status_code=400, detail="Built-in policies cannot be changed")
     row = _get_row(db, principal.subject, policy_id)
     if row.kind != "folio":
-        raise HTTPException(status_code=400, detail="Only Folio-managed policies have expiry and allowed readers")
+        detail = "Only AM PDF Editor-managed policies have expiry and allowed readers"
+        raise HTTPException(status_code=400, detail=detail)
     current = PolicySettings.model_validate(json.loads(row.settings_json or "{}"))
     given = body.model_fields_set
     try:
@@ -2959,7 +2962,7 @@ def duplicate_policy(
         (src_row.owner or "").encode(), principal.subject.encode()
     )
     if src.kind == "folio":
-        settings_.owner_password = None  # a fresh Folio-managed password is generated
+        settings_.owner_password = None  # a fresh AM PDF Editor-managed password is generated
     elif foreign and (settings_.user_password or settings_.owner_password):
         # A share is use-only: never hand the sharer's stored passwords to the copy's new owner.
         settings_.user_password = None

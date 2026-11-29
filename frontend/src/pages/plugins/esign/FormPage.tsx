@@ -65,7 +65,7 @@ export default function FormPage() {
       <div className="mx-auto max-w-md">
         <div className="mb-4 flex items-center gap-2 border-b-2 border-b-brand-600 pb-3 text-sm font-semibold">
           {logo ? <img src={logo} alt={company || t('esign.formPage.senderLogo')} className="h-8 max-w-[12rem] object-contain" /> : <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" />}
-          {company ? <span className="truncate">{company}</span> : !logo && <span>Folio PDF</span>}
+          {company ? <span className="truncate">{company}</span> : !logo && <span>AM PDF Editor</span>}
           <span className="font-normal text-muted">{t('esign.formPage.secureSigning')}</span>
         </div>
         {fatal ? (

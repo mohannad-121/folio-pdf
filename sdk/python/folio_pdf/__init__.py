@@ -1,4 +1,4 @@
-"""Folio PDF - small, hand-written Python helpers for the REST API.
+"""AM PDF Editor - small, hand-written Python helpers for the REST API.
 
     from folio_pdf import FolioClient, verify_webhook_signature
 
@@ -65,7 +65,7 @@ class JobFailed(FolioError):
 
 
 def sign_webhook_body(secret: str, body: bytes) -> str:
-    """The ``X-Folio-Signature`` value Folio sends for ``body``: ``sha256=<hex hmac>``."""
+    """The ``X-Folio-Signature`` value AM PDF Editor sends for ``body``: ``sha256=<hex hmac>``."""
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 

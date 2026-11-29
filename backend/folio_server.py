@@ -1,4 +1,4 @@
-"""Standalone entry point for the Folio backend (desktop sidecar / PyInstaller target).
+"""Standalone entry point for the AM PDF Editor backend (desktop sidecar / PyInstaller target).
 
 Environment:
     FOLIO_HOST      bind address (default 127.0.0.1)
@@ -124,7 +124,7 @@ def main() -> None:
 
     logging.config.dictConfig(_log_config(log_dir / "backend.log"))
     log = logging.getLogger("folio")
-    log.info("Folio server starting on http://%s:%d (data: %s, frozen: %s)", host, port, data_dir,
+    log.info("AM PDF Editor server starting on http://%s:%d (data: %s, frozen: %s)", host, port, data_dir,
              bool(getattr(sys, "frozen", False)))
 
     import uvicorn

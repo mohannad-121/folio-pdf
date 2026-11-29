@@ -36,7 +36,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'catalog-search-embedded',
     name: 'Search Embedded Index',
-    description: 'Search a PDF through its embedded Folio index: words, "phrases", prefix*, OR and NOT.',
+    description: 'Search a PDF through its embedded AM PDF Editor index: words, "phrases", prefix*, OR and NOT.',
     category: 'automate',
     icon: 'Search',
     input: { kind: 'pdf' },
@@ -51,7 +51,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'catalog-embed-remove',
     name: 'Remove Embedded Index',
-    description: 'Delete the embedded Folio search index from a PDF. Page content and other attachments are kept.',
+    description: 'Delete the embedded AM PDF Editor search index from a PDF. Page content and other attachments are kept.',
     category: 'automate',
     icon: 'FileX',
     input: { kind: 'pdf' },

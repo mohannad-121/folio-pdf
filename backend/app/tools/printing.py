@@ -1,6 +1,6 @@
 """Advanced printing & output preparation: Acrobat's print dialog features, reproduced as PDF preparation.
 
-Folio cannot drive a physical printer, so every print option is applied to a *print-ready PDF*
+AM PDF Editor cannot drive a physical printer, so every print option is applied to a *print-ready PDF*
 that any printer driver can then print at 100 % without further decisions:
 
 * **prepare**: page selection (ranges, odd/even, bookmark sections), paper size, orientation,
@@ -208,7 +208,7 @@ def _wrap(text: str, width: float, size: float, font: str = "helv") -> list[str]
     return lines
 
 
-# ---- text Folio writes (comment summaries, callouts, labels) --------------------------------------
+# ---- text AM PDF Editor writes (comment summaries, callouts, labels) --------------------------------------
 #
 # Latin-1 text is written with the base-14 Helvetica family, which needs no embedding. Anything
 # else (Cyrillic, Greek, CJK, Arabic, Hebrew, ...) goes through MuPDF's HTML layout instead: it picks
@@ -1448,7 +1448,7 @@ def prepare(req: PrepareRequest):
         ut.finish(out, warnings)
         meta = {
             "title": Path(src_name).stem,
-            "creator": "Folio PDF",
+            "creator": "AM PDF Editor",
             "subject": f"Print-ready for {req.paper} ({req.duplex} duplex)",
         }
         if req.paper_tray_note:
@@ -1768,7 +1768,7 @@ def with_comments(req: WithCommentsRequest):
         if not comments:
             warnings.append("The selected pages have no comments; the pages were printed as they are.")
         ut.finish(out, warnings)
-        out.set_metadata({"title": Path(src_name).stem + " (with comments)", "creator": "Folio PDF"})
+        out.set_metadata({"title": Path(src_name).stem + " (with comments)", "creator": "AM PDF Editor"})
         sf = save_doc(out, with_suffix(src_name, "-with-comments"))
         n = out.page_count
         if out is not work:

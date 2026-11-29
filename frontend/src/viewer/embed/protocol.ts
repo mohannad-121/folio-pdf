@@ -11,7 +11,7 @@
  *
  *   toolbar=0      hide the toolbar          download=0   hide the download button
  *   print=0        hide the print button     search=0     hide the search box
- *   open=0         hide "Open in Folio"      page=3       start on page 3
+ *   open=0         hide "Open in AM PDF Editor"      page=3       start on page 3
  *   zoom=width|page|125                      theme=auto|light|dark
  *   q=invoice      run a search on load      origin=https://host.example  (postMessage target)
  *   annotations=1  comment tool: click the page to add notes (sent to the host, never saved)

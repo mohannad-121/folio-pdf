@@ -10,10 +10,10 @@
  *   viewerPath(fileOut, docId)    '/view/<file_id>?library=<docId>'
  *   registerLibrarySection(...)   add a sidebar section to the Library page (e.g. "Shared with me")
  *
- * Remote server (optional): when the desktop app is connected to a Folio server (File > Connect to
- * Folio server…), or a page calls setRemoteLibrary({ baseUrl, token }), the remote* helpers at the
+ * Remote server (optional): when the desktop app is connected to an AM PDF Editor server (File > Connect to
+ * AM PDF Editor server…), or a page calls setRemoteLibrary({ baseUrl, token }), the remote* helpers at the
  * bottom read that server's library. Every other helper keeps talking to this app's own server, so
- * with no server configured nothing changes. On the desktop the Library page also gets a "Folio
+ * with no server configured nothing changes. On the desktop the Library page also gets a "AM PDF Editor
  * server" section (sync status, Sync now, Connect/Disconnect and the server's documents).
  */
 import { createElement, useEffect, useState, useSyncExternalStore, type ChangeEvent, type ComponentType } from 'react'
@@ -280,10 +280,10 @@ export function sectionIcon(section: LibrarySection, size = 16) {
 }
 
 
-// ---- remote Folio server ------------------------------------------------------------------------
+// ---- remote AM PDF Editor server ------------------------------------------------------------------------
 
 export interface RemoteLibrary {
-  /** Origin (and optional path prefix) of the other Folio server, e.g. https://folio.example.com */
+  /** Origin (and optional path prefix) of the other AM PDF Editor server, e.g. https://folio.example.com */
   baseUrl: string
   /** Bearer token (an API key) for that server; omit for a server without accounts. */
   token?: string
@@ -350,7 +350,7 @@ export function useRemoteLibrary(): RemoteLibrary | null {
 
 async function remoteGet<T>(path: string): Promise<T> {
   const r = remote
-  if (!r) throw new ApiError(400, 'No Folio server is connected.')
+  if (!r) throw new ApiError(400, 'No AM PDF Editor server is connected.')
   if (r.via === 'desktop') {
     const b = desktopBridge()
     if (!b?.server) throw new ApiError(400, 'The desktop connection is not available.')
@@ -383,7 +383,7 @@ export function listRemoteDocuments(p: ListParams = {}): Promise<DocPage> {
 /** Copy a remote library document into this app's store, ready for the viewer and tools. */
 export async function openRemoteDocument(docId: string): Promise<FileOut> {
   const r = remote
-  if (!r) throw new ApiError(400, 'No Folio server is connected.')
+  if (!r) throw new ApiError(400, 'No AM PDF Editor server is connected.')
   if (r.via === 'desktop') {
     const b = desktopBridge()
     if (!b?.server) throw new ApiError(400, 'The desktop connection is not available.')
@@ -401,9 +401,9 @@ export async function openRemoteDocument(docId: string): Promise<FileOut> {
   return out
 }
 
-// ---- "Folio server" Library section (desktop only) ----------------------------------------------
+// ---- "AM PDF Editor server" Library section (desktop only) ----------------------------------------------
 //
-// When the desktop app has a server bridge, the Library page gets a "Folio server" section: the
+// When the desktop app has a server bridge, the Library page gets a "AM PDF Editor server" section: the
 // connection, the sync status with a "Sync now" button, Connect/Disconnect, and the connected
 // server's documents (opened through openRemoteDocument). In the browser nothing is registered.
 
@@ -534,7 +534,7 @@ function ServerSection({ openFile }: LibrarySectionProps) {
           Button,
           { key: 'conn', size: 'sm', onClick: () => run('conn', async () => bridge?.server?.openConnectWindow()) },
           h(Plug, { 'aria-hidden': true }),
-          'Connect to Folio server…',
+          'Connect to AM PDF Editor server…',
         ),
       ]
 
@@ -548,13 +548,13 @@ function ServerSection({ openFile }: LibrarySectionProps) {
       h(
         'div',
         { className: 'min-w-0' },
-        h('p', { className: 'font-medium text-fg' }, connected ? 'Connected to a Folio server' : 'Not connected'),
+        h('p', { className: 'font-medium text-fg' }, connected ? 'Connected to an AM PDF Editor server' : 'Not connected'),
         h(
           'p',
           { className: 'truncate text-sm text-muted', title: info?.url ?? undefined },
           connected
             ? `${info?.url ?? ''}${info?.user ? ` · ${info.user.name || info.user.email}` : ''}`
-            : 'Connect this app to your Folio server to sync your library across devices.',
+            : 'Connect this app to your AM PDF Editor server to sync your library across devices.',
         ),
         connected ? h('p', { className: 'mt-1 text-sm text-muted', role: 'status', 'aria-live': 'polite' }, syncSummary(sync)) : null,
       ),

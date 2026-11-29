@@ -1,6 +1,6 @@
 /**
  * Client for the cloud storage connectors API (backend/app/tools/connectors.py, prefix /api/connectors).
- * Tokens never reach the browser: every call goes through the Folio backend.
+ * Tokens never reach the browser: every call goes through the AM PDF Editor backend.
  */
 import { ApiError, getJson, sendJson, type FileOut } from '../../../lib/api'
 import { translate } from '../../../lib/i18n'

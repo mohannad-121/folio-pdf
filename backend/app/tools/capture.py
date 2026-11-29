@@ -858,7 +858,7 @@ def finalize(req: FinalizeRequest):
                         ocr_pages += 1
                     except Exception as e:  # noqa: BLE001 - keep the scan, report the OCR problem
                         warnings.append(f"OCR failed on page {i + 1}: {_ocr_error(e).detail}")
-            doc.set_metadata({"title": name[:-4], "creator": "Folio PDF camera scan", "producer": "Folio PDF"})
+            doc.set_metadata({"title": name[:-4], "creator": "AM PDF Editor camera scan", "producer": "AM PDF Editor"})
             progress(0.95, "Saving")
             out = save_doc(doc, name)
         finally:

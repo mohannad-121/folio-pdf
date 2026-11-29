@@ -3,12 +3,12 @@
 Rows are scoped by ``owner`` (the principal subject: a user id or ``ip:<addr>`` for anonymous use).
 
 * :class:`SecurityPolicy` is a reusable "Protect" recipe (Acrobat's *Security Policies*): the kind
-  (password, certificate or Folio-managed) and its settings as JSON (passwords, permissions,
+  (password, certificate or AM PDF Editor-managed) and its settings as JSON (passwords, permissions,
   encryption algorithm, recipients' certificates).
 * :class:`PolicyApplication` is the audit trail of every document a policy was applied to.
-* :class:`PolicyDocument` is the registry of documents protected with a Folio-managed policy: the
+* :class:`PolicyDocument` is the registry of documents protected with an AM PDF Editor-managed policy: the
   document id embedded in the file (XMP ``folio:docId`` and the catalog's ``/FolioPolicy``), its
-  intended recipients, an optional per-document expiry and the revocation state. Folio readers
+  intended recipients, an optional per-document expiry and the revocation state. AM PDF Editor readers
   check it when they open the file; :class:`PolicyDocumentEvent` audits revocations and checks.
 * :class:`RedactionCodeSet` is a user-defined set of redaction codes (built-in sets such as US FOIA
   are not stored).
@@ -96,7 +96,7 @@ class RecipientCertificate(Base):
 
 
 class PolicyDocument(Base):
-    """A document protected with a Folio-managed policy (the policy is re-evaluated on every check)."""
+    """A document protected with an AM PDF Editor-managed policy (the policy is re-evaluated on every check)."""
 
     __tablename__ = "security_policy_documents"
 

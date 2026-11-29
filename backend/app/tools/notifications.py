@@ -113,11 +113,11 @@ def _queue_email(db: Session, n: Notification) -> None:
         return
     link = _absolute(n.link) if n.link else ""
     text = n.title + ("\n\n" + n.body if n.body else "") + (f"\n\nOpen: {link}" if link else "")
-    text += "\n\nYou receive this because notification emails are enabled on this Folio PDF server."
+    text += "\n\nYou receive this because notification emails are enabled on this AM PDF Editor server."
     body_html = (
         f"<p><strong>{html.escape(n.title)}</strong></p>"
         + (f"<p>{html.escape(n.body)}</p>" if n.body else "")
-        + (f'<p><a href="{html.escape(link, quote=True)}">Open in Folio PDF</a></p>' if link else "")
+        + (f'<p><a href="{html.escape(link, quote=True)}">Open in AM PDF Editor</a></p>' if link else "")
     )
     db.info.setdefault(_MAIL_KEY, []).append((n.owner, to, n.title, text, body_html))
 

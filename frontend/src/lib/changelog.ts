@@ -25,14 +25,14 @@ export const CHANGELOG: ChangelogRelease[] = [
     items: [
       { title: 'Tabs, bookmarks and presentation', text: 'Open several documents in tabs, keep personal bookmarks, present full screen with transitions, or read in a text-only reflow view.', to: '/view' },
       { title: 'Real text and image editing', text: 'Edit lines or whole paragraphs in place, find and replace, check spelling, and crop, rotate or replace images.', to: '/tools/edit' },
-      { title: 'Your workspace, your way', text: 'Customize the viewer toolbar with presets, rebind every keyboard shortcut, and use Folio in English, العربية, Español, Français, Deutsch or Português.' },
+      { title: 'Your workspace, your way', text: 'Customize the viewer toolbar with presets, rebind every keyboard shortcut, and use AM PDF Editor in English, العربية, Español, Français, Deutsch or Português.' },
       { title: 'A proper print dialog', text: 'Page ranges, copies, paper and sizing, two-sided instructions, comment summaries, grayscale and print-as-image, or save the print-ready PDF.' },
       { title: 'Print production', text: 'Preflight, page boxes, printer marks, separations previews, posters and Bates numbering for professional output.' },
       { title: 'Review and compare', text: 'Comment threads and summaries, side-by-side comparison, layers, attachments and portfolios.' },
       { title: 'Forms, stamps and certificates', text: 'Advanced form fields and calculations, dynamic stamps, certificate signatures and validation.' },
       { title: 'Scan, create and standards', text: 'Scan to searchable PDF, create PDFs from scratch, accessibility fixes and PDF/A, PDF/UA and PDF/X checks.' },
       { title: 'Automate', text: 'Saved actions, document policies, scripting and a catalog to index your PDFs.' },
-      { title: 'Desktop app', text: 'Open from URL, recent files, set Folio as your default PDF app, and native print and presentation menus.' },
+      { title: 'Desktop app', text: 'Open from URL, recent files, set AM PDF Editor as your default PDF app, and native print and presentation menus.' },
     ],
   },
 ]

@@ -1,9 +1,9 @@
-# electron-builder configuration for Folio PDF.
+# electron-builder configuration for AM PDF Editor.
 # Docs: https://www.electron.build/configuration
 appId: com.folio.pdf
-productName: Folio PDF
-copyright: Copyright © 2026 Folio PDF contributors
-artifactName: Folio-PDF-${version}-${os}-${arch}.${ext}
+productName: AM PDF Editor
+copyright: Copyright © 2026 AM PDF Editor contributors
+artifactName: AM-PDF-Editor-${version}-${os}-${arch}.${ext}
 
 directories:
   output: dist
@@ -38,7 +38,7 @@ fileAssociations:
 
 # folio://open?url=... links (registered at runtime on Windows/Linux; macOS needs it in Info.plist).
 protocols:
-  - name: Folio PDF
+  - name: AM PDF Editor
     schemes:
       - folio
 
@@ -65,14 +65,14 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Folio PDF
+  shortcutName: AM PDF Editor
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   deleteAppDataOnUninstall: false
-  artifactName: Folio-PDF-${version}-win-${arch}-setup.${ext}
+  artifactName: AM-PDF-Editor-${version}-win-${arch}-setup.${ext}
 
 portable:
-  artifactName: Folio-PDF-${version}-win-${arch}-portable.${ext}
+  artifactName: AM-PDF-Editor-${version}-win-${arch}-portable.${ext}
 
 # ---- macOS -------------------------------------------------------------------------------
 # Build per architecture on a native runner (PyInstaller cannot produce universal sidecars
@@ -92,12 +92,12 @@ mac:
   # automatically when APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID (or the
   # APPLE_API_KEY trio) are in the environment, and is skipped otherwise.
   extendInfo:
-    NSHumanReadableCopyright: Copyright © 2026 Folio PDF contributors
+    NSHumanReadableCopyright: Copyright © 2026 AM PDF Editor contributors
     LSApplicationCategoryType: public.app-category.productivity
 
 dmg:
-  artifactName: Folio-PDF-${version}-mac-${arch}.${ext}
-  title: Folio PDF ${version}
+  artifactName: AM-PDF-Editor-${version}-mac-${arch}.${ext}
+  title: AM PDF Editor ${version}
 
 # ---- Linux -------------------------------------------------------------------------------
 linux:
@@ -107,8 +107,8 @@ linux:
   mimeTypes: [application/pdf]
   synopsis: Every PDF tool in one app
   description: View, edit, convert, merge, split, compress, OCR, sign and protect PDFs, offline.
-  maintainer: Folio PDF <folio-pdf@users.noreply.github.com>
-  vendor: Folio PDF
+  maintainer: AM PDF Editor <folio-pdf@users.noreply.github.com>
+  vendor: AM PDF Editor
   target:
     - target: AppImage
       arch: [x64]
@@ -118,7 +118,7 @@ linux:
       arch: [x64]
   desktop:
     entry:
-      StartupWMClass: Folio PDF
+      StartupWMClass: AM PDF Editor
       Keywords: pdf;viewer;editor;convert;merge;sign;ocr;
 
 deb:

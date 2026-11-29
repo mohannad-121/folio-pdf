@@ -128,7 +128,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Folio PDF API", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="AM PDF Editor API", version=__version__, lifespan=lifespan)
     init_db()
     app.add_middleware(
         CORSMiddleware,

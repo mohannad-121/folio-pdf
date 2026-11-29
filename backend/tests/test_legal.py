@@ -226,7 +226,7 @@ def test_remove_keeps_other_content(client):
 def test_remove_needs_record_or_description(client):
     f = upload(client, make_pdf(2), "plain.pdf")
     r = client.post("/api/legal/bates/remove", json={"file_id": f["file_id"]})
-    assert r.status_code == 400 and "no Folio Bates record" in r.json()["detail"]
+    assert r.status_code == 400 and "no AM PDF Editor Bates record" in r.json()["detail"]
 
     # A stamp made by another tool (no record) can still be removed by describing it.
     doc = _open(make_pdf(2))

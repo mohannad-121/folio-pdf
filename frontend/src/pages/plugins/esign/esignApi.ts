@@ -356,7 +356,7 @@ export interface SignView {
   branding?: Branding
 }
 
-/** Sender branding shown to recipients (empty = Folio defaults). */
+/** Sender branding shown to recipients (empty = AM PDF Editor defaults). */
 export interface Branding {
   company_name?: string
   accent_color?: string

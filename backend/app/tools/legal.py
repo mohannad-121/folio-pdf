@@ -6,7 +6,7 @@ with a private ``/FolioBates (<record id>)`` key. Removal simply drops the tagge
 page's ``/Contents`` array: nothing else on the page is touched, it works after pages were
 inserted or reordered, and text that already sat underneath the stamp survives.
 
-Folio also records what it stamped in two custom keys of the document information dictionary:
+AM PDF Editor also records what it stamped in two custom keys of the document information dictionary:
 
 * ``FolioBates``     - ``"<prefix>|<first>|<last>"`` of the most recent stamp (human readable)
 * ``FolioBatesSpec`` - a JSON list with one record per stamp run: style, position, margin, font
@@ -530,7 +530,7 @@ def bates(req: BatesRequest):
             if records:
                 last = records[-1]
                 warnings.append(
-                    f"{name} already carries a Folio Bates stamp ({last.get('prefix', '')}{last.get('first')}"
+                    f"{name} already carries an AM PDF Editor Bates stamp ({last.get('prefix', '')}{last.get('first')}"
                     f"-{last.get('last')}); both are recorded and can be removed"
                 )
             record_id = uuid.uuid4().hex[:12]
@@ -557,7 +557,7 @@ def bates(req: BatesRequest):
                     if template is None or re.sub(r"\s+", "", norm) != re.sub(r"\s+", "", want):
                         warnings.append(
                             f"{name}: some characters of the label are extracted differently by PDF readers; "
-                            "Folio records the extracted form so search and removal still work"
+                            "AM PDF Editor records the extracted form so search and removal still work"
                         )
                 if not stamp_text(
                     doc[i], text, req.position, req.margin_pt, req.font_size, rgb, req.font, record_id, runs
@@ -761,7 +761,7 @@ def _drop_tagged_streams(doc: pymupdf.Document, page: pymupdf.Page, ids: set[str
 
 class BatesRemoveRequest(_Base):
     """``latest_only`` removes just the most recent stamp run. The stamp description fields are a
-    fallback, used only when a document carries no Folio record (a stamp made by another tool)."""
+    fallback, used only when a document carries no AM PDF Editor record (a stamp made by another tool)."""
 
     latest_only: bool = False
     style: Style = "bates"
@@ -796,7 +796,7 @@ def _redact_matches(doc: pymupdf.Document, idx: list[int], spec: dict[str, Any])
 
 @router.post("/bates/remove", response_model=ToolResult)
 def bates_remove(req: BatesRemoveRequest):
-    """Delete Bates stamps that Folio added, leaving every other object on the page intact.
+    """Delete Bates stamps that AM PDF Editor added, leaving every other object on the page intact.
 
     First the tagged stamp streams are dropped from each page's ``/Contents`` (exact, on every page,
     whatever happened to the page order). Stamps whose streams were merged away by another tool are
@@ -832,7 +832,7 @@ def bates_remove(req: BatesRemoveRequest):
                     raise HTTPException(
                         status_code=400,
                         detail=(
-                            f"{name} carries no Folio Bates record. "
+                            f"{name} carries no AM PDF Editor Bates record. "
                             "Describe the stamp (prefix, digits, position) to remove it anyway."
                         ),
                     )
@@ -844,7 +844,7 @@ def bates_remove(req: BatesRemoveRequest):
             removed_by: dict[int, int] = {}  # target index -> stamps removed
             pages_hit: set[int] = set()
             if source == "recorded":
-                # all runs: drop every Folio stamp stream, even one whose record was lost
+                # all runs: drop every AM PDF Editor stamp stream, even one whose record was lost
                 wanted = {str(t["id"]) for t in targets if t.get("id")} if req.latest_only else None
                 id_index = {str(t.get("id")): n for n, t in enumerate(targets) if t.get("id")}
                 for i in all_pages:
@@ -998,7 +998,7 @@ def bates_search(req: BatesSearchRequest):
             if mode == "recorded" and not records:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Provide a regex pattern or a Bates prefix ({name} carries no Folio Bates record)",
+                    detail=f"Provide a regex pattern or a Bates prefix ({name} carries no AM PDF Editor Bates record)",
                 )
             plain = None if mode != "prefix" else _prefix_pattern(req.prefix or "", req.suffix, req.digits)
             file_hits = 0

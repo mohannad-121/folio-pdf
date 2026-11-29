@@ -71,7 +71,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'bates-remove',
     name: 'Remove Bates Stamps',
-    description: 'Delete Bates numbers that Folio added, leaving all other text, images and graphics untouched.',
+    description: 'Delete Bates numbers that AM PDF Editor added, leaving all other text, images and graphics untouched.',
     category: 'production',
     icon: 'Eraser',
     input: { kind: 'pdf', multiple: true },
@@ -84,7 +84,7 @@ export const TOOLS: ToolDef[] = [
         default: false,
         help: 'When a file was stamped more than once, remove just the last run and keep the earlier ones.',
       },
-      { type: 'text', key: 'prefix', label: 'Prefix (fallback)', placeholder: 'ABC', help: 'Only needed when a file carries no Folio Bates record.' },
+      { type: 'text', key: 'prefix', label: 'Prefix (fallback)', placeholder: 'ABC', help: 'Only needed when a file carries no AM PDF Editor Bates record.' },
       { type: 'number', key: 'digits', label: 'Digits (fallback)', min: 1, max: 12, step: 1 },
       { type: 'text', key: 'suffix', label: 'Suffix (fallback)' },
       {
@@ -105,7 +105,7 @@ export const TOOLS: ToolDef[] = [
     input: { kind: 'pdf', multiple: true },
     endpoint: '/api/legal/bates/search',
     options: [
-      { type: 'text', key: 'prefix', label: 'Prefix', placeholder: 'ABC', help: 'Leave empty to use the prefix Folio recorded in each file.' },
+      { type: 'text', key: 'prefix', label: 'Prefix', placeholder: 'ABC', help: 'Leave empty to use the prefix AM PDF Editor recorded in each file.' },
       { type: 'text', key: 'suffix', label: 'Suffix' },
       { type: 'number', key: 'digits', label: 'Minimum digits', min: 1, max: 12, step: 1 },
       { type: 'number', key: 'number_from', label: 'Number from', min: 0, step: 1 },

@@ -1,6 +1,6 @@
-# Supabase setup for Folio PDF
+# Supabase setup for AM PDF Editor
 
-Folio uses Supabase for two things:
+AM PDF Editor uses Supabase for two things:
 
 - **Auth**: sign-up confirmed with a 6-digit email code, password or email-code sign-in, password
   reset by code, and TOTP two-factor authentication (Google Authenticator, Microsoft Authenticator,
@@ -21,13 +21,13 @@ file as the body. Every template shows the 6-digit `{{ .Token }}`; none uses a l
 
 | Template             | Subject                                          | Body file                              |
 | -------------------- | ------------------------------------------------ | -------------------------------------- |
-| Confirm signup       | `Your Folio verification code: {{ .Token }}`     | `templates/confirm-signup.html`        |
-| Magic link           | `Your Folio sign-in code: {{ .Token }}`          | `templates/magic-link.html`            |
-| Reset password       | `Your Folio password reset code: {{ .Token }}`   | `templates/reset-password.html`        |
+| Confirm signup       | `Your AM PDF Editor verification code: {{ .Token }}`     | `templates/confirm-signup.html`        |
+| Magic link           | `Your AM PDF Editor sign-in code: {{ .Token }}`          | `templates/magic-link.html`            |
+| Reset password       | `Your AM PDF Editor password reset code: {{ .Token }}`   | `templates/reset-password.html`        |
 | Reauthentication     | `Confirm it's you: {{ .Token }}`                 | `templates/reauthentication.html`      |
 
 "Magic link" is the template Supabase uses for the passwordless **email code** sign-in
-(`signInWithOtp`). Folio shows a code field, so the email contains only the code.
+(`signInWithOtp`). AM PDF Editor shows a code field, so the email contains only the code.
 
 ## 2. Email provider settings
 
@@ -36,13 +36,13 @@ file as the body. Every template shows the 6-digit `{{ .Token }}`; none uses a l
 - **Confirm email**: ON (already on for this project).
 - **Email OTP Expiration**: `600` seconds (the templates say "10 minutes").
 - **Email OTP Length**: `6`.
-- Optional but recommended: **Secure password change** ON (Folio then asks for an emailed
+- Optional but recommended: **Secure password change** ON (AM PDF Editor then asks for an emailed
   confirmation code before a password change, using the Reauthentication template).
 
 ## 3. Multi-factor authentication
 
 **Authentication → Multi-Factor**: make sure **TOTP (App Authenticator)** is enabled (it is by
-default). Nothing else is needed: users enrol from **Account → Security** in Folio.
+default). Nothing else is needed: users enrol from **Account → Security** in AM PDF Editor.
 
 ## 4. URL configuration
 
@@ -52,7 +52,7 @@ default). Nothing else is needed: users enrol from **Account → Security** in F
   example `https://folio.example.com`) when you deploy.
 - **Redirect URLs**: add `http://localhost:5173/**` and later `https://folio.example.com/**`.
 
-Folio uses codes rather than links, but Supabase still validates these URLs and uses the Site URL in
+AM PDF Editor uses codes rather than links, but Supabase still validates these URLs and uses the Site URL in
 the email footer (`{{ .SiteURL }}`).
 
 ## 5. Custom SMTP (required before real users sign up)
@@ -66,7 +66,7 @@ Use a transactional email provider, for example **Resend**, **Postmark** or **Am
 
 1. Create an account and verify your sending domain (SPF/DKIM records).
 2. Enter host, port, username and password (API key) in the SMTP settings, plus a sender such as
-   `Folio <no-reply@your-domain.com>`.
+   `AM PDF Editor <no-reply@your-domain.com>`.
 3. Afterwards, raise the email rate limit under **Authentication → Rate Limits** if needed.
 
 ## 6. Database connection (backend)
@@ -86,7 +86,7 @@ if you don't have it; URL-encode special characters such as `@`, `#` or `/`) and
 FOLIO_DATABASE_URL=postgresql://postgres.hbfhsiimxscqdqbgbwag:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
 ```
 
-Paste it as is: Folio rewrites `postgresql://` to the pure-Python `pg8000` driver and always uses
+Paste it as is: AM PDF Editor rewrites `postgresql://` to the pure-Python `pg8000` driver and always uses
 TLS. The tables are created in the `folio` schema automatically on first start.
 
 Optional, to verify the server certificate as well: **Project Settings → Database → SSL

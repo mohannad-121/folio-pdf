@@ -3,7 +3,7 @@
  * multimedia listing, extraction, playback settings, posters and removal).
  * Backend: backend/app/tools/media.py (prefix /api/media).
  *
- * Folio's viewer plays embedded and linked video and audio in place (MediaLayer.tsx, fed by
+ * AM PDF Editor's viewer plays embedded and linked video and audio in place (MediaLayer.tsx, fed by
  * GET /api/media/{file_id}/stream/{xref}) with the trim points, chapters and control skin set here.
  * Its Media panel also has "Insert video or sound": draw the region on the page, then pick the file.
  */

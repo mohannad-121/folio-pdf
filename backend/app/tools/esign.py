@@ -3,7 +3,7 @@
 Senders compose an agreement from a library document (or an upload, which is imported into the
 library), add participants with roles (signer, approver, acceptor, form filler, certified recipient,
 CC, delegator), an authentication method each (email link, access code, email or SMS one-time code,
-Folio account) and fields placed on the pages, and pick sequential, parallel or hybrid (staged)
+AM PDF Editor account) and fields placed on the pages, and pick sequential, parallel or hybrid (staged)
 routing. Recipients open a personal link (``{public_url}/sign/<token>``), verify, consent to
 electronic records, fill their fields and finish; the next stage is notified automatically. When the
 last participant finishes, every value is flattened into the PDF, an audit report with a SHA-256 hash

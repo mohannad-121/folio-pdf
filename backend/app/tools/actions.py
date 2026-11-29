@@ -1,6 +1,6 @@
 """Action Wizard: reusable multi-step actions run over many files, import/export, watched folders.
 
-An *action* is an ordered list of tool calls ("steps"). Each step names a Folio tool endpoint
+An *action* is an ordered list of tool calls ("steps"). Each step names an AM PDF Editor tool endpoint
 (``/api/organize/rotate``), the options to send, and an input mode:
 
 * ``each`` - the endpoint is called once per current file; a step that returns several files
@@ -229,7 +229,7 @@ class StepIn(BaseModel):
         if not v:
             return v
         if not _ENDPOINT_RE.fullmatch(v):
-            raise ValueError("endpoint must be a Folio tool path such as /api/organize/rotate")
+            raise ValueError("endpoint must be an AM PDF Editor tool path such as /api/organize/rotate")
         if any(v == p or v.startswith(p + "/") for p in _RESERVED_PREFIXES):
             raise ValueError(f"{v} cannot be used as an action step")
         return v
@@ -890,7 +890,7 @@ class _PausedRun:
 
 
 # Paused runs live in this process's memory (they hold live upload-store items and closures). This
-# matches the rest of the run machinery (the watcher poller is per process too): Folio's server is
+# matches the rest of the run machinery (the watcher poller is per process too): AM PDF Editor's server is
 # one uvicorn worker. Behind several workers, resume must be routed to the same worker (sticky
 # sessions); otherwise POST /runs/resume answers 404 and the client restarts the run.
 PAUSE_TTL_SECONDS = 3600
@@ -1530,7 +1530,7 @@ def _parse_import(payload: Any) -> list[dict[str, Any]]:
 def import_actions(
     req: ImportRequest, request: Request, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
-    """Import actions exported by Folio (one action, a list, or ``{"actions": [...]}``)."""
+    """Import actions exported by AM PDF Editor (one action, a list, or ``{"actions": [...]}``)."""
     if req.action is not None:
         payload: Any = req.action
     elif req.json_file_id:
@@ -2172,7 +2172,7 @@ def duplicate_action(action_id: str, principal: Principal = Depends(get_principa
 
 @router.get("/{action_id}/export")
 def export_action(action_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    """Download the action as JSON (Folio's equivalent of an Acrobat ``.sequ`` file)."""
+    """Download the action as JSON (AM PDF Editor's equivalent of an Acrobat ``.sequ`` file)."""
     row, _ref = _readable(db, action_id, principal)
     definition = _definition(row)
     doc = {

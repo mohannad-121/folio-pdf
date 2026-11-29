@@ -40,7 +40,7 @@ export interface Policy {
     encryption: EncryptionAlg
     encrypt_metadata: boolean
     recipients: Recipient[]
-    /** Folio-managed policies: checked by Folio readers every time the document is opened. */
+    /** AM PDF Editor-managed policies: checked by AM PDF Editor readers every time the document is opened. */
     expires_at?: string | null
     allowed_users?: string[]
     expiry_action?: ExpiryAction
@@ -86,7 +86,7 @@ export interface SharedInfo {
 
 export type DocState = 'ok' | 'expired' | 'revoked' | 'forbidden'
 
-/** A document protected with a Folio-managed policy (the registry behind revocation). */
+/** A document protected with an AM PDF Editor-managed policy (the registry behind revocation). */
 export interface RegistryDocument {
   doc_id: string
   policy_id: string
@@ -154,7 +154,7 @@ export interface ApplyBody {
   recipient_ids?: string[]
   ignore_key_usage?: boolean
   password?: string
-  /** Folio-managed policies: who this copy is for (emails) and an earlier expiry for it alone. */
+  /** AM PDF Editor-managed policies: who this copy is for (emails) and an earlier expiry for it alone. */
   document_recipients?: string[]
   document_expires_at?: string
 }

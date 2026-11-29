@@ -295,7 +295,7 @@ async function pub<T>(token: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
 export const publicMeta = (token: string) => pub<PublicMeta>(token, 'GET', '')
 
 /**
- * Copy the shared PDF into the visitor's own temporary files so it opens in the Folio editor
+ * Copy the shared PDF into the visitor's own temporary files so it opens in AM PDF Editor
  * (needs download permission). The copy is marked origin 'share', so Protected View applies.
  */
 export const openPublicCopy = (token: string) => pub<{ file: FileOut; origin: 'share' }>(token, 'POST', '/open')

@@ -57,7 +57,7 @@ AUTH_LABELS = {
     "access_code": "Access code",
     "email_otp": "Email one-time code",
     "sms_otp": "SMS one-time code",
-    "account": "Folio account",
+    "account": "AM PDF Editor account",
     "kba": "Knowledge-based",
 }
 PENDING = ("waiting", "notified", "viewed", "bounced")
@@ -241,7 +241,7 @@ def branding_row(db: Session, owner: str) -> EsignBranding | None:
 
 
 def branding_public(row: EsignBranding | None, *, absolute: bool = False) -> dict:
-    """What recipients see. Every value is validated on save; an empty dict means Folio defaults."""
+    """What recipients see. Every value is validated on save; an empty dict means AM PDF Editor defaults."""
     if row is None:
         return {}
     return {
@@ -315,7 +315,7 @@ def _sender(ag: EsignAgreement, brand: dict | None = None) -> str:
     company = (brand or {}).get("company_name") or ""
     if company and who and company.lower() not in who.lower():
         return f"{who} ({company})"
-    return who or company or "Folio PDF"
+    return who or company or "AM PDF Editor"
 
 
 def _mail_invite(

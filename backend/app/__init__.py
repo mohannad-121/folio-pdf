@@ -1,3 +1,3 @@
-"""Folio PDF backend."""
+"""AM PDF Editor backend."""
 
 __version__ = "0.1.0"

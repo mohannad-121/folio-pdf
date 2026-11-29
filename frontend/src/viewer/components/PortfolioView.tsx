@@ -25,7 +25,7 @@ import { useT } from '../../lib/i18n'
 
 /**
  * True when the document is a PDF Portfolio (catalog /Collection). pdf.js does not expose the
- * collection dictionary, so this checks the page mode Folio and Acrobat write for portfolios
+ * collection dictionary, so this checks the page mode AM PDF Editor and Acrobat write for portfolios
  * (UseAttachments with embedded files) and otherwise looks for the /Collection key in the file.
  */
 // eslint-disable-next-line react/only-export-components -- tiny detector the host imports alongside the lazy view

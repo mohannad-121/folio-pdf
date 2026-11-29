@@ -51,7 +51,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: 'ai-actions',
-    name: 'Ask Folio to do it',
+    name: 'Ask AM PDF Editor to do it',
     description: 'Describe edits in plain words (restyle or replace text, watermark, page numbers, bookmarks, OCR, redact, convert…) for one or several PDFs; review the plan, then run it.',
     category: 'automate',
     icon: 'Wand',

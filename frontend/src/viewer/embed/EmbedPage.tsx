@@ -73,7 +73,7 @@ export interface EmbedSource {
   beforePrint?: () => Promise<void>
   /** Print with the source's own mechanism (default: print the loaded bytes). */
   print?: (bytes: ArrayBuffer) => Promise<void>
-  /** "Open in Folio" target (null hides it). */
+  /** "Open in AM PDF Editor" target (null hides it). */
   openHref?: string | null
   /** Unlock a password-protected source; load() is retried afterwards. */
   unlock?: (password: string) => Promise<void>

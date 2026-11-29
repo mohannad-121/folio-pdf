@@ -1,5 +1,5 @@
 /**
- * Folio PDF - small, hand-written TypeScript helpers for the REST API (Node 18+, Deno, Bun, browsers).
+ * AM PDF Editor - small, hand-written TypeScript helpers for the REST API (Node 18+, Deno, Bun, browsers).
  *
  *   import { FolioClient, verifyWebhookSignature } from '@folio-pdf/sdk'
  *
@@ -66,7 +66,7 @@ export class JobFailedError extends FolioError {
 
 export interface ClientOptions {
   baseUrl: string
-  /** A Folio API key (folio_...). Omit on a server without accounts. */
+  /** An AM PDF Editor API key (folio_...). Omit on a server without accounts. */
   apiKey?: string
   /** Custom fetch (tests, proxies). Defaults to globalThis.fetch. */
   fetch?: typeof fetch

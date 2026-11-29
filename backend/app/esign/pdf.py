@@ -271,7 +271,7 @@ def flatten(src: bytes, fields: list[FlatField], *, title: str = "", subject: st
             elif f.value:
                 insert_fitted_text(page, r, f.value, _font_size(f, r), "helv", INK, shrink=True, min_size=5)
         meta = dict(doc.metadata or {})
-        meta.update({"producer": "Folio PDF e-sign", "subject": subject or meta.get("subject") or ""})
+        meta.update({"producer": "AM PDF Editor e-sign", "subject": subject or meta.get("subject") or ""})
         if title:
             meta["title"] = title
         doc.set_metadata(meta)
@@ -330,7 +330,7 @@ def audit_report(info: dict, participants: list[dict], events: list[dict]) -> by
     )
     body = f"""
 <h1>Audit report</h1>
-<p class="muted">Folio PDF e-signature. All times are UTC.</p>
+<p class="muted">AM PDF Editor e-signature. All times are UTC.</p>
 <h2>Agreement</h2>
 <table>
 <tr><td width="28%">Name</td><td>{_e(info["name"])}</td></tr>
@@ -379,7 +379,7 @@ reordered. The signed document hash identifies the exact file this report descri
                 fontsize=7,
                 color=(0.45, 0.45, 0.45),
             )
-        doc.set_metadata({"title": f"Audit report - {info['name']}", "producer": "Folio PDF e-sign"})
+        doc.set_metadata({"title": f"Audit report - {info['name']}", "producer": "AM PDF Editor e-sign"})
         return doc.tobytes(garbage=3, deflate=True)
     finally:
         doc.close()

@@ -2,7 +2,7 @@
  * Find (client-side, over pdf.js text content; hits are highlighted on the overlay) and Replace
  * (queues `replace_text` ops from the text-span geometry; see editing.ts). Ctrl+F / Ctrl+H.
  *
- * Large documents with an embedded Folio index (FolioIndex.json.gz) scan only its candidate
+ * Large documents with an embedded AM PDF Editor index (FolioIndex.json.gz) scan only its candidate
  * pages; a stale index is reported. "Include bookmarks / comments" also list matching personal
  * bookmarks and comments from the viewer store next to the text hits.
  */

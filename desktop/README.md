@@ -1,4 +1,4 @@
-# Folio PDF desktop (Electron)
+# AM PDF Editor desktop (Electron)
 
 The desktop app is a thin Electron shell around the same backend + frontend as the web app.
 

@@ -1,5 +1,5 @@
 'use strict';
-// Folio PDF desktop shell.
+// AM PDF Editor desktop shell.
 //
 // The window loads everything from a local FastAPI sidecar (frozen with PyInstaller) that
 // also serves the built React app, so the UI, the API, cookies and pdf.js share one origin:
@@ -38,7 +38,7 @@ log.transports.file.resolvePathFn = () => path.join(logDir, 'main.log');
 log.transports.file.level = 'info';
 log.initialize();
 log.errorHandler.startCatching({ showDialog: false });
-log.info(`Folio PDF ${app.getVersion()} starting (${process.platform}/${process.arch}, packaged: ${app.isPackaged})`);
+log.info(`AM PDF Editor ${app.getVersion()} starting (${process.platform}/${process.arch}, packaged: ${app.isPackaged})`);
 
 /** @type {import('node:child_process').ChildProcess | null} */
 let backend = null;
@@ -89,7 +89,7 @@ if (!app.requestSingleInstanceLock()) {
     openPdf(file);
   });
 
-  app.whenReady().then(start).catch((err) => fatal('Folio PDF failed to start.', err));
+  app.whenReady().then(start).catch((err) => fatal('AM PDF Editor failed to start.', err));
 }
 
 function pdfArgs(argv) {
@@ -252,8 +252,8 @@ async function startBackend() {
       dialog
         .showMessageBox({
           type: 'error',
-          title: 'Folio PDF',
-          message: 'The Folio engine stopped unexpectedly.',
+          title: 'AM PDF Editor',
+          message: 'The AM PDF Editor engine stopped unexpectedly.',
           detail: `Restart the app to continue. Logs: ${logDir}`,
           buttons: ['Restart', 'Open logs folder', 'Quit'],
           defaultId: 0,
@@ -347,7 +347,7 @@ function createSplash() {
     center: true,
     skipTaskbar: false,
     backgroundColor: '#080a14',
-    title: 'Folio PDF',
+    title: 'AM PDF Editor',
     icon: appIcon(),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -397,7 +397,7 @@ function createMainWindow() {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    title: 'Folio PDF',
+    title: 'AM PDF Editor',
     icon: appIcon(),
     backgroundColor: themeBackground(),
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -800,8 +800,8 @@ async function setAsDefaultPdfApp() {
       dialog.showMessageBox(parent, {
         type: 'info',
         title: 'Default PDF app',
-        message: 'Choose Folio PDF for .pdf files',
-        detail: 'In Settings > Default apps, search for ".pdf" (or find Folio PDF in the list) and pick Folio PDF.',
+        message: 'Choose AM PDF Editor for .pdf files',
+        detail: 'In Settings > Default apps, search for ".pdf" (or find AM PDF Editor in the list) and pick AM PDF Editor.',
       });
       return { ok: true };
     } catch (err) {
@@ -813,9 +813,9 @@ async function setAsDefaultPdfApp() {
     dialog.showMessageBox(parent, {
       type: 'info',
       title: 'Default PDF app',
-      message: 'Make Folio PDF open your PDFs',
+      message: 'Make AM PDF Editor open your PDFs',
       detail:
-        'In Finder, select any PDF and choose File > Get Info (Cmd+I). Under "Open with", pick Folio PDF, then click "Change All..." and confirm.',
+        'In Finder, select any PDF and choose File > Get Info (Cmd+I). Under "Open with", pick AM PDF Editor, then click "Change All..." and confirm.',
     });
     return { ok: true };
   }
@@ -827,7 +827,7 @@ async function setAsDefaultPdfApp() {
     .showMessageBox(parent, {
       type: ok ? 'info' : 'warning',
       title: 'Default PDF app',
-      message: ok ? 'Folio PDF now opens PDF files' : 'Set Folio PDF as the default PDF app',
+      message: ok ? 'AM PDF Editor now opens PDF files' : 'Set AM PDF Editor as the default PDF app',
       detail: ok ? `Ran: ${cmd}` : `Run this in a terminal (or use your desktop's Default Applications settings):\n\n${cmd}`,
       buttons: ok ? ['OK'] : ['Copy command', 'Close'],
     })
@@ -886,7 +886,7 @@ async function openPdf(file) {
     log.error(`Failed to open ${file}`, err);
     dialog.showMessageBox(mainWindow, {
       type: 'error',
-      title: 'Folio PDF',
+      title: 'AM PDF Editor',
       message: `Could not open ${path.basename(file)}`,
       detail: String(err?.message ?? err),
     });
@@ -987,14 +987,14 @@ async function checkServer(url, token) {
   }
   if (res.status === 401) throw new Error('The server did not accept this sign-in token.');
   if (res.status === 402) throw new Error('API access needs the Max plan on this server.');
-  if (!res.ok) throw new Error(`The server answered HTTP ${res.status}. Is this a Folio server?`);
+  if (!res.ok) throw new Error(`The server answered HTTP ${res.status}. Is this an AM PDF Editor server?`);
   let me;
   try {
     me = await res.json();
   } catch {
-    throw new Error('That address did not answer like a Folio server.');
+    throw new Error('That address did not answer like an AM PDF Editor server.');
   }
-  if (!me || typeof me !== 'object' || !('plan' in me)) throw new Error('That address did not answer like a Folio server.');
+  if (!me || typeof me !== 'object' || !('plan' in me)) throw new Error('That address did not answer like an AM PDF Editor server.');
   if (me.accounts_enabled && !me.user) throw new Error('Sign-in token missing or expired. Paste an API key (folio_…) from Account > API keys.');
   return me;
 }
@@ -1003,7 +1003,7 @@ async function connectServer(rawUrl, rawToken) {
   const url = normalizeServerUrl(rawUrl);
   const token = String(rawToken || '').trim();
   if (token.length > 4096 || /\s/.test(token)) throw new Error('The token looks malformed.');
-  if (baseUrl && new URL(url).origin === new URL(baseUrl).origin) throw new Error('That is this app’s own engine. Enter the address of a Folio server.');
+  if (baseUrl && new URL(url).origin === new URL(baseUrl).origin) throw new Error('That is this app’s own engine. Enter the address of an AM PDF Editor server.');
   const me = await checkServer(url, token);
   const user = me.user ? { id: me.user.id, email: me.user.email, name: me.user.name ?? null } : null;
   saveConfig({ server: { url, ...encryptToken(token), user, connectedAt: new Date().toISOString() } });
@@ -1016,7 +1016,7 @@ async function connectServer(rawUrl, rawToken) {
   sync.schedule(loadConfig().syncIntervalMinutes);
   buildMenu();
   broadcast('folio:server-changed', serverInfo());
-  log.info(`Connected to Folio server ${url}${user ? ` as ${user.email}` : ''}`);
+  log.info(`Connected to AM PDF Editor server ${url}${user ? ` as ${user.email}` : ''}`);
   return serverInfo();
 }
 
@@ -1026,7 +1026,7 @@ function disconnectServer() {
   sync.reset();
   buildMenu();
   broadcast('folio:server-changed', serverInfo());
-  log.info('Disconnected from the Folio server');
+  log.info('Disconnected from the AM PDF Editor server');
   return serverInfo();
 }
 
@@ -1080,7 +1080,7 @@ async function syncFromMenu() {
 /** GET a JSON path on the connected server (only /api/library/... and /api/auth/me). */
 async function serverRequest(p) {
   const s = connectedServer();
-  if (!s) throw new Error('No Folio server is connected.');
+  if (!s) throw new Error('No AM PDF Editor server is connected.');
   if (typeof p !== 'string' || !/^\/api\/(library\/[A-Za-z0-9/_.?=&%-]*|auth\/me)$/.test(p) || p.includes('..')) throw new Error('Path not allowed');
   const res = await fetch(`${s.url}${p}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${s.token}` }, redirect: 'error', signal: AbortSignal.timeout(30_000) });
   const body = await res.json().catch(() => null);
@@ -1091,7 +1091,7 @@ async function serverRequest(p) {
 /** Download a server library document and put it in the local store; returns the local FileOut. */
 async function openServerDocument(docId) {
   const s = connectedServer();
-  if (!s) throw new Error('No Folio server is connected.');
+  if (!s) throw new Error('No AM PDF Editor server is connected.');
   if (typeof docId !== 'string' || !/^[0-9a-f-]{36}$/i.test(docId)) throw new Error('Invalid document id');
   const meta = await serverRequest(`/api/library/documents/${docId}`);
   const res = await fetch(`${s.url}/api/library/documents/${docId}/download`, { headers: { Authorization: `Bearer ${s.token}` }, redirect: 'error', signal: AbortSignal.timeout(300_000) });
@@ -1104,7 +1104,7 @@ async function openServerDocument(docId) {
   return out;
 }
 
-/** File > Connect to Folio server… */
+/** File > Connect to AM PDF Editor server… */
 let connectWindow = null;
 function openConnectWindow() {
   if (connectWindow) {
@@ -1118,7 +1118,7 @@ function openConnectWindow() {
     minHeight: 520,
     parent: mainWindow ?? undefined,
     show: false,
-    title: 'Connect to a Folio server',
+    title: 'Connect to an AM PDF Editor server',
     icon: appIcon(),
     backgroundColor: themeBackground(),
     autoHideMenuBar: true,
@@ -1166,7 +1166,7 @@ function openFileIdInViewer(fileId) {
 // ---- opening files safely -----------------------------------------------------------------------
 
 /**
- * shell.openPath for files Folio saved (downloads, attachments extracted from a PDF). Only passive
+ * shell.openPath for files AM PDF Editor saved (downloads, attachments extracted from a PDF). Only passive
  * document/image types on the allowlist in ports.js open directly; anything that can run code gets
  * a warning, and unknown types a confirmation. Returns '' on success or an error message.
  */
@@ -1180,7 +1180,7 @@ async function safeOpenPath(p, parent = mainWindow) {
       title: 'Open file?',
       message: warn
         ? `“${path.basename(p)}” can run programs or scripts on your computer.`
-        : `Folio does not recognise the type of “${path.basename(p)}”.`,
+        : `AM PDF Editor does not recognise the type of “${path.basename(p)}”.`,
       detail: 'Files attached to PDFs can be harmful. Open it only if you trust the person who sent the document.',
       buttons: ['Show in folder', 'Open anyway', 'Cancel'],
       defaultId: 0,
@@ -1382,7 +1382,7 @@ function setupIpc() {
     app.quit();
   });
 
-  // Folio server connection + library sync (connect.html and the app's library pages).
+  // AM PDF Editor server connection + library sync (connect.html and the app's library pages).
   ipcMain.handle('folio:server-info', (e) => {
     trusted(e);
     return serverInfo();
@@ -1497,15 +1497,15 @@ function buildMenu() {
         { type: 'separator' },
         { label: isMac ? 'Save to Library' : 'Save to Li&brary', accelerator: 'CmdOrCtrl+Shift+B', click: () => sendLibraryCommand('save') },
         { type: 'separator' },
-        { label: isMac ? 'Connect to Folio Server…' : 'Co&nnect to Folio server…', click: () => openConnectWindow() },
+        { label: isMac ? 'Connect to AM PDF Editor Server…' : 'Co&nnect to AM PDF Editor server…', click: () => openConnectWindow() },
         { label: isMac ? 'Sync Library' : 'S&ync library', enabled: server !== null, click: () => void syncFromMenu() },
         ...(server ? [{ label: `Disconnect from ${hostOf(server.url)}`, click: () => disconnectServer() }] : []),
         { type: 'separator' },
         { label: isMac ? 'Print…' : '&Print…', accelerator: 'CmdOrCtrl+P', click: () => printFromMenu() },
-        { label: isMac ? 'Install Folio PDF Printer…' : 'Install Folio PDF printer…', click: () => void printer.install() },
-        { label: isMac ? 'Uninstall Folio PDF Printer' : 'Uninstall Folio PDF printer', click: () => void printer.uninstall() },
+        { label: isMac ? 'Install AM PDF Editor Printer…' : 'Install AM PDF Editor printer…', click: () => void printer.install() },
+        { label: isMac ? 'Uninstall AM PDF Editor Printer' : 'Uninstall AM PDF Editor printer', click: () => void printer.uninstall() },
         { type: 'separator' },
-        { label: isMac ? 'Set Folio as Default PDF App…' : 'Set Folio as &default PDF app…', click: () => setAsDefaultPdfApp() },
+        { label: isMac ? 'Set AM PDF Editor as Default PDF App…' : 'Set AM PDF Editor as &default PDF app…', click: () => setAsDefaultPdfApp() },
         { type: 'separator' },
         // Ctrl/Cmd+W closes the viewer tab (the viewer leaves that key to this menu item in the
         // desktop app); the window itself closes with Ctrl/Cmd+Shift+W.
@@ -1576,7 +1576,7 @@ function buildMenu() {
         { label: isMac ? 'Optional Components…' : 'Optional &components…', click: () => openComponentsWindow() },
         { label: 'Open logs folder', click: () => shell.openPath(logDir) },
         { type: 'separator' },
-        { label: 'Folio PDF on GitHub', click: () => shell.openExternal(REPO_URL) },
+        { label: 'AM PDF Editor on GitHub', click: () => shell.openExternal(REPO_URL) },
         { label: 'Report an issue', click: () => shell.openExternal(`${REPO_URL}/issues`) },
         ...(isMac ? [] : [{ type: 'separator' }, { label: 'Check for updates…', click: () => checkForUpdates(true) }]),
       ],
@@ -1598,7 +1598,7 @@ function getUpdater() {
     const { response } = await dialog.showMessageBox(mainWindow ?? undefined, {
       type: 'info',
       title: 'Update ready',
-      message: `Folio PDF ${info.version} is ready to install.`,
+      message: `AM PDF Editor ${info.version} is ready to install.`,
       detail: 'Restart now to update, or it will be installed the next time you quit.',
       buttons: ['Restart now', 'Later'],
       defaultId: 0,
@@ -1640,14 +1640,14 @@ async function checkForUpdates(manual) {
       dialog.showMessageBox(mainWindow ?? undefined, {
         type: 'info',
         title: 'Updates',
-        message: 'Folio PDF is up to date.',
+        message: 'AM PDF Editor is up to date.',
         detail: `Version ${app.getVersion()}${latest ? ` (latest: ${latest})` : ''}`,
       });
     } else {
       dialog.showMessageBox(mainWindow ?? undefined, {
         type: 'info',
         title: 'Updates',
-        message: `Downloading Folio PDF ${latest}…`,
+        message: `Downloading AM PDF Editor ${latest}…`,
         detail: 'You will be asked to restart when it is ready.',
       });
     }
@@ -1670,13 +1670,13 @@ function blockedHint(err) {
   if (!/UNKNOWN|EPERM|EACCES/.test(String(err?.code ?? err))) return '';
   return (
     '\n\nThe engine executable was blocked from running. Security software (for example ' +
-    'Windows Smart App Control or an antivirus) may have blocked it; allow it and start Folio PDF again.'
+    'Windows Smart App Control or an antivirus) may have blocked it; allow it and start AM PDF Editor again.'
   );
 }
 
 function fatal(message, err) {
   log.error(message, err);
-  dialog.showErrorBox('Folio PDF', `${message}\n\n${err?.message ?? err ?? ''}\n\nLogs: ${logDir}`);
+  dialog.showErrorBox('AM PDF Editor', `${message}\n\n${err?.message ?? err ?? ''}\n\nLogs: ${logDir}`);
   quitting = true;
   killBackend();
   app.exit(1);
@@ -1694,7 +1694,7 @@ async function start() {
     const u = urlFromLink(l);
     if (u) pendingLinks.push(u);
   }
-  // folio:// links open in Folio (in development, register the electron binary + app path).
+  // folio:// links open in AM PDF Editor (in development, register the electron binary + app path).
   try {
     if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient('folio', process.execPath, [path.resolve(process.argv[1])]);
     else app.setAsDefaultProtocolClient('folio');
@@ -1712,8 +1712,8 @@ async function start() {
     splash?.close();
     const { response } = await dialog.showMessageBox({
       type: 'error',
-      title: 'Folio PDF',
-      message: 'Folio PDF could not start its local engine.',
+      title: 'AM PDF Editor',
+      message: 'AM PDF Editor could not start its local engine.',
       detail: `${err?.message ?? err}${blockedHint(err)}\n\nDetails are in the log files:\n${logDir}`,
       buttons: ['Open logs folder', 'Quit'],
       defaultId: 0,

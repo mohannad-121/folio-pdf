@@ -1,7 +1,7 @@
 """Database models and session handling (SQLAlchemy 2.x ORM).
 
 SQLite by default (self-hosted / desktop / tests). In production the database is Supabase Postgres,
-reached through the pure-Python ``pg8000`` driver; every Folio table then lives in the dedicated
+reached through the pure-Python ``pg8000`` driver; every AM PDF Editor table then lives in the dedicated
 ``folio`` schema, which Supabase's Data API does not expose.
 """
 
@@ -74,7 +74,7 @@ from .config import settings  # noqa: E402
 
 log = logging.getLogger("folio.db")
 
-#: Postgres schema that holds every Folio table (not exposed through Supabase's Data API).
+#: Postgres schema that holds every AM PDF Editor table (not exposed through Supabase's Data API).
 PG_SCHEMA = "folio"
 
 
@@ -191,7 +191,7 @@ def is_postgres(url: str) -> bool:
 
 
 def schema_for(url: str) -> str | None:
-    """Schema that holds the Folio tables for ``url``: ``folio`` on Postgres, none on SQLite."""
+    """Schema that holds the AM PDF Editor tables for ``url``: ``folio`` on Postgres, none on SQLite."""
     return PG_SCHEMA if is_postgres(url) else None
 
 
@@ -238,7 +238,7 @@ def engine_args(url: str | None = None) -> tuple[str, dict]:
         kwargs["connect_args"] = {"ssl_context": ctx} if ctx is not None else {}
         kwargs["pool_recycle"] = 300
         schema = schema_for(url)
-        # Every unqualified Folio table (and FK) is rendered as folio.<table>.
+        # Every unqualified AM PDF Editor table (and FK) is rendered as folio.<table>.
         kwargs["execution_options"] = {"schema_translate_map": {None: schema}}
     return url, kwargs
 

@@ -130,7 +130,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
         break
       }
       case 'note':
-        s.addOp({ type: 'note', page, point: [Math.round(pdfP[0]), Math.round(pdfP[1])], contents: '', author: 'Folio' })
+        s.addOp({ type: 'note', page, point: [Math.round(pdfP[0]), Math.round(pdfP[1])], contents: '', author: 'AM PDF Editor' })
         break
       case 'sign':
         placeSignature(pdfP)

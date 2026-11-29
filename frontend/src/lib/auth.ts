@@ -319,9 +319,9 @@ export const useAuth = create<AuthState>()((set, get) => ({
       /* best effort */
     }
     const name = friendlyName?.trim() || `Authenticator app (${new Date().toLocaleDateString()})`
-    let res = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: name, issuer: 'Folio PDF' })
+    let res = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: name, issuer: 'AM PDF Editor' })
     if (res.error?.code === 'mfa_factor_name_conflict') {
-      res = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: `${name} ${Math.random().toString(36).slice(2, 6)}`, issuer: 'Folio PDF' })
+      res = await client.auth.mfa.enroll({ factorType: 'totp', friendlyName: `${name} ${Math.random().toString(36).slice(2, 6)}`, issuer: 'AM PDF Editor' })
     }
     fail(res.error)
     const d = res.data!

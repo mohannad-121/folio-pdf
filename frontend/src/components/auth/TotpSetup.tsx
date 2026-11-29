@@ -158,7 +158,7 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
         {phase === 'verify' && (
           <motion.div key="verify" variants={reduce ? undefined : stepVariants} initial="initial" animate="animate" exit="exit" className="space-y-5">
             <div className="text-center">
-              <p className="text-sm text-muted">{t('cmp.auth.totpSetup.enterThe6DigitCode')} <span className="font-medium text-fg">Folio PDF</span> {t('cmp.auth.totpSetup.toFinish')}</p>
+              <p className="text-sm text-muted">{t('cmp.auth.totpSetup.enterThe6DigitCode')} <span className="font-medium text-fg">AM PDF Editor</span> {t('cmp.auth.totpSetup.toFinish')}</p>
             </div>
             <OtpInput value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} error={error ? shake : undefined} autoFocus aria-label={t('common.authenticatorCode')} />
             <ErrorNote error={error} />

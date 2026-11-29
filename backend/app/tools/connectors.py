@@ -1,7 +1,7 @@
 """Cloud storage connectors: Google Drive, Dropbox, OneDrive/SharePoint and Box.
 
 Connect an account with OAuth 2.0 (authorization code + PKCE), browse and search it, import files
-into Folio (Google Docs/Sheets/Slides arrive as PDF) and save Folio results back.
+into AM PDF Editor (Google Docs/Sheets/Slides arrive as PDF) and save AM PDF Editor results back.
 
 Security model:
 
@@ -16,7 +16,7 @@ Security model:
   finishing an attacker's authorization (``FOLIO_CONNECTOR_BIND_BROWSER``).
 * The desktop app cannot keep the consent screen inside its window (it opens the system browser), so
   it uses the *external* flow: ``/authorize?mode=external`` returns a ``flow_id``, the callback skips
-  the browser cookie and shows a "you can return to Folio" page, and the app polls
+  the browser cookie and shows a "you can return to AM PDF Editor" page, and the app polls
   ``/{provider}/flow/{flow_id}``. That flow is only offered to loopback requests on a server without
   accounts (``FOLIO_CONNECTOR_EXTERNAL_FLOW``), where the person starting it owns the machine.
 * Provider HTTP goes only to the provider's own https hosts (see ``app.connectors.base.Http``) with
@@ -622,10 +622,10 @@ def _state_error(message: str, status: int = 400, link: bool = True) -> HTMLResp
 
 
 _EXTERNAL_ERRORS = {
-    "access_denied": "Access was not granted. Go back to Folio and connect again to approve the request.",
-    "exchange_failed": "The provider did not accept the sign-in. Go back to Folio and try again.",
-    "not_configured": "This provider is not configured on the Folio server.",
-    "missing_code": "The sign-in did not complete. Go back to Folio and try again.",
+    "access_denied": "Access was not granted. Go back to AM PDF Editor and connect again to approve the request.",
+    "exchange_failed": "The provider did not accept the sign-in. Go back to AM PDF Editor and try again.",
+    "not_configured": "This provider is not configured on the AM PDF Editor server.",
+    "missing_code": "The sign-in did not complete. Go back to AM PDF Editor and try again.",
 }
 
 
@@ -668,7 +668,9 @@ def callback(
             and row.expires_at >= utcnow()
         )
     if not valid or row is None:
-        return _state_error("This sign-in link is invalid or has expired. Start the connection again from Folio.")
+        return _state_error(
+            "This sign-in link is invalid or has expired. Start the connection again from AM PDF Editor."
+        )
     owner, target, redirect = row.owner, row.return_to, row.redirect_uri
     state_hash = row.state_hash
     external = target.startswith(EXTERNAL_PREFIX)
@@ -680,7 +682,7 @@ def callback(
             db.commit()
             return _state_error(
                 "The connection was started in a different browser or the session expired. "
-                "Start the connection again from Folio in this browser."
+                "Start the connection again from AM PDF Editor in this browser."
             )
     try:
         verifier = vault.decrypt(row.verifier_enc, vault.key_id()).decode("ascii")
@@ -692,7 +694,7 @@ def callback(
     consumed = db.execute(delete(CloudAuthState).where(CloudAuthState.state_hash == state_hash)).rowcount
     db.commit()
     if consumed != 1:
-        return _state_error("This sign-in link was already used. Start the connection again from Folio.")
+        return _state_error("This sign-in link was already used. Start the connection again from AM PDF Editor.")
     if not verifier:
         if external:
             flows.finish(flow_id, "error", "key_changed")
@@ -705,7 +707,7 @@ def callback(
     def fail(code_: str) -> HTMLResponse | RedirectResponse:
         if external:
             flows.finish(flow_id, "error", code_)
-            msg = _EXTERNAL_ERRORS.get(code_, "The provider reported an error. Go back to Folio and try again.")
+            msg = _EXTERNAL_ERRORS.get(code_, "The provider reported an error. Go back to AM PDF Editor and try again.")
             return _state_error(msg, link=False)
         return done(_back(target, error=code_, provider=prov.id))
 
@@ -741,9 +743,9 @@ def callback(
         return _page(
             "Connected",
             f"{prov.name} is connected",
-            f"Folio can now use {who}. You can close this window and go back to Folio."
+            f"AM PDF Editor can now use {who}. You can close this window and go back to AM PDF Editor."
             if who
-            else "You can close this window and go back to Folio.",
+            else "You can close this window and go back to AM PDF Editor.",
             200,
             link=False,
         )

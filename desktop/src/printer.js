@@ -1,5 +1,5 @@
 'use strict';
-// "Folio PDF" virtual printer: print from any app, get a PDF in Folio.
+// "AM PDF Editor" virtual printer: print from any app, get a PDF in AM PDF Editor.
 //
 // The printer writes PostScript into <userData>/spool/. This module watches that folder; when a
 // .ps file stops growing it is uploaded to the local engine, converted with the existing
@@ -8,7 +8,7 @@
 // Install:
 //   Windows       PowerShell (non-interactive): Add-PrinterPort (a local port that is a file in the
 //                 spool folder), Add-PrinterDriver 'Microsoft PS Class Driver' (built into Windows),
-//                 Add-Printer -Name 'Folio PDF'. If that needs administrator rights, the same script
+//                 Add-Printer -Name 'AM PDF Editor'. If that needs administrator rights, the same script
 //                 is offered again elevated (a UAC prompt).
 //   macOS/Linux   lpadmin with a file:// device URI pointing at the spool folder and a generic
 //                 PostScript PPD. CUPS refuses file: devices unless `FileDevice Yes` is set in
@@ -20,7 +20,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PRINTER_NAME = 'Folio PDF';
+const PRINTER_NAME = 'AM PDF Editor';
 const CUPS_NAME = 'Folio_PDF';
 const PORT_FILE = 'folio-print.ps';
 const DRIVER = 'Microsoft PS Class Driver';
@@ -126,7 +126,7 @@ function createPrinter(o) {
   const busy = new Set();
 
   const show = (type, message, detail, buttons) =>
-    dialog.showMessageBox(o.parent() ?? undefined, { type, title: 'Folio PDF printer', message, detail, buttons: buttons ?? ['OK'], defaultId: 0, noLink: true }).catch(() => ({ response: -1 }));
+    dialog.showMessageBox(o.parent() ?? undefined, { type, title: 'AM PDF Editor printer', message, detail, buttons: buttons ?? ['OK'], defaultId: 0, noLink: true }).catch(() => ({ response: -1 }));
 
   function ensureSpool() {
     fs.mkdirSync(spoolDir, { recursive: true });
@@ -148,14 +148,14 @@ function createPrinter(o) {
       const { response } = await show(
         'warning',
         'Installing a printer needs administrator rights.',
-        'Windows will ask for permission to add the "Folio PDF" printer. Nothing else on your system is changed.',
+        'Windows will ask for permission to add the "AM PDF Editor" printer. Nothing else on your system is changed.',
         ['Continue', 'Cancel'],
       );
       if (response !== 0) return false;
       r = await powershellElevated(script);
     }
     if (r.code !== 0) {
-      await show('error', 'The Folio PDF printer could not be installed.', (r.err || r.out || `Exit code ${r.code}`).trim().slice(0, 1500));
+      await show('error', 'The AM PDF Editor printer could not be installed.', (r.err || r.out || `Exit code ${r.code}`).trim().slice(0, 1500));
       return false;
     }
     return true;
@@ -170,9 +170,9 @@ function createPrinter(o) {
     const cmd = `sudo lpadmin ${args.map((a) => (/\s/.test(a) ? `'${a}'` : a)).join(' ')}`;
     const { response } = await show(
       'info',
-      'Set up the Folio PDF printer in a terminal',
+      'Set up the AM PDF Editor printer in a terminal',
       [
-        'CUPS did not let Folio add the printer automatically.',
+        'CUPS did not let AM PDF Editor add the printer automatically.',
         r.err ? `\nCUPS said: ${r.err.trim().slice(0, 300)}\n` : '',
         'CUPS only prints to files when "FileDevice Yes" is set in cups-files.conf:',
         process.platform === 'darwin' ? '  /etc/cups/cups-files.conf' : '  /etc/cups/cups-files.conf (then: sudo systemctl restart cups)',
@@ -180,7 +180,7 @@ function createPrinter(o) {
         'Then run:',
         `  ${cmd}`,
         '',
-        `Folio watches ${spoolDir} and opens every printed document.`,
+        `AM PDF Editor watches ${spoolDir} and opens every printed document.`,
       ].join('\n'),
       ['Copy command', 'Close'],
     );
@@ -194,11 +194,11 @@ function createPrinter(o) {
       const ok = process.platform === 'win32' ? await installWindows() : await installCups();
       if (!ok) return { ok: false };
       startWatching();
-      await show('info', 'The "Folio PDF" printer is ready.', 'Print from any app and choose "Folio PDF": the document opens here as a PDF. Converting needs Ghostscript (Help > Optional components).');
+      await show('info', 'The "AM PDF Editor" printer is ready.', 'Print from any app and choose "AM PDF Editor": the document opens here as a PDF. Converting needs Ghostscript (Help > Optional components).');
       return { ok: true };
     } catch (err) {
       log.error('Printer install failed', err);
-      await show('error', 'The Folio PDF printer could not be installed.', String(err?.message ?? err));
+      await show('error', 'The AM PDF Editor printer could not be installed.', String(err?.message ?? err));
       return { ok: false };
     }
   }
@@ -213,15 +213,15 @@ function createPrinter(o) {
         r = await run('lpadmin', ['-x', CUPS_NAME]);
       }
       if (r.code !== 0) {
-        await show('error', 'The Folio PDF printer could not be removed.', (r.err || r.out || `Exit code ${r.code}`).trim().slice(0, 1500));
+        await show('error', 'The AM PDF Editor printer could not be removed.', (r.err || r.out || `Exit code ${r.code}`).trim().slice(0, 1500));
         return { ok: false };
       }
       stopWatching();
-      await show('info', 'The "Folio PDF" printer was removed.');
+      await show('info', 'The "AM PDF Editor" printer was removed.');
       return { ok: true };
     } catch (err) {
       log.error('Printer uninstall failed', err);
-      await show('error', 'The Folio PDF printer could not be removed.', String(err?.message ?? err));
+      await show('error', 'The AM PDF Editor printer could not be removed.', String(err?.message ?? err));
       return { ok: false };
     }
   }
@@ -282,7 +282,7 @@ function createPrinter(o) {
         const { response } = await show(
           'warning',
           'Ghostscript is needed to turn printed documents into PDFs.',
-          'Install Ghostscript (free, from ghostscript.com), restart Folio PDF and print again. Help > Optional components shows whether Folio finds it.',
+          'Install Ghostscript (free, from ghostscript.com), restart AM PDF Editor and print again. Help > Optional components shows whether AM PDF Editor finds it.',
           ['Get Ghostscript', 'Close'],
         );
         if (response === 0) o.openExternal?.('https://ghostscript.com/releases/gsdnld.html');

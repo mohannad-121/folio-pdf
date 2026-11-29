@@ -253,7 +253,7 @@ export const TOOLS: ToolDef[] = [
     input: { kind: 'pdf' },
     endpoint: '/api/comments/import',
     options: [
-      { type: 'file', key: 'xfdf_file_id', label: 'Comments file', accept: '.xfdf,.fdf,.xml', help: 'Exported from Acrobat, Folio or another PDF editor.' },
+      { type: 'file', key: 'xfdf_file_id', label: 'Comments file', accept: '.xfdf,.fdf,.xml', help: 'Exported from Acrobat, AM PDF Editor or another PDF editor.' },
       {
         type: 'select',
         key: 'mode',

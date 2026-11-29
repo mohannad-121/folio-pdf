@@ -9,7 +9,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'library',
     name: 'Document Library',
-    description: 'Keep documents in Folio with folders, stars, tags, full version history and a trash. Open any of them in the viewer or a tool.',
+    description: 'Keep documents in AM PDF Editor with folders, stars, tags, full version history and a trash. Open any of them in the viewer or a tool.',
     category: 'collaborate',
     icon: 'LibraryBig',
     input: { kind: 'any', multiple: true },

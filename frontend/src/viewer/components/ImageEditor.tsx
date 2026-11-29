@@ -538,7 +538,7 @@ export function ImageEditControls({ im, page, onCrop, compact = false }: { im: P
       )
       external.current = stop
       setEditingOutside(!!stop)
-      if (stop) useViewer.getState().notify('info', 'Edit the image in your app and save it: Folio picks up every save.')
+      if (stop) useViewer.getState().notify('info', 'Edit the image in your app and save it: AM PDF Editor picks up every save.')
     } catch (e) {
       setEditingOutside(false)
       useViewer.getState().notify('error', (e as Error).message)

@@ -569,6 +569,6 @@ def test_subscription(sub_id: str, owner: str = Depends(webhook_owner), db: Sess
         url,
         secret,
         TEST_EVENT,
-        {"message": "This is a test delivery from Folio PDF", "subscription_id": sid},
+        {"message": "This is a test delivery from AM PDF Editor", "subscription_id": sid},
         retries=0,
     )

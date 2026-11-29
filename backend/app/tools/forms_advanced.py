@@ -138,11 +138,11 @@ SUBMIT_PDF = 1 << 8
 
 BARCODE_KEY = "FolioBarcode"
 BARCODE_DOC_JS = (
-    "// Folio PDF: this form contains barcode fields whose image encodes other field values.\n"
-    "// Viewers cannot re-render them while typing; run Folio's 'Regenerate barcodes' tool\n"
+    "// AM PDF Editor: this form contains barcode fields whose image encodes other field values.\n"
+    "// Viewers cannot re-render them while typing; run AM PDF Editor's 'Regenerate barcodes' tool\n"
     "// on the filled form to refresh them before printing or submitting.\n"
     "if (typeof console !== 'undefined' && console.println) "
-    "console.println('Folio: barcode fields need regeneration after filling.');\n"
+    "console.println('AM PDF Editor: barcode fields need regeneration after filling.');\n"
 )
 
 Symbology = Literal["qr", "pdf417", "datamatrix"]
@@ -751,7 +751,7 @@ def regenerate_barcodes(req: RegenerateRequest):
             w.field_name for page in doc for w in page.widgets() if doc.xref_get_key(w.xref, BARCODE_KEY)[0] != "null"
         ]
         if not barcodes:
-            raise HTTPException(status_code=400, detail="This PDF has no barcode fields created by Folio")
+            raise HTTPException(status_code=400, detail="This PDF has no barcode fields created by AM PDF Editor")
         out = save_doc(doc, with_suffix(sf.name, "-barcodes"))
     finally:
         doc.close()
@@ -2407,7 +2407,7 @@ def _response_row(sf: StoredFile, password: str | None) -> tuple[dict[str, Any],
 
 
 def _upload_time(sf: StoredFile) -> str:
-    """Fallback submit time: when the file reached Folio (PDFs filled by tools carry no ModDate)."""
+    """Fallback submit time: when the file reached AM PDF Editor (PDFs filled by tools carry no ModDate)."""
     return _dt.datetime.fromtimestamp(sf.created_at, _dt.UTC).replace(microsecond=0).isoformat()
 
 

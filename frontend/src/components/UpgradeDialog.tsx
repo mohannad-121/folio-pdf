@@ -83,7 +83,7 @@ function UpgradeBody({ req, close }: { req: UpgradeRequest; close: () => void })
         <motion.span initial={reduce ? false : { scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={spring} className="relative grid size-12 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ring-1 ring-white/30 backdrop-blur">
           <TierIcon tier={tier} size={24} />
         </motion.span>
-        <div className="relative mt-4 text-eyebrow opacity-85">Folio {plan.name}</div>
+        <div className="relative mt-4 text-eyebrow opacity-85">AM PDF Editor {plan.name}</div>
         <h2 className="text-title relative mt-1 text-xl sm:text-2xl">{titleFor(req, plan.name)}</h2>
         {req.reason && <p className="relative mt-2 text-sm leading-relaxed opacity-90">{req.reason}</p>}
       </div>

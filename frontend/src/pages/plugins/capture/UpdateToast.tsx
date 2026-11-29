@@ -4,7 +4,7 @@
  * - "Update available": a new service worker is waiting; Reload posts SKIP_WAITING and reloads
  *   once the new worker takes control.
  * - An "Offline" pill while the browser reports no connection.
- * - A one-time, dismissible "Install Folio" card when the browser offers installation (and an
+ * - A one-time, dismissible "Install AM PDF Editor" card when the browser offers installation (and an
  *   "Add to Home Screen" hint on iOS Safari, which has no install prompt).
  */
 import { useEffect, useRef, useState } from 'react'

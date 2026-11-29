@@ -398,7 +398,7 @@ def _check_live(db: Session, link: ShareLink) -> LibraryDocument:
 
 
 def _policy_verdict(db: Session, doc: LibraryDocument) -> dict | None:
-    """A Folio-managed security policy that revoked or expired the shared file (see tools.policies)."""
+    """An AM PDF Editor-managed security policy that revoked or expired the shared file (see tools.policies)."""
     try:
         from .policies import policy_block
     except Exception:  # noqa: BLE001 - the policies module is optional
@@ -635,7 +635,7 @@ def _owner_alert(db: Session, link: ShareLink, kind: str, title: str, body: str 
         body_html = (
             f"<p><strong>{html.escape(title)}</strong></p>"
             + (f"<p>{html.escape(body)}</p>" if body else "")
-            + f'<p><a href="{html.escape(url, quote=True)}">See the activity in Folio PDF</a></p>'
+            + f'<p><a href="{html.escape(url, quote=True)}">See the activity in AM PDF Editor</a></p>'
         )
         try:
             mailer.send(link.owner_email, title, text, html=body_html)
@@ -1350,9 +1350,9 @@ class MergeIn(BaseModel):
 def _owner_name(principal: Principal) -> tuple[str, str | None]:
     u = principal.user
     if u is None:
-        return "Folio PDF user", None
+        return "AM PDF Editor user", None
     email = (principal.email or u.email or "").strip().lower() or None
-    name = (u.name or "").strip() or (email.split("@")[0] if email else "") or "Folio PDF user"
+    name = (u.name or "").strip() or (email.split("@")[0] if email else "") or "AM PDF Editor user"
     return name[:200], email
 
 
@@ -2245,7 +2245,7 @@ def public_open_copy(
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ):
-    """Copy the shared PDF into the caller's temporary uploads so it opens in the Folio viewer.
+    """Copy the shared PDF into the caller's temporary uploads so it opens in the AM PDF Editor viewer.
 
     The copy is marked as coming from a share link, so the viewer opens it in Protected View
     when it carries JavaScript, Launch actions or embedded files. Needs download permission.

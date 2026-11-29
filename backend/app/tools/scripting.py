@@ -1,5 +1,5 @@
 """PDF JavaScript and actions manager: inventory, risk analysis, add/replace/remove scripts and actions,
-a static linter and a snippet library. Folio never executes any of the code it manages.
+a static linter and a snippet library. AM PDF Editor never executes any of the code it manages.
 
 PDF mechanics: JavaScript lives in *action* dictionaries ``<< /S /JavaScript /JS (code) >>`` where
 ``/JS`` is a text string or a stream. Every action may chain further actions through ``/Next`` (one

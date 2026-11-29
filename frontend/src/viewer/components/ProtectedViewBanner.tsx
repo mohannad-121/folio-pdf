@@ -1,8 +1,8 @@
 /**
- * Protected View and Folio policy checks for the viewer.
+ * Protected View and AM PDF Editor policy checks for the viewer.
  *
  * - checkDocumentSecurity() asks the server what active content a file carries (JavaScript,
- *   Launch actions, embedded files), where it came from, and, when a Folio-managed security policy
+ *   Launch actions, embedded files), where it came from, and, when an AM PDF Editor-managed security policy
  *   protected it, whether this reader may open it (/api/policies/documents/{id}/status).
  * - <ProtectedViewBanner/> tells the reader what was blocked in a document from the internet, an
  *   attachment or a share link, links to Sanitize, and offers "Trust this document".
@@ -66,7 +66,7 @@ export async function checkDocumentSecurity(fileId: string, password?: string): 
     return { active, gate }
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) {
-      // Issued by another Folio server: this one cannot check it.
+      // Issued by another AM PDF Editor server: this one cannot check it.
       return { active, gate: null }
     }
     const busy = e instanceof ApiError && e.status === 429

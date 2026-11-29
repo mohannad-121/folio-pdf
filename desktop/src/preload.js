@@ -53,7 +53,7 @@ contextBridge.exposeInMainWorld('folioDesktop', {
     ipcRenderer.on('folio:library', listener);
     return () => ipcRenderer.removeListener('folio:library', listener);
   },
-  /** Open the OS default-apps settings (Windows), or show how to choose Folio for PDFs. */
+  /** Open the OS default-apps settings (Windows), or show how to choose AM PDF Editor for PDFs. */
   setDefaultPdfApp: () => ipcRenderer.invoke('folio:set-default-pdf-app'),
   /** Add a document opened in the page (upload / URL) to File > Recent files. */
   addRecent: (entry) =>
@@ -63,7 +63,7 @@ contextBridge.exposeInMainWorld('folioDesktop', {
       url: entry?.url ? String(entry.url) : undefined,
     }),
   /**
-   * Connected Folio server (File > Connect to Folio server…). The token never leaves the main
+   * Connected AM PDF Editor server (File > Connect to AM PDF Editor server…). The token never leaves the main
    * process: `request` proxies GETs of /api/library/... and `openDocument` copies a server library
    * document into the local engine and resolves its FileOut.
    */

@@ -376,7 +376,7 @@ def build_pdf(outline: dict[str, Any], style: str, brand: Brand, path: Path) -> 
             align=2,
         )
         logo(page)
-    doc.set_metadata({"title": outline["title"], "creator": "Folio PDF", "producer": "Folio PDF"})
+    doc.set_metadata({"title": outline["title"], "creator": "AM PDF Editor", "producer": "AM PDF Editor"})
     doc.save(str(path), garbage=3, deflate=True)
     n = doc.page_count
     doc.close()

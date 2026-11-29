@@ -13,7 +13,7 @@ dist/
 dist-ssr/
 *.local
 
-# Folio runtime data
+# AM PDF Editor runtime data
 backend/data/
 data/
 .env

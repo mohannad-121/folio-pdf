@@ -1,6 +1,6 @@
 """Structured extraction API: document structure JSON, table/figure renditions, text boxes, file info.
 
-This is Folio's counterpart to Adobe's PDF Extract API. ``POST /api/extract/structure`` returns a
+This is AM PDF Editor's counterpart to Adobe's PDF Extract API. ``POST /api/extract/structure`` returns a
 zip with ``structuredData.json`` plus ``tables/`` (CSV/XLSX) and ``figures/`` (PNG) renditions.
 
 How the structure is recovered
@@ -1103,7 +1103,7 @@ _BLOCK = {
 
 
 class _Tagged:
-    """Maps a pdfplumber structure tree onto Folio elements, glyphs found through their MCIDs."""
+    """Maps a pdfplumber structure tree onto AM PDF Editor elements, glyphs found through their MCIDs."""
 
     def __init__(
         self,

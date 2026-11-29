@@ -1006,7 +1006,8 @@ def invite_member(
     who = space.owner_name or "Someone"
     note = f"\n\n{who} wrote: {body.message}" if body.message.strip() else ""
     text = (
-        f'{who} invited you to the Folio PDF Space "{space.name}" as a {body.role}.{note}\n\nOpen the space: {link}\n'
+        f'{who} invited you to the AM PDF Editor Space "{space.name}" as a {body.role}.{note}'
+        f"\n\nOpen the space: {link}\n"
     )
     res = _send(
         email, f'{who} shared the Space "{space.name}" with you', text, reply_to=space.owner_email, sender_name=who
@@ -1485,7 +1486,7 @@ def request_access(
         _send(
             space.owner_email,
             f'{who} asked to join "{space.name}"',
-            f'{who} ({principal.email}) asked for {body.role} access to your Folio PDF Space "{space.name}".'
+            f'{who} ({principal.email}) asked for {body.role} access to your AM PDF Editor Space "{space.name}".'
             f"\n\n{body.message}\n\nReview the request: {_link(f'/spaces/{space.id}?share=1')}\n",
         )
     return _request_out(r)
@@ -1552,7 +1553,7 @@ def approve_request(
         _send(
             r.email,
             f'You now have access to "{space.name}"',
-            f'Your request to join the Folio PDF Space "{space.name}" was approved ({role}).\n\n'
+            f'Your request to join the AM PDF Editor Space "{space.name}" was approved ({role}).\n\n'
             f"Open it: {_link(f'/spaces/{space.id}')}\n",
         )
     return _request_out(r)

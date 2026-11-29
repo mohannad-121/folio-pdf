@@ -228,7 +228,7 @@ function Preview({ company, accent, logo, footer, scope }: { company: string; ac
       <div className="overflow-hidden rounded-2xl border border-border bg-surface-2 shadow-sm" style={brandStyle(accent) as React.CSSProperties | undefined}>
         <div className="flex items-center gap-2 border-b-2 border-b-brand-600 bg-surface px-3 py-2 text-xs font-semibold">
           {logo ? <img src={logo} alt="" className="h-6 max-w-28 object-contain" /> : <ShieldCheck size={14} className="text-brand-600" aria-hidden="true" />}
-          <span className="truncate">{company || (logo ? '' : 'Folio PDF')}</span>
+          <span className="truncate">{company || (logo ? '' : 'AM PDF Editor')}</span>
           <span className="font-normal text-muted">{t('esign.brandingPanel.secureSigning')}</span>
         </div>
         <div className="space-y-2 p-3">

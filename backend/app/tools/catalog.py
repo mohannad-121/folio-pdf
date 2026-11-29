@@ -1966,7 +1966,7 @@ def download_document(
 # =============================================================================================
 
 _WORD = re.compile(r"\w+")
-_EMBED_DESC = "Folio full-text index (per-page word list, gzip JSON)"
+_EMBED_DESC = "AM PDF Editor full-text index (per-page word list, gzip JSON)"
 
 
 def _page_words(text: str, min_len: int, numbers: bool) -> set[str]:
@@ -1984,14 +1984,15 @@ def _text_digest(doc: pymupdf.Document) -> str:
 def _read_embedded(doc: pymupdf.Document) -> dict:
     if EMBED_NAME not in doc.embfile_names():
         raise HTTPException(
-            status_code=422, detail="This PDF has no embedded Folio index. Run 'Embed search index' first."
+            status_code=422, detail="This PDF has no embedded AM PDF Editor index. Run 'Embed search index' first."
         )
     try:
         payload = json.loads(gzip.decompress(doc.embfile_get(EMBED_NAME)))
         if not isinstance(payload.get("words"), dict):
             raise TypeError("words")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        raise HTTPException(status_code=422, detail="The embedded Folio index is damaged; embed it again") from e
+        detail = "The embedded AM PDF Editor index is damaged; embed it again"
+        raise HTTPException(status_code=422, detail=detail) from e
     return payload
 
 
@@ -2038,7 +2039,7 @@ def embed_index(req: EmbedRequest):
 
     The index maps every lower-cased word to the pages it occurs on. It is gzip-compressed JSON, so
     a later search reads one small stream and then only the candidate pages. Page content is left
-    untouched; an existing Folio index is replaced.
+    untouched; an existing AM PDF Editor index is replaced.
     """
     doc = open_pdf(req.file_id, req.password)
     try:
@@ -2058,7 +2059,7 @@ def embed_index(req: EmbedRequest):
         payload = {
             "format": EMBED_FORMAT,
             "version": 2,
-            "generator": "Folio PDF",
+            "generator": "AM PDF Editor",
             "created": iso(utcnow()),
             "page_count": doc.page_count,
             "min_word_length": req.min_word_length,
@@ -2278,7 +2279,7 @@ def remove_embedded_index(req: EmbedRemoveRequest):
     doc = open_pdf(req.file_id, req.password)
     try:
         if EMBED_NAME not in doc.embfile_names():
-            raise HTTPException(status_code=422, detail="This PDF has no embedded Folio index to remove")
+            raise HTTPException(status_code=422, detail="This PDF has no embedded AM PDF Editor index to remove")
         doc.embfile_del(EMBED_NAME)
         name = require_pdf(req.file_id).name
         fid, target = store.output_path(with_suffix(name, "-noindex"))

@@ -37,7 +37,7 @@ class MailSettings(BaseSettings):
     user: str = ""
     password: str = ""
     security: Literal["starttls", "ssl", "none"] = "starttls"
-    sender: str = "Folio PDF <no-reply@localhost>"  # FOLIO_SMTP_SENDER
+    sender: str = "AM PDF Editor <no-reply@localhost>"  # FOLIO_SMTP_SENDER
     timeout: float = 20.0
 
 
@@ -99,9 +99,9 @@ def build_message(
     msg = EmailMessage()
     sender = mail_settings.sender
     if sender_name:
-        # "Alice via Folio PDF <no-reply@...>": keep the configured address, show who sent it.
+        # "Alice via AM PDF Editor <no-reply@...>": keep the configured address, show who sent it.
         addr = re.search(r"<([^>]+)>", sender)
-        sender = formataddr((f"{_strip_header(sender_name)} via Folio PDF", addr.group(1) if addr else sender))
+        sender = formataddr((f"{_strip_header(sender_name)} via AM PDF Editor", addr.group(1) if addr else sender))
     msg["From"] = sender
     msg["To"] = ", ".join(_strip_header(r) for r in recipients)
     msg["Subject"] = _strip_header(subject)[:300]

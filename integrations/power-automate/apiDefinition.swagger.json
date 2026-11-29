@@ -1,11 +1,11 @@
 {
   "swagger": "2.0",
   "info": {
-    "title": "Folio PDF",
-    "description": "Folio PDF actions: convert, merge, OCR, compress, extract and generate PDFs. Slow tools return a job; poll GetJob until state is done, then download the output.",
+    "title": "AM PDF Editor",
+    "description": "AM PDF Editor actions: convert, merge, OCR, compress, extract and generate PDFs. Slow tools return a job; poll GetJob until state is done, then download the output.",
     "version": "0.1.0",
     "contact": {
-      "name": "Folio PDF",
+      "name": "AM PDF Editor",
       "url": "https://github.com/mohannad-121/folio-pdf"
     }
   },
@@ -25,7 +25,7 @@
       "type": "apiKey",
       "in": "header",
       "name": "Authorization",
-      "description": "Bearer followed by a Folio API key, e.g. 'Bearer folio_xxx'."
+      "description": "Bearer followed by a AM PDF Editor API key, e.g. 'Bearer folio_xxx'."
     }
   },
   "security": [

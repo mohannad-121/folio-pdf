@@ -234,8 +234,8 @@ def _set_metadata(doc: pymupdf.Document, title: str | None, subject: str = "", k
             "title": title or "",
             "subject": subject,
             "keywords": keywords,
-            "creator": "Folio PDF",
-            "producer": f"Folio PDF (PyMuPDF {pymupdf.VersionBind})",
+            "creator": "AM PDF Editor",
+            "producer": f"AM PDF Editor (PyMuPDF {pymupdf.VersionBind})",
             "creationDate": now,
             "modDate": now,
         }
@@ -1072,7 +1072,7 @@ def builtin_pdf(key: str) -> bytes:
     """The starter template ``key`` as PDF bytes (drawn once per process)."""
     title, _desc, build = BUILTINS[key]
     doc = build()
-    _set_metadata(doc, title, "Folio PDF starter template")
+    _set_metadata(doc, title, "AM PDF Editor starter template")
     data = doc.tobytes(garbage=3, deflate=True)
     doc.close()
     return data

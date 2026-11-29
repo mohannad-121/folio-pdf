@@ -1,6 +1,6 @@
 /**
  * Client-side text search over pdf.js text content (Find panel, deep-link highlights), plus the
- * embedded Folio index (`FolioIndex.json.gz`, written by POST /api/catalog/embed): on very large
+ * embedded AM PDF Editor index (`FolioIndex.json.gz`, written by POST /api/catalog/embed): on very large
  * documents its per-page word lists pick the candidate pages so only those are scanned.
  */
 import { postJson } from './api'
@@ -113,7 +113,7 @@ function parseIndex(raw: unknown): EmbeddedIndex | null {
   }
 }
 
-/** The embedded Folio index of a document, read from its attachments list (cached per document). */
+/** The embedded AM PDF Editor index of a document, read from its attachments list (cached per document). */
 export function loadEmbeddedIndex(doc: PDFDocumentProxy): Promise<EmbeddedIndex | null> {
   let p = indexCache.get(doc)
   if (!p) {

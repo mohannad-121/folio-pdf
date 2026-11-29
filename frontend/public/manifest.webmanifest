@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Folio PDF",
-  "short_name": "Folio",
+  "name": "AM PDF Editor",
+  "short_name": "AM PDF",
   "description": "Every PDF tool in one self-hosted app: view, edit, convert, scan, sign and protect PDFs.",
   "lang": "en",
   "dir": "auto",

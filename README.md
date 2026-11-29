@@ -1,8 +1,8 @@
-# Folio PDF
+# AM PDF Editor
 
 **Every PDF tool. One place. Yours.**
 
-Folio is an open-source, self-hosted PDF workstation: view, edit, annotate, convert, merge, split, compress, OCR, sign, protect, redact and compare PDFs — all from a browser, on your own machine. Think Acrobat, without the subscription or the upload to someone else's cloud.
+AM PDF Editor is an open-source, self-hosted PDF workstation: view, edit, annotate, convert, merge, split, compress, OCR, sign, protect, redact and compare PDFs — all from a browser, on your own machine. Think Acrobat, without the subscription or the upload to someone else's cloud.
 
 ## Features
 
@@ -29,13 +29,13 @@ Folio is an open-source, self-hosted PDF workstation: view, edit, annotate, conv
 | **Teams** | Organisations with members, roles, invitations, verified domains and SSO; shared policies (security policies, redaction code sets) |
 | **Cloud connectors** | Google Drive, Dropbox, OneDrive / SharePoint and Box: browse, open, import and save back, with encrypted tokens |
 | **Automate** | Action Wizard (multi-step actions, watched folders), JavaScript and document actions, structure / table / figure extraction, job webhooks with signed notifications, an embeddable viewer and a developers page with code samples |
-| **AI** | AI Assistant with cited answers, summaries, writing help, AI translation, "ask Folio to do it" tool runs, AI redaction finder, audio overviews, PDF to slides and PDF Spaces (multi-document Q&A). Works with Anthropic's API or a local Ollama model, or can be switched off |
+| **AI** | AI Assistant with cited answers, summaries, writing help, AI translation, "ask AM PDF Editor to do it" tool runs, AI redaction finder, audio overviews, PDF to slides and PDF Spaces (multi-document Q&A). Works with Anthropic's API or a local Ollama model, or can be switched off |
 | **Mobile capture** | Installable app (PWA) with camera scanning (edge detection, perspective fix, enhance), business-card capture, share-target and file-handler support, plus scan enhancement, OCR text correction and OCR quality reports |
 | **Languages** | Interface in English, Arabic (right-to-left), Spanish, French, German and Portuguese |
 
 ### What is not included
 
-Folio covers the PDF work of Acrobat Pro, but some Adobe products are out of scope: native iOS /
+AM PDF Editor covers the PDF work of Acrobat Pro, but some Adobe products are out of scope: native iOS /
 Android apps (the installable web app covers phone capture), Adobe Express design tools, 3D PDF
 (U3D / PRC) authoring, geospatial (GIS) PDF tools, scanner (TWAIN / WIA) drivers, Acrobat
 Distiller, Microsoft Purview sensitivity labels, Office add-ins, AI image generation, and
@@ -49,10 +49,10 @@ completely offline: the PDF engine is bundled and runs locally, nothing is uploa
 
 | OS | File | Notes |
 | --- | --- | --- |
-| Windows 10/11 (x64) | `Folio-PDF-<version>-win-x64-setup.exe` (installer) or `…-portable.exe` | The app is not code-signed yet, so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. Runs on Windows on ARM through x64 emulation. |
-| macOS Apple silicon | `Folio-PDF-<version>-mac-arm64.dmg` | Not signed/notarized yet. Open the DMG, drag Folio PDF to Applications, then **right-click the app → Open → Open** the first time. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine "/Applications/Folio PDF.app"`. |
-| macOS Intel | `Folio-PDF-<version>-mac-x64.dmg` | Same as above. |
-| Linux (x64) | `.AppImage`, `.deb`, `.rpm` | AppImage: `chmod +x Folio-PDF-*.AppImage && ./Folio-PDF-*.AppImage` (needs `libfuse2` on Ubuntu 22.04+: `sudo apt install libfuse2`). Debian/Ubuntu: `sudo apt install ./Folio-PDF-*.deb`. Fedora/openSUSE: `sudo dnf install ./Folio-PDF-*.rpm`. |
+| Windows 10/11 (x64) | `AM-PDF-Editor-<version>-win-x64-setup.exe` (installer) or `…-portable.exe` | The app is not code-signed yet, so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. Runs on Windows on ARM through x64 emulation. |
+| macOS Apple silicon | `AM-PDF-Editor-<version>-mac-arm64.dmg` | Not signed/notarized yet. Open the DMG, drag AM PDF Editor to Applications, then **right-click the app → Open → Open** the first time. If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine "/Applications/AM PDF Editor.app"`. |
+| macOS Intel | `AM-PDF-Editor-<version>-mac-x64.dmg` | Same as above. |
+| Linux (x64) | `.AppImage`, `.deb`, `.rpm` | AppImage: `chmod +x AM-PDF-Editor-*.AppImage && ./AM-PDF-Editor-*.AppImage` (needs `libfuse2` on Ubuntu 22.04+: `sudo apt install libfuse2`). Debian/Ubuntu: `sudo apt install ./AM-PDF-Editor-*.deb`. Fedora/openSUSE: `sudo dnf install ./AM-PDF-Editor-*.rpm`. |
 
 The installed app updates itself from GitHub Releases (the portable Windows build does not).
 A few tools need free system programs that are **not** bundled (they are large):
@@ -103,11 +103,11 @@ Set `FOLIO_SOFFICE_BIN` / `FOLIO_TESSERACT_BIN` in `backend/.env` if they are no
 
 ### System programs and what degrades without them
 
-Folio runs without any of these programs. Each one turns on more tools. The Docker image includes Ghostscript, LibreOffice and Tesseract. In the desktop app, **Help → Optional components** shows which ones were found.
+AM PDF Editor runs without any of these programs. Each one turns on more tools. The Docker image includes Ghostscript, LibreOffice and Tesseract. In the desktop app, **Help → Optional components** shows which ones were found.
 
 | Program | Used for | Without it |
 | --- | --- | --- |
-| [Ghostscript](https://www.ghostscript.com/) (`FOLIO_GS_BIN`) | PDF/A and PDF/X conversion, PostScript / EPS → PDF, separations preview, the desktop **Folio PDF printer**, and OCR through ocrmypdf | These tools return a clear error (HTTP 501) that says Ghostscript is needed. The printer shows a dialog with a download link. PDF/A *validation* still works with the built-in checker. |
+| [Ghostscript](https://www.ghostscript.com/) (`FOLIO_GS_BIN`) | PDF/A and PDF/X conversion, PostScript / EPS → PDF, separations preview, the desktop **AM PDF Editor printer**, and OCR through ocrmypdf | These tools return a clear error (HTTP 501) that says Ghostscript is needed. The printer shows a dialog with a download link. PDF/A *validation* still works with the built-in checker. |
 | [LibreOffice](https://www.libreoffice.org/) (`FOLIO_SOFFICE_BIN`) | Word, Excel and PowerPoint → PDF; some PDF → Office paths | Office → PDF is turned off. PDF → Word, Excel and PowerPoint still work, because they use pure-Python converters. |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) (`FOLIO_TESSERACT_BIN`) | OCR (searchable PDFs, scan to PDF, text from images) | The OCR tools are turned off. Scans are still made into PDFs, but you cannot search their text. |
 | [veraPDF](https://verapdf.org/) (`FOLIO_VERAPDF_BIN`) | Validating PDF/A and PDF/UA against the reference rules | The built-in pikepdf checker validates on its own. When veraPDF is installed, its report is merged in and takes precedence for PDF/A and PDF/UA. |
@@ -117,7 +117,7 @@ Folio runs without any of these programs. Each one turns on more tools. The Dock
 ## Configuration
 
 Settings are environment variables (or lines in `backend/.env`). Every one is optional: with none
-set, Folio runs as a self-hosted single-user server with every tool unlocked, SQLite in
+set, AM PDF Editor runs as a self-hosted single-user server with every tool unlocked, SQLite in
 `FOLIO_DATA_DIR`, and the online services (email, AI, cloud storage) switched off.
 
 **Core**
@@ -284,7 +284,7 @@ http://127.0.0.1:47821/api/connectors/box/callback
 If every candidate port is taken, the app falls back to a random port and logs a warning. Connectors then
 need re-registering for that session. Set `FOLIO_DESKTOP_PORT` to a free port to avoid this.
 
-**Connect to a Folio server and sync.** Use **File → Connect to Folio server…** and enter the server address and a
+**Connect to an AM PDF Editor server and sync.** Use **File → Connect to AM PDF Editor server…** and enter the server address and a
 sign-in token, which is an API key from that server's Account → API keys. Only `http(s)` addresses are accepted.
 The app checks them with `GET <server>/api/auth/me` and stores them in `<userData>/config.json`. The token is
 encrypted with the system keychain (`safeStorage`) when one is available. **File → Sync library**, or an
@@ -298,7 +298,7 @@ Changes made only on the server are left alone. **Disconnect** forgets the serve
 as it is. With no server configured, nothing changes. The web app can read the server's library through
 `remote*` helpers in `frontend/src/lib/libraryClient.ts`. The token never leaves the main process.
 
-**Folio PDF printer.** **File → Install Folio PDF printer…** adds a printer named "Folio PDF" that you can
+**AM PDF Editor printer.** **File → Install AM PDF Editor printer…** adds a printer named "AM PDF Editor" that you can
 print to from any app. Each printed document opens in a new viewer tab as a PDF.
 
 * Windows: PowerShell `Add-PrinterPort` (a file in `<userData>\spool\`), the built-in *Microsoft PS
@@ -308,7 +308,7 @@ print to from any app. Each printed document opens in a new viewer tab as a PDF.
 
 The app watches the spool folder and converts each finished PostScript job with `POST /api/create/postscript`.
 That endpoint **needs Ghostscript**; without it you get a dialog explaining what to install.
-**Uninstall Folio PDF printer** removes the printer again.
+**Uninstall AM PDF Editor printer** removes the printer again.
 
 Other desktop integrations:
 
@@ -361,14 +361,14 @@ The `/developers` page is generated from the server you are on.
 
 **Webhooks**
 
-* **Job webhooks.** Add `callback_url` to the body of any job request. Folio signs each delivery with
+* **Job webhooks.** Add `callback_url` to the body of any job request. AM PDF Editor signs each delivery with
   `X-Folio-Signature: sha256=<hmac>`.
 * **Account event webhooks.** Manage them under `/api/developer/webhooks` or on the Developers page. They
   cover the events `share.viewed`, `share.downloaded`, `share.commented`, `share.link.created`,
   `share.link.revoked`, `form.response.received`,
   `library.document.created`, `library.document.versioned`, `library.document.deleted`,
   `watch.run.completed` and `esign.*`.
-* **Delivery.** Each subscription has its own secret, which is shown once and can be rotated. Folio retries
+* **Delivery.** Each subscription has its own secret, which is shown once and can be rotated. AM PDF Editor retries
   with backoff and uses the same SSRF protection as job webhooks. Repeated failures switch a subscription
   off (`FOLIO_WEBHOOKS_DISABLE_AFTER`, default 50). Retries wait on a timer, not in a worker, and each
   endpoint has at most `FOLIO_WEBHOOKS_PER_ENDPOINT_CONCURRENCY` (default 2) attempts in flight, with up to

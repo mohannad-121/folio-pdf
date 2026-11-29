@@ -37,7 +37,7 @@ MAX_JSON_BYTES = 16 * 1024 * 1024
 Kind = Literal["folder", "file"]
 
 PDF_MIME = "application/pdf"
-#: File types Folio can convert to PDF (Office, images, text, HTML) - shown with ``filter=pdf``.
+#: File types AM PDF Editor can convert to PDF (Office, images, text, HTML) - shown with ``filter=pdf``.
 CONVERTIBLE_EXTS = {
     ".pdf",
     ".doc",
@@ -101,7 +101,7 @@ connector_settings = ConnectorSettings()
 
 
 class ProviderError(Exception):
-    """A provider call failed. ``status`` is the HTTP status Folio should answer with."""
+    """A provider call failed. ``status`` is the HTTP status AM PDF Editor should answer with."""
 
     def __init__(self, message: str, status: int = 502, code: str = "provider_error") -> None:
         super().__init__(message)

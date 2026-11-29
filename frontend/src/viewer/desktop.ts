@@ -33,7 +33,7 @@ export interface FolioDesktopBridge {
   onCommand?: (cb: (payload: { cmd: DesktopCommand }) => void) => () => void
   /** File > Open from Library… ('open') and File > Save to Library ('save'). */
   onLibrary?: (cb: (payload: { action: 'open' | 'save' }) => void) => () => void
-  /** Show the OS settings (or instructions) for making Folio the default PDF app. */
+  /** Show the OS settings (or instructions) for making AM PDF Editor the default PDF app. */
   setDefaultPdfApp?: () => Promise<{ ok: boolean; message?: string }>
   /** Remember an opened document in the File > Recent files menu. */
   addRecent?: (entry: { title: string; fileId?: string; path?: string; url?: string }) => Promise<void>
@@ -41,7 +41,7 @@ export interface FolioDesktopBridge {
   copyText: (text: string) => Promise<void>
   openLogs: () => Promise<void>
   relaunch: () => Promise<void>
-  /** Connected Folio server (newer desktop builds). */
+  /** Connected AM PDF Editor server (newer desktop builds). */
   server?: {
     info: () => Promise<DesktopServerInfo>
     connect: (url: string, token: string) => Promise<DesktopServerInfo>
@@ -189,7 +189,7 @@ export async function editImageExternally(fileId: string, page: number, xref: nu
   }
 }
 
-// ---- connected Folio server -------------------------------------------------------------------
+// ---- connected AM PDF Editor server -------------------------------------------------------------------
 
 /** The connected server, or null (no desktop, older desktop, or not connected). */
 export async function desktopServer(): Promise<DesktopServerInfo | null> {

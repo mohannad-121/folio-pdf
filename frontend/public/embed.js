@@ -1,5 +1,5 @@
 /*!
- * Folio PDF embed helper.
+ * AM PDF Editor embed helper.
  *
  *   <div id="viewer"></div>
  *   <script src="https://YOUR-FOLIO-HOST/embed.js"></script>
@@ -13,7 +13,7 @@
  *       download: true,           // false hides the download button
  *       print: true,              // false hides the print button
  *       search: true,             // false hides the search box
- *       open: true,               // false hides "Open in Folio"
+ *       open: true,               // false hides "Open in AM PDF Editor"
  *       zoom: 'width',            // 'width' | 'page' | percentage (e.g. 125)
  *       theme: 'auto',            // 'auto' | 'light' | 'dark'
  *       q: '',                    // search on load
