@@ -7,6 +7,7 @@
  * on the server every account UI stays hidden, like the old `billing_enabled=false` behaviour.
  */
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { translate } from './i18n'
 
 const API_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 const ENV_URL = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '').trim()
@@ -42,7 +43,7 @@ export function loadAuthConfig(): Promise<AuthConfig> {
   if (configPromise) return configPromise
   configPromise = fetch(`${API_BASE}/api/auth/config`, { headers: { Accept: 'application/json' }, credentials: 'include' })
     .then(async (res) => {
-      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw new Error('no auth config')
+      if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw new Error(translate('lib.supabase.noAuthConfig'))
       return (await res.json()) as AuthConfig
     })
     .catch(() => ({ enabled: !!(ENV_URL && ENV_KEY), supabase_url: ENV_URL, publishable_key: ENV_KEY }))
@@ -78,7 +79,7 @@ export function accountsConfigured(): boolean | null {
 /** Like getSupabase(), but throws a friendly error when accounts are off. */
 export async function requireSupabase(): Promise<SupabaseClient> {
   const sb = await getSupabase()
-  if (!sb) throw new Error('Accounts are not enabled on this server.')
+  if (!sb) throw new Error(translate('lib.supabase.accountsAreNotEnabledOn'))
   return sb
 }
 

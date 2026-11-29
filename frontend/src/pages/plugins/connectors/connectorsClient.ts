@@ -3,6 +3,7 @@
  * Tokens never reach the browser: every call goes through the Folio backend.
  */
 import { ApiError, getJson, sendJson, type FileOut } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 export type ProviderId = 'google' | 'dropbox' | 'onedrive' | 'box'
 
@@ -157,15 +158,15 @@ export function errorCode(e: unknown): string | undefined {
 export function callbackErrorMessage(code: string): string {
   switch (code) {
     case 'access_denied':
-      return 'Access was not granted. Connect again and approve the request to use this account.'
+      return translate('connectors.connectorsClient.accessWasNotGrantedConnect')
     case 'exchange_failed':
-      return 'The provider did not accept the sign-in. Try connecting again.'
+      return translate('connectors.connectorsClient.theProviderDidNotAccept')
     case 'not_configured':
-      return 'This provider is not configured on the server.'
+      return translate('connectors.connectorsClient.thisProviderIsNotConfigured')
     case 'missing_code':
-      return 'The sign-in did not complete. Try connecting again.'
+      return translate('connectors.connectorsClient.theSignInDidNot')
     default:
-      return `The provider reported an error (${code.replace(/[^a-z0-9_ -]/gi, '').slice(0, 40)}).`
+      return translate('connectors.connectorsClient.theProviderReportedAnError', { slice: code.replace(/[^a-z0-9_ -]/gi, '').slice(0, 40) })
   }
 }
 

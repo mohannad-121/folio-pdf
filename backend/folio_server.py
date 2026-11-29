@@ -19,6 +19,7 @@ import multiprocessing
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 
@@ -58,13 +59,49 @@ def _log_config(log_file: Path) -> dict:
     }
 
 
+def _stdin_closed_windows() -> bool | None:
+    """Windows: poll the stdin pipe without a pending synchronous read.
+
+    A blocking ``sys.stdin.read()`` on a pipe holds a lock that stalls other threads loading native
+    extension modules (``import cv2`` waits until stdin closes), so poll with PeekNamedPipe instead.
+    Returns True when the parent closed the pipe, False while it is open, None if polling is unavailable.
+    """
+    try:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+        avail = wintypes.DWORD(0)
+        ok = ctypes.windll.kernel32.PeekNamedPipe(
+            wintypes.HANDLE(handle), None, 0, None, ctypes.byref(avail), None
+        )
+        if not ok:
+            return True  # ERROR_BROKEN_PIPE: the writer end is gone
+        if avail.value:
+            os.read(sys.stdin.fileno(), min(avail.value, 4096))  # drain without blocking
+        return False
+    except Exception:  # noqa: BLE001 - not a pipe (console, file): no polling
+        return None
+
+
 def _watch_stdin() -> None:
     def run() -> None:
-        try:
-            while sys.stdin.read(4096):
+        if os.name == "nt":
+            first = _stdin_closed_windows()
+            if first is None:
+                return  # stdin is not a pipe: nothing to watch
+            while not first:
+                time.sleep(1.0)
+                first = _stdin_closed_windows()
+                if first is None:
+                    return
+        else:
+            try:
+                while sys.stdin.read(4096):
+                    pass
+            except Exception:  # noqa: BLE001
                 pass
-        except Exception:  # noqa: BLE001
-            pass
         logging.getLogger("folio").info("stdin closed; parent process is gone, shutting down")
         os._exit(0)
 
@@ -90,12 +127,13 @@ def main() -> None:
     log.info("Folio server starting on http://%s:%d (data: %s, frozen: %s)", host, port, data_dir,
              bool(getattr(sys, "frozen", False)))
 
-    if os.environ.get("FOLIO_EXIT_ON_STDIN_EOF") == "1" and sys.stdin is not None:
-        _watch_stdin()
-
     import uvicorn
 
     from app.main import app
+
+    # Started after the app (and its native modules) is imported; see _stdin_closed_windows.
+    if os.environ.get("FOLIO_EXIT_ON_STDIN_EOF") == "1" and sys.stdin is not None:
+        _watch_stdin()
 
     uvicorn.run(app, host=host, port=port, log_config=None, access_log=False, workers=1)
 

@@ -3,8 +3,9 @@
  * multimedia listing, extraction, playback settings, posters and removal).
  * Backend: backend/app/tools/media.py (prefix /api/media).
  *
- * Note: Folio's own viewer (pdf.js) shows the poster but does not play RichMedia; the result data
- * carries a `viewer_note` saying so.
+ * Folio's viewer plays embedded and linked video and audio in place (MediaLayer.tsx, fed by
+ * GET /api/media/{file_id}/stream/{xref}) with the trim points, chapters and control skin set here.
+ * Its Media panel also has "Insert video or sound": draw the region on the page, then pick the file.
  */
 import type { OptionField, ToolDef } from '../tools'
 
@@ -84,6 +85,22 @@ const PLAYBACK: OptionField[] = [
   },
 ]
 
+/** Trim, chapters and the control skin (Acrobat's "Show Advanced Options" in Insert Video). */
+const ADVANCED: OptionField[] = [
+  { type: 'number', key: 'trim_start', label: 'Start at (seconds)', min: 0, step: 0.5, default: 0, help: 'Trim: playback starts here.' },
+  { type: 'number', key: 'trim_end', label: 'Stop at (seconds)', min: 0, step: 0.5, help: 'Trim: playback stops here. Leave empty (or 0) to play to the end.' },
+  {
+    type: 'textarea',
+    key: 'chapters',
+    label: 'Chapters',
+    placeholder: '0:00 Introduction\n1:30 Results -> page 4\n3:05 Sign up -> https://example.com',
+    help: 'One per line: time (seconds, m:ss or h:mm:ss), title, and optionally "-> page N" or "-> web address" to run when the chapter starts. Shown as markers on the seek bar.',
+  },
+  { type: 'color', key: 'skin_color', label: 'Control bar colour', default: '#111827' },
+  { type: 'number', key: 'skin_opacity', label: 'Control bar opacity', min: 0.1, max: 1, step: 0.05, default: 1 },
+  { type: 'checkbox', key: 'skin_autohide', label: 'Hide the controls while playing', default: false },
+]
+
 const XREF: OptionField = {
   type: 'text',
   key: 'xref',
@@ -131,6 +148,7 @@ export const TOOLS: ToolDef[] = [
       ...PLACEMENT,
       ...POSTER,
       ...PLAYBACK,
+      ...ADVANCED,
       { type: 'checkbox', key: 'allow_unverified', label: 'Embed even if the file header is not recognised', default: false },
     ],
   },
@@ -169,6 +187,7 @@ export const TOOLS: ToolDef[] = [
       },
       { type: 'file', key: 'poster_image_file_id', label: 'Poster image (optional)', accept: IMAGE_ACCEPT },
       ...PLAYBACK,
+      ...ADVANCED,
     ],
   },
   {
@@ -193,7 +212,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'media-settings',
     name: 'Media Playback Settings',
-    description: 'Change when embedded video or sound starts and stops, its controls, looping, volume and window.',
+    description: 'Change when embedded video or sound starts and stops, its controls, looping, volume, window, trim points, chapters and control bar.',
     category: 'edit',
     icon: 'SlidersHorizontal',
     input: { kind: 'pdf' },
@@ -217,6 +236,18 @@ export const TOOLS: ToolDef[] = [
       { type: 'number', key: 'volume', label: 'Volume (%)', min: 0, max: 100, step: 5, help: 'Leave empty to keep the current volume.' },
       { type: 'number', key: 'window_width', label: 'Window width (pt)', min: 64, max: 4096, step: 10 },
       { type: 'number', key: 'window_height', label: 'Window height (pt)', min: 64, max: 4096, step: 10 },
+      { type: 'number', key: 'trim_start', label: 'Start at (seconds)', min: 0, step: 0.5, help: 'Leave empty to keep the current start.' },
+      { type: 'number', key: 'trim_end', label: 'Stop at (seconds)', min: 0, step: 0.5, help: '0 plays to the end; leave empty to keep the current end.' },
+      {
+        type: 'textarea',
+        key: 'chapters',
+        label: 'Chapters (replace)',
+        placeholder: '0:00 Introduction\n1:30 Results -> page 4',
+        help: 'Leave empty to keep the current chapters. One per line: time, title, optional "-> page N" or "-> web address".',
+      },
+      { type: 'text', key: 'skin_color', label: 'Control bar colour', placeholder: '#111827', help: 'A #rrggbb colour; leave empty to keep the current one.' },
+      { type: 'number', key: 'skin_opacity', label: 'Control bar opacity', min: 0.1, max: 1, step: 0.05 },
+      keep('skin_autohide', 'Hide the controls while playing', ON_OFF),
       { type: 'text', key: 'title', label: 'New title (optional)' },
     ],
   },

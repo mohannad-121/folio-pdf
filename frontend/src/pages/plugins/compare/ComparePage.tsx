@@ -15,12 +15,14 @@ import { toast } from '../../../components/ui'
 import { ResultsView } from './ResultsView'
 import { SetupPanel, type SetupState } from './SetupPanel'
 import { DEFAULT_OPTIONS, errorMessage, inspect, runCompare, type CompareInput, type CompareResult } from './compareApi'
+import { translate, useT } from '../../../lib/i18n'
 
 const INITIAL: SetupState = { old: null, new: null, oldPages: 'all', newPages: 'all', mode: 'auto', options: DEFAULT_OPTIONS, regions: [] }
 
 const FILE_ID = /^[0-9a-f]{32}$/i
 
 export default function ComparePage() {
+  const t = useT()
   const [setup, setSetup] = useState<SetupState>(INITIAL)
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState<{ frac: number; msg: string } | null>(null)
@@ -32,7 +34,7 @@ export default function ComparePage() {
   const entitlement = useEntitlement('compare-pro')
 
   useEffect(() => {
-    document.title = 'Compare Files · Folio'
+    document.title = translate('compare.comparePage.compareFilesFolio')
   }, [])
 
   // hand-over: /compare?old=<id>&new=<id>
@@ -46,7 +48,7 @@ export default function ComparePage() {
         const slot = await inspect(await getFile(id))
         if (!slot.encrypted) setSetup((s) => ({ ...s, [side]: slot }))
       } catch {
-        toast.error(`Could not open the handed-over ${side} file`)
+        toast.error(translate('compare.comparePage.couldNotOpenTheHanded', { side }))
       }
     }
     void load(o, 'old')
@@ -64,7 +66,7 @@ export default function ComparePage() {
     const id = ++runId.current
     setRunning(true)
     setError(null)
-    setProgress({ frac: 0, msg: 'Starting' })
+    setProgress({ frac: 0, msg: t('common.starting') })
     try {
       const result = await runCompare(input, (frac, msg) => id === runId.current && setProgress({ frac, msg }))
       if (id !== runId.current) return
@@ -75,7 +77,7 @@ export default function ComparePage() {
       if (id !== runId.current) return
       if (!handleGatingError(e)) {
         setError(errorMessage(e))
-        toast.error('Comparison failed', errorMessage(e))
+        toast.error(t('compare.comparePage.comparisonFailed'), errorMessage(e))
       }
     } finally {
       if (id === runId.current) {
@@ -99,15 +101,15 @@ export default function ComparePage() {
         <div className="mx-auto max-w-5xl">
           <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">Review</div>
+              <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">{t('common.review')}</div>
               <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-                <GitCompareArrows className="text-brand-600 dark:text-brand-300" aria-hidden="true" /> Compare Files
+                <GitCompareArrows className="text-brand-600 dark:text-brand-300" aria-hidden="true" /> {t('compare.comparePage.compareFiles')}
               </h1>
-              <p className="mt-1 max-w-2xl text-sm text-muted">Find every inserted, deleted and moved page and every text, formatting, image and graphics change between two versions of a PDF.</p>
+              <p className="mt-1 max-w-2xl text-sm text-muted">{t('compare.comparePage.findEveryInsertedDeletedAnd')}</p>
             </div>
             {done && (
               <button type="button" className="rounded-lg px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-brand-300" onClick={() => setShowResults(true)}>
-                Back to the last result
+                {t('compare.comparePage.backToTheLastResult')}
               </button>
             )}
           </header>

@@ -472,3 +472,23 @@ def test_update_blank_relationship_means_keep(client, host, csv):
     r = client.post("/api/attachments/update", json=body)
     assert r.status_code == 200, r.text
     assert r.json()["data"]["relationship"] == "Data" and r.json()["data"]["name"] == "d2.csv"
+
+
+def test_listing_flags_risky_attachments(client, host, csv):
+    import io
+
+    pdf = pikepdf.open(mod.store.path(host["file_id"]))
+    pdf.attachments["setup.exe"] = pikepdf.AttachedFileSpec(pdf, b"MZ\x90\x00", filename="setup.exe")
+    pdf.attachments["page.html"] = pikepdf.AttachedFileSpec(pdf, b"<html></html>", filename="page.html")
+    pdf.attachments["data.csv"] = pikepdf.AttachedFileSpec(pdf, CSV, filename="data.csv")
+    buf = io.BytesIO()
+    pdf.save(buf)
+    pdf.close()
+    src = upload(client, buf.getvalue(), "risky.pdf")
+    lst = client.get(f"/api/attachments/{src['file_id']}").json()
+    rows = {e["name"]: e for e in lst["embedded"]}
+    assert rows["setup.exe"]["risky"] is True
+    assert rows["page.html"]["risky"] is True
+    assert rows["data.csv"]["risky"] is False
+    assert lst["risky_count"] == 2
+    assert mod.is_risky("x.SVG") and mod.is_risky("x.bin", "text/html") and not mod.is_risky("a.pdf")

@@ -204,6 +204,95 @@ def test_office_to_pdf_requires_libreoffice(client):
     assert res["outputs"][0]["name"] == "hello.pdf" and res["outputs"][0]["page_count"] == 1
 
 
+def _filter_opts(arg: str) -> tuple[str, dict]:
+    kind, flt, opts = arg.split(":", 2)
+    assert kind == "pdf"
+    return flt, json.loads(opts)
+
+
+def test_office_pdf_filter_builder():
+    from app.tools.convert import office_pdf_filter
+
+    flt, opts = _filter_opts(office_pdf_filter("report.docx"))
+    assert flt == "writer_pdf_Export"
+    assert opts["UseTaggedPDF"] == {"type": "boolean", "value": "true"}
+    assert opts["ExportBookmarks"]["value"] == "true" and opts["ExportNotes"]["value"] == "false"
+    assert opts["SelectPdfVersion"] == {"type": "long", "value": "0"}
+    assert opts["ExportLinksRelativeFsys"] == {"type": "boolean", "value": "false"}
+    assert "ExportHiddenSlides" not in opts
+    assert _filter_opts(office_pdf_filter("Budget.XLSX"))[0] == "calc_pdf_Export"
+    assert _filter_opts(office_pdf_filter("sheet.ods"))[0] == "calc_pdf_Export"
+    flt, opts = _filter_opts(office_pdf_filter("deck.pptx", tagged=False, hidden_slides=True, pdfa="2"))
+    assert flt == "impress_pdf_Export"
+    assert opts["UseTaggedPDF"]["value"] == "false" and opts["ExportHiddenSlides"]["value"] == "true"
+    assert opts["SelectPdfVersion"]["value"] == "2"
+    for level, n in (("none", "0"), ("1", "1"), ("2", "2"), ("3", "3")):
+        assert _filter_opts(office_pdf_filter("a.odt", pdfa=level))[1]["SelectPdfVersion"]["value"] == n
+    assert _filter_opts(office_pdf_filter("letter.rtf", export_comments=True))[1]["ExportNotes"]["value"] == "true"
+    with pytest.raises(Exception):  # noqa: B017 - HTTPException
+        office_pdf_filter("a.docx", pdfa="4")
+
+
+def test_office_to_pdf_passes_export_options(client, monkeypatch):
+    """The options reach LibreOffice's --convert-to argument (soffice stubbed: runs everywhere)."""
+    import subprocess
+
+    from app import pdfutil
+
+    seen: list[list[str]] = []
+
+    def fake_run(cmd, timeout=600, cwd=None):
+        seen.append(cmd)
+        outdir = cmd[cmd.index("--outdir") + 1]
+        from pathlib import Path
+
+        (Path(outdir) / "deck.pdf").write_bytes(make_pdf(1))
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(pdfutil, "soffice", lambda: "soffice")
+    monkeypatch.setattr(pdfutil, "run", fake_run)
+    ctype = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    f = upload(client, b"PK\x03\x04 not really a deck", "deck.pptx", ctype)
+    body = {"file_id": f["file_id"], "tagged": True, "bookmarks": False, "export_comments": True, "pdfa": "3",
+            "hidden_slides": True}  # fmt: skip
+    res = _run(client, "/api/convert/office-to-pdf", body)
+    assert res["outputs"][0]["name"] == "deck.pdf" and res["data"]["pdfa"] == "PDF/A-3b"
+    flt, opts = _filter_opts(seen[0][seen[0].index("--convert-to") + 1])
+    assert flt == "impress_pdf_Export"
+    assert opts["ExportBookmarks"]["value"] == "false" and opts["ExportNotes"]["value"] == "true"
+    assert opts["SelectPdfVersion"]["value"] == "3" and opts["ExportHiddenSlides"]["value"] == "true"
+    # defaults: tagged with bookmarks
+    _run(client, "/api/convert/powerpoint-to-pdf", {"file_id": f["file_id"]})
+    _flt, opts = _filter_opts(seen[1][seen[1].index("--convert-to") + 1])
+    assert opts["UseTaggedPDF"]["value"] == "true" and opts["ExportBookmarks"]["value"] == "true"
+    bad = client.post("/api/convert/office-to-pdf", json={"file_id": f["file_id"], "pdfa": "9"})
+    assert bad.status_code == 422
+
+
+def test_docx_headings_become_outline_with_libreoffice(client):
+    from app import pdfutil
+    from app.config import settings
+
+    if not pdfutil.find_binary(settings.soffice_bin, "soffice", "libreoffice"):
+        pytest.skip("LibreOffice not installed")
+    import docx
+
+    d = docx.Document()
+    d.add_heading("Introduction", level=1)
+    d.add_paragraph("Some text.")
+    d.add_heading("Details", level=2)
+    d.add_paragraph("More text.")
+    buf = io.BytesIO()
+    d.save(buf)
+    ctype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    f = upload(client, buf.getvalue(), "spec.docx", ctype)
+    res = _run(client, "/api/convert/office-to-pdf", {"file_id": f["file_id"]})
+    doc = pymupdf.open(stream=download(client, res["outputs"][0]), filetype="pdf")
+    titles = [t[1] for t in doc.get_toc()]
+    assert "Introduction" in titles and "Details" in titles
+    assert doc.pdf_catalog() and "StructTreeRoot" in doc.xref_object(doc.pdf_catalog())  # tagged
+
+
 def test_images_to_pdf_fit(client):
     a = upload(client, _png(300, 150), "a.png", "image/png")
     b = upload(client, _png(100, 400, dpi=200), "b.png", "image/png")

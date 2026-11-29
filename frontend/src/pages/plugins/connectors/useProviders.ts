@@ -13,6 +13,7 @@ import {
   type FlowStatus,
   type ProviderId,
 } from './connectorsClient'
+import { translate } from '../../../lib/i18n'
 
 export interface ProvidersState {
   providers: CloudProvider[] | null
@@ -75,11 +76,11 @@ export async function startConnect(
     }
     const { url, flowId } = await authorizeExternal(provider)
     await bridge.openExternal(url)
-    toast.info('Finish signing in in your browser', 'Folio continues here once you approve access.')
+    toast.info(translate('connectors.useProviders.finishSigningInInYour'), translate('connectors.useProviders.folioContinuesHereOnceYou'))
     await waitForFlow(provider, flowId, signal)
     return 'connected'
   } catch (e) {
-    if (!(e instanceof DOMException && e.name === 'AbortError')) toast.error('Could not connect', errorMessage(e))
+    if (!(e instanceof DOMException && e.name === 'AbortError')) toast.error(translate('connectors.useProviders.couldNotConnect'), errorMessage(e))
     throw e
   }
 }
@@ -103,13 +104,13 @@ async function waitForFlow(provider: ProviderId, flowId: string, signal?: AbortS
     try {
       st = await flowStatus(provider, flowId)
     } catch (e) {
-      if (errorCode(e) === 'unknown_flow') throw new Error('The sign-in expired. Connect again.')
+      if (errorCode(e) === 'unknown_flow') throw new Error(translate('connectors.useProviders.theSignInExpiredConnect'))
       continue // transient: keep polling
     }
     if (st.status === 'connected') return
     if (st.status === 'error') throw new Error(callbackErrorMessage(st.error ?? 'error'))
   }
-  throw new Error('Signing in took too long. Connect again.')
+  throw new Error(translate('connectors.useProviders.signingInTookTooLong'))
 }
 
 const PREF_KEY = 'folio.connectors.provider'

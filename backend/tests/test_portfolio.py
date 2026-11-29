@@ -499,3 +499,77 @@ def test_cover_fonts_are_subset(client):
     r = client.post("/api/portfolio/create", json={"file_ids": ids, "title": "日本"})
     assert r.status_code == 200, r.text
     assert r.json()["outputs"][0]["size"] < 300_000
+
+
+# ---- custom fields and folder management (viewer portfolio browser) ---------------------------
+
+
+def test_custom_fields_set_listed_and_cleared(client):
+    res = _create(client)
+    fid = res["outputs"][0]["file_id"]
+    r = client.post(
+        "/api/portfolio/update",
+        json={
+            "file_id": fid,
+            "name": "report.pdf",
+            "fields": {"Owner": "Ada", "Pages": 12, "Due": "2024-05-01T00:00:00"},
+        },
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    row = _files(r.json())["report.pdf"]
+    assert row["fields"]["Owner"] == "Ada" and row["fields"]["Pages"] == 12
+    assert row["fields"]["Due"].startswith("2024-05-01")
+    schema = {f["key"]: f for f in data["schema"]}
+    assert schema["Owner"]["subtype"] == "S" and schema["Pages"]["subtype"] == "N"
+    assert "FileType" not in row["fields"]
+    # numbers are validated against an existing number column; built-in columns are refused
+    fid2 = r.json()["outputs"][0]["file_id"]
+    bad = client.post("/api/portfolio/update", json={"file_id": fid2, "name": "report.pdf", "fields": {"Pages": "x"}})
+    assert bad.status_code == 422
+    bad = client.post("/api/portfolio/update", json={"file_id": fid2, "name": "report.pdf", "fields": {"Size": "1"}})
+    assert bad.status_code == 422
+    bad = client.post("/api/portfolio/update", json={"file_id": fid2, "name": "report.pdf", "fields": {"9x": "1"}})
+    assert bad.status_code == 422
+    r = client.post("/api/portfolio/update", json={"file_id": fid2, "name": "report.pdf", "fields": {"Owner": ""}})
+    assert r.status_code == 200 and "Owner" not in _files(r.json())["report.pdf"]["fields"]
+    # GET lists the same fields for the viewer
+    got = client.get(f"/api/portfolio/{r.json()['outputs'][0]['file_id']}").json()
+    assert {f["name"]: f for f in got["files"]}["report.pdf"]["fields"]["Pages"] == 12
+
+
+def test_folders_create_rename_and_move_between(client):
+    res = _create(client)
+    fid = res["outputs"][0]["file_id"]
+    r = client.post("/api/portfolio/folders", json={"file_id": fid, "action": "create", "path": "Finance/2024"})
+    assert r.status_code == 200, r.text
+    assert "Finance/2024" in r.json()["data"]["folders"]
+    fid = r.json()["outputs"][0]["file_id"]
+    dup = client.post("/api/portfolio/folders", json={"file_id": fid, "action": "create", "path": "finance/2024"})
+    assert dup.status_code == 409
+    # move a member into the new folder, then rename the parent: the member follows
+    r = client.post("/api/portfolio/update", json={"file_id": fid, "name": "chart.png", "folder": "Finance/2024"})
+    assert r.status_code == 200 and _files(r.json())["chart.png"]["folder"] == "Finance/2024"
+    fid = r.json()["outputs"][0]["file_id"]
+    r = client.post(
+        "/api/portfolio/folders", json={"file_id": fid, "action": "rename", "path": "Finance", "new_path": "Money"}
+    )
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert _files(r.json())["chart.png"]["folder"] == "Money/2024"
+    assert "Money/2024" in data["folders"] and not any(f.startswith("Finance") for f in data["folders"])
+    fid = r.json()["outputs"][0]["file_id"]
+    with _pike(client, r.json()["outputs"][0]) as pdf:
+        key = _files(r.json())["chart.png"]["key"]
+        assert pdf.attachments[key].obj.EF.F.read_bytes() == _png_bytes()
+    # moving a folder into itself, renaming a missing folder, or onto an existing one is refused
+    into = {"file_id": fid, "action": "rename", "path": "Money", "new_path": "Money/2024/x"}
+    assert client.post("/api/portfolio/folders", json=into).status_code == 400
+    missing = {"file_id": fid, "action": "rename", "path": "Nope", "new_path": "Other"}
+    assert client.post("/api/portfolio/folders", json=missing).status_code == 404
+    client.post("/api/portfolio/folders", json={"file_id": fid, "action": "create", "path": "Other"})
+    r2 = client.post("/api/portfolio/folders", json={"file_id": fid, "action": "create", "path": "Other"})
+    assert r2.status_code == 200
+    fid3 = r2.json()["outputs"][0]["file_id"]
+    clash = {"file_id": fid3, "action": "rename", "path": "Money", "new_path": "Other"}
+    assert client.post("/api/portfolio/folders", json=clash).status_code == 409

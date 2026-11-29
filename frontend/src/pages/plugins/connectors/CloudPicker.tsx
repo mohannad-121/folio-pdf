@@ -26,6 +26,7 @@ import { FileBrowser, type Crumb } from './FileBrowser'
 import { ProviderLogo } from './ProviderLogo'
 import { isDesktop } from '../../../viewer/desktop'
 import { rememberedProvider, rememberProvider, startConnect, useProviders } from './useProviders'
+import { useT } from '../../../lib/i18n'
 
 export interface CloudPickerProps {
   open: boolean
@@ -47,14 +48,15 @@ export interface CloudPickerProps {
 }
 
 export default function CloudPicker(props: CloudPickerProps) {
+  const t = useT()
   const { open, onClose, mode } = props
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="lg"
-      title={props.title ?? (mode === 'open' ? 'Open from cloud storage' : 'Save to cloud storage')}
-      description={mode === 'open' ? 'Pick files from a connected account. They are copied into Folio.' : 'Choose a folder to save the file into.'}
+      title={props.title ?? (mode === 'open' ? t('connectors.cloudPicker.openFromCloudStorage') : t('connectors.cloudPicker.saveToCloudStorage'))}
+      description={mode === 'open' ? t('connectors.cloudPicker.pickFilesFromAConnected') : t('connectors.cloudPicker.chooseAFolderToSave')}
     >
       {open && <PickerBody {...props} />}
     </Dialog>
@@ -64,6 +66,7 @@ export default function CloudPicker(props: CloudPickerProps) {
 export { CloudPicker }
 
 function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, multiple = true, saveToLibrary = false }: CloudPickerProps) {
+  const t = useT()
   const { providers, loginRequired, error, reload } = useProviders()
   const connected = useMemo(() => (providers ?? []).filter((p) => p.connected), [providers])
   const [active, setActive] = useState<ProviderId | null>(null)
@@ -108,13 +111,13 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
     setBusy(true)
     try {
       const res = await importItems(activeProvider.id, items.map((i) => i.id), saveToLibrary)
-      if (res.errors.length) toast.error(`${res.errors.length} file${res.errors.length > 1 ? 's' : ''} could not be imported`, res.errors[0].message)
+      if (res.errors.length) toast.error(t('connectors.cloudPicker.lengthFileValueCouldNot', { length: res.errors.length, value: res.errors.length > 1 ? 's' : '' }), res.errors[0].message)
       if (res.files.length) {
         onPicked?.(res.files)
         onClose()
       }
     } catch (e) {
-      toast.error('Import failed', errorMessage(e))
+      toast.error(t('connectors.cloudPicker.importFailed'), errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -125,11 +128,11 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
     setBusy(true)
     try {
       const res = await exportFile(activeProvider.id, { file_id: fileId, folder_id: folder.id, name: name.trim() || undefined, conflict })
-      toast.success(`Saved to ${activeProvider.name}`, `${res.item.name}${folder.name ? ` in ${folder.name}` : ''}`)
+      toast.success(t('connectors.cloudPicker.savedToName', { name: activeProvider.name }), `${res.item.name}${folder.name ? t('connectors.cloudPicker.inName', { name: folder.name }) : ''}`)
       onSaved?.(res)
       onClose()
     } catch (e) {
-      toast.error('Saving failed', errorMessage(e))
+      toast.error(t('connectors.cloudPicker.savingFailed'), errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -148,18 +151,18 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
     return (
       <EmptyState
         icon={<Plug />}
-        title="Sign in to use cloud storage"
-        description="Cloud connections belong to your Folio account."
+        title={t('connectors.cloudPicker.signInToUseCloud')}
+        description={t('connectors.cloudPicker.cloudConnectionsBelongToYour')}
         action={
           <Link to={`/login?next=${encodeURIComponent(window.location.pathname)}`} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-300" onClick={onClose}>
-            Sign in
+            {t('common.signIn')}
           </Link>
         }
       />
     )
   }
 
-  if (error) return <EmptyState icon={<Plug />} title="Cloud storage is unavailable" description={error} />
+  if (error) return <EmptyState icon={<Plug />} title={t('connectors.cloudPicker.cloudStorageIsUnavailable')} description={error} />
 
   if (connected.length === 0) {
     const configured = providers.filter((p) => p.configured)
@@ -169,17 +172,17 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
           <EmptyState
             compact
             icon={<Settings2 />}
-            title="No cloud providers are set up"
-            description="An administrator needs to register an app with Google, Dropbox, Microsoft or Box first."
+            title={t('connectors.cloudPicker.noCloudProvidersAreSet')}
+            description={t('connectors.cloudPicker.anAdministratorNeedsToRegister')}
             action={
               <Link to="/connectors" onClick={onClose} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-300">
-                See setup instructions
+                {t('connectors.cloudPicker.seeSetupInstructions')}
               </Link>
             }
           />
         ) : (
           <>
-            <p className="mb-3 text-sm text-muted">Connect an account to continue. You will come back here afterwards.</p>
+            <p className="mb-3 text-sm text-muted">{t('connectors.cloudPicker.connectAnAccountToContinue')}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {configured.map((p) => (
                 <button
@@ -192,7 +195,7 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
                   <ProviderLogo provider={p.id} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium">{p.name}</span>
-                    <span className="block text-xs text-muted">{connecting === p.id ? (isDesktop() ? 'Finish signing in in your browser…' : 'Opening sign-in…') : 'Connect'}</span>
+                    <span className="block text-xs text-muted">{connecting === p.id ? (isDesktop() ? t('connectors.cloudPicker.finishSigningInInYour') : t('connectors.cloudPicker.openingSignIn')) : t('connectors.cloudPicker.connect')}</span>
                   </span>
                 </button>
               ))}
@@ -205,7 +208,7 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
 
   return (
     <div className="flex flex-col">
-      <div role="tablist" aria-label="Cloud accounts" className="flex gap-1 overflow-x-auto border-b border-border px-3 pt-2">
+      <div role="tablist" aria-label={t('connectors.cloudPicker.cloudAccounts')} className="flex gap-1 overflow-x-auto border-b border-border px-3 pt-2">
         {connected.map((p) => (
           <button
             key={p.id}
@@ -232,7 +235,7 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
           </button>
         ))}
         <Link to="/connectors" onClick={onClose} className="ml-auto shrink-0 self-center px-2 text-xs font-medium text-brand-600 hover:underline dark:text-brand-300">
-          Manage
+          {t('connectors.cloudPicker.manage')}
         </Link>
       </div>
 
@@ -256,7 +259,7 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
         {mode === 'save' ? (
           <>
             <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-              <span className="shrink-0 text-muted">Name</span>
+              <span className="shrink-0 text-muted">{t('common.name')}</span>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -265,36 +268,36 @@ function PickerBody({ mode, onClose, onPicked, onSaved, fileId, defaultName, mul
               />
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted">If it exists</span>
+              <span className="text-muted">{t('connectors.cloudPicker.ifItExists')}</span>
               <select
                 value={conflict}
                 onChange={(e) => setConflict(e.target.value as ConflictMode)}
                 className="h-9 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-brand-500"
               >
-                <option value="rename">Keep both</option>
-                <option value="overwrite">Replace</option>
+                <option value="rename">{t('connectors.cloudPicker.keepBoth')}</option>
+                <option value="overwrite">{t('common.replace')}</option>
               </select>
             </label>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button leftIcon={<CloudUpload />} loading={busy} disabled={!fileId || !activeProvider} onClick={() => void doSave()}>
-                Save{folder.name ? ` to ${folder.name.length > 18 ? `${folder.name.slice(0, 18)}…` : folder.name}` : ''}
+                {t('common.save')}{folder.name ? t('connectors.cloudPicker.toValue', { value: folder.name.length > 18 ? `${folder.name.slice(0, 18)}…` : folder.name }) : ''}
               </Button>
             </div>
           </>
         ) : (
           <>
             <p className="min-w-0 flex-1 text-sm text-muted" aria-live="polite">
-              {selected.length ? `${selected.length} file${selected.length > 1 ? 's' : ''} selected` : 'Select files, or double-click one to open it.'}
+              {selected.length ? t('connectors.cloudPicker.lengthFileValueSelected', { length: selected.length, value: selected.length > 1 ? 's' : '' }) : t('connectors.cloudPicker.selectFilesOrDoubleClick')}
             </p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={onClose}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button loading={busy} disabled={selected.length === 0} onClick={() => void doImport(selected)}>
-                {selected.length > 1 ? `Import ${selected.length} files` : 'Import'}
+                {selected.length > 1 ? t('connectors.cloudPicker.importLengthFiles', { length: selected.length }) : t('common.import')}
               </Button>
             </div>
           </>

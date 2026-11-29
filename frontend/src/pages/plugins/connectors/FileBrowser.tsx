@@ -18,6 +18,7 @@ import {
   type ProviderId,
 } from './connectorsClient'
 import { ItemIcon } from './ProviderLogo'
+import { translate, useT } from '../../../lib/i18n'
 
 export interface Crumb {
   id: string
@@ -55,9 +56,9 @@ interface State {
 const INITIAL: State = { key: '', items: [], next: null, loading: true, loadingMore: false, error: null }
 
 function rootName(provider: ProviderId, name: string): string {
-  if (provider === 'google') return 'My Drive'
-  if (provider === 'onedrive') return 'My files'
-  if (provider === 'box') return 'All files'
+  if (provider === 'google') return translate('connectors.fileBrowser.myDrive')
+  if (provider === 'onedrive') return translate('connectors.fileBrowser.myFiles')
+  if (provider === 'box') return translate('common.allFiles')
   return name
 }
 
@@ -73,6 +74,7 @@ export function FileBrowser({
   onReconnect,
   className,
 }: FileBrowserProps) {
+  const tr = useT()
   const root = useMemo<Crumb>(() => ({ id: '', name: rootName(provider, providerName) }), [provider, providerName])
   const [crumbs, setCrumbs] = useState<Crumb[]>([root])
   const [query, setQuery] = useState('')
@@ -177,7 +179,7 @@ export function FileBrowser({
   return (
     <div className={clsx('flex min-h-0 flex-col', className)}>
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4">
-        <nav aria-label="Folder path" className="min-w-0 flex-1">
+        <nav aria-label={tr('common.folderPath')} className="min-w-0 flex-1">
           {search ? (
             <div className="flex items-center gap-1.5 text-sm">
               <button type="button" className="rounded-md px-1.5 py-1 text-muted hover:bg-surface-2 hover:text-fg" onClick={() => goTo(0)}>
@@ -185,7 +187,7 @@ export function FileBrowser({
                 <span className="sr-only">{root.name}</span>
               </button>
               <ChevronRight className="size-3.5 text-muted" aria-hidden="true" />
-              <span className="truncate font-medium">Results for “{search}”</span>
+              <span className="truncate font-medium">{tr('connectors.fileBrowser.resultsForSearch', { search })}</span>
             </div>
           ) : (
             <ol className="flex min-w-0 flex-wrap items-center gap-0.5 text-sm">
@@ -222,13 +224,13 @@ export function FileBrowser({
                 setQuery('')
               }
             }}
-            placeholder={`Search ${providerName}`}
-            aria-label={`Search ${providerName}`}
+            placeholder={tr('connectors.fileBrowser.searchProvidername', { providerName })}
+            aria-label={tr('connectors.fileBrowser.searchProvidername', { providerName })}
             maxLength={200}
             className="h-9 w-full rounded-lg border border-border bg-surface pr-8 pl-8 text-sm outline-none placeholder:text-muted focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25"
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted hover:text-fg" aria-label="Clear search">
+            <button type="button" onClick={() => setQuery('')} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-1 text-muted hover:text-fg" aria-label={tr('connectors.fileBrowser.clearSearch')}>
               <X className="size-3.5" />
             </button>
           )}
@@ -238,21 +240,21 @@ export function FileBrowser({
             size="sm"
             value={filter}
             onChange={setFilter}
-            aria-label="File types"
+            aria-label={tr('connectors.fileBrowser.fileTypes')}
             options={[
-              { value: 'pdf', label: 'PDF & convertible' },
-              { value: 'all', label: 'All files' },
+              { value: 'pdf', label: tr('connectors.fileBrowser.pdfConvertible') },
+              { value: 'all', label: tr('common.allFiles') },
             ]}
           />
         )}
-        <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)} aria-label="Refresh" title="Refresh">
+        <Button variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)} aria-label={tr('common.refresh')} title={tr('common.refresh')}>
           <RefreshCw />
         </Button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto" aria-busy={state.loading || undefined}>
         {state.loading ? (
-          <div className="space-y-2 p-4" aria-label="Loading">
+          <div className="space-y-2 p-4" aria-label={tr('common.loading')}>
             {Array.from({ length: 6 }, (_, i) => (
               <Skeleton key={i} className="h-10 rounded-lg" />
             ))}
@@ -261,16 +263,16 @@ export function FileBrowser({
           <EmptyState
             compact
             icon={<CloudOff />}
-            title={state.errorCode === 'reconnect_required' ? 'Connection expired' : 'Could not load this folder'}
+            title={state.errorCode === 'reconnect_required' ? tr('connectors.fileBrowser.connectionExpired') : tr('connectors.fileBrowser.couldNotLoadThisFolder')}
             description={state.error}
             action={
               state.errorCode === 'reconnect_required' && onReconnect ? (
                 <Button size="sm" onClick={onReconnect}>
-                  Connect again
+                  {tr('connectors.fileBrowser.connectAgain')}
                 </Button>
               ) : (
                 <Button size="sm" variant="secondary" leftIcon={<RefreshCw />} onClick={() => setReloadKey((k) => k + 1)}>
-                  Try again
+                  {tr('common.tryAgain')}
                 </Button>
               )
             }
@@ -279,18 +281,18 @@ export function FileBrowser({
           <EmptyState
             compact
             icon={<FolderOpen />}
-            title={search ? 'No matches' : 'This folder is empty'}
-            description={search ? 'Try a different name.' : mode === 'open' && filter === 'pdf' ? 'No PDFs or convertible files here. Show all files to see everything.' : undefined}
+            title={search ? tr('common.noMatches') : tr('connectors.fileBrowser.thisFolderIsEmpty')}
+            description={search ? tr('connectors.fileBrowser.tryADifferentName') : mode === 'open' && filter === 'pdf' ? tr('connectors.fileBrowser.noPdfsOrConvertibleFiles') : undefined}
           />
         ) : (
           <>
             {mode === 'open' && multiple && files.length > 1 && (
               <div className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-xs text-muted">
                 <input type="checkbox" className="size-4 accent-brand-600" checked={allSelected} onChange={toggleAll} id={`all-${provider}`} />
-                <label htmlFor={`all-${provider}`}>Select all {files.length} files</label>
+                <label htmlFor={`all-${provider}`}>{tr('connectors.fileBrowser.selectAllLengthFiles', { length: files.length })}</label>
               </div>
             )}
-            <ul role="listbox" aria-multiselectable={mode === 'open' && multiple ? true : undefined} aria-label="Files and folders" className="divide-y divide-border">
+            <ul role="listbox" aria-multiselectable={mode === 'open' && multiple ? true : undefined} aria-label={tr('connectors.fileBrowser.filesAndFolders')} className="divide-y divide-border">
               {state.items.map((item) => {
                 const isFolder = item.kind === 'folder'
                 const isSel = selectedIds.has(item.id)
@@ -329,7 +331,7 @@ export function FileBrowser({
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{item.name}</div>
                       {(search && item.path) || item.exportable ? (
-                        <div className="truncate text-xs text-muted">{item.exportable ? 'Imported as PDF' : item.path}</div>
+                        <div className="truncate text-xs text-muted">{item.exportable ? tr('connectors.fileBrowser.importedAsPdf') : item.path}</div>
                       ) : null}
                     </div>
                     <div className="hidden shrink-0 text-xs text-muted tabular-nums sm:block">{formatDate(item.modified)}</div>
@@ -342,7 +344,7 @@ export function FileBrowser({
             {state.next && (
               <div className="flex justify-center p-3">
                 <Button variant="secondary" size="sm" loading={state.loadingMore} onClick={loadMore}>
-                  Load more
+                  {tr('connectors.fileBrowser.loadMore')}
                 </Button>
               </div>
             )}

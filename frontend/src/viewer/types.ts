@@ -90,7 +90,8 @@ export type EditOp =
   | (PageOp & { type: 'line' | 'arrow'; from: PointT; to: PointT; stroke: string; width: number })
   | (PageOp & { type: 'note'; point: PointT; contents: string; author: string })
   | (PageOp & TextDecoration & { type: 'freetext'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
-  | (PageOp & TextDecoration & { type: 'text'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
+  /** `font_xref` (a font embedded in this document) or `fontfile` (a bundled font id) picks a "Document font"; `font` is the base-14 fallback. */
+  | (PageOp & TextDecoration & DocFontRef & { type: 'text'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
   /** `keep_proportion` (default true) letterboxes the picture in its rect; false stretches it. */
   | (PageOp & { type: 'image'; rect: RectT; image_file_id: string; rotate: number; keep_proportion?: boolean })
   | (PageOp & { type: 'delete_image'; xref: number })
@@ -101,7 +102,7 @@ export type EditOp =
    * is the image's displayed rect, used to preview the edit.
    */
   | (PageOp & { type: 'edit_image'; xref: number; bbox: RectT; crop?: RectT; /** new displayed rect when resized */ rect?: RectT; rotate: QuarterTurn; flip_h: boolean; flip_v: boolean; brightness: number; contrast: number; grayscale: number })
-  | (PageOp & { type: 'link'; rect: RectT; uri?: string; target_page?: number; remove_xref?: number })
+  | (PageOp & LinkSpec & { type: 'link'; rect: RectT; remove_xref?: number })
   | (PageOp & { type: 'delete_link'; xref: number })
   | (PageOp & { type: 'redact'; rects: RectT[]; fill: string; text?: string })
   | (PageOp & { type: 'erase'; rect: RectT })
@@ -109,7 +110,13 @@ export type EditOp =
    * Retype existing text in `rect` (a line or a whole block; line breaks separate lines). `font_xref` reuses
    * the document's embedded font when it has every glyph; `line_height` is a factor of the font size.
    */
-  | (PageOp & TextDecoration & { type: 'replace_text'; rect: RectT; text: string; font_size?: number; color?: string; font?: FontName; align?: Align; font_xref?: number; line_height?: number; /** layout box when the new text needs more room than the erased rect */ box?: RectT })
+  | (PageOp & TextDecoration & DocFontRef & { type: 'replace_text'; rect: RectT; text: string; font_size?: number; color?: string; font?: FontName; align?: Align; line_height?: number; /** layout box when the new text needs more room than the erased rect */ box?: RectT })
+  /**
+   * Edit Object for an existing vector path (`seqno` from GET /api/edit/paths): delete it, move / scale it
+   * (displayed points, scale about its top-left corner), recolour it ("#rrggbb" or "none") or change its width.
+   * `bbox` (client only) is the path's original displayed box, used for the preview.
+   */
+  | (PageOp & { type: 'edit_path'; seqno: number; bbox?: RectT; delete?: boolean; translate?: PointT; scale?: PointT; stroke?: string; fill?: string; width?: number })
   | (PageOp & { type: 'delete_annot'; xref: number })
   | (PageOp & { type: 'update_annot'; xref: number; contents?: string; color?: string; opacity?: number; rect?: RectT })
   | (PageOp & { type: 'rotate_page'; angle: number })
@@ -135,11 +142,96 @@ export type EditOp =
   | (PageOp & { type: 'crop_page'; rect: RectT })
   /** Measurement comment: Line (distance), PolyLine (perimeter) or Polygon (area) with a /Measure dictionary. */
   | (PageOp & { type: 'measure'; kind: MeasureKind; points: PointT[]; scale: MeasureScale; stroke: string; fill?: string | null; width: number; opacity: number; label?: string; author?: string })
-  | { type: 'set_metadata'; title: string; author: string; subject: string; keywords: string }
+  | ({ type: 'set_metadata'; title: string; author: string; subject: string; keywords: string } & MetadataExtras)
   /** New page order as original 1-based page numbers (at most one per edit session). */
   | { type: 'reorder_pages'; order: number[] }
 
 export type EditOpType = EditOp['type']
+
+/** A "Document font" for new / edited text: a font embedded in the PDF or a bundled font (by id). */
+export interface DocFontRef {
+  font_xref?: number
+  fontfile?: string
+}
+
+export type LinkKind = 'uri' | 'page' | 'named' | 'file' | 'email'
+export type LinkBorderStyle = 'solid' | 'dashed' | 'beveled' | 'inset' | 'underline'
+export type LinkHighlight = 'none' | 'invert' | 'outline' | 'push'
+
+/** Target and appearance of a link (the `link` op; also what GET /api/edit/links reports). */
+export interface LinkSpec {
+  kind?: LinkKind
+  uri?: string
+  target_page?: number
+  zoom_mode?: 'fit' | 'xyz'
+  dest_left?: number
+  dest_top?: number
+  zoom?: number
+  name?: string
+  file?: string
+  remote_name?: string
+  new_window?: boolean
+  email?: string
+  subject?: string
+  body?: string
+  border_width?: number
+  border_style?: LinkBorderStyle
+  color?: string
+  highlight?: LinkHighlight
+}
+
+/** Custom document properties, dates and XMP sync of a `set_metadata` op. */
+export interface MetadataExtras {
+  custom?: Record<string, string>
+  remove_custom?: string[]
+  /** ISO 8601; '' clears the date. */
+  creation_date?: string
+  mod_date?: string
+  sync_xmp?: boolean
+}
+
+/** A font of a page (GET /api/edit/text-spans `fonts`). */
+export interface PageFont {
+  xref: number
+  name: string
+  family: string
+  bold?: boolean
+  italic?: boolean
+  embedded: boolean
+  subset: boolean
+  type?: string
+}
+
+/** A font every document can use (GET /api/edit/bundled-fonts). */
+export interface BundledFont {
+  id: string
+  family: string
+  bold: boolean
+  italic: boolean
+}
+
+/** One node of the content panel (GET /api/edit/content-tree). */
+export interface ContentNode {
+  path: number[]
+  kind: 'marked' | 'group' | 'text' | 'image' | 'path' | 'form' | 'shading'
+  tag: string | null
+  mcid: number | null
+  preview: string
+  bbox: RectT | null
+  op_range: [number, number]
+  artifact: boolean
+  children: ContentNode[]
+}
+
+/** A painted vector path of a page (GET /api/edit/paths). */
+export interface PagePath {
+  seqno: number
+  bbox: RectT
+  stroke: string | null
+  fill: string | null
+  width: number
+  paint: string
+}
 
 export interface PendingOp {
   id: string
@@ -184,6 +276,8 @@ export interface PageTextSpans {
   /** /Rotate of the page (width/height above are the displayed size). */
   rotation?: number
   blocks: TextBlock[]
+  /** Every font of the page ("Document fonts"). */
+  fonts?: PageFont[]
 }
 
 export interface PageImage {
@@ -193,13 +287,15 @@ export interface PageImage {
   height: number
 }
 
-export interface PdfLink {
+export interface PdfLink extends Omit<LinkSpec, 'kind' | 'uri' | 'target_page' | 'color'> {
   page: number
   xref: number
   rect: RectT
+  /** uri | email | goto | gotor | launch | named | none */
   kind: string
   uri?: string | null
   target_page?: number | null
+  color?: string | null
 }
 
 export interface FormField {
@@ -266,8 +362,12 @@ export type Mode =
   | 'prepare'
   /** Sign with a certificate (Digital ID). */
   | 'certify'
+  /** Edit Object: select, move, resize and restyle existing vector paths. */
+  | 'edit-object'
+  /** Snapshot: drag a rectangle to copy that area as an image. */
+  | 'snapshot'
 
-export type SidebarTab = 'thumbnails' | 'outline' | 'bookmarks' | 'annotations' | 'search' | 'spelling' | 'forms' | 'layers' | 'attachments' | 'destinations' | 'measurements' | 'signatures'
+export type SidebarTab = 'thumbnails' | 'outline' | 'bookmarks' | 'annotations' | 'search' | 'spelling' | 'forms' | 'layers' | 'attachments' | 'destinations' | 'measurements' | 'signatures' | 'content' | 'articles' | 'media' | 'javascript'
 export type LayoutMode = 'continuous' | 'single' | 'spread'
 export type ViewRotation = 0 | 90 | 180 | 270
 
@@ -277,6 +377,8 @@ export type Selection =
   | { kind: 'link'; xref: number; page: number }
   | { kind: 'image'; xref: number; page: number }
   | { kind: 'field'; name: string }
+  /** An existing vector path (Edit Object mode). */
+  | { kind: 'path'; page: number; seqno: number }
   | null
 
 export interface Toast {

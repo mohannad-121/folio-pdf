@@ -46,7 +46,7 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
   if (configKnown && !accounts) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <EmptyState icon={<ShieldCheck />} title="Accounts are not enabled on this server" description="This Folio server runs without sign-in. Every tool is available without an account." action={<Link to="/" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Go to all tools</Link>} />
+        <EmptyState icon={<ShieldCheck />} title={t('pages.authPage.accountsAreNotEnabledOn')} description={t('pages.authPage.thisFolioServerRunsWithout')} action={<Link to="/" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t('pages.authPage.goToAllTools')}</Link>} />
       </div>
     )
   }
@@ -61,7 +61,7 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
 
         <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto w-full max-w-md">
           <div className="rounded-3xl border border-border bg-surface p-6 shadow-lift sm:p-8">
-            <h1 className="sr-only">{mode === 'signin' ? 'Sign in to Folio' : mode === 'signup' ? 'Create your Folio account' : 'Reset your password'}</h1>
+            <h1 className="sr-only">{mode === 'signin' ? t('pages.authPage.signInToFolio') : mode === 'signup' ? t('pages.authPage.createYourFolioAccount') : t('pages.authPage.resetYourPassword')}</h1>
             <AuthFlow
               mode={mode}
               variant="page"
@@ -88,7 +88,7 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
             )}
           </div>
           <p className="mt-5 text-center text-xs text-muted">
-            By continuing you agree to the terms of service. <Link to="/pricing" className="font-medium text-fg underline-offset-2 hover:underline">See plans and pricing</Link>
+            {t('pages.authPage.byContinuingYouAgreeTo')} <Link to="/pricing" className="font-medium text-fg underline-offset-2 hover:underline">{t('pages.authPage.seePlansAndPricing')}</Link>
           </p>
         </motion.div>
       </div>
@@ -97,6 +97,7 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
 }
 
 function Illustration({ mode }: { mode: PageMode }) {
+  const tr = useT()
   const reduce = useReducedMotion()
   const points =
     mode === 'signup'
@@ -105,16 +106,16 @@ function Illustration({ mode }: { mode: PageMode }) {
         ? ['Reset with a 6-digit code from your inbox', 'Your plan and files stay exactly as they are', 'Two-factor authentication stays on']
         : ['Pick up right where you left off', 'Your plan, usage and API keys', 'Two-factor authentication with any authenticator app']
   const cards = [
-    { Icon: FileText, label: 'Quarterly report.pdf', accent: 'var(--color-brand-500)', cls: 'top-4 left-0 -rotate-6' },
-    { Icon: ScanText, label: 'OCR complete', accent: 'var(--color-cat-optimize-500)', cls: 'top-24 right-0 rotate-3' },
-    { Icon: PenLine, label: 'Signed by 2 people', accent: 'var(--color-cat-forms-sign-500)', cls: 'bottom-2 left-10 rotate-2' },
+    { Icon: FileText, label: tr('pages.authPage.quarterlyReportPdf'), accent: 'var(--color-brand-500)', cls: 'top-4 left-0 -rotate-6' },
+    { Icon: ScanText, label: tr('pages.authPage.ocrComplete'), accent: 'var(--color-cat-optimize-500)', cls: 'top-24 right-0 rotate-3' },
+    { Icon: PenLine, label: tr('pages.authPage.signedBy2People'), accent: 'var(--color-cat-forms-sign-500)', cls: 'bottom-2 left-10 rotate-2' },
   ]
   return (
     <motion.div variants={reduce ? undefined : staggerContainer(0.08)} initial="initial" animate="animate" className="hidden lg:block">
       <motion.h2 variants={reduce ? undefined : staggerItem} className="text-display text-5xl">
-        Every PDF tool.
+        {tr('pages.authPage.everyPdfTool')}
         <br />
-        <span className="text-gradient">One account.</span>
+        <span className="text-gradient">{tr('pages.authPage.oneAccount')}</span>
       </motion.h2>
       <motion.ul variants={reduce ? undefined : staggerItem} className="mt-6 space-y-3">
         {points.map((p) => (
@@ -142,7 +143,7 @@ function Illustration({ mode }: { mode: PageMode }) {
           </div>
         ))}
         <div className="absolute right-6 bottom-10 inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white shadow-lift">
-          <ShieldCheck size={13} /> Secure
+          <ShieldCheck size={13} /> {tr('pages.authPage.secure')}
         </div>
       </motion.div>
     </motion.div>

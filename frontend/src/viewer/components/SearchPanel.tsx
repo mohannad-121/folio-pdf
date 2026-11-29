@@ -1,18 +1,37 @@
 /**
  * Find (client-side, over pdf.js text content; hits are highlighted on the overlay) and Replace
  * (queues `replace_text` ops from the text-span geometry; see editing.ts). Ctrl+F / Ctrl+H.
+ *
+ * Large documents with an embedded Folio index (FolioIndex.json.gz) scan only its candidate
+ * pages; a stale index is reported. "Include bookmarks / comments" also list matching personal
+ * bookmarks and comments from the viewer store next to the text hits.
  */
 import clsx from 'clsx'
-import { CaseSensitive, ChevronDown, ChevronUp, Regex, Replace, Search, WholeWord, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Bookmark, CaseSensitive, ChevronDown, ChevronUp, DatabaseZap, MessageSquare, Regex, Replace, Search, WholeWord, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { replaceAll, replaceCurrent } from '../editing'
-import { searchDocument } from '../search'
+import { fetchComments } from '../comments'
+import { planSearch, searchBookmarks, searchComments, searchDocument, type ExtraHit, type SearchPlan } from '../search'
 import { useViewer } from '../store'
 import { buildMatcher, matchRanges, type MatchOptions } from '../textedit'
 import { IconButton, inputCls, Spinner } from './ui'
 import { useShortcutLabel } from '../shortcuts'
+import type { CommentItem } from '../types'
+import { useT } from '../../lib/i18n'
+
+const EXTRA_KEY = 'folio.viewer.find.extras'
+
+function loadExtras(): { bookmarks: boolean; comments: boolean } {
+  try {
+    const raw = JSON.parse(localStorage.getItem(EXTRA_KEY) ?? '{}') as Record<string, unknown>
+    return { bookmarks: raw.bookmarks === true, comments: raw.comments === true }
+  } catch {
+    return { bookmarks: false, comments: false }
+  }
+}
 
 export default function SearchPanel() {
+  const t = useT()
   const doc = useViewer((s) => s.doc)
   const search = useViewer((s) => s.search)
   const setSearch = useViewer((s) => s.setSearch)
@@ -24,6 +43,41 @@ export default function SearchPanel() {
   const [busy, setBusy] = useState<string | null>(null)
   const [patternError, setPatternError] = useState<string | null>(null)
   const runRef = useRef<{ cancelled: boolean } | null>(null)
+  const [plan, setPlan] = useState<SearchPlan | null>(null)
+  const [extras, setExtras] = useState(loadExtras)
+  const fileId = useViewer((s) => s.fileId)
+  const bookmarks = useViewer((s) => s.bookmarks)
+  const storeComments = useViewer((s) => s.comments)
+  const [ownComments, setOwnComments] = useState<{ fileId: string; items: CommentItem[] } | null>(null)
+  const [commentsFailure, setCommentsFailure] = useState<{ fileId: string; message: string } | null>(null)
+  const commentsError = commentsFailure && commentsFailure.fileId === fileId ? commentsFailure.message : null
+  const commentItems = storeComments.status === 'ready' && storeComments.fileId === fileId ? storeComments.items : ownComments?.fileId === fileId ? ownComments.items : null
+
+  // Comments come from the store when the Comments panel has loaded them; otherwise fetch once.
+  useEffect(() => {
+    if (!extras.comments || !fileId || commentItems) return
+    let gone = false
+    fetchComments(fileId, useViewer.getState().password)
+      .then((r) => {
+        if (gone) return
+        setOwnComments({ fileId, items: r.comments })
+        setCommentsFailure(null)
+      })
+      .catch((e: Error) => !gone && setCommentsFailure({ fileId, message: e.message }))
+    return () => {
+      gone = true
+    }
+  }, [extras.comments, fileId, commentItems])
+
+  const setExtra = (patch: Partial<typeof extras>) => {
+    const next = { ...extras, ...patch }
+    setExtras(next)
+    try {
+      localStorage.setItem(EXTRA_KEY, JSON.stringify(next))
+    } catch {
+      /* private mode */
+    }
+  }
 
   const run = useCallback(
     async (q: string, opts: MatchOptions) => {
@@ -43,9 +97,19 @@ export default function SearchPanel() {
       runRef.current = signal
       setSearch({ query: q, ...opts, hits: [], index: -1, running: true })
       try {
-        const hits = await searchDocument(doc, re, signal, (partial) => {
-          if (!signal.cancelled) setSearch({ hits: partial })
-        })
+        const st = useViewer.getState()
+        const p = await planSearch(doc, q, opts, { fileId: st.fileId, password: st.password }).catch(() => null)
+        if (signal.cancelled) return
+        setPlan(p)
+        const hits = await searchDocument(
+          doc,
+          re,
+          signal,
+          (partial) => {
+            if (!signal.cancelled) setSearch({ hits: partial })
+          },
+          p?.pages,
+        )
         if (signal.cancelled) return
         setSearch({ hits, index: hits.length ? 0 : -1, running: false })
         if (hits.length) useViewer.getState().scrollToPage(hits[0].page, hits[0].rect)
@@ -62,6 +126,19 @@ export default function SearchPanel() {
   useEffect(() => () => void (runRef.current && (runRef.current.cancelled = true)), [])
 
   const opts: MatchOptions = { matchCase: search.matchCase, wholeWord: search.wholeWord, regex: search.regex }
+
+  const extraHits = useMemo<ExtraHit[]>(() => {
+    if (!search.query.trim() || (!extras.bookmarks && !extras.comments)) return []
+    const re = buildMatcher(search.query, { matchCase: search.matchCase, wholeWord: search.wholeWord, regex: search.regex })
+    if (re instanceof Error) return []
+    return [...(extras.bookmarks ? searchBookmarks(bookmarks, re) : []), ...(extras.comments && commentItems ? searchComments(commentItems, re) : [])]
+  }, [search.query, search.matchCase, search.wholeWord, search.regex, extras.bookmarks, extras.comments, bookmarks, commentItems])
+
+  const openExtra = (h: ExtraHit) => {
+    const st = useViewer.getState()
+    if (h.rect) st.focusRect(h.page, h.rect)
+    else st.scrollToPage(h.page)
+  }
   const toggle = (patch: Partial<MatchOptions>) => void run(query, { ...opts, ...patch })
 
   const goto = (idx: number) => {
@@ -113,14 +190,14 @@ export default function SearchPanel() {
         }}
       >
         <div className="flex items-center gap-1">
-          <IconButton label={replaceOpen ? 'Hide replace' : 'Show replace'} active={replaceOpen} onClick={() => useViewer.getState().setReplaceOpen(!replaceOpen)} className="h-7 w-7" shortcut={replaceKey}>
+          <IconButton label={replaceOpen ? t('viewer.searchPanel.hideReplace') : t('viewer.searchPanel.showReplace')} active={replaceOpen} onClick={() => useViewer.getState().setReplaceOpen(!replaceOpen)} className="h-7 w-7" shortcut={replaceKey}>
             <Replace size={15} />
           </IconButton>
           <div className="relative min-w-0 flex-1">
             <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-neutral-400" />
             <input
               data-search-input
-              aria-label="Find"
+              aria-label={t('common.find')}
               aria-invalid={!!patternError}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -130,14 +207,14 @@ export default function SearchPanel() {
                   goto(search.index - 1)
                 }
               }}
-              placeholder="Find in document…"
+              placeholder={t('viewer.searchPanel.findInDocument')}
               className={clsx(inputCls, 'pl-7 pr-6', patternError && 'border-red-500 focus:border-red-500')}
               autoFocus
             />
             {query && (
               <button
                 type="button"
-                aria-label="Clear"
+                aria-label={t('common.clear')}
                 onClick={() => {
                   setQuery('')
                   setPatternError(null)
@@ -150,15 +227,22 @@ export default function SearchPanel() {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-0.5 pl-8" role="group" aria-label="Match options">
-          <IconButton label="Match case" active={search.matchCase} onClick={() => toggle({ matchCase: !search.matchCase })} className="h-6 w-6">
+        <div className="flex items-center gap-0.5 pl-8" role="group" aria-label={t('viewer.searchPanel.matchOptions')}>
+          <IconButton label={t('viewer.searchPanel.matchCase')} active={search.matchCase} onClick={() => toggle({ matchCase: !search.matchCase })} className="h-6 w-6">
             <CaseSensitive size={15} />
           </IconButton>
-          <IconButton label="Whole words" active={search.wholeWord} onClick={() => toggle({ wholeWord: !search.wholeWord })} className="h-6 w-6">
+          <IconButton label={t('viewer.searchPanel.wholeWords')} active={search.wholeWord} onClick={() => toggle({ wholeWord: !search.wholeWord })} className="h-6 w-6">
             <WholeWord size={15} />
           </IconButton>
-          <IconButton label="Regular expression" active={search.regex} onClick={() => toggle({ regex: !search.regex })} className="h-6 w-6">
+          <IconButton label={t('viewer.searchPanel.regularExpression')} active={search.regex} onClick={() => toggle({ regex: !search.regex })} className="h-6 w-6">
             <Regex size={14} />
+          </IconButton>
+          <span className="mx-1 h-4 w-px bg-neutral-200 dark:bg-neutral-700" aria-hidden="true" />
+          <IconButton label={t('viewer.searchPanel.includeBookmarks')} active={extras.bookmarks} onClick={() => setExtra({ bookmarks: !extras.bookmarks })} className="h-6 w-6">
+            <Bookmark size={14} />
+          </IconButton>
+          <IconButton label={t('viewer.searchPanel.includeComments')} active={extras.comments} onClick={() => setExtra({ comments: !extras.comments })} className="h-6 w-6">
+            <MessageSquare size={14} />
           </IconButton>
         </div>
         {patternError && (
@@ -170,7 +254,7 @@ export default function SearchPanel() {
           <div className="flex flex-col gap-1.5 pl-8">
             <input
               data-replace-input
-              aria-label="Replace with"
+              aria-label={t('viewer.searchPanel.replaceWith')}
               value={replacement}
               onChange={(e) => setReplacement(e.target.value)}
               onKeyDown={(e) => {
@@ -180,54 +264,94 @@ export default function SearchPanel() {
                   else void doReplace()
                 }
               }}
-              placeholder={search.regex ? 'Replace with ($1 for groups)…' : 'Replace with…'}
+              placeholder={search.regex ? t('viewer.searchPanel.replaceWith1ForGroups') : t('viewer.searchPanel.replaceWith2')}
               className={inputCls}
             />
             <div className="flex flex-wrap gap-1">
-              <button type="button" disabled={replaceDisabled} onClick={() => void doReplace()} className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800" title="Replace this match (Enter)">
-                {busy === 'one' && <Spinner className="h-3 w-3" />} Replace
+              <button type="button" disabled={replaceDisabled} onClick={() => void doReplace()} className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800" title={t('viewer.searchPanel.replaceThisMatchEnter')}>
+                {busy === 'one' && <Spinner className="h-3 w-3" />} {t('common.replace')}
               </button>
               <button type="button" disabled={replaceDisabled} onClick={() => void doReplaceAll('page')} className="inline-flex items-center gap-1 rounded-md border border-neutral-300 px-2 py-1 text-xs hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-neutral-800">
-                {busy === 'page' && <Spinner className="h-3 w-3" />} All on page
+                {busy === 'page' && <Spinner className="h-3 w-3" />} {t('viewer.searchPanel.allOnPage')}
               </button>
-              <button type="button" disabled={replaceDisabled} onClick={() => void doReplaceAll('all')} className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50" title="Replace in every page (Ctrl+Enter)">
-                {busy === 'all' && <Spinner className="h-3 w-3 border-white/40 border-t-white" />} Replace all
+              <button type="button" disabled={replaceDisabled} onClick={() => void doReplaceAll('all')} className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50" title={t('viewer.searchPanel.replaceInEveryPageCtrl')}>
+                {busy === 'all' && <Spinner className="h-3 w-3 border-white/40 border-t-white" />} {t('viewer.searchPanel.replaceAll')}
               </button>
             </div>
             {pendingReplacements > 0 && (
               <p className="text-[11px] text-neutral-500">
-                {pendingReplacements} edited line{pendingReplacements === 1 ? '' : 's'} pending (outlined on the page) ·{' '}
+                {t('viewer.searchPanel.pendingreplacementsEditedLineValuePending', { pendingReplacements, value: pendingReplacements === 1 ? '' : 's' })}
                 <button type="button" className="text-brand-600 underline dark:text-brand-300" onClick={() => useViewer.getState().undo()}>
-                  Undo
+                  {t('common.undo')}
                 </button>
               </p>
             )}
-            <p className="text-[11px] leading-snug text-neutral-400">Edited lines are retyped in one font on save; the document’s own font is kept when it is embedded.</p>
+            <p className="text-[11px] leading-snug text-neutral-400">{t('viewer.searchPanel.editedLinesAreRetypedIn')}</p>
           </div>
         )}
       </form>
       <div className="flex items-center gap-1 px-2 py-1 text-xs text-neutral-500" aria-live="polite">
         {search.running ? (
           <>
-            <Spinner className="h-3 w-3" /> Searching… {search.hits.length} so far
+            <Spinner className="h-3 w-3" /> {t('viewer.searchPanel.searchingLengthSoFar', { length: search.hits.length })}
           </>
         ) : search.query ? (
           <span>
-            {search.hits.length} result{search.hits.length === 1 ? '' : 's'}
-            {search.hits.length > 0 && ` · ${search.index + 1} of ${search.hits.length}`}
+            {t('viewer.searchPanel.lengthResultValue', { length: search.hits.length, value: search.hits.length === 1 ? '' : 's' })}
+            {search.hits.length > 0 && t('viewer.searchPanel.countOfLength', { count: search.index + 1, length: search.hits.length })}
           </span>
         ) : (
-          <span>Press Enter to search</span>
+          <span>{t('viewer.searchPanel.pressEnterToSearch')}</span>
         )}
         <span className="flex-1" />
-        <IconButton label="Previous" disabled={!search.hits.length} onClick={() => goto(search.index - 1)} className="h-6 w-6" shortcut="Shift+Enter">
+        <IconButton label={t('common.previous')} disabled={!search.hits.length} onClick={() => goto(search.index - 1)} className="h-6 w-6" shortcut="Shift+Enter">
           <ChevronUp size={14} />
         </IconButton>
-        <IconButton label="Next" disabled={!search.hits.length} onClick={() => goto(search.index + 1)} className="h-6 w-6" shortcut="Enter">
+        <IconButton label={t('common.next')} disabled={!search.hits.length} onClick={() => goto(search.index + 1)} className="h-6 w-6" shortcut="Enter">
           <ChevronDown size={14} />
         </IconButton>
       </div>
+      {plan?.index && (plan.stale || plan.pages || plan.note) && (
+        <div className={clsx('mx-2 mb-1 flex items-start gap-1.5 rounded-md px-2 py-1 text-[11px] leading-snug', plan.stale ? 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200' : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300')} role={plan.stale ? 'alert' : 'status'}>
+          {plan.stale ? <AlertTriangle size={12} className="mt-0.5 shrink-0" aria-hidden="true" /> : <DatabaseZap size={12} className="mt-0.5 shrink-0" aria-hidden="true" />}
+          <span>
+            {plan.stale
+              ? t('viewer.searchPanel.staleIndexTheEmbeddedSearch')
+              : plan.pages
+                ? t('viewer.searchPanel.embeddedIndexSearchedLengthCandidate', { length: plan.pages.length, value: plan.pages.length === 1 ? '' : 's', numPages: doc?.numPages ?? plan.index.pageCount })
+                : plan.note}
+          </span>
+        </div>
+      )}
       <ul className="min-h-0 flex-1 overflow-auto text-xs">
+        {(extras.bookmarks || extras.comments) && search.query && !search.running && (
+          <li className="border-b border-neutral-100 pb-1 dark:border-neutral-800">
+            <p className="px-3 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+              {t('viewer.searchPanel.bookmarksCommentsLength', { length: extraHits.length })}
+            </p>
+            {extras.comments && !commentItems && !commentsError && (
+              <p className="flex items-center gap-1.5 px-3 py-1 text-neutral-500">
+                <Spinner className="h-3 w-3" /> {t('viewer.searchPanel.loadingComments')}
+              </p>
+            )}
+            {commentsError && <p className="px-3 py-1 text-red-600 dark:text-red-400">{t('viewer.searchPanel.commentsCouldNotBeLoaded', { commentsError })}</p>}
+            {extraHits.length === 0 && (commentItems || !extras.comments) && <p className="px-3 py-1 text-neutral-500">{t('viewer.searchPanel.noMatching')} {extras.bookmarks && extras.comments ? t('viewer.searchPanel.bookmarksOrComments') : extras.bookmarks ? 'bookmarks' : 'comments'}.</p>}
+            <ul aria-label={t('viewer.searchPanel.matchingBookmarksAndComments')}>
+              {extraHits.map((h) => (
+                <li key={h.id}>
+                  <button type="button" onClick={() => openExtra(h)} className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none dark:hover:bg-neutral-800 dark:focus-visible:bg-neutral-800">
+                    {h.kind === 'bookmark' ? <Bookmark size={12} className="mt-0.5 shrink-0 text-brand-500" aria-label={t('viewer.searchPanel.bookmark')} /> : <MessageSquare size={12} className="mt-0.5 shrink-0 text-amber-500" aria-label={t('common.comment')} />}
+                    <span className="shrink-0 tabular-nums text-neutral-400">p.{h.page}</span>
+                    <span className="min-w-0">
+                      {h.kind === 'comment' && <span className="block truncate font-medium text-neutral-600 dark:text-neutral-300">{h.title}</span>}
+                      <span className="line-clamp-2 text-neutral-700 dark:text-neutral-300">{highlightSnippet(h.text, search.query, opts)}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        )}
         {search.hits.map((h, i) => (
           <li key={i}>
             <button type="button" onClick={() => goto(i)} className={clsx('flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800', i === search.index && 'bg-brand-50 dark:bg-brand-900/30')}>

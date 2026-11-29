@@ -8,6 +8,7 @@ import { useTheme } from '../../lib/theme'
 import { useShell } from '../shell'
 import { formatUnit, gridStepPt, PT_PER_UNIT, rulerTicks, UNITS } from '../snap'
 import { useViewer } from '../store'
+import { useT } from '../../lib/i18n'
 
 export const RULER = 20
 
@@ -141,6 +142,7 @@ function drawRuler(
 }
 
 export default function Rulers({ page, scroll, zoom, width, height, containerRef, pageAt }: Props) {
+  const t = useT()
   const unit = useShell((s) => s.view.unit)
   const dark = useTheme((s) => s.resolved) === 'dark'
   const topRef = useRef<HTMLCanvasElement>(null)
@@ -223,7 +225,7 @@ export default function Rulers({ page, scroll, zoom, width, height, containerRef
   const moveGuide = (e: React.PointerEvent) => {
     if (!creating) return
     const pos = guideAt(creating.axis, e.clientX, e.clientY)
-    setCreating({ ...creating, off: offsetIn(creating.axis, e), valid: pos != null, label: pos != null ? formatUnit(pos, unit) : 'Drop on a page' })
+    setCreating({ ...creating, off: offsetIn(creating.axis, e), valid: pos != null, label: pos != null ? formatUnit(pos, unit) : t('viewer.rulers.dropOnAPage') })
   }
   const endGuide = (e: React.PointerEvent) => {
     if (!creating) return
@@ -245,7 +247,7 @@ export default function Rulers({ page, scroll, zoom, width, height, containerRef
 
   return (
     <>
-      <button type="button" onClick={cycleUnit} className="v-ruler-corner absolute left-0 top-0 z-[6] grid place-items-center text-[9px] font-semibold uppercase text-neutral-500 hover:text-brand-600 dark:text-neutral-400" style={{ width: RULER, height: RULER }} aria-label={`Ruler units: ${unit}. Click to change.`} title="Change ruler units">
+      <button type="button" onClick={cycleUnit} className="v-ruler-corner absolute left-0 top-0 z-[6] grid place-items-center text-[9px] font-semibold uppercase text-neutral-500 hover:text-brand-600 dark:text-neutral-400" style={{ width: RULER, height: RULER }} aria-label={t('viewer.rulers.rulerUnitsUnitClickTo', { unit })} title={t('viewer.rulers.changeRulerUnits')}>
         {unit}
       </button>
       <canvas
@@ -253,7 +255,7 @@ export default function Rulers({ page, scroll, zoom, width, height, containerRef
         className="v-ruler absolute top-0 z-[5] cursor-s-resize"
         style={{ left: RULER, width, height: RULER }}
         role="img"
-        aria-label={`Horizontal ruler in ${unit}. Drag down onto a page to add a guide.`}
+        aria-label={t('viewer.rulers.horizontalRulerInUnitDrag', { unit })}
         onPointerDown={startGuide('y')}
         onPointerMove={moveGuide}
         onPointerUp={endGuide}
@@ -264,7 +266,7 @@ export default function Rulers({ page, scroll, zoom, width, height, containerRef
         className="v-ruler absolute left-0 z-[5] cursor-e-resize"
         style={{ top: RULER, width: RULER, height }}
         role="img"
-        aria-label={`Vertical ruler in ${unit}. Drag right onto a page to add a guide.`}
+        aria-label={t('viewer.rulers.verticalRulerInUnitDrag', { unit })}
         onPointerDown={startGuide('x')}
         onPointerMove={moveGuide}
         onPointerUp={endGuide}
@@ -274,7 +276,7 @@ export default function Rulers({ page, scroll, zoom, width, height, containerRef
         <div className="pointer-events-none absolute z-[7]" style={preview.axis === 'y' ? { left: 0, right: 0, top: preview.off, height: 0 } : { top: 0, bottom: 0, left: preview.off, width: 0 }}>
           <div className={preview.axis === 'y' ? 'v-guide-preview-y' : 'v-guide-preview-x'} data-valid={preview.valid || undefined} />
           <span className="v-guide-label" style={preview.axis === 'y' ? { left: RULER + 6, top: 4 } : { top: RULER + 6, left: 6 }}>
-            {preview.label || 'Drop on a page'}
+            {preview.label || t('viewer.rulers.dropOnAPage')}
           </span>
         </div>
       )}

@@ -19,16 +19,31 @@ How a PDF carries multimedia (ISO 32000-2 13.6/13.7, Adobe Extension Level 3):
 * **Movie** and **Sound** annotations are PDF 1.2 relics; we list, extract and remove them.
 
 Every annotation gets a normal appearance stream (``/AP /N``) that shows the poster image, which is
-also all that pdf.js (and therefore Folio's own viewer) will display: it does not play media.
+all that pdf.js itself displays. Folio's viewer overlays an HTML5 player on the annotation rectangle,
+fed by ``GET /api/media/{file_id}/stream/{annot_xref}`` (HTTP Range aware).
+
+Trim, chapters and the control skin: RichMedia keeps them in the FlashVars (``trimStart``,
+``trimEnd``, ``skinColor``, ``skinOpacity``, ``skinAutoHide``) the way Acrobat's player reads its
+options; a Screen fallback plays a ``/MediaClip /S /MCS`` section whose ``/BE /B`` and ``/BE /E``
+media offsets are the trim points. Chapters are written as ``/FolioChapters`` on the annotation: one
+dictionary per chapter with its title, time, a ``/RichMediaCommand`` (``seek``) that jumps there and
+an optional navigation action (``/GoTo`` a page or ``/URI``) to run when the chapter starts.
 All writes go through pikepdf (qpdf), so the rest of the document is copied through untouched.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import io
+import json
 import math
+import re
+import secrets
 import struct
 import tempfile
+import time
 import uuid
 import zlib
 from datetime import datetime, timedelta
@@ -37,7 +52,8 @@ from typing import Any, Literal
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlparse
 
 import pikepdf
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
 from pikepdf import Array, Dictionary, Name
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel, Field, field_validator
@@ -61,6 +77,7 @@ TOOL_TIERS: dict[str, str] = {
     "extract-media": "pro",
     "media-settings": "pro",
     "media-poster": "pro",
+    "play-media": "free",
 }
 TOOL_LABELS: dict[str, str] = {
     "embed-media": "Embedding video and audio",
@@ -70,6 +87,7 @@ TOOL_LABELS: dict[str, str] = {
     "extract-media": "Extracting embedded media",
     "media-settings": "Media playback settings",
     "media-poster": "Media poster images",
+    "play-media": "Playing multimedia",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/media/embed"): "embed-media",
@@ -80,16 +98,30 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/media/extract"): "extract-media",
     ("POST", "/api/media/settings"): "media-settings",
     ("POST", "/api/media/poster"): "media-poster",
+    ("POST", "/api/media/playback"): "play-media",
 }
-NON_TASK_TOOLS: set[str] = {"list-media"}
+NON_TASK_TOOLS: set[str] = {"list-media", "play-media"}
 FEATURES: dict[str, list[str]] = {
     "pro": ["Rich media: embed or stream video and audio with posters and playback settings"],
 }
 
 VIEWER_NOTE = (
-    "Folio's built-in viewer (pdf.js) shows the poster image but does not play RichMedia or Screen "
-    "media. Open the PDF in Adobe Acrobat or Acrobat Reader to play it."
+    "Folio's viewer plays embedded and linked video and audio in place (an HTML5 player over the "
+    "pdf.js page). Flash-only and 3D content still needs Adobe Acrobat or Acrobat Reader."
 )
+
+# FlashVars keys this module owns (rewritten, or dropped when the setting is cleared).
+_FV_KEYS = ("trimStart", "trimEnd", "skinColor", "skinOpacity", "skinAutoHide", "chapters")
+# Types the stream endpoint may label media with; anything else is served as opaque bytes.
+_STREAM_TYPES = frozenset({
+    "video/mp4", "video/x-m4v", "video/quicktime", "video/webm", "video/ogg",
+    "audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav", "audio/webm", "audio/ogg", "audio/aac",
+})
+_EXT_TYPES = {
+    ".mp4": "video/mp4", ".m4v": "video/x-m4v", ".mov": "video/quicktime", ".webm": "video/webm",
+    ".ogv": "video/ogg", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".aac": "audio/aac",
+    ".ogg": "audio/ogg", ".oga": "audio/ogg",
+}
 
 
 class MediaSettings(BaseSettings):
@@ -675,6 +707,33 @@ def url_filespec(pdf: pikepdf.Pdf, url: str) -> Dictionary:
     return pdf.make_indirect(Dictionary(Type=Name.Filespec, FS=Name.URL, F=pikepdf.String(url), UF=pikepdf.String(url)))
 
 
+class ChapterAction(BaseModel):
+    """What happens when playback reaches a chapter: go to a page, or open a web address."""
+
+    type: Literal["goto", "uri"]
+    page: int | None = Field(default=None, ge=1, le=100000)
+    uri: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("uri")
+    @classmethod
+    def _check_uri(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        u = urlparse(v)
+        if u.scheme.lower() not in ("http", "https", "mailto") or (u.scheme.lower() != "mailto" and not u.netloc):
+            raise ValueError("uri must be an absolute http(s) or mailto address")
+        if any(ord(c) < 32 for c in v):
+            raise ValueError("uri contains control characters")
+        return v
+
+
+class Chapter(BaseModel):
+    time_s: float = Field(ge=0, le=86400)
+    title: str = Field(default="", max_length=200)
+    action: ChapterAction | None = None
+
+
 class Playback(BaseModel):
     """Resolved playback settings for one media annotation."""
 
@@ -687,10 +746,80 @@ class Playback(BaseModel):
     floating_window: bool = False
     window_width: float = 640
     window_height: float = 360
+    trim_start: float = Field(default=0, ge=0, le=86400)
+    trim_end: float | None = Field(default=None, ge=0, le=86400)
+    chapters: list[Chapter] = Field(default_factory=list, max_length=200)
+    skin_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    skin_opacity: float = Field(default=1.0, ge=0.1, le=1.0)
+    skin_autohide: bool = False
+
+    def trim(self) -> tuple[float, float | None]:
+        """(start, end) with end None when playback runs to the end of the clip."""
+        end = self.trim_end if self.trim_end and self.trim_end > 0 else None
+        return self.trim_start, end
+
+
+_TIME_RX = re.compile(r"^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$")
+
+
+def _seconds(text: str) -> float:
+    """'90', '1:30', '1:02:03.5' -> seconds."""
+    m = _TIME_RX.match(text.strip())
+    if not m:
+        raise ValueError(f"not a time: {text!r} (use seconds, m:ss or h:mm:ss)")
+    a, b, c = m.groups()
+    parts = [float(x) for x in (a, b) if x is not None] + [float(c)]
+    total = 0.0
+    for p in parts:
+        total = total * 60 + p
+    return total
+
+
+def parse_chapters_text(text: str) -> list[dict[str, Any]]:
+    """Chapters typed one per line: ``1:30 Results -> page 4`` or ``2:05 Demo -> https://example.com``.
+
+    The part after ``->`` is optional. Used by the generic tool form (a textarea); the viewer and the
+    API send a JSON list instead.
+    """
+    out: list[dict[str, Any]] = []
+    for raw in text.replace(";", "\n").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        action: dict[str, Any] | None = None
+        if "->" in line:
+            line, target = (s.strip() for s in line.split("->", 1))
+            pm = re.fullmatch(r"(?:p(?:age)?\.?\s*)(\d+)", target, flags=re.IGNORECASE)
+            if pm:
+                action = {"type": "goto", "page": int(pm.group(1))}
+            elif target:
+                action = {"type": "uri", "uri": target}
+        time_text, _, title = line.partition(" ")
+        out.append({"time_s": _seconds(time_text), "title": title.strip(), "action": action})
+    return out
+
+
+def _chapters_in(v: Any) -> Any:
+    if isinstance(v, str):
+        try:
+            return parse_chapters_text(v)
+        except ValueError as e:
+            raise ValueError(f"Chapters: {e}") from e
+    return v
+
+
+def check_playback(pb: Playback) -> None:
+    start, end = pb.trim()
+    if end is not None and end <= start:
+        raise HTTPException(status_code=422, detail="The trim end must come after the trim start")
+    for ch in pb.chapters:
+        a = ch.action
+        if a is not None and ((a.type == "goto" and a.page is None) or (a.type == "uri" and not a.uri)):
+            raise HTTPException(status_code=422, detail="A chapter action needs a page (goto) or an address (uri)")
 
 
 def flashvars(asset_name: str, pb: Playback, extra: dict[str, str] | None = None) -> str:
-    vals = dict(extra or {})
+    vals = {k: v for k, v in (extra or {}).items() if k not in _FV_KEYS}
     vals.update({
         "source": asset_name,
         "autoPlay": "true" if pb.autoplay else "false",
@@ -698,7 +827,134 @@ def flashvars(asset_name: str, pb: Playback, extra: dict[str, str] | None = None
         "volume": _f(pb.volume / 100),
         "controls": "true" if pb.controls else "false",
     })
+    start, end = pb.trim()
+    if start > 0:
+        vals["trimStart"] = _f(start)
+    if end is not None:
+        vals["trimEnd"] = _f(end)
+    if pb.skin_color:
+        vals["skinColor"] = pb.skin_color.lower()
+    if pb.skin_opacity < 1:
+        vals["skinOpacity"] = _f(pb.skin_opacity)
+    if pb.skin_autohide:
+        vals["skinAutoHide"] = "true"
+    if pb.chapters:
+        vals["chapters"] = ",".join(_f(c.time_s) for c in sorted(pb.chapters, key=lambda c: c.time_s))
     return urlencode(vals, quote_via=quote)
+
+
+def _page_obj(pdf: pikepdf.Pdf, page: int) -> Any:
+    if not 1 <= page <= len(pdf.pages):
+        raise HTTPException(status_code=422, detail=f"Chapter page {page} is out of range")
+    return pdf.pages[page - 1].obj
+
+
+def write_extras(pdf: pikepdf.Pdf, annot: Dictionary, pb: Playback) -> None:
+    """Chapters (``/FolioChapters``) and the control skin (``/FolioSkin``) on a media annotation."""
+    if pb.chapters:
+        arr = Array()
+        for ch in sorted(pb.chapters, key=lambda c: c.time_s):
+            entry = Dictionary(
+                Type=Name("/FolioChapter"), T=pikepdf.String(ch.title or ""), Time=round(ch.time_s, 3),
+                Command=Dictionary(
+                    Type=Name.RichMediaCommand, C=pikepdf.String("seek"), A=Array([round(ch.time_s, 3)])
+                ),
+            )
+            a = ch.action
+            if a is not None and a.type == "goto" and a.page is not None:
+                entry.A = Dictionary(Type=Name.Action, S=Name.GoTo, D=Array([_page_obj(pdf, a.page), Name.Fit]))
+                entry.Page = a.page
+            elif a is not None and a.type == "uri" and a.uri:
+                entry.A = Dictionary(Type=Name.Action, S=Name.URI, URI=pikepdf.String(a.uri))
+            arr.append(entry)
+        annot.FolioChapters = arr
+    elif "/FolioChapters" in annot:
+        del annot["/FolioChapters"]
+    if pb.skin_color or pb.skin_opacity < 1 or pb.skin_autohide:
+        skin = Dictionary(Opacity=round(pb.skin_opacity, 3), AutoHide=pb.skin_autohide)
+        if pb.skin_color:
+            skin.Color = pikepdf.String(pb.skin_color.lower())
+        annot.FolioSkin = skin
+    elif "/FolioSkin" in annot:
+        del annot["/FolioSkin"]
+
+
+def read_chapters(annot: Dictionary) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    arr = annot.get("/FolioChapters")
+    if not isinstance(arr, Array):
+        return out
+    for e in arr:
+        if not isinstance(e, Dictionary):
+            continue
+        t = _num(e.get("/Time"))
+        if t is None:
+            cmd = e.get("/Command")
+            args = cmd.get("/A") if isinstance(cmd, Dictionary) else None
+            t = _num(args[0]) if isinstance(args, Array) and len(args) else None
+        if t is None:
+            continue
+        row: dict[str, Any] = {"time_s": t, "title": _str(e.get("/T")), "action": None}
+        a = e.get("/A")
+        if isinstance(a, Dictionary):
+            if a.get("/S") == Name.GoTo and _num(e.get("/Page")) is not None:
+                row["action"] = {"type": "goto", "page": int(_num(e.get("/Page")) or 1)}
+            elif a.get("/S") == Name.URI:
+                row["action"] = {"type": "uri", "uri": _str(a.get("/URI"))}
+        out.append(row)
+    return out
+
+
+def read_skin(annot: Dictionary, fv: dict[str, str]) -> dict[str, Any]:
+    skin = annot.get("/FolioSkin")
+    color = _str(skin.get("/Color")) if isinstance(skin, Dictionary) and skin.get("/Color") is not None else None
+    color = color or fv.get("skinColor") or None
+    if color and not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        color = None
+    op = _num(skin.get("/Opacity")) if isinstance(skin, Dictionary) else None
+    if op is None:
+        op = _num(fv.get("skinOpacity"))
+    auto = _bool(skin.get("/AutoHide")) if isinstance(skin, Dictionary) else None
+    if auto is None:
+        auto = _bool(fv.get("skinAutoHide"))
+    return {"skin_color": color, "skin_opacity": max(0.1, min(1.0, op if op is not None else 1.0)),
+            "skin_autohide": bool(auto)}
+
+
+def _offset(t: float) -> Dictionary:
+    return Dictionary(
+        Type=Name.MediaOffset, S=Name.T, T=Dictionary(Type=Name.Timespan, S=Name.S, V=round(float(t), 3))
+    )
+
+
+def _offset_seconds(o: Any) -> float | None:
+    if not isinstance(o, Dictionary) or o.get("/S") != Name.T:
+        return None
+    ts = o.get("/T")
+    return _num(ts.get("/V")) if isinstance(ts, Dictionary) else None
+
+
+def media_clip(rend: Dictionary) -> Dictionary | None:
+    """The media clip data (``/MCD``) of a rendition, unwrapping a clip section (``/MCS``)."""
+    clip = rend.get("/C")
+    for _ in range(8):
+        if not isinstance(clip, Dictionary):
+            return None
+        if clip.get("/S") != Name.MCS:
+            return clip
+        clip = clip.get("/D")
+    return None
+
+
+def clip_trim(rend: Dictionary) -> tuple[float | None, float | None]:
+    clip = rend.get("/C")
+    if not isinstance(clip, Dictionary) or clip.get("/S") != Name.MCS:
+        return None, None
+    for key in ("/BE", "/MH"):
+        sec = clip.get(key)
+        if isinstance(sec, Dictionary):
+            return _offset_seconds(sec.get("/B")), _offset_seconds(sec.get("/E"))
+    return None, None
 
 
 def presentation(pb: Playback) -> Dictionary:
@@ -720,7 +976,7 @@ def presentation(pb: Playback) -> Dictionary:
     return pres
 
 
-def apply_richmedia_settings(annot: Dictionary, pb: Playback) -> None:
+def apply_richmedia_settings(annot: Dictionary, pb: Playback, pdf: pikepdf.Pdf | None = None) -> None:
     """(Re)write ``/RichMediaSettings`` and the instance FlashVars from ``pb``."""
     content = annot.get("/RichMediaContent")
     configs = content.get("/Configurations") if isinstance(content, Dictionary) else None
@@ -742,6 +998,8 @@ def apply_richmedia_settings(annot: Dictionary, pb: Playback) -> None:
         deact = Dictionary(Type=Name.RichMediaDeactivation)
         settings_.Deactivation = deact
     deact.Condition = Name(DEACTIVATION_CODES[pb.deactivation])
+    if pdf is not None:
+        write_extras(pdf, annot, pb)
     if config is None:
         return
     for inst in config.get("/Instances") or []:
@@ -773,6 +1031,14 @@ def rendition(spec: Dictionary, mime: str, title: str, pb: Playback) -> Dictiona
         P=Dictionary(Type=Name.MediaPermissions, TF=pikepdf.String("TEMPACCESS")),
         Alt=Array([pikepdf.String(""), pikepdf.String(title)]),
     )
+    start, end = pb.trim()
+    if start > 0 or end is not None:
+        section = Dictionary()
+        if start > 0:
+            section.B = _offset(start)
+        if end is not None:
+            section.E = _offset(end)
+        clip = Dictionary(Type=Name.MediaClip, S=Name.MCS, N=pikepdf.String(title), D=clip, BE=section)
     screen_be = Dictionary(W=0 if pb.floating_window else 3)
     if pb.floating_window:
         screen_be.F = Dictionary(
@@ -794,7 +1060,7 @@ def apply_screen_settings(pdf: pikepdf.Pdf, screen: Dictionary, pb: Playback) ->
     if found is None:
         return
     rend = found
-    clip = rend.get("/C")
+    clip = media_clip(rend)
     spec = clip.get("/D") if isinstance(clip, Dictionary) else None
     if spec is None:
         return
@@ -820,6 +1086,7 @@ def apply_screen_settings(pdf: pikepdf.Pdf, screen: Dictionary, pb: Playback) ->
         screen.AA = aa
     elif "/AA" in screen:
         del screen.AA
+    write_extras(pdf, screen, pb)
 
 
 def add_media(
@@ -866,7 +1133,7 @@ def add_media(
         NM=pikepdf.String(nm), Contents=pikepdf.String(title), M=pikepdf.String(_pdf_date()),
         AP=Dictionary(N=form), RichMediaContent=content,
     ))
-    apply_richmedia_settings(annot, pb)
+    apply_richmedia_settings(annot, pb, pdf)
     new = [annot]
     if fallback:
         screen = pdf.make_indirect(Dictionary(
@@ -1094,7 +1361,12 @@ def media_entry(page_no: int, geom: PageGeom, annot: Dictionary) -> dict[str, An
         "loop": None,
         "volume": None,
         "nm": _str(annot.get("/NM")) or None,
+        "trim_start": None,
+        "trim_end": None,
+        "chapters": read_chapters(annot),
     }
+    fv_all: dict[str, str] = _richmedia_flashvars(annot) if sub == "/RichMedia" else {}
+    row.update(read_skin(annot, fv_all))
     if sub == "/RichMedia":
         assets, primary, kind = _richmedia_assets(annot)
         row["kind"] = kind
@@ -1130,12 +1402,15 @@ def media_entry(page_no: int, geom: PageGeom, annot: Dictionary) -> dict[str, An
             row["volume"] = round(vol * 100) if vol is not None else None
             if row["controls"] is None:
                 row["controls"] = _bool(fv.get("controls"))
+            row["trim_start"] = _num(fv.get("trimStart"))
+            row["trim_end"] = _num(fv.get("trimEnd"))
     elif sub == "/Screen":
         rend = _screen_rendition(annot)
         act, deact = _screen_triggers(annot)
         row["activation"], row["deactivation"] = act, deact
-        if rend is not None:
-            clip = rend.C
+        clip = media_clip(rend) if rend is not None else None
+        if rend is not None and clip is not None:
+            row["trim_start"], row["trim_end"] = clip_trim(rend)
             spec = clip.get("/D")
             info = asset_info(_str(clip.get("/N")) if not isinstance(spec, Dictionary) else "", spec)
             row.update({k: info[k] for k in ("asset", "source", "mime", "size", "url")})
@@ -1280,13 +1555,28 @@ class _PlacementRequest(BaseModel):
     window_height: float = Field(default=360, ge=64, le=4096)
     fallback: bool = False
     kind: Kind = "auto"
+    trim_start: float = Field(default=0, ge=0, le=86400)
+    trim_end: float | None = Field(default=None, ge=0, le=86400)
+    chapters: list[Chapter] = Field(default_factory=list, max_length=200)
+    skin_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    skin_opacity: float = Field(default=1.0, ge=0.1, le=1.0)
+    skin_autohide: bool = False
+
+    @field_validator("chapters", mode="before")
+    @classmethod
+    def _chapters_text(cls, v: Any) -> Any:
+        return _chapters_in(v)
 
     def playback(self) -> Playback:
-        return Playback(
+        pb = Playback(
             activation=self.activation, deactivation=self.deactivation, controls=self.controls,
             autoplay=self.autoplay, loop=self.loop, volume=self.volume, floating_window=self.floating_window,
             window_width=self.window_width, window_height=self.window_height,
+            trim_start=self.trim_start, trim_end=self.trim_end, chapters=self.chapters,
+            skin_color=self.skin_color, skin_opacity=self.skin_opacity, skin_autohide=self.skin_autohide,
         )
+        check_playback(pb)
+        return pb
 
 
 class EmbedRequest(_PlacementRequest):
@@ -1344,6 +1634,18 @@ class SettingsRequest(BaseModel):
     window_width: float | None = Field(default=None, ge=64, le=4096)
     window_height: float | None = Field(default=None, ge=64, le=4096)
     title: str | None = Field(default=None, max_length=300)
+    # trim_end 0 clears the end point (play to the end); an empty chapter list removes the chapters
+    trim_start: float | None = Field(default=None, ge=0, le=86400)
+    trim_end: float | None = Field(default=None, ge=0, le=86400)
+    chapters: list[Chapter] | None = Field(default=None, max_length=200)
+    skin_color: str | None = Field(default=None, pattern=r"^(#[0-9a-fA-F]{6})?$")
+    skin_opacity: float | None = Field(default=None, ge=0.1, le=1.0)
+    skin_autohide: bool | None = None
+
+    @field_validator("chapters", mode="before")
+    @classmethod
+    def _chapters_text(cls, v: Any) -> Any:
+        return _chapters_in(v)
 
 
 class PosterRequest(BaseModel):
@@ -1462,6 +1764,221 @@ def _list(file_id: str, password: str | None) -> ToolResult:
 def get_media(file_id: str, password: str | None = Query(default=None)):
     """List RichMedia, Screen, Movie and Sound annotations with their assets and settings."""
     return _list(file_id, password)
+
+
+# ---- playback tokens ---------------------------------------------------------------------------
+# The player's <video>/<audio> src cannot carry a header, and a PDF password must not travel in a
+# URL (access logs, proxies, the element's src). /playback verifies the password once and hands
+# out short-lived HMAC tokens bound to file id + annotation xref; the stream endpoint accepts one
+# in place of the password.
+
+STREAM_TOKEN_TTL = 6 * 3600
+_stream_key: bytes | None = None
+
+
+def _token_key() -> bytes:
+    """Per-install signing key, kept under data_dir so every worker process shares it."""
+    global _stream_key
+    if _stream_key is None:
+        path = settings.data_dir / "media" / "stream.key"
+        try:
+            key = path.read_bytes()
+        except OSError:
+            key = b""
+        if len(key) < 32:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            key = secrets.token_bytes(32)
+            tmp = path.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
+            tmp.write_bytes(key)
+            try:
+                tmp.chmod(0o600)
+            except OSError:
+                pass
+            tmp.replace(path)
+        _stream_key = key
+    return _stream_key
+
+
+def _token_mac(file_id: str, xref: int, exp: int) -> str:
+    mac = hmac.new(_token_key(), f"media-stream|{file_id}|{xref}|{exp}".encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(mac).decode().rstrip("=")
+
+
+def stream_token(file_id: str, xref: int, now: float | None = None) -> str:
+    """``<expiry>.<mac>``: lets one annotation's media of one file be streamed until expiry."""
+    exp = int((now if now is not None else time.time()) + STREAM_TOKEN_TTL)
+    return f"{exp}.{_token_mac(file_id, xref, exp)}"
+
+
+def check_stream_token(file_id: str, xref: int, token: str | None) -> bool:
+    if not token or len(token) > 200 or "." not in token:
+        return False
+    exp_s, _, mac = token.partition(".")
+    if not exp_s.isdigit() or len(exp_s) > 12:
+        return False
+    exp = int(exp_s)
+    now = time.time()
+    if exp < now or exp > now + STREAM_TOKEN_TTL + 60:
+        return False
+    return hmac.compare_digest(_token_mac(file_id, xref, exp).encode(), mac.encode())
+
+
+def _playback(file_id: str, password: str | None) -> ToolResult:
+    pdf, sf = open_pike(file_id, password)
+    with pdf:
+        rows = [r for r in list_media(pdf) if not r.get("fallback_for")]
+        for r in rows:
+            r["streamable"] = r["source"] == "embedded" and r["kind"] in ("video", "audio")
+            if r["streamable"] and isinstance(r.get("xref"), int):
+                r["stream_token"] = stream_token(file_id, r["xref"])
+                # A token cannot decrypt: decode an encrypted PDF's media now, while the password
+                # is at hand, so the player can stream it with the token alone.
+                if pdf.is_encrypted and not _cache_paths(sf, r["xref"])[0].exists():
+                    try:
+                        _decode_to_cache(sf, file_id, pdf, r["xref"], password)
+                    except HTTPException:
+                        r["streamable"] = False
+    return ToolResult(data={"count": len(rows), "media": rows})
+
+
+@router.get("/{file_id}/playback", response_model=ToolResult)
+def get_playback(file_id: str, password: str | None = Query(default=None)):
+    """The media rows the viewer's player overlay needs (free: playing media is part of reading).
+
+    Prefer ``POST /api/media/playback`` for encrypted PDFs, so the password stays out of URLs.
+    """
+    return _playback(file_id, password)
+
+
+@router.post("/playback", response_model=ToolResult)
+def post_playback(req: ListRequest):
+    """``GET /{file_id}/playback`` with the password in the body. Rows carry ``stream_token``."""
+    return _playback(req.file_id, req.password)
+
+
+def _stream_type(mime: str, asset: str) -> str:
+    m = (mime or "").split(";", 1)[0].strip().lower()
+    if m in _STREAM_TYPES:
+        return m
+    ext = Path(_base(asset or "")).suffix
+    return _EXT_TYPES.get(ext, "application/octet-stream")
+
+
+def _media_bytes(annot: Dictionary) -> tuple[bytes, str, str]:
+    """(bytes, MIME, asset name) of the media an annotation plays; 422 when it is not embedded."""
+    sub = _str(annot.get("/Subtype"))
+    if sub == "/Sound":
+        snd = annot.get("/Sound")
+        if not isinstance(snd, pikepdf.Stream):
+            raise HTTPException(status_code=422, detail="This sound annotation has no sound data")
+        return _sound_to_wav(snd), "audio/wav", "sound.wav"
+    spec: Any = None
+    name = ""
+    mime = ""
+    if sub == "/RichMedia":
+        content = annot.get("/RichMediaContent")
+        if isinstance(content, Dictionary):
+            pname, spec, _kind = _primary_asset(content)
+            name = pname or ""
+    elif sub == "/Screen":
+        rend = _screen_rendition(annot)
+        clip = media_clip(rend) if rend is not None else None
+        if clip is not None:
+            spec = clip.get("/D")
+            mime = _str(clip.get("/CT"))
+    elif sub == "/Movie" and isinstance(annot.get("/Movie"), Dictionary):
+        spec = annot.Movie.get("/F")
+    stream = _ef_stream(spec)
+    if stream is None:
+        raise HTTPException(status_code=422, detail="This media is not embedded in the PDF")
+    info = asset_info(name, spec)
+    return stream.read_bytes(), _stream_type(mime or info["mime"], str(info["asset"] or name)), str(info["asset"])
+
+
+def _pw_digest(file_id: str, password: str) -> str:
+    return hmac.new(_token_key(), f"media-pw|{file_id}|{password}".encode(), hashlib.sha256).hexdigest()
+
+
+def _cache_paths(sf: StoredFile, xref: int) -> tuple[Path, Path]:
+    """The one cached copy of an annotation's media (and its metadata) in the file's upload folder."""
+    return sf.fs_path.parent / f".media-{xref}.bin", sf.fs_path.parent / f".media-{xref}.json"
+
+
+def _decode_to_cache(sf: StoredFile, file_id: str, pdf: pikepdf.Pdf, xref: int, password: str | None) -> dict[str, Any]:
+    """Decode one annotation's media from the open PDF into the cache; returns its metadata."""
+    cache, meta_path = _cache_paths(sf, xref)
+    encrypted = bool(pdf.is_encrypted)
+    _n, _g, _p, annot = find_media(pdf, xref)
+    data, mime, _asset = _media_bytes(annot)
+    tmp = cache.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
+    tmp.write_bytes(data)
+    del data
+    tmp.replace(cache)
+    known_pw = [_pw_digest(file_id, password)] if encrypted and password else []
+    meta = {"mime": mime, "encrypted": encrypted, "pw": known_pw}
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    return meta
+
+
+@router.get("/{file_id}/stream/{annot_xref}")
+def stream_media(
+    file_id: str,
+    annot_xref: int,
+    request: Request,
+    t: str | None = Query(default=None, max_length=200),
+    password: str | None = Query(default=None, max_length=1024),
+):
+    """Serve the media embedded in one annotation, with HTTP Range support for seeking.
+
+    ``t`` is a playback token from ``/playback``; an encrypted PDF needs it (or ``password``).
+    Stored files never change (a new version is a new file id), so the decoded media is cached once
+    per file and annotation, next to the PDF in its upload folder, and expires with it.
+    """
+    if annot_xref < 1 or annot_xref > 10_000_000:
+        raise HTTPException(status_code=404, detail="No such media")
+    sf = require_pdf(file_id)
+    authorised = check_stream_token(file_id, annot_xref, t)
+    cache, meta_path = _cache_paths(sf, annot_xref)
+    meta: dict[str, Any] | None = None
+    if cache.exists():
+        try:
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta = loaded if isinstance(loaded, dict) else None
+        except (OSError, ValueError):
+            meta = None
+    if meta is not None and meta.get("encrypted") and not authorised:
+        # A cached asset of an encrypted PDF: the password must be one that opens it.
+        if not password:
+            raise HTTPException(status_code=401, detail="PDF is password protected")
+        known = [k for k in meta.get("pw") or [] if isinstance(k, str)]
+        digest = _pw_digest(file_id, password)
+        if not any(hmac.compare_digest(digest, k) for k in known):
+            pdf, _sf = open_pike(file_id, password)  # 401 on a wrong password
+            pdf.close()
+            if len(known) < 4:
+                meta["pw"] = [*known, digest]
+                meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    if meta is None:
+        try:
+            pdf = pikepdf.open(sf.fs_path, password=password or "")
+        except pikepdf.PasswordError as e:
+            detail = "The playback link needs the PDF password again" if authorised else "PDF is password protected"
+            raise HTTPException(status_code=401, detail=detail) from e
+        except pikepdf.PdfError as e:
+            raise HTTPException(status_code=400, detail=f"Could not open {sf.name}: {e}") from e
+        with pdf:
+            meta = _decode_to_cache(sf, file_id, pdf, annot_xref, password)
+    mime = str(meta.get("mime") or "")
+    if mime not in _STREAM_TYPES:
+        mime = "application/octet-stream"
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Content-Disposition": "inline",
+        "Cache-Control": "private, max-age=3600",
+        "Referrer-Policy": "no-referrer",
+    }
+    return FileResponse(cache, media_type=mime, headers=headers)
 
 
 @router.post("/list", response_model=ToolResult)
@@ -1615,8 +2132,9 @@ def extract(req: ExtractRequest):
                         specs = [(pname, pspec)]
         elif sub == "/Screen":
             rend = _screen_rendition(annot)
-            if rend is not None:
-                d = rend.C.get("/D")
+            clip = media_clip(rend) if rend is not None else None
+            if clip is not None:
+                d = clip.get("/D")
                 specs = [(_str(d.get("/UF") or d.get("/F")) if isinstance(d, Dictionary) else _str(d), d)]
         elif sub == "/Movie" and isinstance(annot.get("/Movie"), Dictionary):
             f = annot.Movie.get("/F")
@@ -1662,6 +2180,12 @@ def _current_playback(annot: Dictionary, geom: PageGeom) -> Playback:
         floating_window=row["presentation"] == "floating window",
         window_width=win[0] or 640,
         window_height=win[1] or 360,
+        trim_start=row.get("trim_start") or 0,
+        trim_end=row.get("trim_end") or None,
+        chapters=[Chapter.model_validate(c) for c in row.get("chapters") or []],
+        skin_color=row.get("skin_color"),
+        skin_opacity=row.get("skin_opacity") or 1.0,
+        skin_autohide=bool(row.get("skin_autohide")),
     )
 
 
@@ -1679,7 +2203,11 @@ def update_settings(req: SettingsRequest):
         sub = _str(annot.get("/Subtype"))
         if sub == "/Sound":
             raise HTTPException(status_code=422, detail="Legacy Sound annotations have no playback settings to change")
-        pb = _current_playback(annot, geom).model_copy(update=changes)
+        current = _current_playback(annot, geom).model_dump()
+        if changes.get("skin_color") == "":
+            changes["skin_color"] = None
+        pb = Playback.model_validate({**current, **changes})
+        check_playback(pb)
         _playback_warnings(pb, warnings)
         targets = [annot]
         partner = find_partner(pdf, annot)
@@ -1688,7 +2216,7 @@ def update_settings(req: SettingsRequest):
         for a in targets:
             s = _str(a.get("/Subtype"))
             if s == "/RichMedia":
-                apply_richmedia_settings(a, pb)
+                apply_richmedia_settings(a, pb, pdf)
             elif s == "/Screen":
                 apply_screen_settings(pdf, a, pb)
             elif s == "/Movie":
@@ -1766,8 +2294,9 @@ def _write_asset(annot: Dictionary, path: Path) -> None:
         specs = [pspec] if pspec is not None else []
     elif _str(annot.get("/Subtype")) == "/Screen":
         rend = _screen_rendition(annot)
-        if rend is not None:
-            specs = [rend.C.get("/D")]
+        clip = media_clip(rend) if rend is not None else None
+        if clip is not None:
+            specs = [clip.get("/D")]
     for s in specs:
         st = _ef_stream(s)
         if st is not None:

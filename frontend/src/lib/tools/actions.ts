@@ -10,7 +10,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'run-action',
     name: 'Action Wizard',
-    description: 'Build reusable multi-step actions (OCR, compress, watermark, protect…) and run them over many files at once.',
+    description: 'Build reusable multi-step actions (OCR, compress, watermark, protect…) that can ask for options and pause for instructions, then run them over many files, from the viewer or on a watched folder.',
     category: 'automate',
     icon: 'Workflow',
     input: { kind: 'any', multiple: true },
@@ -28,7 +28,7 @@ export const TOOLS: ToolDef[] = [
         key: 'steps',
         label: 'Steps (JSON)',
         placeholder: '[{"endpoint": "/api/organize/rotate", "options": {"angle": 90}}, {"endpoint": "/api/optimize/compress"}]',
-        help: 'Each step: endpoint, options, input_mode ("each" or "all") and stop_on_error.',
+        help: 'Each step: endpoint, options, input_mode ("each" or "all") and stop_on_error. Instruction steps ({"kind": "instruction", "message": "..."}) are skipped here; run the action from the Actions page to pause at them.',
       },
       { type: 'text', key: 'naming', label: 'Output names', placeholder: '{name}_{action}', help: 'Tokens: {name} {action} {index} {date} {time} {output}. Empty keeps the action setting.' },
       { type: 'checkbox', key: 'zip', label: 'Package all outputs in one ZIP', default: false },

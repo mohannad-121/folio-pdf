@@ -4,6 +4,7 @@ import { CircleCheck, CircleExclamationPoint, Info, X } from 'lucide-react'
 import clsx from 'clsx'
 import { create } from 'zustand'
 import { slideInRight } from '../../lib/motion'
+import { useT } from '../../lib/i18n'
 
 export type ToastKind = 'success' | 'error' | 'info'
 
@@ -58,6 +59,7 @@ const tones = {
 
 /** Mount once near the root. Bottom-right stack, slide-in, auto-dismiss. */
 export default function Toaster() {
+  const tr = useT()
   const toasts = useToast((s) => s.toasts)
   const dismiss = useToast((s) => s.dismiss)
   const reduce = useReducedMotion()
@@ -87,7 +89,7 @@ export default function Toaster() {
                 <div className="font-medium">{t.title}</div>
                 {t.description && <div className="mt-0.5 text-xs text-muted wrap-break-word">{t.description}</div>}
               </div>
-              <button type="button" onClick={() => dismiss(t.id)} className="rounded-md p-1 text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label="Dismiss">
+              <button type="button" onClick={() => dismiss(t.id)} className="rounded-md p-1 text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label={tr('common.dismiss')}>
                 <X size={14} />
               </button>
             </motion.div>

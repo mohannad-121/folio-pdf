@@ -10,6 +10,7 @@ import { useRecentFiles } from '../../tools/store'
 import { normaliseUrlInput, openFromUrl } from '../api'
 import { useShell } from '../shell'
 import { useViewer } from '../store'
+import { useT } from '../../lib/i18n'
 
 export function isPdfFile(f: { name: string; type: string }): boolean {
   return f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
@@ -20,6 +21,7 @@ export function isPdfOut(f: FileOut): boolean {
 }
 
 export function useOpenDocuments() {
+  const t = useT()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -56,22 +58,22 @@ export function useOpenDocuments() {
   const openUrl = useCallback(
     async (raw: string): Promise<void> => {
       const url = normaliseUrlInput(raw)
-      if (!url) throw new Error('Enter an http:// or https:// address')
+      if (!url) throw new Error(t('viewer.hooks.useOpenDocuments.enterAnHttpOrHttps'))
       setBusy(true)
       try {
         const out = await openFromUrl(url)
-        if (!isPdfOut(out)) throw new Error(`That address is not a PDF (${out.content_type || 'unknown type'})`)
+        if (!isPdfOut(out)) throw new Error(t('viewer.hooks.useOpenDocuments.thatAddressIsNotA', { content_type: out.content_type || t('viewer.hooks.useOpenDocuments.unknownType') }))
         useRecentFiles.getState().add(out, 'upload')
         useShell.getState().openTab(out.file_id, { title: out.name.replace(/\.pdf$/i, '') })
         navigate(`/view/${out.file_id}`)
       } catch (e) {
-        if (handleGatingError(e)) throw new Error('Opening from a URL needs a higher plan', { cause: e })
+        if (handleGatingError(e)) throw new Error(t('viewer.hooks.useOpenDocuments.openingFromAUrlNeeds'), { cause: e })
         throw e
       } finally {
         setBusy(false)
       }
     },
-    [navigate],
+    [navigate, t],
   )
 
   return { openFiles, openUrl, busy, progress }

@@ -551,3 +551,100 @@ def test_signer_certificate_trusts_only_the_picked_signer(client):
 
     missing = client.post(f"/api/files/{signed}/signer-certificate", json={"field_name": "Nope"})
     assert missing.status_code == 404
+
+
+def test_inline_html_is_forced_to_attachment(client):
+    f = upload(client, b"<html><script>alert(1)</script></html>", name="evil.html", ctype="text/html")
+    r = client.get(f"/api/files/{f['file_id']}/download?inline=true")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("application/octet-stream")
+    assert r.headers["content-disposition"].startswith("attachment")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["content-security-policy"] == "sandbox; default-src 'none'"
+
+
+def test_inline_pdf_stays_inline(client, sample_pdf):
+    f = upload(client, sample_pdf)
+    r = client.get(f"/api/files/{f['file_id']}/download?inline=true")
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.headers["content-disposition"].startswith("inline")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert "content-security-policy" in r.headers
+    r = client.get(f"/api/files/{f['file_id']}/download")
+    assert r.headers["content-disposition"].startswith("attachment")
+    assert r.headers["content-security-policy"] == "sandbox; default-src 'none'"
+
+
+def _active_pdf() -> bytes:
+    import io
+
+    import pikepdf
+
+    doc = pymupdf_open(make_pdf(1))
+    doc.embfile_add("payload.exe", b"MZ\x90\x00", filename="payload.exe")
+    page = doc[0]
+    page.insert_link({"kind": 3, "from": pymupdf_rect(50, 50, 150, 80), "file": "calc.exe"})  # LINK_LAUNCH
+    data = doc.tobytes()
+    doc.close()
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        js = pikepdf.Dictionary(S=pikepdf.Name.JavaScript, JS=pikepdf.String("app.alert('hi')"))
+        pdf.Root.OpenAction = pdf.make_indirect(js)
+        out = io.BytesIO()
+        pdf.save(out)
+        return out.getvalue()
+
+
+def pymupdf_open(data: bytes):
+    import pymupdf
+
+    return pymupdf.open(stream=data, filetype="pdf")
+
+
+def pymupdf_rect(*a):
+    import pymupdf
+
+    return pymupdf.Rect(*a)
+
+
+def test_active_content_reports_scripts_launch_and_embedded_files(client):
+    f = upload(client, _active_pdf(), "active.pdf")
+    r = client.get(f"/api/files/{f['file_id']}/active-content")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["javascript"] >= 1 and d["launch"] >= 1 and d["embedded_files"] >= 1
+    assert d["has_active_content"] is True and d["origin"] is None and d["policy"] is None
+
+    plain = upload(client, make_pdf(1), "plain.pdf")
+    d = client.get(f"/api/files/{plain['file_id']}/active-content").json()
+    assert d["has_active_content"] is False and d["javascript"] == 0 and d["embedded_files"] == 0
+
+
+def test_origin_marker_roundtrip(client):
+    from app.routers import files as files_router
+
+    f = upload(client, make_pdf(1), "downloaded.pdf")
+    files_router.mark_origin(f["file_id"], "internet", "example.com")
+    files_router.mark_origin(f["file_id"], "bogus")  # ignored
+    d = client.get(f"/api/files/{f['file_id']}/active-content").json()
+    assert d["origin"] == {"origin": "internet", "detail": "example.com"}
+
+
+def test_active_content_accepts_password_header(client):
+    import pymupdf
+
+    doc = pymupdf.open()
+    doc.new_page()
+    data = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="open-me", owner_pw="owner-pw")
+    f = upload(client, data, "locked.pdf")
+    assert client.get(f"/api/files/{f['file_id']}/active-content").status_code == 401
+    r = client.get(f"/api/files/{f['file_id']}/active-content", headers={"X-PDF-Password": "open-me"})
+    assert r.status_code == 200, r.text
+    assert r.json()["has_active_content"] is False
+
+
+def test_inline_pdf_csp_forbids_scripts(client):
+    f = upload(client, make_pdf(1), "doc.pdf")
+    r = client.get(f"/api/files/{f['file_id']}/download?inline=true")
+    csp = r.headers["content-security-policy"]
+    assert "script-src 'none'" in csp and "form-action 'none'" in csp
+    assert r.headers["x-content-type-options"] == "nosniff"

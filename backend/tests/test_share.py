@@ -543,3 +543,20 @@ def test_public_comments_expose_merged_version(client):
     assert g.get(f"{P}/public/{tok}/comments").json()["comments"][0]["merged_version"] is None
     v = client.post(f"{P}/links/{link['id']}/merge", json={}).json()["version"]
     assert g.get(f"{P}/public/{tok}/comments").json()["comments"][0]["merged_version"] == v
+
+
+def test_open_copy_marks_share_origin_for_protected_view(client):
+    data = _pdf("Open in Folio")
+    link = _link(client, doc_id=_doc(client, data)["id"])
+    g = _guest(client)
+    r = g.post(f"{P}/public/{link['token']}/open")
+    assert r.status_code == 200, r.text
+    f = r.json()["file"]
+    assert r.json()["origin"] == "share"
+    assert g.get(f["download_url"]).content == data
+    d = g.get(f"/api/files/{f['file_id']}/active-content").json()
+    assert d["origin"]["origin"] == "share"
+
+    locked = _link(client, allow_download=False)
+    assert g.post(f"{P}/public/{locked['token']}/open").status_code == 403
+    assert g.post(f"{P}/public/{'x' * 40}/open").status_code in (404, 410)

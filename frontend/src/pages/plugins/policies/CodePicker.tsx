@@ -4,6 +4,7 @@ import { ChevronDown, Plus } from 'lucide-react'
 import clsx from 'clsx'
 import type { Code } from './policiesApi'
 import { checkboxCls, inputCls } from './sharedUtils'
+import { useT } from '../../../lib/i18n'
 
 export interface CodePickerProps {
   codes: Code[]
@@ -17,6 +18,7 @@ export interface CodePickerProps {
 }
 
 export default function CodePicker({ codes, value, onChange, label, size = 'xs', placeholder = 'No code', align = 'left' }: CodePickerProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -36,8 +38,8 @@ export default function CodePicker({ codes, value, onChange, label, size = 'xs',
 
   const all = useMemo(() => {
     const known = new Set(codes.map((c) => c.code))
-    return [...codes, ...value.filter((v) => !known.has(v)).map((v) => ({ code: v, description: 'Custom code' }))]
-  }, [codes, value])
+    return [...codes, ...value.filter((v) => !known.has(v)).map((v) => ({ code: v, description: t('policies.codePicker.customCode') }))]
+  }, [codes, value, t])
   const q = query.trim().toLowerCase()
   const shown = q ? all.filter((c) => c.code.toLowerCase().includes(q) || c.description.toLowerCase().includes(q)) : all
   const canAdd = !!query.trim() && query.trim().length <= 64 && !all.some((c) => c.code.toLowerCase() === q)
@@ -79,7 +81,7 @@ export default function CodePicker({ codes, value, onChange, label, size = 'xs',
           <input
             ref={search}
             className={clsx(inputCls, 'mb-2 h-8 py-1 text-xs')}
-            placeholder="Filter, or type a new code"
+            placeholder={t('policies.codePicker.filterOrTypeANew')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -91,7 +93,7 @@ export default function CodePicker({ codes, value, onChange, label, size = 'xs',
                 } else if (shown.length === 1) toggle(shown[0].code)
               }
             }}
-            aria-label="Filter codes"
+            aria-label={t('policies.codePicker.filterCodes')}
           />
           <ul className="max-h-60 space-y-0.5 overflow-y-auto">
             {shown.map((c) => (
@@ -105,7 +107,7 @@ export default function CodePicker({ codes, value, onChange, label, size = 'xs',
                 </label>
               </li>
             ))}
-            {!shown.length && !canAdd && <li className="px-2 py-3 text-center text-xs text-muted">No codes match.</li>}
+            {!shown.length && !canAdd && <li className="px-2 py-3 text-center text-xs text-muted">{t('policies.codePicker.noCodesMatch')}</li>}
           </ul>
           {canAdd && (
             <button
@@ -116,15 +118,15 @@ export default function CodePicker({ codes, value, onChange, label, size = 'xs',
                 setQuery('')
               }}
             >
-              <Plus size={12} aria-hidden="true" /> Add “{query.trim()}”
+              <Plus size={12} aria-hidden="true" /> {t('policies.codePicker.addQuery', { query: query.trim() })}
             </button>
           )}
           <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
             <button type="button" className="rounded px-1.5 py-1 text-xs text-muted hover:text-fg disabled:opacity-40" disabled={!value.length} onClick={() => onChange([])}>
-              Clear
+              {t('common.clear')}
             </button>
             <button type="button" className="rounded px-2 py-1 text-xs font-medium text-fg hover:bg-surface-2" onClick={close}>
-              Done
+              {t('common.done')}
             </button>
           </div>
         </div>

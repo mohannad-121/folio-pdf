@@ -52,7 +52,7 @@ import {
   Volume2,
   type LucideIcon,
 } from 'lucide-react'
-import { useT } from '../../lib/i18n'
+import { useT, type MessageKey } from '../../lib/i18n'
 import { prefersReducedMotion } from '../prefs'
 import { PRESETS, TOOLBAR_META, matchingPreset, useToolbarConfig, type ToolbarItemId } from '../toolbarConfig'
 import { restrictToVerticalAxis } from './dndModifiers'
@@ -100,10 +100,17 @@ const ICONS: Record<ToolbarItemId, LucideIcon> = {
   cloud: Cloud,
 }
 
+/** A translated label, or `fallback` while the locale files do not have `key` yet. */
+function tr(t: (k: MessageKey) => string, key: string, fallback: string): string {
+  const v = t(key as MessageKey)
+  return v === key ? fallback : v
+}
+
 export default function CustomizeToolbarDialog({ onClose }: { onClose: () => void }) {
   const t = useT()
   const order = useToolbarConfig((s) => s.order)
   const hidden = useToolbarConfig((s) => s.hidden)
+  const showLabels = useToolbarConfig((s) => s.showLabels)
   const cfg = useToolbarConfig.getState
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const preset = matchingPreset({ order, hidden })
@@ -173,6 +180,13 @@ export default function CustomizeToolbarDialog({ onClose }: { onClose: () => voi
           ))}
         </div>
       </div>
+      <label className="mb-4 flex cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-sm dark:border-neutral-700">
+        <input type="checkbox" checked={showLabels} onChange={(e) => cfg().setShowLabels(e.target.checked)} className="accent-brand-600" />
+        <span className="flex-1">
+          <span className="block font-medium">{tr(t, 'cust.showLabels', 'Show labels')}</span>
+          <span className="block text-xs text-neutral-500">{tr(t, 'cust.showLabelsDesc', 'Small text names under the toolbar icons.')}</span>
+        </span>
+      </label>
       <p className="mb-2 text-xs text-neutral-500">{t('cust.dragHint')}</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragStart={() => (dragging.current = true)} onDragCancel={() => (dragging.current = false)} onDragEnd={onDragEnd} autoScroll={!prefersReducedMotion()}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>

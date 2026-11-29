@@ -360,3 +360,99 @@ export function simpleCalculate(op: string, values: (string | boolean | undefine
   }
   return String(Number(r.toFixed(8)))
 }
+
+// ---- Acrobat JavaScript helpers (used by the sandboxed runtime's AF* functions and util.*) -----
+
+/** AFDate_Format / AFDate_Keystroke take an index into this list. */
+export const AF_DATE_FORMATS = ['m/d', 'm/d/yy', 'mm/dd/yy', 'mm/yy', 'd-mmm', 'd-mmm-yy', 'dd-mmm-yy', 'yy-mm-dd', 'mmm-yy', 'mmmm-yy', 'mmm d, yyyy', 'mmmm d, yyyy', 'm/d/yy h:MM tt', 'm/d/yy HH:MM']
+/** AFTime_Format / AFTime_Keystroke take an index into this list. */
+export const AF_TIME_FORMATS = ['HH:MM', 'h:MM tt', 'HH:MM:ss', 'h:MM:ss tt']
+const AF_SPECIAL = ['zip', 'zip4', 'phone', 'ssn'] as const
+
+/** The FieldFormat an AF* call describes (`AFNumber_Format(2, 0, 0, 0, "$", true)` -> number). */
+export function formatFromAfCall(fn: string, args: unknown[]): FieldFormat | null {
+  const num = (i: number, d = 0) => {
+    const n = Number(args[i])
+    return Number.isFinite(n) ? n : d
+  }
+  const str = (i: number) => (args[i] == null ? '' : String(args[i]))
+  if (fn.startsWith('AFNumber_')) {
+    return { kind: 'number', decimals: num(0, 2), separator_style: num(1), negative_style: num(2), currency_symbol: str(4), currency_prepend: args[5] !== false && args[5] !== 'false' }
+  }
+  if (fn.startsWith('AFPercent_')) return { kind: 'percent', decimals: num(0, 2), separator_style: num(1) }
+  if (fn === 'AFDate_FormatEx' || fn === 'AFDate_KeystrokeEx') return { kind: 'date', date_format: str(0) || 'mm/dd/yyyy' }
+  if (fn === 'AFDate_Format' || fn === 'AFDate_Keystroke') return { kind: 'date', date_format: AF_DATE_FORMATS[num(0)] ?? 'm/d/yy' }
+  if (fn === 'AFTime_FormatEx' || fn === 'AFTime_KeystrokeEx') return { kind: 'time', time_format: str(0) || 'HH:MM' }
+  if (fn === 'AFTime_Format' || fn === 'AFTime_Keystroke') return { kind: 'time', time_format: AF_TIME_FORMATS[num(0)] ?? 'HH:MM' }
+  if (fn === 'AFSpecial_KeystrokeEx') return { kind: 'mask', mask: str(0) }
+  if (fn === 'AFSpecial_Format' || fn === 'AFSpecial_Keystroke') return { kind: AF_SPECIAL[num(0)] ?? 'zip' }
+  return null
+}
+
+/** What a Format event shows for `raw` (dates and special formats are normalised too). */
+export function formattedText(f: FieldFormat, raw: string): string {
+  if (raw === '') return raw
+  if (f.kind === 'number' || f.kind === 'percent') return displayValue(f, raw)
+  const r = commitValue(f, raw)
+  return r.ok ? r.value : raw
+}
+
+/** util.printd: a Date as text with an Acrobat pattern (or the numeric styles 0, 1, 2). */
+export function printd(pattern: string | number, ms: number): string {
+  const d = new Date(ms)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), H: d.getHours(), M: d.getMinutes(), s: d.getSeconds() }
+  const fmt = pattern === 0 ? 'yyyymmddHHMMss' : pattern === 1 ? 'yyyy.mm.dd HH:MM:ss' : pattern === 2 ? 'm/d/yy h:MM:ss tt' : String(pattern)
+  const out = formatDateParts(p, fmt)
+  return pattern === 0 ? `D:${out}` : out
+}
+
+/** util.scand: parse text written with `pattern`; returns epoch ms or null. */
+export function scand(pattern: string | number, text: string): number | null {
+  const fmt = pattern === 0 ? 'yyyymmddHHMMss' : pattern === 1 ? 'yyyy.mm.dd HH:MM:ss' : pattern === 2 ? 'm/d/yy h:MM:ss tt' : String(pattern)
+  const p = parseDate(String(text).replace(/^D:/, ''), fmt)
+  if (!p) return null
+  const d = new Date(p.y ?? 1970, (p.m ?? 1) - 1, p.d ?? 1, p.H ?? 0, p.M ?? 0, p.s ?? 0)
+  return Number.isNaN(d.getTime()) ? null : d.getTime()
+}
+
+/**
+ * util.printf: `%[,sep][flags][width][.precision]conv` with conv d, f, s or x. The `,n`
+ * modifier picks AFNumber's separator styles (0 = 1,234.56, 1 = 1234.56, 2 = 1.234,56, 3 = 1234,56).
+ */
+export function printf(format: string, args: unknown[]): string {
+  let i = 0
+  return String(format).replace(/%(?:,(\d))?([+ 0#-]*)(\d+)?(?:\.(\d+))?([dfsx%])/g, (_m, sep: string | undefined, flags: string, width: string | undefined, prec: string | undefined, conv: string) => {
+    if (conv === '%') return '%'
+    const arg = args[i++]
+    let out: string
+    if (conv === 's') {
+      out = arg == null ? '' : String(arg)
+      if (prec != null) out = out.slice(0, Number(prec))
+    } else if (conv === 'x') {
+      const n = Math.trunc(Number(arg) || 0)
+      out = (flags.includes('#') ? '0x' : '') + (n >>> 0).toString(16)
+    } else {
+      const n = Number(arg)
+      const v = Number.isFinite(n) ? n : 0
+      const decimals = conv === 'd' ? 0 : prec != null ? Number(prec) : 6
+      const style = sep != null ? Number(sep) : 1
+      const [thou, dec] = SEPARATORS[style] ?? SEPARATORS[1]
+      const abs = Math.abs(conv === 'd' ? Math.trunc(v) : v).toFixed(decimals)
+      const [ip, dp] = abs.split('.')
+      out = groupDigits(ip, thou) + (dp ? dec + dp : flags.includes('#') && conv === 'f' ? dec : '')
+      if (v < 0 && Number(abs) !== 0) out = '-' + out
+      else if (flags.includes('+')) out = '+' + out
+      else if (flags.includes(' ')) out = ' ' + out
+    }
+    const w = width ? Number(width) : 0
+    if (out.length < w) {
+      if (flags.includes('-')) out = out.padEnd(w)
+      else if (flags.includes('0') && conv !== 's') {
+        const sign = /^[+\- ]/.test(out) ? out[0] : ''
+        out = sign + out.slice(sign.length).padStart(w - sign.length, '0')
+      } else out = out.padStart(w)
+    }
+    return out
+  })
+}

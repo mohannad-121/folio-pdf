@@ -19,9 +19,11 @@ final write (object streams, Flate recompression, linearization and the header v
 from __future__ import annotations
 
 import io
+import json
 import math
 import re
 import shutil
+import subprocess
 import tempfile
 import zlib
 from collections.abc import Callable, Iterator
@@ -30,13 +32,20 @@ from typing import Any, Literal
 
 import pikepdf
 import pymupdf
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pikepdf import Array, Dictionary, Name, Stream
 from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from ..auth import Principal, get_principal
+from ..config import settings
+from ..db import get_db, iso
 from ..jobs import ProgressFn, jobs
-from ..pdfutil import file_out, open_pdf, require_pdf, with_suffix
+from ..models.optimizer import OptimizerPreset
+from ..pdfutil import file_out, find_binary, open_pdf, require_pdf, with_suffix
 from ..schemas import JobOut, ToolResult
 from ..storage import StoredFile, store
 
@@ -44,21 +53,39 @@ router = APIRouter(prefix="/api/optimizer", tags=["optimizer"])
 
 # ---- plan gating (merged into app.plans at import time) ----------------------------------------
 
-TOOL_TIERS: dict[str, str] = {"space-audit": "free", "pdf-optimizer": "pro"}
-TOOL_LABELS: dict[str, str] = {"space-audit": "Audit space usage", "pdf-optimizer": "PDF Optimizer"}
+TOOL_TIERS: dict[str, str] = {"space-audit": "free", "pdf-optimizer": "pro", "optimizer-presets": "pro"}
+TOOL_LABELS: dict[str, str] = {
+    "space-audit": "Audit space usage",
+    "pdf-optimizer": "PDF Optimizer",
+    "optimizer-presets": "Saved PDF Optimizer settings",
+}
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/optimizer/audit"): "space-audit",
     ("POST", "/api/optimizer/optimize"): "pdf-optimizer",
+    ("POST", "/api/optimizer/presets/custom"): "optimizer-presets",
+    ("PUT", "/api/optimizer/presets/custom/{preset_id}"): "optimizer-presets",
+    ("DELETE", "/api/optimizer/presets/custom/{preset_id}"): "optimizer-presets",
 }
 MULTI_INPUT_TOOLS: set[str] = set()
-NON_TASK_TOOLS: set[str] = {"space-audit"}
+NON_TASK_TOOLS: set[str] = {"space-audit", "optimizer-presets"}
 FEATURES: dict[str, list[str]] = {
     "free": ["Audit space usage: see exactly which images, fonts and objects make a PDF big"],
     "pro": [
         "PDF Optimizer: per-image downsampling and recompression, font subsetting, transparency "
-        "flattening, discard objects and user data, clean-up, fast web view and version control"
+        "flattening, discard objects and user data, clean-up, fast web view and version control",
+        "PDF Optimizer: JBIG2 and CCITT for scans, region-only transparency flattening and saved custom settings",
     ],
 }
+
+
+class OptimizerEnv(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FOLIO_", env_file=".env", extra="ignore")
+
+    jbig2_bin: str = ""  # FOLIO_JBIG2_BIN: explicit jbig2enc binary ("jbig2" on PATH otherwise)
+
+
+osettings = OptimizerEnv()
+MAX_CUSTOM_PRESETS = 100
 
 # =================================================================================================
 # helpers
@@ -570,8 +597,17 @@ class _Group(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+Method = Literal["average", "bicubic", "subsample"]
+Compression = Literal["jpeg", "jpeg2000", "flate", "keep"]
+
+
 class ImageOptions(_Group):
-    """Downsampling targets (pixels per inch at the displayed size); None disables downsampling."""
+    """Downsampling targets (pixels per inch at the displayed size); None disables downsampling.
+
+    Each image class (colour, grey, monochrome) has its own method, target, threshold and
+    compression, like Acrobat's Images panel. Grey settings left empty follow the colour ones; a
+    class threshold left empty follows ``downsample_above_dpi`` (default 1.5x the target).
+    """
 
     color_dpi: Dpi = Field(default=150, ge=9, le=2400)
     gray_dpi: Dpi = Field(default=150, ge=9, le=2400)
@@ -579,20 +615,84 @@ class ImageOptions(_Group):
     downsample_above_dpi: Dpi = Field(
         default=None, ge=9, le=4800, description="Only downsample images above this resolution (default 1.5x target)"
     )
-    color_compression: Literal["jpeg", "jpeg2000", "flate", "keep"] = "jpeg"
+    color_above_dpi: Dpi = Field(default=None, ge=9, le=4800)
+    gray_above_dpi: Dpi = Field(default=None, ge=9, le=4800)
+    mono_above_dpi: Dpi = Field(default=None, ge=9, le=9600)
+    color_method: Method = "bicubic"
+    gray_method: Method = "bicubic"
+    mono_method: Method = "average"
+    color_compression: Compression = "jpeg"
     jpeg_quality: int = Field(default=75, ge=1, le=100)
+    gray_compression: Compression | None = Field(default=None, description="Default: the colour compression")
+    gray_jpeg_quality: int | None = Field(default=None, ge=1, le=100, description="Default: the colour quality")
     mono_compression: Literal["ccitt", "jbig2", "flate", "keep"] = "ccitt"
+    jbig2_symbol_mode: bool = Field(
+        default=False, description="JBIG2 text-region (symbol) coding with a shared dictionary: smaller, lossy"
+    )
     skip_if_larger: bool = True
+
+    def for_class(self, klass: str) -> tuple[int | None, int | None, str, str, int]:
+        """(target, threshold-or-None, method, compression, quality) for colour | gray | mono."""
+        if klass == "mono":
+            return self.mono_dpi, self.mono_above_dpi, self.mono_method, self.mono_compression, self.jpeg_quality
+        if klass == "gray":
+            return (self.gray_dpi, self.gray_above_dpi, self.gray_method,
+                    self.gray_compression or self.color_compression,
+                    self.gray_jpeg_quality if self.gray_jpeg_quality is not None else self.jpeg_quality)
+        return self.color_dpi, self.color_above_dpi, self.color_method, self.color_compression, self.jpeg_quality
 
 
 class FontOptions(_Group):
     subset: bool = True
     unembed_standard14: bool = False
+    unembed: list[str] = Field(
+        default_factory=list, max_length=500,
+        description="BaseFont names (subset prefix optional) whose embedded programs are removed",
+    )
+
+    @field_validator("unembed")
+    @classmethod
+    def _names(cls, v: list[str]) -> list[str]:
+        return _font_names(v)
+
+
+_MAX_FONT_NAME = 256
+
+
+def _font_names(v: list[str] | None) -> list[str]:
+    """Trimmed, de-duplicated BaseFont names; each at most 256 characters."""
+    out: list[str] = []
+    for x in v or []:
+        name = str(x).strip()
+        if len(name) > _MAX_FONT_NAME:
+            raise ValueError(f"font names are at most {_MAX_FONT_NAME} characters")
+        if name and name not in out:
+            out.append(name)
+    return out
 
 
 class TransparencyOptions(_Group):
+    """Transparency flattening (see app.flattener): only regions with transparency are rasterised."""
+
     flatten: bool = False
-    raster_dpi: int = Field(default=300, ge=72, le=1200)
+    preset: Literal["low", "medium", "high", "custom"] = "high"
+    raster_dpi: int | None = Field(default=None, ge=72, le=1200, description="Default: the preset's value (300 custom)")
+    raster_colorspace: Literal["auto", "rgb", "cmyk"] = "auto"
+    line_art_dpi: int | None = Field(default=None, ge=72, le=2400, description="Default: the preset's value")
+    gradient_dpi: int | None = Field(default=None, ge=72, le=1200, description="Default: the preset's value")
+    convert_text_to_outlines: bool | None = None
+    clip_complex_regions: bool | None = None
+
+    def flatten_options(self):
+        from ..flattener import FLATTENER_PRESETS, FlattenOptions
+
+        base = dict(FLATTENER_PRESETS["high" if self.preset == "custom" else self.preset]["settings"])
+        base["raster_colorspace"] = self.raster_colorspace
+        for k in ("raster_dpi", "line_art_dpi", "gradient_dpi", "convert_text_to_outlines", "clip_complex_regions"):
+            v = getattr(self, k)
+            if v is not None:
+                base[k] = v
+        return FlattenOptions.from_dict(base)
 
 
 class DiscardObjects(_Group):
@@ -725,7 +825,9 @@ def preset_settings(preset: str) -> OptimizerSettings:
 
 @router.get("/presets")
 def presets():
-    """Named optimizer presets with their full resolved settings."""
+    """Named optimizer presets with their full resolved settings, and the transparency flattener presets."""
+    from ..flattener import FLATTENER_PRESETS
+
     return {
         "default": "standard",
         "presets": [
@@ -733,17 +835,38 @@ def presets():
              "settings": preset_settings(pid).model_dump()}
             for pid, p in PRESETS.items()
         ],
+        "transparency_presets": [
+            {"id": k, "name": v["name"], "description": v["description"], "settings": v["settings"]}
+            for k, v in FLATTENER_PRESETS.items()
+        ],
     }
+
+
+_CUSTOM = re.compile(r"^custom:([0-9a-fA-F-]{36})$")
+
+
+def owner_of(principal: Principal) -> str:
+    """Owner of saved settings: the user, or one local owner on a server without accounts."""
+    if principal.user is not None:
+        return principal.user.id
+    return "local" if not settings.accounts_enabled else principal.subject
+
+
+def _account_owner(principal: Principal) -> str:
+    if principal.user is None and settings.accounts_enabled:
+        raise HTTPException(status_code=401, detail="Sign in to save optimizer settings")
+    return owner_of(principal)
 
 
 class OptimizeRequest(_Base):
     """A preset, optionally refined by whole settings groups and then by the flat quick overrides.
 
-    Groups only override the fields they set. Flat booleans only switch an action on (False keeps
-    the preset's value); flat numbers/selects replace the preset value when given.
+    ``preset`` is a built-in id or ``custom:<id>`` (saved settings, see /presets/custom). Groups only
+    override the fields they set. Flat booleans only switch an action on (False keeps the preset's
+    value); flat numbers/selects replace the preset value when given.
     """
 
-    preset: PresetId = "standard"
+    preset: str = "standard"
     images: ImageOptions | None = None
     fonts: FontOptions | None = None
     transparency: TransparencyOptions | None = None
@@ -755,16 +878,49 @@ class OptimizeRequest(_Base):
     gray_dpi: int | None = Field(default=None, ge=9, le=2400)
     mono_dpi: int | None = Field(default=None, ge=9, le=4800)
     jpeg_quality: int | None = Field(default=None, ge=1, le=100)
-    color_compression: Literal["jpeg", "jpeg2000", "flate", "keep"] | None = None
+    color_compression: Compression | None = None
+    gray_compression: Compression | None = None
+    gray_jpeg_quality: int | None = Field(default=None, ge=1, le=100)
+    mono_compression: Literal["ccitt", "jbig2", "flate", "keep"] | None = None
+    downsample_method: Method | None = None
+    jbig2_symbol_mode: bool = False
+    unembed_fonts: list[str] | None = None
+    unembed_standard14: bool = False
     no_downsampling: bool = False
     discard_comments: bool = False
     remove_metadata: bool = False
     flatten_transparency: bool = False
+    flatten_preset: Literal["low", "medium", "high"] | None = None
     linearize: bool = False
     pdf_version: Version | None = None
 
-    def resolve(self) -> OptimizerSettings:
-        merged = preset_settings(self.preset).model_dump()
+    @field_validator("preset")
+    @classmethod
+    def _preset(cls, v: str) -> str:
+        v = (v or "standard").strip()
+        if v not in PRESETS and not _CUSTOM.match(v):
+            raise ValueError(f"unknown preset; use one of {', '.join(PRESETS)} or custom:<id>")
+        return v
+
+    @field_validator("gray_compression", "mono_compression", "downsample_method", "flatten_preset",
+                     "color_compression", "pdf_version", mode="before")
+    @classmethod
+    def _empty(cls, v: Any) -> Any:
+        return None if v == "" else v
+
+    @field_validator("unembed_fonts", mode="before")
+    @classmethod
+    def _fonts(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            v = [x.strip() for x in v.split(",") if x.strip()]
+        if isinstance(v, list):
+            if len(v) > 500:
+                raise ValueError("at most 500 font names")
+            return _font_names(v)
+        return v
+
+    def resolve(self, base: dict | None = None) -> OptimizerSettings:
+        merged = base if base is not None else preset_settings(self.preset).model_dump()
         for group in ("images", "fonts", "transparency", "discard_objects", "discard_user_data", "clean_up"):
             g = getattr(self, group)
             if g is not None:
@@ -777,16 +933,26 @@ class OptimizeRequest(_Base):
                 img[k] = getattr(self, k)
         if self.color_dpi is not None and self.gray_dpi is None:
             img["gray_dpi"] = self.color_dpi  # one "image resolution" control drives both
-        if self.jpeg_quality is not None:
-            img["jpeg_quality"] = self.jpeg_quality
-        if self.color_compression is not None:
-            img["color_compression"] = self.color_compression
+        for k in ("jpeg_quality", "color_compression", "gray_compression", "gray_jpeg_quality", "mono_compression"):
+            if getattr(self, k) is not None:
+                img[k] = getattr(self, k)
+        if self.downsample_method is not None:
+            img.update(color_method=self.downsample_method, gray_method=self.downsample_method,
+                       mono_method=self.downsample_method)
+        if self.jbig2_symbol_mode:
+            img["jbig2_symbol_mode"] = True
+        if self.unembed_fonts:
+            merged["fonts"]["unembed"] = sorted(set(merged["fonts"].get("unembed") or []) | set(self.unembed_fonts))
+        if self.unembed_standard14:
+            merged["fonts"]["unembed_standard14"] = True
         if self.discard_comments:
             merged["discard_user_data"]["comments_and_annotations"] = True
         if self.remove_metadata:
             merged["discard_user_data"].update(metadata_xmp=True, document_info=True)
         if self.flatten_transparency:
             merged["transparency"]["flatten"] = True
+        if self.flatten_preset is not None:
+            merged["transparency"]["preset"] = self.flatten_preset
         if self.linearize:
             merged["clean_up"]["linearize"] = True
         if self.pdf_version is not None:
@@ -795,6 +961,116 @@ class OptimizeRequest(_Base):
             return OptimizerSettings.model_validate(merged)
         except ValidationError as e:
             raise HTTPException(status_code=422, detail=f"Invalid optimizer settings: {e}") from e
+
+
+def _custom_base(db: Session, principal: Principal, preset: str) -> tuple[dict | None, str]:
+    """(settings dict, label) for ``custom:<id>``; (None, preset) for a built-in preset."""
+    m = _CUSTOM.match(preset)
+    if not m:
+        return None, preset
+    row = db.get(OptimizerPreset, m.group(1).lower())
+    if row is None or row.owner != owner_of(principal):
+        raise HTTPException(status_code=404, detail="Saved optimizer settings not found")
+    try:
+        base = OptimizerSettings.model_validate(json.loads(row.settings or "{}")).model_dump()
+    except (ValueError, ValidationError) as e:
+        raise HTTPException(status_code=422, detail=f"The saved settings '{row.name}' are no longer valid: {e}") from e
+    return base, f"custom: {row.name}"
+
+
+# ---- saved custom settings ------------------------------------------------------------------------
+
+
+class CustomPresetIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    settings: OptimizerSettings | None = None
+    based_on: str | None = Field(default=None, description="Copy a built-in preset (or custom:<id>) instead")
+
+
+def _custom_out(row: OptimizerPreset) -> dict[str, Any]:
+    try:
+        cfg = OptimizerSettings.model_validate(json.loads(row.settings or "{}")).model_dump()
+    except (ValueError, ValidationError):
+        cfg = None
+    return {"id": row.id, "preset": f"custom:{row.id}", "name": row.name, "settings": cfg,
+            "created_at": iso(row.created_at), "updated_at": iso(row.updated_at)}
+
+
+def _own_custom(db: Session, owner: str) -> list[OptimizerPreset]:
+    q = select(OptimizerPreset).where(OptimizerPreset.owner == owner).order_by(OptimizerPreset.name)
+    return list(db.scalars(q))
+
+
+def _settings_for_save(db: Session, principal: Principal, body: CustomPresetIn) -> OptimizerSettings:
+    if body.settings is not None:
+        return body.settings
+    if body.based_on:
+        base, _ = _custom_base(db, principal, body.based_on)
+        if base is not None:
+            return OptimizerSettings.model_validate(base)
+        if body.based_on in PRESETS:
+            return preset_settings(body.based_on)
+        raise HTTPException(status_code=422, detail=f"Unknown preset '{body.based_on}'")
+    raise HTTPException(status_code=422, detail="Provide settings or based_on")
+
+
+@router.get("/presets/custom")
+def list_custom_presets(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """The caller's saved optimizer settings (empty for anonymous visitors on a server with accounts)."""
+    if principal.user is None and settings.accounts_enabled:
+        return {"presets": []}
+    return {"presets": [_custom_out(r) for r in _own_custom(db, owner_of(principal))]}
+
+
+@router.post("/presets/custom", status_code=201)
+def create_custom_preset(body: CustomPresetIn, principal: Principal = Depends(get_principal),
+                         db: Session = Depends(get_db)):
+    owner = _account_owner(principal)
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Name the settings")
+    if db.scalar(select(OptimizerPreset).where(OptimizerPreset.owner == owner, OptimizerPreset.name == name)):
+        raise HTTPException(status_code=409, detail=f"You already have settings named '{name}'")
+    if len(_own_custom(db, owner)) >= MAX_CUSTOM_PRESETS:
+        raise HTTPException(status_code=400, detail=f"You can save at most {MAX_CUSTOM_PRESETS} settings")
+    cfg = _settings_for_save(db, principal, body)
+    row = OptimizerPreset(owner=owner, name=name, settings=json.dumps(cfg.model_dump()))
+    db.add(row)
+    db.flush()
+    return _custom_out(row)
+
+
+def _own_preset_row(db: Session, owner: str, preset_id: str) -> OptimizerPreset:
+    row = db.get(OptimizerPreset, preset_id) if re.fullmatch(r"[0-9a-fA-F-]{36}", preset_id or "") else None
+    if row is None or row.owner != owner:
+        raise HTTPException(status_code=404, detail="Saved optimizer settings not found")
+    return row
+
+
+@router.put("/presets/custom/{preset_id}")
+def update_custom_preset(preset_id: str, body: CustomPresetIn, principal: Principal = Depends(get_principal),
+                         db: Session = Depends(get_db)):
+    owner = _account_owner(principal)
+    row = _own_preset_row(db, owner, preset_id)
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="Name the settings")
+    clash = db.scalar(select(OptimizerPreset).where(OptimizerPreset.owner == owner, OptimizerPreset.name == name))
+    if clash is not None and clash.id != row.id:
+        raise HTTPException(status_code=409, detail=f"You already have settings named '{name}'")
+    row.name = name
+    if body.settings is not None or body.based_on:
+        row.settings = json.dumps(_settings_for_save(db, principal, body).model_dump())
+    db.flush()
+    return _custom_out(row)
+
+
+@router.delete("/presets/custom/{preset_id}")
+def delete_custom_preset(preset_id: str, principal: Principal = Depends(get_principal),
+                         db: Session = Depends(get_db)):
+    row = _own_preset_row(db, _account_owner(principal), preset_id)
+    db.delete(row)
+    return {"deleted": preset_id}
 
 
 # =================================================================================================
@@ -880,67 +1156,36 @@ def transparent_pages(pdf: pikepdf.Pdf) -> list[int]:
     return out
 
 
-_FALLBACK_FONTS: dict[str, pymupdf.Font] = {}
+def _flatten_transparency(src: Path, password: str | None, opts: TransparencyOptions, out: Path, log: _Log) -> None:
+    """Region flattening through app.flattener; pages without transparency are left untouched."""
+    from ..flattener import flatten_file
 
-
-def _font_for(text: str) -> pymupdf.Font:
-    if "helv" not in _FALLBACK_FONTS:
-        _FALLBACK_FONTS["helv"] = pymupdf.Font("helv")
-    helv = _FALLBACK_FONTS["helv"]
-    if all(helv.has_glyph(ord(c)) for c in text):
-        return helv
-    if "cjk" not in _FALLBACK_FONTS:
-        try:
-            _FALLBACK_FONTS["cjk"] = pymupdf.Font("cjk")
-        except Exception:  # noqa: BLE001
-            _FALLBACK_FONTS["cjk"] = helv
-    return _FALLBACK_FONTS["cjk"]
-
-
-def _flatten_page(doc: pymupdf.Document, page: pymupdf.Page, dpi: int) -> int:
-    """Rasterise one page's content at ``dpi`` and lay the words back on as invisible text.
-
-    Annotations and form fields stay live (they are not part of the rendered content). Returns the
-    number of words re-inserted.
-    """
-    rot = page.rotation
-    if rot:
-        page.set_rotation(0)
-    words = page.get_text("words")
-    pix = page.get_pixmap(dpi=dpi, annots=False, alpha=False)
-    for xref in page.get_contents():
-        doc.update_stream(xref, b" ")
-    doc.xref_set_key(page.xref, "Resources", "<<>>")
-    if doc.xref_get_key(page.xref, "Group")[0] != "null":
-        doc.xref_set_key(page.xref, "Group", "null")
-    page.insert_image(page.rect, pixmap=pix)
-    # TextWriter.write_text shifts its output by ``(cb.x, cb.y + mediabox.y0)`` after flipping with the
-    # page-rect height, which is only right when the CropBox sits at the MediaBox origin. Pre-shift the
-    # word positions so the text lands where ``page.transformation_matrix`` says it belongs.
-    m, cbp, mb, rect = page.transformation_matrix, page.cropbox_position, page.mediabox, page.rect
-    ox = -m.e - cbp.x
-    oy = rect.height + cbp.y + mb.y0 - m.f
-    tw = pymupdf.TextWriter(page.rect)
-    n = 0
-    for x0, y0, x1, y1, word, *_ in words:
-        h, w = y1 - y0, x1 - x0
-        if h <= 0 or w <= 0 or not word.strip():
-            continue
-        font = _font_for(word)
-        fs = max(1.0, h * 0.82)
-        length = font.text_length(word, fontsize=fs)
-        if length > w * 1.05 and length > 0:
-            fs = max(1.0, fs * w / length)
-        try:
-            tw.append((x0 + ox, y1 - h * 0.22 + oy), word, font=font, fontsize=fs)
-            n += 1
-        except Exception:  # noqa: BLE001 - unencodable glyphs are skipped
-            continue
-    if n:
-        tw.write_text(page, render_mode=3)
-    if rot:
-        page.set_rotation(rot)
-    return n
+    with pikepdf.open(src, password=password or "") as pk:
+        pages = transparent_pages(pk)
+    if not pages:
+        log.skip("Flatten transparency", "No page uses transparency")
+        return
+    fo = opts.flatten_options()
+    try:
+        rep = flatten_file(src, password, out, fo, pages=pages)
+    except Exception as e:  # noqa: BLE001 - keep optimizing the rest
+        log.warn("Flatten transparency", f"flattening failed ({e}); transparency was kept")
+        out.unlink(missing_ok=True)
+        return
+    done = [r for r in rep["pages"] if r["mode"] in ("regions", "full-page")]
+    regions = sum(r["regions"] for r in done)
+    full = [r["page"] for r in done if r["mode"] == "full-page"]
+    kept = sum(r["text_kept_vector"] for r in done)
+    detail = (f"Pages {', '.join(str(r['page']) for r in done)} rasterised only where transparency is used "
+              f"({regions} region(s), up to {max([d for r in done for d in r['dpi']] or [fo.raster_dpi])} ppi; "
+              f"{opts.preset} preset); vector content and text outside the regions kept")
+    if kept:
+        detail += f", {kept} text run(s) above the transparency kept as live text"
+    if full:
+        detail += f"; page(s) {', '.join(map(str, full))} rasterised whole with invisible text"
+    log.outcome("Flatten transparency", done, detail, "No transparent objects are painted")
+    for w in rep["warnings"]:
+        log.warn("Flatten transparency", w)
 
 
 def reset_fields(pdf: pikepdf.Pdf) -> int:
@@ -1018,22 +1263,6 @@ def _pymupdf_pass(src: Path, password: str | None, cfg: OptimizerSettings, out: 
                     log.warn("Flatten form fields", f"could not flatten ({e})")
             else:
                 log.skip("Flatten form fields", "No form fields")
-        if cfg.transparency.flatten:
-            progress(0.15, "Detecting transparency")
-            with pikepdf.open(src, password=password or "") as pk:
-                pages = transparent_pages(pk)
-            if pages:
-                words = 0
-                for k, pno in enumerate(pages):
-                    progress(0.15 + 0.15 * k / len(pages), f"Flattening transparency on page {pno + 1}")
-                    words += _flatten_page(doc, doc[pno], cfg.transparency.raster_dpi)
-                log.done(
-                    "Flatten transparency",
-                    f"Pages {', '.join(str(p + 1) for p in pages)} rasterised at {cfg.transparency.raster_dpi} ppi "
-                    f"with {words} searchable word(s) kept as invisible text",
-                )
-            else:
-                log.skip("Flatten transparency", "No page uses transparency")
         if cfg.fonts.subset:
             progress(0.32, "Subsetting fonts")
             try:
@@ -1613,6 +1842,56 @@ def _unembed_standard14(pdf: pikepdf.Pdf) -> tuple[int, int]:
     return done, unsafe
 
 
+def _unembed_named(pdf: pikepdf.Pdf, names: list[str]) -> tuple[list[str], list[str]]:
+    """Drop FontFile* of the named fonts when that is safe; returns (unembedded, kept-with-reason).
+
+    Safe means a simple font (Type1/MMType1/TrueType) with a standard encoding (WinAnsi, MacRoman,
+    Standard, or a /Differences dictionary based on one) whose descriptor is not symbolic: readers
+    can then substitute a system font and still map every code to the right glyph. Composite
+    (Type0/CID) fonts, Type 3 fonts, symbolic fonts and fonts with a built-in encoding are kept.
+    """
+    wanted = {_SUBSET_PREFIX.sub("", n.strip().lstrip("/")) for n in names if n and n.strip()}
+    done: list[str] = []
+    kept: dict[str, str] = {}
+    for o in _all_dicts(pdf):
+        if _name(_get(o, "/Type")) != "Font":
+            continue
+        base = _name(_get(o, "/BaseFont")) or ""
+        plain = _SUBSET_PREFIX.sub("", base)
+        if plain not in wanted:
+            continue
+        st = _name(_get(o, "/Subtype"))
+        desc = _get(o, "/FontDescriptor")
+        if st in ("Type0", "CIDFontType0", "CIDFontType2"):
+            kept[plain] = "composite (CID) font: its glyph mapping lives in the embedded program"
+            continue
+        if st == "Type3" or not _is_dict(desc):
+            kept[plain] = "Type 3 font (glyphs are drawn by the PDF itself)" if st == "Type3" else "no font descriptor"
+            continue
+        if not any(k in desc for k in ("/FontFile", "/FontFile2", "/FontFile3")):
+            continue
+        try:
+            symbolic = int(_get(desc, "/Flags") or 0) & 4
+        except (TypeError, ValueError):
+            symbolic = 0
+        enc = _get(o, "/Encoding")
+        enc_name = _name(_get(enc, "/BaseEncoding")) if _is_dict(enc) else _name(enc)
+        if _is_dict(enc) and enc_name is None:
+            enc_name = "StandardEncoding"  # /Differences on the standard encoding
+        if symbolic or enc_name not in ("WinAnsiEncoding", "MacRomanEncoding", "StandardEncoding"):
+            kept[plain] = "symbolic font or built-in encoding: unembedding would break its glyph mapping"
+            continue
+        for k in ("/FontFile", "/FontFile2", "/FontFile3", "/CIDSet"):
+            _del(desc, k)
+        o.BaseFont = Name("/" + plain)
+        desc.FontName = Name("/" + plain)
+        done.append(plain)
+    return sorted(set(done)), [f"{n}: {r}" for n, r in sorted(kept.items()) if n not in done]
+
+
+_SUBSET_PREFIX = re.compile(r"^[A-Z]{6}\+")
+
+
 # =================================================================================================
 # pikepdf pass: images
 # =================================================================================================
@@ -1673,13 +1952,19 @@ def _decode_image(obj: Stream, w: int, h: int, bpc: int) -> Image.Image:
     return img
 
 
-def _resample(img: Image.Image, size: tuple[int, int], nearest: bool = False) -> Image.Image:
+_RESAMPLE = {"average": Image.BOX, "bicubic": Image.BICUBIC, "subsample": Image.NEAREST}
+
+
+def _resample(img: Image.Image, size: tuple[int, int], nearest: bool = False, method: str = "bicubic") -> Image.Image:
+    """Downsample with Acrobat's methods: average (box filter), bicubic, or subsample (nearest)."""
     if img.size == size:
         return img
     if img.mode == "1":
-        g = img.convert("L").resize(size, Image.BOX)
+        if nearest:
+            return img.resize(size, Image.NEAREST)
+        g = img.convert("L").resize(size, Image.BOX if method == "average" else Image.BICUBIC)
         return g.point(lambda v: 255 if v >= 128 else 0).convert("1")
-    return img.resize(size, Image.NEAREST if nearest else Image.LANCZOS)
+    return img.resize(size, Image.NEAREST if nearest else _RESAMPLE.get(method, Image.BICUBIC))
 
 
 class _ImageStats:
@@ -1687,6 +1972,57 @@ class _ImageStats:
         self.examined = self.downsampled = self.recompressed = self.skipped_larger = self.unsupported = 0
         self.masks = 0
         self.bytes_before = self.bytes_after = 0
+        self.jbig2 = self.jbig2_fallback = 0
+        self.jbig2_errors: list[str] = []
+        self.jbig2_batch: list[tuple[Stream, Image.Image, int]] = []  # symbol mode: (image, pixels, raw size)
+
+
+class _Jbig2:
+    """jbig2enc (``jbig2``) wrapper. Generic-region coding is lossless; symbol mode (text regions with
+    a shared ``/JBIG2Globals`` dictionary, opt-in) is smaller and visually lossless."""
+
+    @property
+    def encoder(self) -> str | None:
+        return find_binary(osettings.jbig2_bin, "jbig2")
+
+    @staticmethod
+    def _png(img: Image.Image, path: Path) -> None:
+        img.convert("1").save(path, format="PNG")
+
+    def encode(self, img: Image.Image) -> tuple[bytes, Name, Any]:
+        """Generic region, PDF mode (no file header): ``jbig2 -p in.png`` writes the stream to stdout."""
+        exe = self.encoder
+        if exe is None:
+            raise RuntimeError("jbig2enc is not installed")
+        with tempfile.TemporaryDirectory(prefix="folio-jbig2-") as td:
+            src = Path(td) / "in.png"
+            self._png(img, src)
+            proc = subprocess.run([exe, "-p", str(src)], capture_output=True, timeout=300, check=False, cwd=td)
+            if proc.returncode != 0 or not proc.stdout:
+                raise RuntimeError((proc.stderr or b"").decode("utf-8", "replace").strip()[-200:] or "jbig2 failed")
+            return proc.stdout, Name.JBIG2Decode, None
+
+    def encode_symbols(self, imgs: list[Image.Image]) -> tuple[bytes, list[bytes]]:
+        """Symbol mode over several images: (globals, per-image streams) from ``jbig2 -s -p -b out``."""
+        exe = self.encoder
+        if exe is None:
+            raise RuntimeError("jbig2enc is not installed")
+        with tempfile.TemporaryDirectory(prefix="folio-jbig2-") as td:
+            files = []
+            for k, img in enumerate(imgs):
+                f = Path(td) / f"p{k:05d}.png"
+                self._png(img, f)
+                files.append(str(f))
+            proc = subprocess.run([exe, "-s", "-p", "-b", "out", *files], capture_output=True, timeout=900,
+                                  check=False, cwd=td)
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or b"").decode("utf-8", "replace").strip()[-200:] or "jbig2 failed")
+            glob = (Path(td) / "out.sym").read_bytes()
+            pages = [(Path(td) / f"out.{k:04d}").read_bytes() for k in range(len(imgs))]
+            return glob, pages
+
+
+jbig2 = _Jbig2()
 
 
 def _encode(img: Image.Image, mode: str, quality: int) -> tuple[bytes, Name, Any]:
@@ -1756,9 +2092,41 @@ def _process_images(pdf: pikepdf.Pdf, dpis: dict[int, float], cfg: ImageOptions,
             _process_one(obj, eff, cfg, stats)
         except Exception:  # noqa: BLE001 - leave images we cannot decode untouched
             stats.unsupported += 1
+    if stats.jbig2_batch:
+        _flush_jbig2(pdf, cfg, stats)
     if cfg.mono_compression == "jbig2":
-        log.warn("JBIG2 compression", "no JBIG2 encoder is available; monochrome images used Flate instead")
+        if jbig2.encoder is None:
+            log.warn("JBIG2 compression", "no JBIG2 encoder (jbig2enc) is installed; monochrome images used CCITT "
+                                          "Group 4 instead. Install jbig2enc or set FOLIO_JBIG2_BIN.")
+        elif stats.jbig2_errors:
+            log.warn("JBIG2 compression", f"jbig2enc failed on {len(stats.jbig2_errors)} image(s), which used CCITT "
+                                          f"Group 4 instead ({stats.jbig2_errors[0]})")
+        elif stats.jbig2:
+            log.done("JBIG2 compression", f"{stats.jbig2} monochrome image(s) encoded with JBIG2")
     return stats
+
+
+def _flush_jbig2(pdf: pikepdf.Pdf, cfg: ImageOptions, stats: _ImageStats) -> None:
+    """Encode the queued monochrome images in JBIG2 symbol mode with one shared /JBIG2Globals stream."""
+    batch, stats.jbig2_batch = stats.jbig2_batch, []
+    try:
+        glob, pages = jbig2.encode_symbols([img for _, img, _ in batch])
+        gstream = pdf.make_stream(glob)
+    except Exception as e:  # noqa: BLE001 - fall back to CCITT G4 per image
+        stats.jbig2_errors.append(str(e)[:200])
+        for obj, img, raw_len in batch:
+            data, flt, parms = _encode(img, "ccitt", 0)
+            _write_image(obj, data, flt, parms, img, 1)
+            stats.bytes_before += raw_len
+            stats.bytes_after += len(data)
+        return
+    for (obj, img, raw_len), data in zip(batch, pages, strict=True):
+        _write_image(obj, data, Name.JBIG2Decode, Dictionary(JBIG2Globals=gstream), img, 1)
+        if _get(obj, "/ColorSpace") is None and not _get(obj, "/ImageMask"):
+            obj.ColorSpace = Name.DeviceGray
+        stats.jbig2 += 1
+        stats.bytes_before += raw_len
+        stats.bytes_after += len(data)
 
 
 def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats) -> str:
@@ -1777,9 +2145,8 @@ def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats)
         if isinstance(cs, Array) and _name(cs[0]) == "Indexed":
             stats.unsupported += 1
             return "skip"
-        klass, target, mode = "mono", cfg.mono_dpi, cfg.mono_compression
-        if mode == "jbig2":
-            mode = "flate"
+        klass = "mono"
+        target, above, method, mode, quality = cfg.for_class("mono")
     else:
         comps = _components(cs)
         indexed = isinstance(cs, Array) and len(cs) > 1 and _name(cs[0]) == "Indexed"
@@ -1789,8 +2156,7 @@ def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats)
             stats.unsupported += 1
             return "skip"
         klass = "gray" if comps == 1 else "color"
-        target = cfg.gray_dpi if klass == "gray" else cfg.color_dpi
-        mode = cfg.color_compression
+        target, above, method, mode, quality = cfg.for_class(klass)
         if comps == 4:
             if "DCTDecode" in filters:
                 stats.unsupported += 1  # Adobe-inverted CMYK JPEGs are left exactly as they are
@@ -1801,7 +2167,7 @@ def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats)
             mode = "flate"  # colour-key masking needs exact sample values
 
     # The threshold never drops below this image class's target: downsampling never upsamples.
-    threshold = max(cfg.downsample_above_dpi or target * 1.5, target) if target else None
+    threshold = max(above or cfg.downsample_above_dpi or target * 1.5, target) if target else None
     scale = 1.0
     if target and threshold and eff > threshold:
         scale = min(1.0, target / eff)
@@ -1809,16 +2175,21 @@ def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats)
     if new_size == (w, h):
         scale = 1.0
 
-    current = {"DCTDecode": "jpeg", "JPXDecode": "jpeg2000", "CCITTFaxDecode": "ccitt"}.get(
+    current = {"DCTDecode": "jpeg", "JPXDecode": "jpeg2000", "CCITTFaxDecode": "ccitt", "JBIG2Decode": "jbig2"}.get(
         filters[-1] if filters else "", "flate" if filters else "raw"
     )
     if mode == "keep":
         if scale == 1.0:
             return "skip"
         mode = current if current in ("jpeg", "jpeg2000", "ccitt") else "flate"
-        if klass == "mono" and mode not in ("ccitt", "flate"):
+        if klass == "mono" and mode not in ("ccitt", "flate", "jbig2"):
             mode = "flate"
-    if scale == 1.0 and mode == current and mode in ("flate", "ccitt"):
+    if klass == "mono" and mode == "jbig2" and (jbig2.encoder is None or is_mask):
+        # No encoder (or a stencil mask, whose polarity JBIG2 readers disagree on): CCITT G4 is the best
+        # lossless bilevel codec available.
+        mode = "ccitt"
+        stats.jbig2_fallback += 1
+    if scale == 1.0 and mode == current and mode in ("flate", "ccitt", "jbig2"):
         return "skip"  # lossless already; Flate recompression happens on save
 
     img = _decode_image(obj, w, h, bpc)
@@ -1836,14 +2207,36 @@ def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats)
     if klass == "gray" and img.mode != "L":
         img = img.convert("L")
 
-    img = _resample(img, new_size, nearest=color_key)
-    data, flt, parms = _encode(img, mode, cfg.jpeg_quality)
+    img = _resample(img, new_size, nearest=color_key or method == "subsample", method=method)
+    if mode == "jbig2" and cfg.jbig2_symbol_mode:
+        # pixel data is written by _flush_jbig2 once every page's images are known (shared dictionary)
+        stats.jbig2_batch.append((obj, img, raw_len))
+        _finish_resample(obj, w, h, scale, new_size, stats)
+        return "done"
+    if mode == "jbig2":
+        try:
+            data, flt, parms = jbig2.encode(img)
+        except Exception as e:  # noqa: BLE001 - encoder failure: fall back to CCITT
+            stats.jbig2_errors.append(str(e)[:200])
+            data, flt, parms = _encode(img, "ccitt", quality)
+    else:
+        data, flt, parms = _encode(img, mode, quality)
     if cfg.skip_if_larger and len(data) >= raw_len:
         stats.skipped_larger += 1
         return "skip"
     stats.bytes_before += raw_len
     stats.bytes_after += len(data)
     _write_image(obj, data, flt, parms, img, 1 if klass == "mono" else 8, new_cs)
+    if flt == Name.JBIG2Decode:
+        stats.jbig2 += 1
+        if is_mask is False and _get(obj, "/ColorSpace") is None:
+            obj.ColorSpace = Name.DeviceGray
+    _finish_resample(obj, w, h, scale, new_size, stats)
+    return "done"
+
+
+def _finish_resample(obj: Stream, w: int, h: int, scale: float, new_size: tuple[int, int],
+                     stats: _ImageStats) -> None:
     if scale < 1.0:
         stats.downsampled += 1
         sm = _get(obj, "/SMask")
@@ -1852,7 +2245,6 @@ def _process_one(obj: Stream, eff: float, cfg: ImageOptions, stats: _ImageStats)
             _process_mask(sm, new_size if same or "/Matte" in sm else None, scale, stats)
     else:
         stats.recompressed += 1
-    return "done"
 
 
 # =================================================================================================
@@ -1879,7 +2271,6 @@ def _needs_pymupdf(cfg: OptimizerSettings) -> bool:
     return any((
         cfg.discard_user_data.form_data,
         cfg.discard_objects.form_fields,
-        cfg.transparency.flatten,
         cfg.fonts.subset,
         cfg.clean_up.remove_unused_resources,
         cfg.clean_up.optimize_page_content,
@@ -1903,6 +2294,12 @@ def optimize_file(src: StoredFile, password: str | None, cfg: OptimizerSettings,
                 stage, stage_pw = tmp / "stage0.pdf", None
                 pk.save(stage, encryption=False)
             log.outcome("Reset form data", n, f"{n} field(s) reset to their defaults", "No form fields")
+        if cfg.transparency.flatten:
+            progress(0.12, "Flattening transparency")
+            nxt = tmp / "flat.pdf"
+            _flatten_transparency(stage, stage_pw, cfg.transparency, nxt, log)
+            if nxt.exists():
+                stage, stage_pw = nxt, None
         if _needs_pymupdf(cfg):
             nxt = tmp / "stage1.pdf"
             _pymupdf_pass(stage, stage_pw, cfg, nxt, log, progress)
@@ -1931,6 +2328,12 @@ def optimize_file(src: StoredFile, password: str | None, cfg: OptimizerSettings,
                 if unsafe:
                     log.warn("Unembed standard fonts", f"{unsafe} symbolic or custom-encoded font(s) kept embedded")
                 log.outcome("Unembed standard fonts", n, f"{n} font(s)", "No embedded standard-14 fonts")
+            if cfg.fonts.unembed:
+                done_fonts, kept_fonts = _unembed_named(pdf, cfg.fonts.unembed)
+                log.outcome("Unembed fonts", done_fonts, ", ".join(done_fonts),
+                            "None of the listed fonts could be unembedded")
+                for k in kept_fonts:
+                    log.warn("Unembed fonts", f"kept {k}")
 
             progress(0.5, "Optimizing images")
             stats = _process_images(
@@ -2020,8 +2423,9 @@ def optimize_file(src: StoredFile, password: str | None, cfg: OptimizerSettings,
 
 
 @router.post("/optimize", response_model=JobOut)
-def optimize(req: OptimizeRequest):
+def optimize(req: OptimizeRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Run the PDF Optimizer as a background job and return its JobOut."""
+    base, label = _custom_base(db, principal, req.preset)
     fid = req.first_id()
     src = store.get(fid)
     try:  # validate (400/401/404/422) before queueing
@@ -2031,10 +2435,10 @@ def optimize(req: OptimizeRequest):
     except Exception as e:  # noqa: BLE001 - damaged file with a %PDF header
         raise HTTPException(status_code=422, detail=f"The PDF could not be parsed: {e}") from e
     _open_pike(src.fs_path, req.password).close()
-    cfg = req.resolve()
+    cfg = req.resolve(base)
 
     def work(progress: ProgressFn) -> ToolResult:
-        return optimize_file(src, req.password, cfg, req.preset, progress)
+        return optimize_file(src, req.password, cfg, label, progress)
 
     return jobs.submit(work)
 

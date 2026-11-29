@@ -3,6 +3,7 @@ import { memo, useState } from 'react'
 import clsx from 'clsx'
 import { renderUrl } from '../../../lib/api'
 import { pageSize, RENDER_SCALE, rectStyle, TONE_BOX, TYPE_LABELS, TYPE_TONE, type Change, type DocSlot } from './compareApi'
+import { useT } from '../../../lib/i18n'
 
 interface Props {
   slot: DocSlot
@@ -25,6 +26,7 @@ const FRAME: Record<string, string> = {
 }
 
 export const PageView = memo(function PageView({ slot, side, page, changes, selectedId, onSelect, showMarks, frame, className, eager }: Props) {
+  const t = useT()
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const { w, h } = pageSize(slot, page)
   const src = renderUrl(slot.file.file_id, page, RENDER_SCALE, slot.password)
@@ -33,11 +35,11 @@ export const PageView = memo(function PageView({ slot, side, page, changes, sele
     <div className={clsx('relative w-full bg-white shadow-card', frame && FRAME[frame], className)} style={{ aspectRatio: `${w} / ${h}` }}>
       {state === 'loading' && <div className="absolute inset-0 animate-pulse bg-surface-3" aria-hidden="true" />}
       {state === 'error' ? (
-        <div className="absolute inset-0 grid place-items-center bg-surface-2 text-xs text-muted">Could not render page {page}</div>
+        <div className="absolute inset-0 grid place-items-center bg-surface-2 text-xs text-muted">{t('compare.pageView.couldNotRenderPagePage', { page })}</div>
       ) : (
         <img
           src={src}
-          alt={`${side === 'old' ? 'Old' : 'New'} page ${page}`}
+          alt={t('compare.pageView.valuePagePage', { value: side === 'old' ? t('common.old') : t('common.new'), page })}
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
           draggable={false}
@@ -60,7 +62,7 @@ export const PageView = memo(function PageView({ slot, side, page, changes, sele
               data-change={i === 0 ? c.id : undefined}
               data-side={side}
               title={`#${c.id} ${TYPE_LABELS[c.type]}`}
-              aria-label={`Change ${c.id}: ${TYPE_LABELS[c.type]}`}
+              aria-label={t('compare.pageView.changeIdValue', { id: c.id, value: TYPE_LABELS[c.type] })}
               onClick={() => onSelect?.(c.id)}
               className={clsx(
                 'absolute cursor-pointer rounded-[2px] border transition-shadow',

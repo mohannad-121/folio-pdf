@@ -56,16 +56,16 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
         <div className="relative flex items-center gap-4">
           <CheckBurst animate={!reduce} />
           <div className="min-w-0 flex-1">
-            <h2 className="text-title text-xl sm:text-2xl">{outputs.length ? `Done — ${outputs.length} file${outputs.length === 1 ? '' : 's'} ready` : 'Done'}</h2>
+            <h2 className="text-title text-xl sm:text-2xl">{outputs.length ? tr('tools.resultsStep.doneLengthFileValueReady', { length: outputs.length, value: outputs.length === 1 ? '' : 's' }) : tr('common.done')}</h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
               {elapsed && (
                 <span className="inline-flex items-center gap-1 tabular">
-                  <Timer size={13} aria-hidden="true" /> Done in {elapsed}
+                  <Timer size={13} aria-hidden="true" /> {tr('tools.resultsStep.doneInElapsed', { elapsed })}
                 </span>
               )}
               {inputs.length > 0 && (
                 <span className="tabular">
-                  {inputs.length} input{inputs.length === 1 ? '' : 's'}
+                  {tr('tools.resultsStep.lengthInputValue', { length: inputs.length, value: inputs.length === 1 ? '' : 's' })}
                 </span>
               )}
             </p>
@@ -124,7 +124,7 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
 
       {hasData && (
         <motion.section variants={reduce ? undefined : staggerItem} className="rounded-2xl border border-border bg-surface p-5 shadow-soft">
-          <h3 className="mb-3 text-sm font-semibold tracking-tight">{tool.id === 'compare' ? 'Differences' : 'Details'}</h3>
+          <h3 className="mb-3 text-sm font-semibold tracking-tight">{tool.id === 'compare' ? tr('tools.resultsStep.differences') : tr('common.details')}</h3>
           {tool.id === 'compare' ? <CompareView data={result.data} /> : tool.id === 'compress' ? <DataView data={result.data} omit={COMPRESS_KEYS} /> : <DataView data={result.data} />}
         </motion.section>
       )}
@@ -132,9 +132,9 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
       {pdfOutputs.length > 0 && (
         <motion.section variants={reduce ? undefined : staggerItem}>
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold tracking-tight">
-            Continue with
+            {tr('tools.resultsStep.continueWith')}
             {pdfOutputs.length > 1 && (
-              <select value={continueId} onChange={(e) => setContinueId(e.target.value)} aria-label="Output file to continue with" className="field h-8 w-auto py-1 text-xs font-normal">
+              <select value={continueId} onChange={(e) => setContinueId(e.target.value)} aria-label={tr('tools.resultsStep.outputFileToContinueWith')} className="field h-8 w-auto py-1 text-xs font-normal">
                 {pdfOutputs.map((o) => (
                   <option key={o.file_id} value={o.file_id}>
                     {o.name}
@@ -225,9 +225,9 @@ function OutputCard({ file, reduce, source }: { file: FileOut; reduce: boolean; 
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(new URL(downloadUrl(file), window.location.origin).toString())
-      toast.success('Link copied')
+      toast.success(tr('common.linkCopied'))
     } catch {
-      toast.error('Could not copy link')
+      toast.error(tr('tools.resultsStep.couldNotCopyLink'))
     }
   }
 
@@ -257,15 +257,15 @@ function OutputCard({ file, reduce, source }: { file: FileOut; reduce: boolean; 
             </a>
             {isPdf && (
               <Link to={`/view/${file.file_id}`} className={clsx(buttonBase, buttonVariants.secondary, buttonSizes.sm, 'btn-press')}>
-                <ExternalLink /> Open in viewer
+                <ExternalLink /> {tr('common.openInViewer')}
               </Link>
             )}
             {previewSrc && (
               <Button variant="ghost" size="sm" leftIcon={<Eye />} onClick={() => setPreview((p) => !p)} aria-expanded={preview}>
-                {preview ? 'Hide' : 'Preview'}
+                {preview ? tr('tools.resultsStep.hide') : tr('common.preview')}
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copy download link" className="px-2">
+            <Button variant="ghost" size="sm" onClick={copyLink} aria-label={tr('tools.resultsStep.copyDownloadLink')} className="px-2">
               <Copy />
             </Button>
           </div>
@@ -278,7 +278,7 @@ function OutputCard({ file, reduce, source }: { file: FileOut; reduce: boolean; 
         {preview && previewSrc && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={tween} className="overflow-hidden">
             <div className="mt-3 overflow-hidden rounded-xl border border-border bg-surface-2 p-2">
-              <img src={previewSrc} alt={`Preview of ${file.name}`} className="mx-auto max-h-[480px] w-auto rounded-md shadow-soft" />
+              <img src={previewSrc} alt={tr('tools.resultsStep.previewOfName', { name: file.name })} className="mx-auto max-h-[480px] w-auto rounded-md shadow-soft" />
             </div>
           </motion.div>
         )}
@@ -300,6 +300,7 @@ function pickNumber(data: Record<string, unknown>, keys: string[]): number | und
 }
 
 function CompressSummary({ data, inputs, outputs }: { data: Record<string, unknown>; inputs: InputFile[]; outputs: FileOut[] }) {
+  const tx = useT()
   const reduce = useReducedMotion()
   const before = pickNumber(data, ['original_size', 'input_size', 'before', 'size_before']) ?? inputs.reduce((s, f) => s + f.size, 0)
   const after = pickNumber(data, ['compressed_size', 'output_size', 'after', 'size_after']) ?? outputs.reduce((s, f) => s + f.size, 0)
@@ -311,15 +312,15 @@ function CompressSummary({ data, inputs, outputs }: { data: Record<string, unkno
     <div className="rounded-2xl border border-border bg-surface p-5 shadow-soft">
       <div className="flex flex-wrap items-center gap-3">
         <div className="text-sm">
-          <span className="text-muted">Before</span> <span className="font-semibold tabular">{formatBytes(before)}</span>
+          <span className="text-muted">{tx('common.before')}</span> <span className="font-semibold tabular">{formatBytes(before)}</span>
         </div>
         <ArrowRight size={16} className="text-muted-2" />
         <div className="text-sm">
-          <span className="text-muted">After</span> <span className="font-semibold tabular">{formatBytes(after)}</span>
+          <span className="text-muted">{tx('common.after')}</span> <span className="font-semibold tabular">{formatBytes(after)}</span>
         </div>
         <motion.span initial={reduce ? false : { scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.35 }} className="ml-auto">
           <Badge tone={grew ? 'warning' : 'success'} size="md" className="tabular">
-            {grew ? `${Math.abs(savedPct)}% larger` : `Saved ${savedPct}%`}
+            {grew ? tx('tools.resultsStep.absLarger', { abs: Math.abs(savedPct) }) : tx('tools.resultsStep.savedSavedpct', { savedPct })}
           </Badge>
         </motion.span>
       </div>
@@ -354,6 +355,7 @@ interface Change {
 }
 
 function CompareView({ data }: { data: Record<string, unknown> }) {
+  const tx = useT()
   const listKey = ['changes', 'diffs', 'differences', 'text_changes'].find((k) => Array.isArray(data[k]))
   const changes = listKey ? (data[listKey] as Change[]) : null
   if (!changes) return <DataView data={data} />
@@ -368,7 +370,7 @@ function CompareView({ data }: { data: Record<string, unknown> }) {
   return (
     <div className="space-y-4">
       {changes.length === 0 ? (
-        <p className="text-sm text-muted">No differences found.</p>
+        <p className="text-sm text-muted">{tx('tools.resultsStep.noDifferencesFound')}</p>
       ) : (
         [...byPage.entries()].map(([page, items]) => (
           <section key={page}>

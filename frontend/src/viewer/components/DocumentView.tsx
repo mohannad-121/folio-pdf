@@ -8,12 +8,14 @@ import { Copy, Eraser, Highlighter, Strikethrough, Underline, WrapText } from 'l
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PdfInfo } from '../../lib/api'
 import { pdfRectToCss, type PageGeom } from '../coords'
+import { usePinchZoom } from '../hooks/usePinchZoom'
 import { useTextSelection, type SelectionInfo } from '../hooks/useTextSelection'
 import { useShell } from '../shell'
 import { usePageOrder, useViewer } from '../store'
 import type { LayoutMode, MarkupType, ViewRotation } from '../types'
 import PageView from './PageView'
 import Rulers, { RULER } from './Rulers'
+import { useT } from '../../lib/i18n'
 
 const GAP = 16
 const PAD = 24
@@ -156,6 +158,17 @@ export default function DocumentView() {
     el.scrollLeft = a.docX * ratio - a.px
   }, [zoom, layoutData])
 
+  /** Zoom to `next` keeping the container point (px, py) fixed (Ctrl+wheel, pinch, double-tap). */
+  const zoomAt = useCallback((next: number, px: number, py: number) => {
+    const el = containerRef.current
+    if (!el) return
+    const s = useViewer.getState()
+    next = Math.max(0.1, Math.min(8, next))
+    if (Math.abs(next - s.zoom) < 0.0005) return
+    zoomAnchor.current = { px, py, docX: el.scrollLeft + px, docY: el.scrollTop + py, oldZoom: s.zoom }
+    s.setZoom(next, null)
+  }, [])
+
   // Ctrl+wheel zoom (non-passive).
   useEffect(() => {
     const el = containerRef.current
@@ -165,17 +178,38 @@ export default function DocumentView() {
       e.preventDefault()
       const s = useViewer.getState()
       const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0022))
-      const next = Math.max(0.1, Math.min(8, s.zoom * factor))
-      if (next === s.zoom) return
       const r = el.getBoundingClientRect()
-      const px = e.clientX - r.left
-      const py = e.clientY - r.top
-      zoomAnchor.current = { px, py, docX: el.scrollLeft + px, docY: el.scrollTop + py, oldZoom: s.zoom }
-      s.setZoom(next, null)
+      zoomAt(s.zoom * factor, e.clientX - r.left, e.clientY - r.top)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [])
+  }, [zoomAt])
+
+  // Touch: pinch zoom at the midpoint, double-tap fit-width <-> 200 %, swipe turns pages (single page).
+  const readMode = mode === 'select' || mode === 'hand'
+  usePinchZoom(containerRef, {
+    getZoom: () => useViewer.getState().zoom,
+    zoomAt,
+    onDoubleTap: readMode
+      ? (px, py) => {
+          const el = containerRef.current
+          const s = useViewer.getState()
+          if (!el) return
+          if (s.fitMode === 'width') zoomAt(2, px, py)
+          else {
+            // The fit effect applies the zoom; the anchor keeps the tapped point in place.
+            zoomAnchor.current = { px, py, docX: el.scrollLeft + px, docY: el.scrollTop + py, oldZoom: s.zoom }
+            const old = s.zoom
+            s.setFitMode('width')
+            // Already at fit width: nothing re-lays out, so drop the anchor instead of keeping it.
+            setTimeout(() => {
+              if (useViewer.getState().zoom === old) zoomAnchor.current = null
+            }, 250)
+          }
+        }
+      : undefined,
+    onSwipe: readMode && layout === 'single' ? (dir) => useViewer.getState().stepPage(dir) : undefined,
+  })
 
   // Scroll tracking → current page.
   const onScroll = () => {
@@ -323,6 +357,7 @@ function applyMarkup(sel: SelectionInfo, type: MarkupType) {
 }
 
 function SelectionPopover({ selection, onDone }: { selection: SelectionInfo; onDone: () => void }) {
+  const t = useT()
   const style = useViewer((s) => s.style)
   const container = document.querySelector<HTMLElement>('.v-scroll')
   const cr = container?.getBoundingClientRect()
@@ -341,28 +376,28 @@ function SelectionPopover({ selection, onDone }: { selection: SelectionInfo; onD
   }
   const btn = 'grid h-7 w-7 place-items-center rounded hover:bg-neutral-700 v-tip'
   return (
-    <div data-selection-popover role="toolbar" aria-label="Selected text" className="v-fade-in absolute z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-lg bg-neutral-900 p-1 text-white shadow-xl" style={{ left: x, top: y + 8 }} onPointerDown={(e) => e.stopPropagation()}>
-      <button type="button" className={btn} aria-label="Highlight" data-tip="Highlight" data-tip-side="bottom" onClick={() => act('highlight')}>
+    <div data-selection-popover role="toolbar" aria-label={t('viewer.documentView.selectedText')} className="v-fade-in absolute z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-lg bg-neutral-900 p-1 text-white shadow-xl" style={{ left: x, top: y + 8 }} onPointerDown={(e) => e.stopPropagation()}>
+      <button type="button" className={btn} aria-label={t('common.highlight')} data-tip={t('common.highlight')} data-tip-side="bottom" onClick={() => act('highlight')}>
         <Highlighter size={15} style={{ color: style.color === '#ff0000' ? '#ffd400' : style.color }} />
       </button>
-      <button type="button" className={btn} aria-label="Underline" data-tip="Underline" data-tip-side="bottom" onClick={() => act('underline')}>
+      <button type="button" className={btn} aria-label={t('common.underline')} data-tip={t('common.underline')} data-tip-side="bottom" onClick={() => act('underline')}>
         <Underline size={15} />
       </button>
-      <button type="button" className={btn} aria-label="Strikeout" data-tip="Strikeout" data-tip-side="bottom" onClick={() => act('strikeout')}>
+      <button type="button" className={btn} aria-label={t('viewer.documentView.strikeout')} data-tip={t('viewer.documentView.strikeout')} data-tip-side="bottom" onClick={() => act('strikeout')}>
         <Strikethrough size={15} />
       </button>
-      <button type="button" className={btn} aria-label="Squiggly" data-tip="Squiggly" data-tip-side="bottom" onClick={() => act('squiggly')}>
+      <button type="button" className={btn} aria-label={t('viewer.documentView.squiggly')} data-tip={t('viewer.documentView.squiggly')} data-tip-side="bottom" onClick={() => act('squiggly')}>
         <WrapText size={15} />
       </button>
       <span className="mx-0.5 h-4 w-px bg-neutral-600" aria-hidden="true" />
-      <button type="button" className={btn} aria-label="Redact" data-tip="Redact" data-tip-side="bottom" onClick={redact}>
+      <button type="button" className={btn} aria-label={t('common.redact')} data-tip={t('common.redact')} data-tip-side="bottom" onClick={redact}>
         <Eraser size={15} className="text-red-400" />
       </button>
       <button
         type="button"
         className={btn}
-        aria-label="Copy"
-        data-tip="Copy"
+        aria-label={t('common.copy')}
+        data-tip={t('common.copy')}
         data-tip-side="bottom"
         onClick={() => {
           void navigator.clipboard?.writeText(selection.text)

@@ -13,6 +13,7 @@ import {
   type LibraryVersion,
 } from '../../../lib/libraryClient'
 import { formatBytes, formatDate, sourceLabel } from './format'
+import { useT } from '../../../lib/i18n'
 
 // ---- name (rename / new folder) ---------------------------------------------------------------
 
@@ -33,6 +34,7 @@ export function NameDialog({
   onClose: () => void
   onSubmit: (name: string) => Promise<void>
 }) {
+  const t = useT()
   const [value, setValue] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,7 +50,7 @@ export function NameDialog({
     e.preventDefault()
     const v = value.trim()
     if (!v) {
-      setError('Enter a name.')
+      setError(t('library.dialogs.enterAName'))
       return
     }
     setBusy(true)
@@ -88,7 +90,7 @@ export function NameDialog({
         )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" loading={busy}>
             {confirmLabel}
@@ -118,6 +120,7 @@ export function ConfirmDialog({
   onClose: () => void
   onConfirm: () => Promise<void>
 }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
@@ -125,7 +128,7 @@ export function ConfirmDialog({
       await onConfirm()
       onClose()
     } catch (e) {
-      toast.error('Something went wrong', errorMessage(e))
+      toast.error(t('common.somethingWentWrong'), errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -136,7 +139,7 @@ export function ConfirmDialog({
         <div className="text-sm text-muted">{description}</div>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant={danger ? 'danger' : 'primary'} loading={busy} onClick={go} data-autofocus>
             {confirmLabel}
@@ -190,6 +193,7 @@ export function MoveDialog({
   onClose: () => void
   onSubmit: (folderId: string | null) => Promise<void>
 }) {
+  const t = useT()
   const [folders, setFolders] = useState<LibraryFolder[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [target, setTarget] = useState<string | null>(currentFolderId)
@@ -241,14 +245,14 @@ export function MoveDialog({
         >
           {icon}
           <span className="truncate">{name}</span>
-          {id === currentFolderId && <Badge className="ms-auto">Current</Badge>}
+          {id === currentFolderId && <Badge className="ms-auto">{t('library.dialogs.current')}</Badge>}
         </button>
       </li>
     )
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={title} description="Choose a destination folder." size="md">
+    <Dialog open={open} onClose={onClose} title={title} description={t('library.dialogs.chooseADestinationFolder')} size="md">
       <div className="px-5 py-4">
         {folders === null ? (
           <div className="space-y-2">
@@ -257,7 +261,7 @@ export function MoveDialog({
             <Skeleton className="h-8 rounded-lg" />
           </div>
         ) : (
-          <ul role="listbox" aria-label="Folders" className="max-h-80 space-y-0.5 overflow-y-auto rounded-xl border border-border p-1">
+          <ul role="listbox" aria-label={t('common.folders')} className="max-h-80 space-y-0.5 overflow-y-auto rounded-xl border border-border p-1">
             {row(null, 'All files (top level)', 0, <House className="text-muted" />)}
             {nodes.map((n) => row(n.folder.id, n.folder.name, n.depth + 1, target === n.folder.id ? <FolderOpen /> : <Folder className="text-muted" />))}
           </ul>
@@ -269,7 +273,7 @@ export function MoveDialog({
         )}
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button onClick={submit} loading={busy} disabled={folders === null}>
             {confirmLabel}
@@ -293,6 +297,7 @@ export function VersionsDialog({
   onRestored: (doc: LibraryDoc) => void
   onOpenVersion: (doc: LibraryDoc, version: number) => void
 }) {
+  const t = useT()
   const [versions, setVersions] = useState<LibraryVersion[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
@@ -312,18 +317,18 @@ export function VersionsDialog({
     setBusy(v)
     try {
       const res = await restoreVersion(doc.id, v)
-      toast.success(`Version ${v} restored`, `Saved as version ${res.version.version}.`)
+      toast.success(t('library.dialogs.versionVRestored', { v }), t('library.dialogs.savedAsVersionVersion', { version: res.version.version }))
       onRestored(res.document)
       setVersions(await listVersions(doc.id))
     } catch (e) {
-      toast.error('Could not restore', errorMessage(e))
+      toast.error(t('library.dialogs.couldNotRestore'), errorMessage(e))
     } finally {
       setBusy(null)
     }
   }
 
   return (
-    <Dialog open={!!doc} onClose={onClose} title="Version history" description={doc?.name} size="lg">
+    <Dialog open={!!doc} onClose={onClose} title={t('library.dialogs.versionHistory')} description={doc?.name} size="lg">
       <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
         {versions === null ? (
           <div className="space-y-2">
@@ -342,7 +347,7 @@ export function VersionsDialog({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {sourceLabel(v.source)}
-                    {v.current && <Badge tone="brand">Current</Badge>}
+                    {v.current && <Badge tone="brand">{t('library.dialogs.current')}</Badge>}
                   </div>
                   <div className="text-xs text-muted">
                     {formatDate(v.created)} · {formatBytes(v.size)}
@@ -351,8 +356,8 @@ export function VersionsDialog({
                 </div>
                 <div className="flex gap-1">
                   {doc && (
-                    <Button size="xs" variant="ghost" leftIcon={<ExternalLink />} onClick={() => onOpenVersion(doc, v.version)} aria-label={`Open version ${v.version}`}>
-                      Open
+                    <Button size="xs" variant="ghost" leftIcon={<ExternalLink />} onClick={() => onOpenVersion(doc, v.version)} aria-label={t('library.dialogs.openVersionVersion', { version: v.version })}>
+                      {t('common.open')}
                     </Button>
                   )}
                   {doc && (
@@ -360,15 +365,15 @@ export function VersionsDialog({
                       size="xs"
                       variant="ghost"
                       leftIcon={<Download />}
-                      onClick={() => downloadDocument(doc, v.version).catch((e: unknown) => toast.error('Download failed', errorMessage(e)))}
-                      aria-label={`Download version ${v.version}`}
+                      onClick={() => downloadDocument(doc, v.version).catch((e: unknown) => toast.error(t('common.downloadFailed'), errorMessage(e)))}
+                      aria-label={t('library.dialogs.downloadVersionVersion', { version: v.version })}
                     >
-                      Download
+                      {t('common.download')}
                     </Button>
                   )}
                   {!v.current && (
                     <Button size="xs" variant="secondary" leftIcon={<RotateCcw />} loading={busy === v.version} onClick={() => restore(v.version)}>
-                      Restore
+                      {t('common.restore')}
                     </Button>
                   )}
                 </div>
@@ -382,8 +387,9 @@ export function VersionsDialog({
 }
 
 export function Breadcrumbs({ trail, onNavigate }: { trail: { id: string | null; name: string }[]; onNavigate: (id: string | null) => void }) {
+  const t = useT()
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0">
+    <nav aria-label={t('common.breadcrumb')} className="min-w-0">
       <ol className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
         {trail.map((c, i) => {
           const last = i === trail.length - 1

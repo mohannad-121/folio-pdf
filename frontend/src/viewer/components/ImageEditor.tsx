@@ -3,14 +3,16 @@
  * preview of a pending `edit_image` op, the crop box, and the controls (popover + properties).
  */
 import clsx from 'clsx'
-import { Crop, Download, ExternalLink, FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, Trash2, Undo2, Upload } from 'lucide-react'
+import { Crop, Download, ExternalLink, FlipHorizontal2, FlipVertical2, PenTool, RotateCcw, RotateCw, Trash2, Undo2, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { uploadFiles } from '../../lib/api'
 import { imageUrl } from '../api'
+import { canEditImageExternally, editImageExternally } from '../desktop'
 import { cssRectToPdf, pdfRectToCss, type CssRect, type PageGeom } from '../coords'
 import { editedImageRect, imageFilterCss, newId, newImageEdit, sameRect, type EditImageOp } from '../ops'
 import { useViewer } from '../store'
 import type { PageImage, QuarterTurn, RectT } from '../types'
+import { translate, useT } from '../../lib/i18n'
 
 // ---- image loading -----------------------------------------------------------------------------
 
@@ -25,7 +27,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
       img.onload = () => resolve(img)
       img.onerror = () => {
         imageCache.delete(url)
-        reject(new Error('Could not load the image'))
+        reject(new Error(translate('viewer.imageEditor.couldNotLoadTheImage')))
       }
       img.src = url
     })
@@ -197,6 +199,7 @@ export function ExistingImageFrame({
   deleted: boolean
   replaced: boolean
 }) {
+  const tr = useT()
   const [cropping, setCroppingState] = useState(false)
   if (cropping && !selected) setCroppingState(false) // deselecting ends a crop
   const key = placementKey(page, im.xref, im.bbox)
@@ -234,11 +237,11 @@ export function ExistingImageFrame({
       <div
         role="button"
         tabIndex={0}
-        aria-label={`Image ${im.width}×${im.height}${selected ? ' (selected; Alt+arrow keys resize)' : ''}`}
+        aria-label={tr('viewer.imageEditor.imageWidthHeightValue', { width: im.width, height: im.height, value: selected ? tr('viewer.imageEditor.selectedAltArrowKeysResize') : '' })}
         aria-pressed={selected}
         className={clsx('v-image-frame', selected && 'selected', deleted && 'v-annot-outline deleted')}
         style={rectStyle(css)}
-        title={`Image ${im.width}×${im.height}`}
+        title={tr('viewer.imageEditor.imageWidthHeight', { width: im.width, height: im.height })}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation()
@@ -257,7 +260,7 @@ export function ExistingImageFrame({
           }
         }}
       >
-        {replaced && <span className="absolute left-1 top-1 rounded bg-violet-600 px-1 text-[10px] text-white">replaced</span>}
+        {replaced && <span className="absolute left-1 top-1 rounded bg-violet-600 px-1 text-[10px] text-white">{tr('viewer.imageEditor.replaced')}</span>}
         {selected && !cropping && !deleted && <ResizeHandles box={shown} onDraft={setDraft} onCommit={(r) => resizeTo(r, false)} />}
       </div>
       {selected && cropping && <CropBox im={im} page={page} geom={geom} onDone={() => setCroppingOn(false)} />}
@@ -340,6 +343,7 @@ function ResizeHandles({ box, onDraft, onCommit }: { box: CssRect; onDraft: (r: 
 const MIN_CROP = 0.02
 
 function CropBox({ im, page, geom, onDone }: { im: PageImage; page: number; geom: PageGeom; onDone: () => void }) {
+  const tr = useT()
   const edit = useImageEdit(page, im.xref, im.bbox)
   const frame = pdfRectToCss(geom, im.bbox)
   const [crop, setCrop] = useState<RectT>(edit?.crop ?? [0, 0, 1, 1])
@@ -436,7 +440,7 @@ function CropBox({ im, page, geom, onDone }: { im: PageImage; page: number; geom
           ref={boxRef}
           tabIndex={0}
           role="group"
-          aria-label="Crop area. Drag or use the arrow keys to move it, drag the handles to resize, Enter to apply, Escape to cancel."
+          aria-label={tr('viewer.imageEditor.cropAreaDragOrUse')}
           className="v-crop-box"
           style={rectStyle(box)}
           onPointerDown={onDown('move')}
@@ -450,15 +454,15 @@ function CropBox({ im, page, geom, onDone }: { im: PageImage; page: number; geom
         </div>
       </div>
       <div data-selection-popover className="v-fade-in absolute left-0 top-full z-20 mt-1.5 flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-1 text-xs shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
-        <span className="px-1 font-medium text-neutral-600 dark:text-neutral-300">Crop</span>
+        <span className="px-1 font-medium text-neutral-600 dark:text-neutral-300">{tr('viewer.imageEditor.crop')}</span>
         <button type="button" className="rounded-md px-2 py-1 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" onClick={() => setCrop([0, 0, 1, 1])}>
-          Reset
+          {tr('common.reset')}
         </button>
         <button type="button" className="rounded-md px-2 py-1 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800" onClick={onDone}>
-          Cancel
+          {tr('common.cancel')}
         </button>
         <button type="button" className="rounded-md bg-brand-600 px-2 py-1 font-medium text-white hover:bg-brand-700" onClick={apply}>
-          Apply
+          {tr('common.apply')}
         </button>
       </div>
     </div>
@@ -472,6 +476,7 @@ const toolBtnOn = 'bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-br
 
 /** Crop / turn / flip / tone / replace / download for an existing image (popover and properties). */
 export function ImageEditControls({ im, page, onCrop, compact = false }: { im: Pick<PageImage, 'xref' | 'bbox'>; page: number; onCrop?: () => void; compact?: boolean }) {
+  const tr = useT()
   const fileId = useViewer((s) => s.fileId)
   const password = useViewer((s) => s.password)
   const edit = useImageEdit(page, im.xref, im.bbox)
@@ -498,17 +503,45 @@ export function ImageEditControls({ im, page, onCrop, compact = false }: { im: P
     set({ rotate, rect: roundPdf([cx - hw, cy - hh, cx + hw, cy + hh]) })
   }
 
-  const onReplace = async (f: File | undefined) => {
+  const onReplace = async (f: File | undefined, message = 'Image will be replaced on save') => {
     if (!f) return
-    const s = useViewer.getState()
     try {
       const [out] = await uploadFiles([f])
-      // a replacement supersedes pending edits of the old picture
+      // a replacement supersedes pending edits of the old picture (read the store after the upload)
+      const s = useViewer.getState()
       const next = s.ops.filter((p) => !((p.op.type === 'edit_image' || p.op.type === 'replace_image') && p.op.xref === im.xref))
       s.commitOps([...next, { id: newId(), op: { type: 'replace_image', page, xref: im.xref, image_file_id: out.file_id } }])
-      s.notify('success', 'Image will be replaced on save')
+      s.notify('success', message)
     } catch (e) {
-      s.notify('error', (e as Error).message)
+      useViewer.getState().notify('error', (e as Error).message)
+    }
+  }
+
+  // Desktop only: open the picture in the system's image editor; every save there replaces it here.
+  const external = useRef<(() => void) | null>(null)
+  const [editingOutside, setEditingOutside] = useState(false)
+  useEffect(() => () => external.current?.(), [])
+  const editOutside = async () => {
+    if (!fileId) return
+    external.current?.()
+    external.current = null
+    try {
+      const stop = await editImageExternally(
+        fileId,
+        page,
+        im.xref,
+        (bytes) => {
+          const copy = new Uint8Array(bytes)
+          void onReplace(new File([copy], `image-p${page}-${im.xref}.png`, { type: 'image/png' }), 'Edited image will replace the original on save')
+        },
+        password || undefined,
+      )
+      external.current = stop
+      setEditingOutside(!!stop)
+      if (stop) useViewer.getState().notify('info', 'Edit the image in your app and save it: Folio picks up every save.')
+    } catch (e) {
+      setEditingOutside(false)
+      useViewer.getState().notify('error', (e as Error).message)
     }
   }
 
@@ -535,50 +568,55 @@ export function ImageEditControls({ im, page, onCrop, compact = false }: { im: P
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label="Image tools">
+      <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label={tr('viewer.imageEditor.imageTools')}>
         {onCrop && (
-          <button type="button" className={clsx(toolBtn, cur.crop && toolBtnOn)} aria-label="Crop" title="Crop (or double-click the image)" onClick={onCrop}>
+          <button type="button" className={clsx(toolBtn, cur.crop && toolBtnOn)} aria-label={tr('viewer.imageEditor.crop')} title={tr('viewer.imageEditor.cropOrDoubleClickThe')} onClick={onCrop}>
             <Crop size={15} />
           </button>
         )}
-        <button type="button" className={toolBtn} aria-label="Rotate left" title="Rotate left" onClick={() => turn(-90)}>
+        <button type="button" className={toolBtn} aria-label={tr('common.rotateLeft')} title={tr('common.rotateLeft')} onClick={() => turn(-90)}>
           <RotateCcw size={15} />
         </button>
-        <button type="button" className={toolBtn} aria-label="Rotate right" title="Rotate right" onClick={() => turn(90)}>
+        <button type="button" className={toolBtn} aria-label={tr('common.rotateRight')} title={tr('common.rotateRight')} onClick={() => turn(90)}>
           <RotateCw size={15} />
         </button>
-        <button type="button" className={clsx(toolBtn, cur.flip_h && toolBtnOn)} aria-label="Flip horizontally" aria-pressed={cur.flip_h} title="Flip horizontally" onClick={() => set({ flip_h: !cur.flip_h })}>
+        <button type="button" className={clsx(toolBtn, cur.flip_h && toolBtnOn)} aria-label={tr('viewer.imageEditor.flipHorizontally')} aria-pressed={cur.flip_h} title={tr('viewer.imageEditor.flipHorizontally')} onClick={() => set({ flip_h: !cur.flip_h })}>
           <FlipHorizontal2 size={15} />
         </button>
-        <button type="button" className={clsx(toolBtn, cur.flip_v && toolBtnOn)} aria-label="Flip vertically" aria-pressed={cur.flip_v} title="Flip vertically" onClick={() => set({ flip_v: !cur.flip_v })}>
+        <button type="button" className={clsx(toolBtn, cur.flip_v && toolBtnOn)} aria-label={tr('viewer.imageEditor.flipVertically')} aria-pressed={cur.flip_v} title={tr('viewer.imageEditor.flipVertically')} onClick={() => set({ flip_v: !cur.flip_v })}>
           <FlipVertical2 size={15} />
         </button>
-        <button type="button" className={toolBtn} aria-label="Reset image edits" title="Reset edits" disabled={!edit} onClick={() => set({ crop: undefined, rect: undefined, rotate: 0, flip_h: false, flip_v: false, brightness: 1, contrast: 1, grayscale: 0 })}>
+        <button type="button" className={toolBtn} aria-label={tr('viewer.imageEditor.resetImageEdits')} title={tr('viewer.imageEditor.resetEdits')} disabled={!edit} onClick={() => set({ crop: undefined, rect: undefined, rotate: 0, flip_h: false, flip_v: false, brightness: 1, contrast: 1, grayscale: 0 })}>
           <Undo2 size={15} />
         </button>
         <span className="flex-1" />
         <span className="tabular-nums text-[10px] text-neutral-400">{cur.rotate ? `${cur.rotate}°` : ''}</span>
       </div>
-      {slider('Brightness', 'brightness', 0, 2, (v) => `${Math.round(v * 100)}%`)}
-      {slider('Contrast', 'contrast', 0, 2, (v) => `${Math.round(v * 100)}%`)}
-      {slider('Grayscale', 'grayscale', 0, 1, (v) => `${Math.round(v * 100)}%`)}
+      {slider(tr('viewer.imageEditor.brightness'), 'brightness', 0, 2, (v) => `${Math.round(v * 100)}%`)}
+      {slider(tr('viewer.imageEditor.contrast'), 'contrast', 0, 2, (v) => `${Math.round(v * 100)}%`)}
+      {slider(tr('viewer.imageEditor.grayscale'), 'grayscale', 0, 1, (v) => `${Math.round(v * 100)}%`)}
       <div className={clsx('flex flex-wrap gap-1 border-t border-neutral-100 pt-2 dark:border-neutral-800', compact && 'text-[11px]')}>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void onReplace(e.target.files?.[0]).then(() => (e.target.value = ''))} />
         <button type="button" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800" onClick={() => fileRef.current?.click()}>
-          <Upload size={13} /> Replace…
+          <Upload size={13} /> {tr('viewer.imageEditor.replaceWithFile')}
         </button>
+        {fileId && canEditImageExternally() && (
+          <button type="button" className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800', editingOutside && toolBtnOn)} onClick={() => void editOutside()} title={tr('viewer.imageEditor.openInYourImageEditor')}>
+            <PenTool size={13} /> {tr('viewer.imageEditor.editInExternalApp')}
+          </button>
+        )}
         {fileId && (
           <>
             <a className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800" href={imageUrl(fileId, page, im.xref, { original: true, password })} download>
-              <Download size={13} /> Original
+              <Download size={13} /> {tr('viewer.imageEditor.exportImage')}
             </a>
             <a className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800" href={imageUrl(fileId, page, im.xref, { password })} target="_blank" rel="noopener noreferrer">
-              <ExternalLink size={13} /> New tab
+              <ExternalLink size={13} /> {tr('viewer.imageEditor.newTab')}
             </a>
           </>
         )}
         <button type="button" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40" onClick={() => useViewer.getState().addOp({ type: 'delete_image', page, xref: im.xref }, false)}>
-          <Trash2 size={13} /> Delete
+          <Trash2 size={13} /> {tr('common.delete')}
         </button>
       </div>
     </div>

@@ -10,6 +10,7 @@ import UpgradeCard from '../../../components/UpgradeCard'
 import { ProgressBar } from '../../../components/ui'
 import type { useScanRun } from './run'
 import ResultsStep from '../../../tools/ResultsStep'
+import { useT } from '../../../lib/i18n'
 
 interface ShellProps {
   toolId: string
@@ -21,6 +22,7 @@ interface ShellProps {
 
 /** Header, plan gate, progress and results around a scan page's own UI. */
 export default function ScanShell({ toolId, state, children, wide }: ShellProps) {
+  const t = useT()
   const tool = TOOLS_BY_ID[toolId]
   const navigate = useNavigate()
   const entitlement = useEntitlement(toolId)
@@ -30,9 +32,9 @@ export default function ScanShell({ toolId, state, children, wide }: ShellProps)
     <div className={clsx('mx-auto px-4 py-8', wide ? 'max-w-[90rem]' : 'max-w-7xl')} style={acc.style as CSSProperties}>
       <header className="card-wash-strong relative mb-8 overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
         <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--accent)_26%,transparent),transparent)]" aria-hidden="true" />
-        <nav aria-label="Breadcrumb" className="relative mb-4 flex items-center gap-1 text-xs text-muted">
+        <nav aria-label={t('common.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
           <Link to="/" className="rounded transition hover:text-fg">
-            All tools
+            {t('common.allTools')}
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
           <Link to={`/#cat-${tool.category}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>
@@ -64,7 +66,7 @@ export default function ScanShell({ toolId, state, children, wide }: ShellProps)
           />
         ) : state.phase === 'running' ? (
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-card" role="status" aria-live="polite">
-            <p className="mb-3 text-sm font-medium">{state.progress.message || 'Working…'}</p>
+            <p className="mb-3 text-sm font-medium">{state.progress.message || t('common.working')}</p>
             <ProgressBar value={state.progress.frac} size="md" />
           </div>
         ) : (

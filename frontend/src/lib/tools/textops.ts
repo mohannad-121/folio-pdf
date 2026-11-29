@@ -14,7 +14,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'find-replace',
     name: 'Find & Replace',
-    description: 'Replace words or phrases everywhere in a PDF, keeping the original font, size and colour.',
+    description: 'Replace words or phrases everywhere in a PDF, keeping the original font (the embedded typeface, or an installed copy of the same family), size and colour.',
     category: 'edit',
     icon: 'Replace',
     input: { kind: 'pdf' },

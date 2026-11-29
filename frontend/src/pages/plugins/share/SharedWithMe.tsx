@@ -6,6 +6,7 @@ import { Badge, Button, Card, EmptyState, Skeleton } from '../../../components/u
 import type { LibrarySectionProps } from '../../../lib/libraryClient'
 import { useAuth } from '../../../lib/auth'
 import { ACCESS_LABELS, errorCode, errorMessage, fmtDate, sharedWithMe, timeAgo, type SharedWithMeItem } from './shareClient'
+import { translate } from '../../../lib/i18n'
 
 export default function SharedWithMe(_props: LibrarySectionProps) {
   const user = useAuth((s) => s.me?.user ?? null)
@@ -32,7 +33,7 @@ export default function SharedWithMe(_props: LibrarySectionProps) {
   if (accounts === false) {
     return (
       <Card>
-        <EmptyState icon={<Inbox />} title="Shared with me needs accounts" description="This server runs in single-user mode. Documents others share with you open from the link they send." />
+        <EmptyState icon={<Inbox />} title={translate('share.sharedWithMe.sharedWithMeNeedsAccounts')} description={translate('share.sharedWithMe.thisServerRunsInSingle')} />
       </Card>
     )
   }
@@ -41,8 +42,8 @@ export default function SharedWithMe(_props: LibrarySectionProps) {
       <Card>
         <EmptyState
           icon={<Inbox />}
-          title="Sign in to see documents shared with you"
-          action={<Link to="/login?next=%2Flibrary%2Fs%2Fshared-with-me"><Button leftIcon={<LogIn />} tabIndex={-1}>Sign in</Button></Link>}
+          title={translate('share.sharedWithMe.signInToSeeDocuments')}
+          action={<Link to="/login?next=%2Flibrary%2Fs%2Fshared-with-me"><Button leftIcon={<LogIn />} tabIndex={-1}>{translate('common.signIn')}</Button></Link>}
         />
       </Card>
     )
@@ -54,7 +55,7 @@ export default function SharedWithMe(_props: LibrarySectionProps) {
   if (!items.length) {
     return (
       <Card>
-        <EmptyState icon={<Inbox />} title="Nothing shared with you yet" description="When someone shares a PDF with your email address, it shows up here." />
+        <EmptyState icon={<Inbox />} title={translate('share.sharedWithMe.nothingSharedWithYouYet')} description={translate('share.sharedWithMe.whenSomeoneSharesAPdf')} />
       </Card>
     )
   }
@@ -70,13 +71,13 @@ export default function SharedWithMe(_props: LibrarySectionProps) {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{it.name}</span>
               <span className="block truncate text-xs text-muted">
-                From {it.owner_name} · {ACCESS_LABELS[it.access]} · {timeAgo(it.shared_at)}
+                {translate('share.sharedWithMe.fromOwnerNameValueTimeago', { owner_name: it.owner_name, value: ACCESS_LABELS[it.access], timeAgo: timeAgo(it.shared_at) })}
               </span>
             </span>
             {it.completed ? (
-              <Badge tone="success"><CircleCheck size={10} aria-hidden="true" /> Reviewed</Badge>
+              <Badge tone="success"><CircleCheck size={10} aria-hidden="true" /> {translate('share.sharedWithMe.reviewed')}</Badge>
             ) : it.due_date ? (
-              <Badge tone="warning"><Clock size={10} aria-hidden="true" /> Due {fmtDate(it.due_date)}</Badge>
+              <Badge tone="warning"><Clock size={10} aria-hidden="true" /> {translate('share.sharedWithMe.dueDate', { date: fmtDate(it.due_date) })}</Badge>
             ) : null}
           </Link>
         </li>

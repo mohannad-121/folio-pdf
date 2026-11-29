@@ -13,7 +13,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, LargeBinary, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, Integer, LargeBinary, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base, utcnow
@@ -52,8 +52,28 @@ class CustomStamp(Base):
     height_px: Mapped[int] = mapped_column(Integer)
     keep_aspect: Mapped[bool] = mapped_column(Boolean, default=True)
     image_png: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # Dynamic custom stamps: text drawn over the image at placement time. ``dynamic_template`` uses
+    # {name} {title} {organization} {email} {date} {time}; ``text_rect`` is a JSON list
+    # [x0, y0, x1, y1] in fractions of the image (top-left origin); ``size`` is the font size in
+    # points at the stamp's natural width (144 pt), shrunk to fit; ``colour`` is #RRGGBB.
+    dynamic_template: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    text_rect: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    font: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    size: Mapped[float | None] = mapped_column(Float, nullable=True)
+    colour: Mapped[str | None] = mapped_column(String(9), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+# Columns added after the table first shipped: (name, DDL type). ``app.tools.stamps`` adds any that
+# an existing database lacks (``create_all`` only creates missing tables, never missing columns).
+CUSTOM_STAMP_ADDED_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("dynamic_template", "VARCHAR(300)"),
+    ("text_rect", "VARCHAR(120)"),
+    ("font", "VARCHAR(32)"),
+    ("size", "FLOAT"),
+    ("colour", "VARCHAR(9)"),
+)
 
 
 class StampIdentity(Base):

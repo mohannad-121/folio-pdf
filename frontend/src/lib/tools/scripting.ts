@@ -3,8 +3,9 @@ import type { ToolDef } from '../tools'
 /**
  * PDF JavaScript & actions manager. The generic form drives `POST /api/scripting/run`; finer-grained
  * endpoints live under /api/scripting: GET /{file_id} (inventory + risk report), /document,
- * /document/remove, /open-action[/remove], /page-actions[/remove], /field-actions[/remove], /remove-all,
- * /lint and GET /snippets. Folio only manages scripts; it never runs them.
+ * /document/remove, /open-action[/remove], /page-actions[/remove], /field-actions[/remove],
+ * /document-actions[/remove], /calc-order, /remove-all, /lint and GET /snippets. The server only
+ * manages scripts; the viewer runs them in a sandbox when document JavaScript is enabled.
  */
 export const TOOLS: ToolDef[] = [
   {
@@ -32,6 +33,9 @@ export const TOOLS: ToolDef[] = [
           { value: 'remove-page-actions', label: 'Remove page actions' },
           { value: 'add-field-action', label: 'Add a form field action' },
           { value: 'remove-field-actions', label: 'Remove form field actions' },
+          { value: 'add-document-action', label: 'Add a document action (close, save, print)' },
+          { value: 'remove-document-action', label: 'Remove document actions' },
+          { value: 'set-calc-order', label: 'Set the calculation order' },
         ],
         help: 'Listing never changes the file. Every other action returns a new PDF.',
       },
@@ -95,6 +99,28 @@ export const TOOLS: ToolDef[] = [
       },
       {
         type: 'select',
+        key: 'doc_event',
+        label: 'Document event',
+        default: 'will-close',
+        options: [
+          { value: 'will-close', label: 'Document will close' },
+          { value: 'will-save', label: 'Document will save' },
+          { value: 'did-save', label: 'Document did save' },
+          { value: 'will-print', label: 'Document will print' },
+          { value: 'did-print', label: 'Document did print' },
+          { value: 'all', label: 'All events (removal only)' },
+        ],
+        help: 'Document actions only.',
+      },
+      {
+        type: 'textarea',
+        key: 'order',
+        label: 'Calculation order',
+        placeholder: 'subtotal, tax, total',
+        help: 'Set the calculation order only: calculated field names in the order they run, separated by commas or new lines. Calculated fields you leave out run afterwards.',
+      },
+      {
+        type: 'select',
         key: 'mode',
         label: 'If an action already exists',
         default: 'replace',
@@ -102,7 +128,7 @@ export const TOOLS: ToolDef[] = [
           { value: 'replace', label: 'Replace it' },
           { value: 'append', label: 'Run after it' },
         ],
-        help: 'Page and field actions only.',
+        help: 'Page, field and document actions only.',
       },
       {
         type: 'checkbox',
@@ -122,4 +148,14 @@ export const TOOLS: ToolDef[] = [
   },
 ]
 
-export const TOOL_ORDER: string[] = ['javascript-manager']
+TOOLS.push({
+  id: 'javascript-editor',
+  name: 'JavaScript Editor',
+  description: 'Edit every script in a PDF with a code editor, linting, snippets, the calculation order and document actions.',
+  category: 'automate',
+  icon: 'Braces',
+  input: { kind: 'pdf' },
+  endpoint: '/api/scripting/run',
+})
+
+export const TOOL_ORDER: string[] = ['javascript-manager', 'javascript-editor']

@@ -6,6 +6,7 @@ import type { OptionField, ToolDef } from '../lib/tools'
 import { ApiError, formatBytes, uploadFiles, type FileOut } from '../lib/api'
 import { fade } from '../lib/motion'
 import UploadDropzone from '../components/UploadDropzone'
+import FontSelect from '../components/FontSelect'
 import ToolFileThumb from '../components/ToolFileThumb'
 import { Badge, ProgressBar, Segmented, Switch } from '../components/ui'
 import { parsePageSpec } from './pages'
@@ -15,6 +16,7 @@ import { useTier } from '../lib/auth'
 import { optionTier, TIER_META, tierCovers, type Tier, tierStyle } from '../lib/plans'
 import { startCheckout } from '../lib/paddle'
 import { handleGatingError } from '../lib/upgrade'
+import { useT } from '../lib/i18n'
 
 
 interface Props {
@@ -95,7 +97,19 @@ function FieldRenderer(props: FieldProps) {
       return <PasswordField {...props} />
     case 'file':
       return <FileField {...props} />
+    case 'font':
+      return <FontField {...props} />
   }
+}
+
+function FontField({ field, value, onChange }: FieldProps) {
+  const id = useId()
+  if (field.type !== 'font') return null
+  return (
+    <Field id={id} label={field.label} help={field.help}>
+      <FontSelect id={id} className="field" value={typeof value === 'string' ? value : ''} onChange={onChange} />
+    </Field>
+  )
 }
 
 function Field({ id, label, help, children, error, labelAs = 'label' }: { id: string; label: string; help?: string; children: ReactNode; error?: string; labelAs?: 'label' | 'div' }) {
@@ -169,21 +183,23 @@ function NumberField({ field, value, onChange }: FieldProps) {
 
 /** Inline upsell under an option whose chosen value needs a higher tier. */
 function OptionUpsell({ tier, label }: { tier: Tier; label: string }) {
+  const t = useT()
   const meta = TIER_META[tier]
   return (
     <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} style={tierStyle(tier)} className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-[color-mix(in_oklab,var(--accent)_9%,var(--color-surface))] px-3 py-2 text-xs ring-1 ring-inset ring-[color-mix(in_oklab,var(--accent)_28%,transparent)]" role="status">
       <Lock size={12} className={meta.text} aria-hidden="true" />
       <span className="flex-1">
-        <span className="font-semibold">{label}</span> is part of {meta.name}.
+        <span className="font-semibold">{label}</span> {t('tools.optionsForm.isPartOfName', { name: meta.name })}
       </span>
       <button type="button" onClick={() => void startCheckout(tier, 'monthly')} className={clsx('inline-flex items-center gap-1 font-semibold hover:underline', meta.text)}>
-        Start 7-day free trial <ArrowRight size={12} aria-hidden="true" />
+        {t('tools.optionsForm.start7DayFreeTrial')} <ArrowRight size={12} aria-hidden="true" />
       </button>
     </motion.div>
   )
 }
 
 function SelectField({ toolId, field, value, onChange }: FieldProps) {
+  const t = useT()
   const id = useId()
   const tier = useTier()
   if (field.type !== 'select') return null
@@ -210,7 +226,7 @@ function SelectField({ toolId, field, value, onChange }: FieldProps) {
               label: lock ? (
                 <span className="inline-flex items-center gap-1">
                   {o.label}
-                  <Lock size={11} className={TIER_META[lock].text} aria-label={`requires ${TIER_META[lock].name}`} />
+                  <Lock size={11} className={TIER_META[lock].text} aria-label={t('tools.optionsForm.requiresName', { name: TIER_META[lock].name })} />
                 </span>
               ) : (
                 o.label
@@ -252,6 +268,7 @@ function CheckboxField({ field, value, onChange }: FieldProps) {
 }
 
 function PagesField({ field, value, onChange, pageCount, onValidity }: FieldProps) {
+  const t = useT()
   const id = useId()
   const reduce = useReducedMotion()
   const text = typeof value === 'string' ? value : ''
@@ -265,10 +282,10 @@ function PagesField({ field, value, onChange, pageCount, onValidity }: FieldProp
   const shown = parsed.ranges.slice(0, 12)
   const presets = ['all', 'odd', 'even', ...(pageCount && pageCount > 1 ? ['1', `last`] : [])]
   return (
-    <Field id={id} label={field.label} help={field.help ?? 'e.g. 1-3, 5, 8-   (also: all, odd, even, last)'} error={parsed.error}>
+    <Field id={id} label={field.label} help={field.help ?? t('tools.optionsForm.eG135')} error={parsed.error}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input id={id} type="text" className="field font-mono" value={text} placeholder="all" onChange={(e) => onChange(e.target.value)} aria-invalid={!!parsed.error} spellCheck={false} />
-        <div className="flex shrink-0 gap-1" aria-label="Presets">
+        <div className="flex shrink-0 gap-1" aria-label={t('tools.optionsForm.presets')}>
           {presets.map((p) => (
             <button key={p} type="button" onClick={() => onChange(p)} className={clsx('rounded-md px-2 py-1 text-xs font-medium transition', text.trim().toLowerCase() === p ? 'bg-[var(--accent,var(--color-brand-600))] text-white' : 'bg-surface-2 text-muted hover:bg-surface-3 hover:text-fg')}>
               {p}
@@ -285,10 +302,10 @@ function PagesField({ field, value, onChange, pageCount, onValidity }: FieldProp
               </motion.span>
             ))}
           </AnimatePresence>
-          {parsed.ranges.length > shown.length && <span className="text-xs text-muted">+{parsed.ranges.length - shown.length} more</span>}
+          {parsed.ranges.length > shown.length && <span className="text-xs text-muted">{t('tools.optionsForm.countMore', { count: parsed.ranges.length - shown.length })}</span>}
           <span className="text-xs text-muted tabular">
             {parsed.pages.length}
-            {pageCount ? ` of ${pageCount}` : ''} page{parsed.pages.length === 1 ? '' : 's'}
+            {pageCount ? t('tools.optionsForm.ofPagecount', { pageCount }) : ''} {t('tools.optionsForm.pageValue', { value: parsed.pages.length === 1 ? '' : 's' })}
           </span>
         </div>
       )}
@@ -299,6 +316,7 @@ function PagesField({ field, value, onChange, pageCount, onValidity }: FieldProp
 const SWATCHES = ['#ff0000', '#f97316', '#eab308', '#10b981', '#0ea5e9', '#4a63ff', '#8b5cf6', '#ec4899', '#000000', '#6b7280', '#ffffff', '#fff8e1']
 
 function ColorField({ field, value, onChange }: FieldProps) {
+  const t = useT()
   const id = useId()
   if (field.type !== 'color') return null
   const valid = typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
@@ -306,11 +324,11 @@ function ColorField({ field, value, onChange }: FieldProps) {
   return (
     <Field id={id} label={field.label}>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="relative grid size-9 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-border-strong shadow-[inset_0_0_0_2px_var(--color-surface)]" style={{ background: hex }} aria-label={`${field.label} picker`}>
+        <label className="relative grid size-9 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg border border-border-strong shadow-[inset_0_0_0_2px_var(--color-surface)]" style={{ background: hex }} aria-label={t('tools.optionsForm.labelPicker', { label: field.label })}>
           <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
         </label>
         <input id={id} type="text" className="field w-32 font-mono uppercase" value={typeof value === 'string' ? value : hex} onChange={(e) => onChange(e.target.value)} pattern="^#[0-9a-fA-F]{6}$" placeholder="#RRGGBB" spellCheck={false} aria-invalid={typeof value === 'string' && value !== '' && !valid} />
-        <div className="flex flex-wrap gap-1" aria-label="Color presets">
+        <div className="flex flex-wrap gap-1" aria-label={t('tools.optionsForm.colorPresets')}>
           {SWATCHES.map((c) => {
             const active = hex.toLowerCase() === c
             return (
@@ -326,6 +344,7 @@ function ColorField({ field, value, onChange }: FieldProps) {
 }
 
 function PasswordField({ field, value, onChange }: FieldProps) {
+  const t = useT()
   const id = useId()
   const [show, setShow] = useState(false)
   if (field.type !== 'password') return null
@@ -333,7 +352,7 @@ function PasswordField({ field, value, onChange }: FieldProps) {
     <Field id={id} label={field.label} help={field.help}>
       <div className="relative">
         <input id={id} type={show ? 'text' : 'password'} className="field pr-10" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
-        <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+        <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label={show ? t('tools.optionsForm.hidePassword') : t('tools.optionsForm.showPassword')} aria-pressed={show}>
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
@@ -342,6 +361,7 @@ function PasswordField({ field, value, onChange }: FieldProps) {
 }
 
 function FileField({ field, value, onChange, onExtraUpload }: FieldProps) {
+  const t = useT()
   const id = useId()
   const [meta, setMeta] = useState<FileOut | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -371,7 +391,7 @@ function FileField({ field, value, onChange, onExtraUpload }: FieldProps) {
       onChange(out.file_id)
       onExtraUpload?.(out)
     } catch (e) {
-      setError(handleGatingError(e) ? 'This file needs a higher plan.' : e instanceof ApiError ? e.message : 'Upload failed')
+      setError(handleGatingError(e) ? t('tools.optionsForm.thisFileNeedsAHigher') : e instanceof ApiError ? e.message : t('common.uploadFailed'))
     } finally {
       setProgress(null)
     }
@@ -392,24 +412,24 @@ function FileField({ field, value, onChange, onExtraUpload }: FieldProps) {
             {meta && (
               <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
                 <span className="tabular">{formatBytes(meta.size)}</span>
-                <Badge tone="success">Uploaded</Badge>
+                <Badge tone="success">{t('tools.optionsForm.uploaded')}</Badge>
               </div>
             )}
           </div>
-          <button type="button" onClick={clear} className="rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-red-600" aria-label={`Remove ${field.label}`}>
+          <button type="button" onClick={clear} className="rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-red-600" aria-label={t('tools.optionsForm.removeLabel', { label: field.label })}>
             <X size={16} />
           </button>
         </div>
       ) : progress !== null ? (
         <div className="rounded-xl border border-border p-3 text-sm">
           <div className="mb-2 flex justify-between text-xs text-muted">
-            <span>Uploading…</span>
+            <span>{t('common.uploading')}</span>
             <span className="tabular">{Math.round(progress * 100)}%</span>
           </div>
-          <ProgressBar value={progress} size="xs" label={`Uploading ${field.label}`} />
+          <ProgressBar value={progress} size="xs" label={t('tools.optionsForm.uploadingLabel', { label: field.label })} />
         </div>
       ) : (
-        <UploadDropzone size="sm" multiple={false} accept={accept} onFiles={upload} title="Choose a file" hint={field.accept} label={field.label} className="py-4" />
+        <UploadDropzone size="sm" multiple={false} accept={accept} onFiles={upload} title={t('tools.optionsForm.chooseAFile')} hint={field.accept} label={field.label} className="py-4" />
       )}
     </Field>
   )

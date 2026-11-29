@@ -17,9 +17,10 @@ import { categoryAccent } from '../../../lib/theme'
 import UploadDropzone from '../../../components/UploadDropzone'
 import UpgradeCard from '../../../components/UpgradeCard'
 import { Badge, Button, Kbd, ProgressBar, Skeleton, Tooltip, toast } from '../../../components/ui'
-import { fetchOrder, fetchTags, findNode, flattenTree, message, nodeSig, type PageDims, type ReadingOrder, type TagsReport } from './a11yApi'
+import { RegionContext, fetchOrder, fetchTags, findNode, flattenTree, message, nodeSig, type PageDims, type ReadingOrder, type RegionSelection, type RegionTool, type TagsReport } from './a11yApi'
 import { WorkspaceContext, type Highlight, type PanelTab, type WorkspaceApi } from './context'
 import PageCanvas from './PageCanvas'
+import { translate, useT } from '../../../lib/i18n'
 
 const CheckerPanel = lazy(() => import('./CheckerPanel'))
 const TagsPanel = lazy(() => import('./TagsPanel'))
@@ -29,12 +30,12 @@ const TablesPanel = lazy(() => import('./TablesPanel'))
 const ArtifactsPanel = lazy(() => import('./ArtifactsPanel'))
 
 const TABS: { id: PanelTab; label: string; icon: typeof Accessibility }[] = [
-  { id: 'checker', label: 'Checker', icon: ShieldCheck },
-  { id: 'tags', label: 'Tags', icon: ListTree },
-  { id: 'order', label: 'Order', icon: ListOrdered },
-  { id: 'figures', label: 'Figures', icon: Images },
-  { id: 'tables', label: 'Tables', icon: Table },
-  { id: 'artifacts', label: 'Artifacts', icon: EyeOff },
+  { id: 'checker', get label() { return translate('accessibility.a11yWorkspace.checker') }, icon: ShieldCheck },
+  { id: 'tags', get label() { return translate('accessibility.a11yWorkspace.tags') }, icon: ListTree },
+  { id: 'order', get label() { return translate('accessibility.a11yWorkspace.order') }, icon: ListOrdered },
+  { id: 'figures', get label() { return translate('accessibility.a11yWorkspace.figures') }, icon: Images },
+  { id: 'tables', get label() { return translate('accessibility.a11yWorkspace.tables') }, icon: Table },
+  { id: 'artifacts', get label() { return translate('accessibility.a11yWorkspace.artifacts') }, icon: EyeOff },
 ]
 
 /** Catalog tools whose /tools/<id> route lands here, and the panel each one opens. */
@@ -58,6 +59,7 @@ const FILE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/
 const MAX_HISTORY = 60
 
 export default function A11yWorkspace() {
+  const tr = useT()
   const location = useLocation()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -83,6 +85,9 @@ export default function A11yWorkspace() {
   const [drawMode, setDrawMode] = useState(false)
   const [regions, setRegions] = useState<{ page: number; rect: [number, number, number, number] }[]>([])
   const [draftOrder, setDraftOrder] = useState<string[] | null>(null)
+  const [selecting, setSelecting] = useState(false)
+  const [selection, setSelection] = useState<RegionSelection | null>(null)
+  const regionTool: RegionTool = useMemo(() => ({ selecting, setSelecting, selection, setSelection }), [selecting, selection])
   /** Fingerprint (page, box, text) of the selected tag, used to find it again after ids shift. */
   const selSig = useRef<string | null>(null)
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -99,14 +104,14 @@ export default function A11yWorkspace() {
   useEffect(() => {
     if (!queryId || queryKnown) return
     if (!FILE_ID_RE.test(queryId)) {
-      setOpenError('The link has an invalid file id.')
+      setOpenError(translate('accessibility.a11yWorkspace.theLinkHasAnInvalid'))
       return
     }
     let alive = true
     getFile(queryId).then(
       (f) => {
         if (!alive) return
-        setHistory([{ fileId: f.file_id, name: f.name, label: 'Opened' }])
+        setHistory([{ fileId: f.file_id, name: f.name, label: translate('common.opened') }])
         setIdx(0)
         setOpenError(null)
       },
@@ -151,11 +156,12 @@ export default function A11yWorkspace() {
     setOpenError(null)
     try {
       const [out] = await uploadFiles([f], (p) => setUploading(p))
-      setHistory([{ fileId: out.file_id, name: out.name, label: 'Opened' }])
+      setHistory([{ fileId: out.file_id, name: out.name, label: tr('common.opened') }])
       setIdx(0)
       setPageState(1)
       setSelectedId(null)
       setRegions([])
+      setSelection(null)
       setParams({ file_id: out.file_id }, { replace: true })
     } catch (e) {
       if (!handleGatingError(e)) setOpenError(message(e))
@@ -174,7 +180,7 @@ export default function A11yWorkspace() {
       (info) => {
         if (!alive) return
         if (info.encrypted) {
-          setOpenError('This PDF is password protected. Remove the password (Security > Unlock) and open it again.')
+          setOpenError(translate('accessibility.a11yWorkspace.thisPdfIsPasswordProtected'))
           return
         }
         setDims(info.pages.map((p) => ({ width: p.width, height: p.height, rotation: p.rotation })))
@@ -205,7 +211,7 @@ export default function A11yWorkspace() {
       (e: unknown) => {
         if (!alive) return
         if (!handleGatingError(e)) setOrderError(message(e))
-        else setOrderError('Your plan does not include this feature.')
+        else setOrderError(translate('accessibility.a11yWorkspace.yourPlanDoesNotInclude'))
       },
     )
     return () => {
@@ -243,7 +249,7 @@ export default function A11yWorkspace() {
         const res = await runTool(path, { file_id: fileId, ...body })
         const out = res.outputs?.[0]
         if (!out) {
-          toast.error(`${label} produced no file`)
+          toast.error(tr('accessibility.a11yWorkspace.labelProducedNoFile', { label }))
           return false
         }
         const next = [...history.slice(0, idx + 1), { fileId: out.file_id, name: out.name, label }]
@@ -253,16 +259,16 @@ export default function A11yWorkspace() {
         setIdx(capped.length - 1)
         setVersion((v) => v + 1)
         toast.success(label)
-        for (const w of res.warnings ?? []) toast.info('Note', w)
+        for (const w of res.warnings ?? []) toast.info(tr('common.note'), w)
         return true
       } catch (e) {
-        if (!handleGatingError(e)) toast.error(`${label} failed`, message(e))
+        if (!handleGatingError(e)) toast.error(tr('accessibility.a11yWorkspace.labelFailed', { label }), message(e))
         return false
       } finally {
         setBusy(null)
       }
     },
-    [fileId, busy, idx, history],
+    [fileId, busy, idx, history, tr],
   )
 
   const canUndo = idx > 0 && !busy
@@ -271,14 +277,14 @@ export default function A11yWorkspace() {
     if (!canUndo) return
     setIdx((i) => i - 1)
     setVersion((v) => v + 1)
-    toast.info(`Undid: ${history[idx].label}`)
-  }, [canUndo, history, idx])
+    toast.info(tr('accessibility.a11yWorkspace.undidLabel', { label: history[idx].label }))
+  }, [canUndo, history, idx, tr])
   const redo = useCallback(() => {
     if (!canRedo) return
     setIdx((i) => i + 1)
     setVersion((v) => v + 1)
-    toast.info(`Redid: ${history[idx + 1].label}`)
-  }, [canRedo, history, idx])
+    toast.info(tr('accessibility.a11yWorkspace.redidLabel', { label: history[idx + 1].label }))
+  }, [canRedo, history, idx, tr])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -362,49 +368,50 @@ export default function A11yWorkspace() {
   // Leave draw mode when the artifacts panel is closed.
   useEffect(() => {
     if (tab !== 'artifacts') setDrawMode(false)
+    else setSelecting(false)
   }, [tab])
 
   const header = (
     <header className="card-wash-strong relative mb-4 overflow-hidden rounded-3xl border border-border bg-surface p-5 shadow-card sm:p-6">
-      <nav aria-label="Breadcrumb" className="relative mb-3 flex items-center gap-1 text-xs text-muted">
+      <nav aria-label={tr('common.breadcrumb')} className="relative mb-3 flex items-center gap-1 text-xs text-muted">
         <Link to="/" className="rounded transition hover:text-fg">
-          All tools
+          {tr('common.allTools')}
         </Link>
         <ChevronRight size={12} aria-hidden="true" />
         <Link to="/#cat-review" className={clsx('rounded font-medium transition hover:underline', acc.text)}>
-          Review
+          {tr('common.review')}
         </Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <span className="text-fg">Accessibility workspace</span>
+        <span className="text-fg">{tr('accessibility.a11yWorkspace.accessibilityWorkspace')}</span>
       </nav>
       <div className="relative flex flex-wrap items-center gap-4">
         <span className={clsx('grid size-11 shrink-0 place-items-center rounded-2xl', acc.tile)} aria-hidden="true">
           <Accessibility size={22} />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Prepare for accessibility</h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{tr('accessibility.a11yWorkspace.prepareForAccessibility')}</h1>
           <p className="mt-0.5 truncate text-sm text-muted">
             {current ? (
               <>
                 <span className="font-medium text-fg">{current.name}</span>
-                {pageCount > 0 && ` · ${pageCount} page${pageCount === 1 ? '' : 's'}`}
-                {tags && (tags.tagged ? ' · tagged' : ' · not tagged')}
+                {pageCount > 0 && tr('accessibility.a11yWorkspace.pagecountPageValue', { pageCount, value: pageCount === 1 ? '' : 's' })}
+                {tags && (tags.tagged ? tr('accessibility.a11yWorkspace.tagged') : tr('accessibility.a11yWorkspace.notTagged'))}
               </>
             ) : (
-              'Tag, order and describe a PDF so screen readers can use it, then check it against PDF/UA.'
+              tr('accessibility.a11yWorkspace.tagOrderAndDescribeA')
             )}
           </p>
         </div>
         {current && (
           <div className="flex flex-wrap items-center gap-2">
-            <Tooltip label={<span>Undo <Kbd>Ctrl Z</Kbd></span>}>
-              <Button variant="secondary" size="sm" onClick={undo} disabled={!canUndo} leftIcon={<Undo2 />} aria-label={canUndo ? `Undo ${history[idx].label}` : 'Undo'}>
-                Undo
+            <Tooltip label={<span>{tr('common.undo')} <Kbd>Ctrl Z</Kbd></span>}>
+              <Button variant="secondary" size="sm" onClick={undo} disabled={!canUndo} leftIcon={<Undo2 />} aria-label={canUndo ? tr('accessibility.a11yWorkspace.undoLabel', { label: history[idx].label }) : tr('common.undo')}>
+                {tr('common.undo')}
               </Button>
             </Tooltip>
-            <Tooltip label={<span>Redo <Kbd>Ctrl Y</Kbd></span>}>
-              <Button variant="secondary" size="sm" onClick={redo} disabled={!canRedo} leftIcon={<Redo2 />} aria-label={canRedo ? `Redo ${history[idx + 1].label}` : 'Redo'}>
-                Redo
+            <Tooltip label={<span>{tr('accessibility.a11yWorkspace.redo')} <Kbd>Ctrl Y</Kbd></span>}>
+              <Button variant="secondary" size="sm" onClick={redo} disabled={!canRedo} leftIcon={<Redo2 />} aria-label={canRedo ? tr('accessibility.a11yWorkspace.redoLabel', { label: history[idx + 1].label }) : tr('accessibility.a11yWorkspace.redo')}>
+                {tr('accessibility.a11yWorkspace.redo')}
               </Button>
             </Tooltip>
             <a
@@ -412,10 +419,10 @@ export default function A11yWorkspace() {
               download={current.name}
               className="inline-flex h-8 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 text-sm font-medium text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
             >
-              <Download size={16} aria-hidden="true" /> Download
+              <Download size={16} aria-hidden="true" /> {tr('common.download')}
             </a>
             <Button size="sm" onClick={() => navigate(`/view/${encodeURIComponent(current.fileId)}`)} leftIcon={<ExternalLink />}>
-              Open in viewer
+              {tr('common.openInViewer')}
             </Button>
             <Button
               variant="ghost"
@@ -429,10 +436,12 @@ export default function A11yWorkspace() {
                 setSelectedId(null)
                 selSig.current = null
                 setRegions([])
+                setSelection(null)
+                setSelecting(false)
                 setParams({}, { replace: true })
               }}
             >
-              Other file
+              {tr('accessibility.a11yWorkspace.otherFile')}
             </Button>
           </div>
         )}
@@ -471,13 +480,13 @@ export default function A11yWorkspace() {
               accept={{ 'application/pdf': ['.pdf'] }}
               multiple={false}
               disabled={uploading !== null}
-              title="Drop a PDF to make accessible"
-              hint="Auto-tag, fix reading order, add alt text, mark table headers and artifacts."
-              label="Choose a PDF"
+              title={tr('accessibility.a11yWorkspace.dropAPdfToMake')}
+              hint={tr('accessibility.a11yWorkspace.autoTagFixReadingOrder')}
+              label={tr('common.chooseAPdf')}
             />
             {uploading !== null && (
               <div className="mt-4" role="status">
-                <p className="mb-1 text-xs text-muted">Uploading…</p>
+                <p className="mb-1 text-xs text-muted">{tr('common.uploading')}</p>
                 <ProgressBar value={uploading} />
               </div>
             )}
@@ -496,6 +505,7 @@ export default function A11yWorkspace() {
 
   return (
     <WorkspaceContext.Provider value={ws}>
+      <RegionContext.Provider value={regionTool}>
       <div className="mx-auto max-w-[1680px] px-4 py-6" style={acc.style as CSSProperties}>
         {header}
         {openError && (
@@ -505,7 +515,7 @@ export default function A11yWorkspace() {
         )}
         <div className="grid gap-4 lg:h-[calc(100vh-12rem)] lg:min-h-[560px] lg:grid-cols-[124px_minmax(0,1fr)_minmax(340px,420px)]">
           {/* thumbnails */}
-          <nav aria-label="Pages" className="min-h-0 rounded-2xl border border-border bg-surface p-2 shadow-card">
+          <nav aria-label={tr('common.pages')} className="min-h-0 rounded-2xl border border-border bg-surface p-2 shadow-card">
             <ol className="flex gap-2 overflow-x-auto lg:h-full lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
               {dims.length === 0 &&
                 Array.from({ length: 4 }, (_, i) => (
@@ -522,7 +532,7 @@ export default function A11yWorkspace() {
                       type="button"
                       onClick={() => setPage(n)}
                       aria-current={n === page ? 'page' : undefined}
-                      aria-label={`Page ${n}${un ? `, ${un} untagged item${un === 1 ? '' : 's'}` : ''}`}
+                      aria-label={tr('accessibility.a11yWorkspace.pageNValue', { n, value: un ? tr('accessibility.a11yWorkspace.unUntaggedItemValue', { un, value: un === 1 ? '' : 's' }) : '' })}
                       className={clsx(
                         'group block w-20 rounded-lg p-1 text-center transition lg:w-full',
                         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
@@ -552,13 +562,13 @@ export default function A11yWorkspace() {
           </nav>
 
           {/* page */}
-          <section aria-label={`Page ${page}`} className="min-h-[420px] min-w-0 rounded-2xl border border-border bg-surface-2 shadow-card lg:min-h-0">
+          <section aria-label={tr('accessibility.a11yWorkspace.pagePage', { page })} className="min-h-[420px] min-w-0 rounded-2xl border border-border bg-surface-2 shadow-card lg:min-h-0">
             <PageCanvas highlight={highlight} />
           </section>
 
           {/* panels */}
-          <section aria-label="Accessibility tools" className="flex min-h-[480px] min-w-0 flex-col rounded-2xl border border-border bg-surface shadow-card lg:min-h-0">
-            <div role="tablist" aria-label="Panels" onKeyDown={onTabKey} className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border p-1.5">
+          <section aria-label={tr('accessibility.a11yWorkspace.accessibilityTools')} className="flex min-h-[480px] min-w-0 flex-col rounded-2xl border border-border bg-surface shadow-card lg:min-h-0">
+            <div role="tablist" aria-label={tr('accessibility.a11yWorkspace.panels')} onKeyDown={onTabKey} className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border p-1.5">
               {TABS.map((t) => {
                 const Icon = t.icon
                 const active = t.id === tab
@@ -601,7 +611,7 @@ export default function A11yWorkspace() {
         </div>
         {history.length > 1 && (
           <details className="mt-4 rounded-2xl border border-border bg-surface p-3 text-sm shadow-card">
-            <summary className="cursor-pointer select-none font-medium">History ({history.length - 1} change{history.length === 2 ? '' : 's'})</summary>
+            <summary className="cursor-pointer select-none font-medium">{tr('accessibility.a11yWorkspace.historyCountChangeValue', { count: history.length - 1, value: history.length === 2 ? '' : 's' })}</summary>
             <ol className="mt-2 space-y-1">
               {history.map((h, i) => (
                 <li key={`${h.fileId}-${i}`}>
@@ -626,6 +636,7 @@ export default function A11yWorkspace() {
           </details>
         )}
       </div>
+      </RegionContext.Provider>
     </WorkspaceContext.Provider>
   )
 }

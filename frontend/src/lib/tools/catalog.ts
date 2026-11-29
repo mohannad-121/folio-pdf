@@ -12,7 +12,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'catalog-search',
     name: 'Search Library',
-    description: 'Opens the Catalog page: index many PDFs, then search their text, comments, bookmarks, form fields, metadata and attachment names at once.',
+    description: 'Opens the Catalog page: index many PDFs, then search their text, comments, bookmarks, form fields, metadata, attachment names, tags, signatures and XMP at once.',
     category: 'automate',
     icon: 'FolderSearch',
     input: { kind: 'pdf', multiple: true },
@@ -48,6 +48,16 @@ export const TOOLS: ToolDef[] = [
       { type: 'password', key: 'password', label: 'Password (if the PDF is protected)' },
     ],
   },
+  {
+    id: 'catalog-embed-remove',
+    name: 'Remove Embedded Index',
+    description: 'Delete the embedded Folio search index from a PDF. Page content and other attachments are kept.',
+    category: 'automate',
+    icon: 'FileX',
+    input: { kind: 'pdf' },
+    endpoint: '/api/catalog/embed/remove',
+    options: [{ type: 'password', key: 'password', label: 'Password (if the PDF is protected)' }],
+  },
 ]
 
-export const TOOL_ORDER: string[] = ['catalog-search', 'catalog-embed', 'catalog-search-embedded']
+export const TOOL_ORDER: string[] = ['catalog-search', 'catalog-embed', 'catalog-search-embedded', 'catalog-embed-remove']

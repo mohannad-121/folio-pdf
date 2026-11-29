@@ -3,7 +3,8 @@ import type { OptionField, ToolDef } from '../tools'
 /**
  * Preflight (print production checks). The generic tool form drives every endpoint under
  * /api/preflight; saved custom profiles are built on the Preflight profiles page
- * (pages/plugins/preflight/ProfilesPage.tsx) and picked here by name.
+ * (pages/plugins/preflight/ProfilesPage.tsx) and picked here by name. Profiles link fixups to
+ * checks; "Fix with profile" runs only the fixups linked to the checks that fail.
  */
 
 const PROFILES = [
@@ -117,6 +118,67 @@ export const TOOLS: ToolDef[] = [
       { type: 'checkbox', key: 'set_document_title_from_filename', label: 'Set document title from file name', default: false },
       { type: 'checkbox', key: 'remove_hidden_layers_content', label: 'Delete hidden layers and their content', default: false },
       { type: 'checkbox', key: 'embed_fonts', label: 'Embed missing fonts (needs Ghostscript)', default: false },
+      { type: 'checkbox', key: 'downsample_images', label: 'Downsample images over a resolution', default: false },
+      { type: 'number', key: 'downsample_above_ppi', label: 'Downsample images above (ppi)', min: 9, max: 9600, step: 1, default: 450 },
+      { type: 'number', key: 'downsample_target_ppi', label: 'Downsample to (ppi)', min: 9, max: 4800, step: 1, default: 300 },
+      { type: 'checkbox', key: 'recompress_images', label: 'Re-encode JPEG 2000 images as JPEG', default: false },
+      { type: 'checkbox', key: 'flatten_transparency', label: 'Flatten transparency', default: false, help: 'Rasterises only the transparent areas; text stays live and searchable.' },
+      {
+        type: 'select',
+        key: 'flatten_preset',
+        label: 'Flattener resolution',
+        default: 'high',
+        options: [
+          { value: 'low', label: 'Low' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'high', label: 'High' },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'convert_colors',
+        label: 'Convert colours',
+        default: '',
+        options: [
+          { value: '', label: 'Leave unchanged' },
+          { value: 'cmyk', label: 'To CMYK (FOGRA39 or generic CMYK)' },
+          { value: 'gray', label: 'To greyscale' },
+          { value: 'rgb', label: 'To sRGB' },
+        ],
+        help: 'Vector-preserving conversion of text, line art, images and gradients.',
+      },
+      { type: 'checkbox', key: 'convert_spots_to_process', label: 'Convert spot colours to process', default: false },
+      { type: 'checkbox', key: 'remove_white_overprint', label: 'Remove white overprint', default: false },
+      { type: 'checkbox', key: 'set_black_text_overprint', label: 'Set small black text to overprint', default: false },
+      { type: 'number', key: 'black_text_max_size_pt', label: 'Black text up to (pt)', min: 1, max: 500, step: 1, default: 12 },
+      {
+        type: 'select',
+        key: 'convert_to_pdfx',
+        label: 'Convert to PDF/X',
+        default: '',
+        options: [
+          { value: '', label: 'No' },
+          { value: 'x-4', label: 'PDF/X-4' },
+          { value: 'x-3', label: 'PDF/X-3' },
+          { value: 'x-1a', label: 'PDF/X-1a (combine with flattening and CMYK)' },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'pdfx_intent',
+        label: 'PDF/X output condition',
+        default: 'FOGRA39',
+        options: [
+          { value: 'FOGRA39', label: 'Coated FOGRA39 (generic CMYK if not installed)' },
+          { value: 'SWOP', label: 'US Web Coated SWOP' },
+          { value: 'sRGB', label: 'sRGB (PDF/X-4 only)' },
+        ],
+      },
+      { type: 'checkbox', key: 'set_trim_from_media', label: 'Set TrimBox to MediaBox minus a margin', default: false },
+      { type: 'number', key: 'trim_inset_mm', label: 'TrimBox margin (mm)', min: 0, max: 100, step: 0.5, default: 0 },
+      { type: 'checkbox', key: 'remove_embedded_files', label: 'Remove embedded files', default: false },
+      { type: 'checkbox', key: 'remove_metadata', label: 'Remove metadata (XMP and document info)', default: false },
+      { type: 'checkbox', key: 'remove_interpolation', label: 'Remove image interpolation (PDF/A)', default: false },
       { type: 'pages', key: 'pages', label: 'Pages', default: 'all', help: 'Page-level fixups only change these pages.' },
       {
         type: 'select',
@@ -177,12 +239,46 @@ export const TOOLS: ToolDef[] = [
         label: 'Method',
         default: 'auto',
         options: [
-          { value: 'auto', label: 'Automatic (Ghostscript when installed)' },
+          { value: 'auto', label: 'Automatic (Ghostscript when installed, else built-in)' },
+          { value: 'native', label: 'Built-in (keeps vectors and text, ICC profiles)' },
           { value: 'ghostscript', label: 'Ghostscript (keeps vectors and text)' },
           { value: 'rasterize', label: 'Rasterize (searchable text layer kept)' },
         ],
-        help: 'Without Ghostscript, pages are rendered as images in the target colour space.',
+        help: 'The built-in method rewrites colours in text, line art, images and gradients through ICC profiles.',
       },
+      {
+        type: 'select',
+        key: 'destination',
+        label: 'Destination profile',
+        default: 'auto',
+        options: [
+          { value: 'auto', label: 'Automatic (FOGRA39 / Gray Gamma 2.2 / sRGB)' },
+          { value: 'fogra39', label: 'Coated FOGRA39 (CMYK)' },
+          { value: 'swop', label: 'US Web Coated SWOP (CMYK)' },
+          { value: 'srgb', label: 'sRGB IEC61966-2.1' },
+          { value: 'gray22', label: 'Gray Gamma 2.2' },
+          { value: 'custom', label: 'Uploaded ICC profile' },
+        ],
+        help: 'Without an installed FOGRA39/SWOP profile a built-in generic CMYK profile is used.',
+      },
+      { type: 'file', key: 'icc_file_id', label: 'ICC profile', accept: '.icc,.icm', help: 'For "Uploaded ICC profile".' },
+      {
+        type: 'select',
+        key: 'intent',
+        label: 'Rendering intent',
+        default: 'relative',
+        options: [
+          { value: 'relative', label: 'Relative colorimetric' },
+          { value: 'perceptual', label: 'Perceptual' },
+          { value: 'saturation', label: 'Saturation' },
+          { value: 'absolute', label: 'Absolute colorimetric' },
+        ],
+      },
+      { type: 'checkbox', key: 'convert_text', label: 'Convert text', default: true },
+      { type: 'checkbox', key: 'convert_vector', label: 'Convert line art', default: true },
+      { type: 'checkbox', key: 'convert_images', label: 'Convert images', default: true },
+      { type: 'checkbox', key: 'convert_shadings', label: 'Convert gradients (unconvertible ones are rasterised)', default: true },
+      { type: 'checkbox', key: 'spots_to_process', label: 'Convert spot colours to process', default: false },
       { type: 'number', key: 'dpi', label: 'Raster resolution (dpi)', min: 50, max: 600, step: 25, default: 200, help: 'Rasterize method only.' },
       { type: 'checkbox', key: 'preserve_black', label: 'Keep pure black on the black plate (CMYK)', default: true },
       {
@@ -207,6 +303,19 @@ export const TOOLS: ToolDef[] = [
     options: PROFILE_FIELDS,
   },
   {
+    id: 'preflight-fix-profile',
+    name: 'Fix with profile',
+    description: 'Preflight with a profile, run only the fixups linked to the checks that fail, and re-check the result.',
+    category: 'production',
+    icon: 'WandSparkles',
+    input: { kind: 'pdf' },
+    endpoint: '/api/preflight/fix-profile',
+    options: [
+      ...PROFILE_FIELDS,
+      { type: 'checkbox', key: 'include_warnings', label: 'Also fix checks that only warn', default: true },
+    ],
+  },
+  {
     // the page at /tools/preflight-profiles (pages/plugins/preflight.tsx) replaces the generic form
     id: 'preflight-profiles',
     name: 'Preflight profiles',
@@ -219,4 +328,4 @@ export const TOOLS: ToolDef[] = [
   },
 ]
 
-export const TOOL_ORDER: string[] = ['preflight', 'preflight-fix', 'fix-hairlines', 'convert-colors', 'preflight-report', 'preflight-profiles']
+export const TOOL_ORDER: string[] = ['preflight', 'preflight-fix', 'fix-hairlines', 'convert-colors', 'preflight-report', 'preflight-fix-profile', 'preflight-profiles']

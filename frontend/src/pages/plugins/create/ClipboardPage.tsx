@@ -8,6 +8,7 @@ import { categoryAccent } from '../../../lib/theme'
 import { TOOLS_BY_ID } from '../../../lib/tools'
 import Shell, { Field, Section } from './Shell'
 import { PAPER_OPTIONS, useCreateRun } from './run'
+import { translate, useT } from '../../../lib/i18n'
 
 type Target = 'new' | 'insert'
 type Format = 'auto' | 'plain' | 'markdown'
@@ -16,12 +17,13 @@ function readAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
     r.onload = () => resolve(String(r.result))
-    r.onerror = () => reject(r.error ?? new Error('Could not read the image'))
+    r.onerror = () => reject(r.error ?? new Error(translate('create.clipboardPage.couldNotReadTheImage')))
     r.readAsDataURL(blob)
   })
 }
 
 export default function ClipboardPage() {
+  const tr = useT()
   const tool = TOOLS_BY_ID['clipboard-to-pdf']
   const state = useCreateRun(tool)
   const id = useId()
@@ -60,7 +62,7 @@ export default function ClipboardPage() {
 
   const takeImage = async (blob: Blob) => {
     if (blob.size > 60 * 1024 * 1024) {
-      setNotice('That image is larger than 60 MB.')
+      setNotice(tr('create.clipboardPage.thatImageIsLargerThan'))
       return
     }
     setImage({ dataUrl: await readAsDataUrl(blob), size: blob.size, type: blob.type })
@@ -117,7 +119,7 @@ export default function ClipboardPage() {
         if (item.types.includes('text/plain')) setText(await (await item.getType('text/plain')).text())
       }
     } catch {
-      setNotice('Your browser did not allow reading the clipboard. Press Ctrl+V (⌘V on Mac) in the box instead.')
+      setNotice(tr('create.clipboardPage.yourBrowserDidNotAllow'))
     }
   }
 
@@ -162,10 +164,10 @@ export default function ClipboardPage() {
     <Shell toolId="clipboard-to-pdf" state={state}>
       <form onSubmit={submit} className="space-y-6">
         <Section
-          title="Clipboard"
+          title={tr('create.clipboardPage.clipboard')}
           actions={
             <Button size="sm" variant="secondary" leftIcon={<ClipboardPaste />} onClick={() => void readClipboard()}>
-              Paste from clipboard
+              {tr('create.clipboardPage.pasteFromClipboard')}
             </Button>
           }
         >
@@ -174,31 +176,31 @@ export default function ClipboardPage() {
             {html && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-2/60 p-3 ring-1 ring-inset ring-border">
                 <span className="flex items-center gap-2 text-sm">
-                  <FileText size={16} className={acc.text} /> Formatted content captured ({formatBytes(html.length)})
+                  <FileText size={16} className={acc.text} /> {tr('create.clipboardPage.formattedContentCapturedBytes', { bytes: formatBytes(html.length) })}
                 </span>
                 <div className="flex items-center gap-2">
                   <Segmented<'html' | 'text'>
                     size="sm"
                     value={useHtml ? 'html' : 'text'}
                     onChange={(v) => setUseHtml(v === 'html')}
-                    aria-label="Use formatting"
+                    aria-label={tr('create.clipboardPage.useFormatting')}
                     options={[
-                      { value: 'html', label: 'Keep formatting' },
-                      { value: 'text', label: 'Plain text' },
+                      { value: 'html', label: tr('create.clipboardPage.keepFormatting') },
+                      { value: 'text', label: tr('create.clipboardPage.plainText') },
                     ]}
                   />
-                  <Button size="xs" variant="ghost" aria-label="Discard formatted content" onClick={() => setHtml(null)}>
+                  <Button size="xs" variant="ghost" aria-label={tr('create.clipboardPage.discardFormattedContent')} onClick={() => setHtml(null)}>
                     <X size={14} />
                   </Button>
                 </div>
               </div>
             )}
-            <Field label="Text" htmlFor={`${id}-text`} help="Plain text or Markdown. Long text flows onto as many pages as it needs.">
+            <Field label={tr('common.text')} htmlFor={`${id}-text`} help={tr('create.clipboardPage.plainTextOrMarkdownLong')}>
               <textarea
                 id={`${id}-text`}
                 rows={12}
                 className="field font-mono text-xs leading-relaxed"
-                placeholder="Paste here (Ctrl+V / ⌘V): text, Markdown, content copied from a web page, or a screenshot"
+                placeholder={tr('create.clipboardPage.pasteHereCtrlVV')}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onPaste={onPaste}
@@ -207,29 +209,29 @@ export default function ClipboardPage() {
             </Field>
             {image ? (
               <div className="flex items-center gap-4 rounded-xl border border-border p-3">
-                <img src={image.dataUrl} alt="Pasted" className="h-20 max-w-40 rounded-md border border-border object-contain" />
+                <img src={image.dataUrl} alt={tr('create.clipboardPage.pasted')} className="h-20 max-w-40 rounded-md border border-border object-contain" />
                 <div className="min-w-0 flex-1 text-sm">
                   <div className="flex items-center gap-2 font-medium">
-                    <ImageIcon size={15} /> Image
+                    <ImageIcon size={15} /> {tr('common.image')}
                   </div>
                   <p className="text-xs text-muted">
-                    {image.type || 'image'} · {formatBytes(image.size)} · added after the text
+                    {image.type || 'image'} {tr('create.clipboardPage.bytesAddedAfterTheText', { bytes: formatBytes(image.size) })}
                   </p>
                 </div>
                 <Button size="sm" variant="ghost" leftIcon={<Trash2 />} onClick={() => setImage(null)}>
-                  Remove
+                  {tr('common.remove')}
                 </Button>
               </div>
             ) : (
               <label className="flex cursor-pointer items-center gap-2 text-sm text-muted hover:text-fg">
-                <ImageIcon size={15} /> Or choose an image file…
+                <ImageIcon size={15} /> {tr('create.clipboardPage.orChooseAnImageFile')}
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && void takeImage(e.target.files[0])} />
               </label>
             )}
           </div>
         </Section>
 
-        <Section title="Output">
+        <Section title={tr('common.output')}>
           <div className="space-y-5">
             <Segmented<Target>
               value={target}
@@ -238,10 +240,10 @@ export default function ClipboardPage() {
                 setPaper(v === 'insert' ? 'match' : 'A4')
               }}
               block
-              aria-label="Where the pages go"
+              aria-label={tr('create.clipboardPage.whereThePagesGo')}
               options={[
-                { value: 'new', label: 'New PDF' },
-                { value: 'insert', label: 'Add to an existing PDF' },
+                { value: 'new', label: tr('create.clipboardPage.newPdf') },
+                { value: 'insert', label: tr('create.clipboardPage.addToAnExistingPdf') },
               ]}
             />
             {target === 'insert' && (
@@ -253,22 +255,22 @@ export default function ClipboardPage() {
                         <FileText size={15} className="mr-1.5 inline" /> {pdf.name}
                       </span>
                       <span className="flex items-center gap-2">
-                        {pdf.page_count != null && <Badge tone="neutral">{pdf.page_count} pages</Badge>}
+                        {pdf.page_count != null && <Badge tone="neutral">{tr('create.clipboardPage.pageCountPages', { page_count: pdf.page_count })}</Badge>}
                         <Button size="xs" variant="ghost" onClick={() => setPdf(null)}>
-                          Change
+                          {tr('common.change')}
                         </Button>
                       </span>
                     </div>
                   ) : (
                     <>
                       <Button variant="secondary" leftIcon={<Upload />} loading={uploading} onClick={() => fileRef.current?.click()}>
-                        Choose PDF
+                        {tr('create.clipboardPage.choosePdf')}
                       </Button>
                       <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(e) => void uploadPdf(e.target.files)} />
                     </>
                   )}
                 </div>
-                <Field label="Insert after page" htmlFor={`${id}-after`} help="0 puts the new pages first. Empty = at the end.">
+                <Field label={tr('create.clipboardPage.insertAfterPage')} htmlFor={`${id}-after`} help={tr('create.clipboardPage.n0PutsTheNewPages')}>
                   <input
                     id={`${id}-after`}
                     type="number"
@@ -282,30 +284,30 @@ export default function ClipboardPage() {
               </div>
             )}
             <div className="grid gap-5 sm:grid-cols-3">
-              <Field label="Paper size" htmlFor={`${id}-paper`}>
+              <Field label={tr('create.clipboardPage.paperSize')} htmlFor={`${id}-paper`}>
                 <select id={`${id}-paper`} className="field" value={paper} onChange={(e) => setPaper(e.target.value)}>
-                  {target === 'insert' && <option value="match">Same as the PDF</option>}
+                  {target === 'insert' && <option value="match">{tr('create.clipboardPage.sameAsThePdf')}</option>}
                   {PAPER_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
                   ))}
-                  {target === 'new' && <option value="fit">Fit the image</option>}
+                  {target === 'new' && <option value="fit">{tr('create.clipboardPage.fitTheImage')}</option>}
                 </select>
               </Field>
-              <Field label="Text format" htmlFor={`${id}-format`}>
+              <Field label={tr('create.clipboardPage.textFormat')} htmlFor={`${id}-format`}>
                 <select id={`${id}-format`} className="field" value={format} onChange={(e) => setFormat(e.target.value as Format)}>
-                  <option value="auto">Detect automatically</option>
-                  <option value="plain">Plain text</option>
+                  <option value="auto">{tr('create.clipboardPage.detectAutomatically')}</option>
+                  <option value="plain">{tr('create.clipboardPage.plainText')}</option>
                   <option value="markdown">Markdown</option>
                 </select>
               </Field>
-              <Field label="Font size (pt)" htmlFor={`${id}-fs`}>
+              <Field label={tr('create.clipboardPage.fontSizePt')} htmlFor={`${id}-fs`}>
                 <input id={`${id}-fs`} type="number" className="field" min={5} max={72} value={fontSize} onChange={(e) => setFontSize(e.target.valueAsNumber || 11)} />
               </Field>
               {target === 'new' && (
-                <Field label="Document title" htmlFor={`${id}-title`} className="sm:col-span-3">
-                  <input id={`${id}-title`} type="text" className="field" placeholder="Clipboard" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+                <Field label={tr('common.documentTitle')} htmlFor={`${id}-title`} className="sm:col-span-3">
+                  <input id={`${id}-title`} type="text" className="field" placeholder={tr('create.clipboardPage.clipboard')} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
                 </Field>
               )}
             </div>
@@ -315,7 +317,7 @@ export default function ClipboardPage() {
         <div className="flex flex-wrap items-center justify-end gap-3">
           {blocker && <span className="text-sm text-muted">{blocker}</span>}
           <Button type="submit" variant="accent" size="lg" disabled={!!blocker || uploading} className={clsx('min-w-48', acc.gradient)} rightIcon={<ArrowRight />}>
-            {target === 'insert' ? 'Add pages' : 'Create PDF'}
+            {target === 'insert' ? tr('create.clipboardPage.addPages') : tr('common.createPdf')}
           </Button>
         </div>
       </form>

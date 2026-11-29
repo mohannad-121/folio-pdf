@@ -4,7 +4,7 @@
  */
 import { getJson, runTool, type ToolResult } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { hasMessage, type TFunction } from '../lib/i18n'
+import { hasMessage, type TFunction, translate } from '../lib/i18n'
 import { loadPref, savePref } from './prefs'
 import type { CommentItem, CommentTool, PointT, RectT, ReviewState } from './types'
 
@@ -310,7 +310,7 @@ export function encodeWav(buf: AudioBuffer): Blob {
 /** Convert a MediaRecorder recording (WebM/Ogg/MP4) to WAV, which PDF sound objects can hold. */
 export async function recordingToWav(blob: Blob): Promise<Blob> {
   const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  if (!Ctx) throw new Error('This browser cannot decode audio')
+  if (!Ctx) throw new Error(translate('viewer.comments.thisBrowserCannotDecodeAudio'))
   const ctx = new Ctx()
   try {
     const audio = await ctx.decodeAudioData(await blob.arrayBuffer())

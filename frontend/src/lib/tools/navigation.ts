@@ -1,5 +1,6 @@
 /**
  * Navigation tools: page labels (Acrobat "Number Pages"), named destinations and auto-linking.
+ * Article threads are edited in the viewer (Articles panel) through /api/navigation/articles.
  * Backed by backend/app/tools/navigation.py (`/api/navigation/*`).
  */
 import type { ToolDef } from '../tools'

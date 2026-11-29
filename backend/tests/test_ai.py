@@ -6,6 +6,7 @@ import io
 import json
 import re
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -137,7 +138,12 @@ def test_unconfigured_returns_503(client, local, monkeypatch):
         assert r.json()["detail"]["code"] == "ai_not_configured"
 
 
-def test_status_when_configured(client, fake):
+def test_status_when_configured(client, fake, monkeypatch):
+    from app.ai import providers
+
+    # a local backend/.env may set FOLIO_AI_MONTHLY_TOKENS_<TIER>=-1 (unlimited); pin finite caps
+    for tier, cap in (("free", 0), ("plus", 200_000), ("pro", 2_000_000), ("max", 10_000_000)):
+        monkeypatch.setattr(providers.ai_settings, f"ai_monthly_tokens_{tier}", cap)
     st = client.get("/api/ai/status").json()
     assert st["enabled"] and st["provider"] == "anthropic" and st["model"] == "claude-opus-5-5"
     assert st["features"]["image_generation"] is False
@@ -590,3 +596,642 @@ def test_spaces_sharing_roles(aclient, fake_client):
     assert aclient.get(f"/api/ai/spaces/{sid}/stats", headers=viewer).status_code == 403
     assert aclient.post(f"/api/ai/spaces/{sid}/unshare", headers=owner).json()["unshared"]
     assert aclient.get(f"/api/ai/spaces/{sid}", headers=contrib).status_code == 404
+
+
+# ---- feedback ------------------------------------------------------------------------------------------
+
+
+def _chat(client, fake, pdf: bytes | None = None, message: str = "What does page 2 say?") -> dict:
+    fake.responder = _cite_page2
+    f = upload(client, pdf or make_pdf(3))
+    r = client.post("/api/ai/chat", json={"file_id": f["file_id"], "message": message})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_feedback_owner_only_and_stats(client, fake):
+    from app.db import session_scope
+    from app.models.ai import AiConversation, AiMessage
+
+    data = _chat(client, fake)
+    cid, mid = data["conversation_id"], data["message_id"]
+    base = f"/api/ai/conversations/{cid}/messages/{mid}/feedback"
+    before = client.get("/api/ai/feedback/stats").json()
+    r = client.post(base, json={"rating": -1, "note": "  Missed the second page  "})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"message_id": mid, "feedback": -1, "feedback_note": "Missed the second page"}
+    msgs = client.get(f"/api/ai/conversations/{cid}").json()["messages"]
+    assert msgs[1]["feedback"] == -1 and msgs[1]["feedback_note"] == "Missed the second page"
+    assert msgs[0]["feedback"] == 0
+    st = client.get("/api/ai/feedback/stats").json()
+    assert st["scope"] == "mine" and st["down"] == before["down"] + 1
+    assert any(x["message_id"] == mid and x["note"] == "Missed the second page" for x in st["recent_negative"])
+    assert client.post(base, json={"rating": 1}).json()["feedback_note"] is None
+    st2 = client.get("/api/ai/feedback/stats").json()
+    assert st2["up"] == before["up"] + 1 and st2["down"] == before["down"]
+    assert client.post(base, json={"rating": 0}).json()["feedback"] == 0
+    # validation, user messages, unknown ids, other owners
+    assert client.post(base, json={"rating": 5}).status_code == 422
+    user_mid = msgs[0]["id"]
+    r = client.post(f"/api/ai/conversations/{cid}/messages/{user_mid}/feedback", json={"rating": 1})
+    assert r.status_code == 400
+    assert client.post(f"/api/ai/conversations/{cid}/messages/nope/feedback", json={"rating": 1}).status_code == 404
+    with session_scope() as s:
+        other = AiConversation(owner="someone-else", title="theirs")
+        s.add(other)
+        s.flush()
+        m = AiMessage(conversation_id=other.id, role="assistant", content="x")
+        s.add(m)
+        s.flush()
+        ocid, omid = other.id, m.id
+    r = client.post(f"/api/ai/conversations/{ocid}/messages/{omid}/feedback", json={"rating": 1})
+    assert r.status_code == 404
+    # everyone's stats are for AI admins only
+    assert client.get("/api/ai/feedback/stats", params={"scope": "all"}).status_code == 403
+
+
+def test_feedback_stats_admin_scope(aclient, fake_client, monkeypatch):
+    from app.tools import ai as ai_tool
+
+    fake_client.responder = _cite_page2
+    admin = _auth(str(uuid.uuid4()), "boss@example.com", "Boss")
+    user = _auth(str(uuid.uuid4()), "user@example.com", "User")
+    for h in (admin, user):
+        assert aclient.get("/api/auth/me", headers=h).status_code == 200
+    f = upload(aclient, make_pdf(3))
+    r = aclient.post("/api/ai/chat", json={"file_id": f["file_id"], "message": "hi"}, headers=user)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert aclient.post(f"/api/ai/conversations/{d['conversation_id']}/messages/{d['message_id']}/feedback",
+                        json={"rating": 1}, headers=user).status_code == 200
+    # the admin cannot rate someone else's answer
+    assert aclient.post(f"/api/ai/conversations/{d['conversation_id']}/messages/{d['message_id']}/feedback",
+                        json={"rating": -1}, headers=admin).status_code == 404
+    assert aclient.get("/api/ai/feedback/stats", headers=admin).json()["up"] == 0
+    monkeypatch.setattr(ai_tool.ai_admin_settings, "ai_admin_emails", ["BOSS@example.com"])
+    st = aclient.get("/api/ai/feedback/stats", params={"scope": "all"}, headers=admin).json()
+    assert st["scope"] == "all" and st["is_admin"] and st["up"] >= 1
+    assert aclient.get("/api/ai/feedback/stats", params={"scope": "all"}, headers=user).status_code == 403
+
+
+def test_feedback_columns_added_to_old_database(tmp_path):
+    import sqlalchemy as sa
+
+    from app import db
+
+    url = f"sqlite:///{tmp_path.as_posix()}/old.db"
+    eng = sa.create_engine(url)
+    with eng.begin() as conn:
+        conn.exec_driver_sql(
+            "CREATE TABLE ai_messages (id VARCHAR(36) PRIMARY KEY, conversation_id VARCHAR(36), role VARCHAR(16), "
+            "content TEXT, citations JSON, meta JSON, created_at DATETIME)"
+        )
+        conn.exec_driver_sql("INSERT INTO ai_messages (id, role, content) VALUES ('m1', 'assistant', 'old answer')")
+    eng.dispose()
+    try:
+        db.init_db(url)
+        cols = {c["name"] for c in sa.inspect(db.get_engine()).get_columns("ai_messages")}
+        assert {"feedback", "feedback_note", "feedback_at"} <= cols
+        db.init_db(url)  # idempotent
+        from app.models.ai import AiMessage
+
+        with db.session_scope() as s:
+            m = s.get(AiMessage, "m1")
+            assert m.content == "old answer" and m.feedback is None
+            m.feedback = 1
+    finally:
+        db.init_db()
+
+
+# ---- share an answer -------------------------------------------------------------------------------------
+
+
+def test_share_answer_public_snapshot_and_expiry(client, fake):
+    from app.ai.spaces_api import join_limiter as _jl  # noqa: F401 - import keeps module loaded
+    from app.db import session_scope, utcnow
+    from app.models.ai import AiSharedAnswer
+    from app.tools import ai as ai_tool
+
+    ai_tool.shared_limiter.reset()
+    data = _chat(client, fake, message="What is on page two?")
+    cid, mid = data["conversation_id"], data["message_id"]
+    r = client.post(f"/api/ai/conversations/{cid}/messages/{mid}/share", json={"expires_in_days": 7})
+    assert r.status_code == 200, r.text
+    sh = r.json()
+    assert len(sh["token"]) >= 40 and sh["url"].endswith(f"/ai/shared/{sh['token']}")
+    assert "Hello Folio page 2" in sh["markdown"] and "**Question:** What is on page two?" in sh["markdown"]
+
+    pub = client.get(f"/api/ai/shared/{sh['token']}")
+    assert pub.status_code == 200, pub.text
+    p = pub.json()
+    assert p["question"] == "What is on page two?" and "Page two says hello" in p["answer"]
+    assert p["citations"][0]["cited_text"] == "Hello Folio page 2" and p["citations"][0]["page"] == 2
+    assert "file_id" not in p["citations"][0] and "rects" not in p["citations"][0]
+    assert client.get("/api/ai/shared/" + "x" * 43).status_code == 404
+    assert client.get("/api/ai/shared/bad!token").status_code == 404
+    with session_scope() as s:
+        s.get(AiSharedAnswer, sh["id"]).expires_at = utcnow() - timedelta(minutes=1)
+    gone = client.get(f"/api/ai/shared/{sh['token']}")
+    assert gone.status_code == 410 and gone.json()["detail"]["code"] == "share_expired"
+
+    sh2 = client.post(f"/api/ai/conversations/{cid}/messages/{mid}/share", json={}).json()
+    assert client.get(f"/api/ai/shared/{sh2['token']}").status_code == 200
+    assert client.delete(f"/api/ai/shares/{sh2['id']}").json()["revoked"]
+    assert client.get(f"/api/ai/shared/{sh2['token']}").status_code == 410
+    assert client.post(f"/api/ai/conversations/{cid}/messages/{mid}/share",
+                       json={"expires_in_days": 0}).status_code == 422
+
+
+def test_shared_answer_is_public_and_rate_limited(client, fake, monkeypatch):
+    from app.tools import ai as ai_tool
+
+    data = _chat(client, fake)
+    tok = client.post(f"/api/ai/conversations/{data['conversation_id']}/messages/{data['message_id']}/share",
+                      json={}).json()["token"]
+    # readable without AI configured (public page)
+    providers.set_client_factory(None)
+    monkeypatch.setattr(providers.ai_settings, "anthropic_api_key", "")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    ai_tool.shared_limiter.reset()
+    monkeypatch.setattr(ai_tool.shared_limiter, "limit", 3)
+    codes = [client.get(f"/api/ai/shared/{tok}").status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]
+    ai_tool.shared_limiter.reset()
+
+
+# ---- transcripts ----------------------------------------------------------------------------------------
+
+VTT = """WEBVTT
+
+NOTE produced by a meeting app
+
+1
+00:00:01.000 --> 00:00:04.000
+<v Ada Lovelace>Welcome everyone, let's review the budget.</v>
+
+2
+00:00:04.500 --> 00:00:06.000
+<v Ada Lovelace>We are ten percent over.</v>
+
+00:01:05.000 --> 00:01:09.000
+<v Grace Hopper>I will cut the travel costs by Friday.</v>
+"""
+
+SRT = """1
+00:00:02,000 --> 00:00:05,000
+ALAN: The launch moves to March.
+
+2
+00:00:05,500 --> 00:00:08,000
+<i>Interference noted.</i>
+
+3
+01:02:03,000 --> 01:02:05,000
+KATHERINE: Agreed, March it is.
+"""
+
+
+def test_vtt_and_srt_parsing():
+    from app.ai.docs import cues_to_turns, parse_cues
+
+    turns = cues_to_turns(parse_cues(VTT))
+    assert [t["speaker"] for t in turns] == ["Ada Lovelace", "Grace Hopper"]
+    assert turns[0]["text"] == "Welcome everyone, let's review the budget. We are ten percent over."
+    assert turns[0]["start"] == 1 and turns[1]["start"] == 65
+    cues = parse_cues(SRT)
+    assert [c["speaker"] for c in cues] == ["ALAN", None, "KATHERINE"]
+    assert cues[1]["text"] == "Interference noted." and cues[2]["start"] == 3723
+
+
+def test_transcript_loading_vtt_srt_txt_docx(client):
+    import docx as pydocx
+
+    from app.ai.docs import load_file
+
+    v = upload(client, VTT.encode(), "standup.vtt", "text/vtt")
+    ld = load_file(v["file_id"])
+    assert ld.path is None and ld.turns and ld.turns[1]["timestamp"] == "00:01:05"
+    assert ld.pages[0].startswith("[00:00:01] Ada Lovelace: Welcome everyone")
+    s = upload(client, SRT.encode(), "launch.srt", "application/x-subrip")
+    lds = load_file(s["file_id"])
+    assert [t["timestamp"] for t in lds.turns] == ["00:00:02", "00:00:05", "01:02:03"]
+
+    t = upload(client, b"[00:00:10] Ada: First point.\n[00:00:20] Bob: Second point.\ncontinued here\n",
+               "notes.txt", "text/plain")
+    ldt = load_file(t["file_id"])
+    assert [x["speaker"] for x in ldt.turns] == ["Ada", "Bob"] and ldt.turns[1]["text"].endswith("continued here")
+
+    d = pydocx.Document()
+    d.add_paragraph("Ada: We ship on Monday.")
+    d.add_paragraph("Bob: I will write the release notes.")
+    buf = io.BytesIO()
+    d.save(buf)
+    w = upload(client, buf.getvalue(), "minutes.docx",
+               "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ldw = load_file(w["file_id"])
+    assert [x["speaker"] for x in ldw.turns] == ["Ada", "Bob"] and ldw.turns[0]["timestamp"] is None
+    plain = upload(client, b"Just some notes without speakers.", "plain.md", "text/markdown")
+    ldp = load_file(plain["file_id"])
+    assert ldp.turns is None and ldp.pages == ["Just some notes without speakers."]
+    bad = upload(client, b"\x00\x01binary", "x.bin", "application/octet-stream")
+    with pytest.raises(Exception) as e:
+        load_file(bad["file_id"])
+    assert "not a PDF" in str(getattr(e.value, "detail", e.value))
+
+
+def test_meeting_summary_and_chat_on_transcript(client, fake):
+    f = upload(client, VTT.encode(), "standup.vtt", "text/vtt")
+    fake.responder = lambda kw: json_message({
+        "title": "Budget stand-up", "overview": "The team reviewed the budget.", "overview_pages": [1],
+        "bullets": [], "sections": [], "outline": [], "key_insights": [], "parties": [], "dates": [],
+        "obligations": [], "payment_terms": [], "termination": [], "penalties": [],
+        "decisions": [{"text": "Cut travel costs", "pages": [1]}],
+        "action_items": [{"task": "Cut travel costs", "owner": "Grace Hopper", "due": "Friday", "pages": [1]}],
+        "discussion": [],
+    })
+    r = client.post("/api/ai/summary", json={"file_id": f["file_id"], "kind": "meeting"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["summary"]["action_items"][0]["owner"] == "Grace Hopper"
+    assert body["transcript"] == {"turns": 2, "page_timestamps": {"1": "00:00:01"}}
+    assert "Speaker: text" in json.dumps(fake.calls[-1]["messages"])
+    assert "[00:01:05] Grace Hopper: I will cut" in json.dumps(fake.calls[-1]["messages"])
+
+    fake.responder = lambda kw: message([
+        {"type": "text", "text": "Grace will cut costs",
+         "citations": [{"type": "content_block_location", "cited_text": "I will cut the travel costs by Friday.",
+                        "document_index": 0, "document_title": "standup.vtt", "start_block_index": 0,
+                        "end_block_index": 1}]},
+        {"type": "text", "text": "."}])
+    for headers in ({}, {"Accept": "text/event-stream"}):
+        r = client.post("/api/ai/chat", json={"file_id": f["file_id"], "message": "Who cuts costs?"},
+                        headers=headers)
+        assert r.status_code == 200, r.text
+        if headers:
+            done = r.text.split("event: done\ndata: ", 1)[1].split("\n\n", 1)[0]
+            data = json.loads(done)
+        else:
+            data = r.json()
+        c = data["citations"][0]
+        assert c["turn"] == 2 and c["timestamp"] == "00:01:05" and c["speaker"] == "Grace Hopper"
+        assert c["rects"] == []
+        stored = client.get(f"/api/ai/conversations/{data['conversation_id']}").json()["messages"][-1]
+        assert stored["citations"][0]["timestamp"] == "00:01:05"
+
+
+# ---- natural-language actions on several documents ----------------------------------------------------
+
+
+def _plan_message(calls):
+    return message([{"type": "text", "text": "Plan."}] + [
+        {"type": "tool_use", "id": f"toolu_{i}", "name": n, "input": {**inp, "explanation": "x"}}
+        for i, (n, inp) in enumerate(calls)], stop_reason="tool_use")
+
+
+def test_actions_plan_and_execute_on_several_documents(client, fake):
+    fake.responder = lambda kw: _plan_message([
+        ("watermark", {"text": "DRAFT", "opacity": 0.2, "rotation": 45, "font_size": 50, "color": "#ff0000",
+                       "position": "center", "pages": "all"}),
+        ("page_numbers", {"position": "bottom-right", "format": "Page {n} of {N}", "start": 1, "pages": "all"}),
+        ("highlight_text", {"text": "fox", "color": "#ffff00", "pages": "all"}),
+    ])
+    a, b = upload(client, make_pdf(2, "Alpha"), "a.pdf"), upload(client, make_pdf(3, "Beta"), "b.pdf")
+    r = client.post("/api/ai/actions/plan", json={"file_ids": [a["file_id"], b["file_id"]],
+                                                  "instruction": "mark both as draft and number the pages"})
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["file_ids"] == [a["file_id"], b["file_id"]]
+    assert [s["endpoint"] for s in plan["steps"]] == ["/api/edit/watermark", "/api/edit/page-numbers"]
+    assert all(s["input_mode"] == "each" for s in plan["steps"])
+    assert plan["warnings"]  # highlight_text is per-document and not offered for several files
+    kw = fake.calls[-1]
+    names = {t["name"] for t in kw["tools"]}
+    assert {"watermark", "page_numbers", "header_footer", "flatten", "add_bookmarks"} <= names
+    assert "highlight_text" not in names and "set_text_style" not in names
+    prompt = _user_text(kw)
+    assert 'index="1" name="a.pdf"' in prompt and 'index="2" name="b.pdf"' in prompt
+
+    ex = client.post("/api/ai/actions/execute", json={"file_ids": [a["file_id"], b["file_id"]], "plan": plan["steps"]})
+    assert ex.status_code == 200, ex.text
+    outs = ex.json()["outputs"]
+    assert len(outs) == 2
+    with pymupdf.open(stream=client.get(outs[1]["download_url"]).content, filetype="pdf") as d:
+        assert d.page_count == 3 and "Page 3 of 3" in d[2].get_text() and "DRAFT" in d[0].get_text()
+
+
+def test_actions_new_intents_compile(client, fake, monkeypatch):
+    from app import pdfutil
+
+    f = upload(client, make_pdf(2), "one.pdf")
+    fake.responder = lambda kw: _plan_message([
+        ("set_text_style", {"text": "quick brown fox", "color": "#cc0000", "bold": True, "italic": False,
+                            "underline": False, "font_size": 0, "pages": "1"}),
+        ("header_footer", {"header_left": "", "header_center": "ACME", "header_right": "", "footer_left": "",
+                           "footer_center": "", "footer_right": "{n}", "font_size": 9, "color": "", "pages": "all"}),
+        ("add_bookmarks", {"items": [{"title": "Start", "page": 1, "level": 2}, {"title": "Later", "page": 9,
+                                                                                "level": 1}]}),
+        ("flatten", {}),
+        ("ocr", {"language": "eng"}),
+        ("redact_requested", {"description": "the names of foxes"}),
+    ])
+    monkeypatch.setattr(pdfutil, "find_binary", lambda *a, **k: None)  # no Tesseract here
+    r = client.post("/api/ai/actions/plan", json={"file_id": f["file_id"], "instruction": "do things"})
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    by = {s["intent"]: s for s in plan["steps"]}
+    style = by["set_text_style"]
+    assert style["endpoint"] == "/api/edit/apply"
+    op = style["options"]["ops"][0]
+    assert op["type"] == "replace_text" and op["page"] == 1 and op["color"] == "#cc0000" and op["bold"] is True
+    assert op["text"].lower() == "quick brown fox" and "italic" not in op and "font_size" not in op
+    assert by["header_footer"]["options"] == {"header_center": "ACME", "footer_right": "{n}", "font_size": 9.0,
+                                              "pages": "all"}
+    assert by["add_bookmarks"]["options"] == {"outline": [{"title": "Start", "page": 1, "level": 1}]}
+    assert by["flatten"]["endpoint"] == "/api/optimize/flatten"
+    assert "ocr" not in by and any("Tesseract not installed" in w for w in plan["warnings"])
+    red = by["redact_requested"]
+    assert red["kind"] == "redact_request" and red["endpoint"] is None
+    assert red["options"] == {"instruction": "the names of foxes"}
+
+    # an unconfirmed redaction request cannot run
+    bad = client.post("/api/ai/actions/execute", json={"file_id": f["file_id"], "plan": [red]})
+    assert bad.status_code == 400
+    # the client confirms: redact-suggest regions become a /api/security/redact step
+    fake.responder = lambda kw: json_message({"spans": [{"page": 1, "text": "quick brown fox", "reason": "fox"}]})
+    sug = client.post("/api/ai/redact-suggest", json={"file_id": f["file_id"], "instruction": "the names of foxes"})
+    regions = sug.json()["regions"]
+    step = {"endpoint": "/api/security/redact", "options": {"regions": regions}, "kind": "tool",
+            "intent": "redact_requested"}
+    ex = client.post("/api/ai/actions/execute", json={"file_id": f["file_id"], "plan": [by["set_text_style"], step]})
+    assert ex.status_code == 200, ex.text
+    with pymupdf.open(stream=client.get(ex.json()["outputs"][0]["download_url"]).content, filetype="pdf") as d:
+        assert "quick brown fox" not in d[0].get_text()
+
+
+# ---- slides: refine / render ---------------------------------------------------------------------------
+
+OUTLINE = {"title": "Deck", "subtitle": "Sub", "title_notes": "", "slides": [
+    {"kind": "bullets", "title": "One", "bullets": ["a", "b"], "notes": "n1", "chart": None, "pages": [1]},
+    {"kind": "bullets", "title": "Two", "bullets": ["c"], "notes": "", "chart": None, "pages": []},
+]}
+
+
+def test_slides_render_without_provider(client, local, monkeypatch):
+    providers.set_client_factory(None)
+    monkeypatch.setattr(providers.ai_settings, "ai_provider", "")
+    monkeypatch.setattr(providers.ai_settings, "anthropic_api_key", "")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    edited = json.loads(json.dumps(OUTLINE))
+    edited["slides"].reverse()
+    edited["slides"][0]["title"] = "Two (edited)"
+    edited["slides"].append({"kind": "nonsense", "title": "Three", "bullets": ["x"] * 20, "notes": "say three"})
+    r = client.post("/api/ai/slides/render", json={"outline": edited, "style": "minimal", "name": "my deck"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["slide_count"] == 4 and body["outline"]["slides"][2]["kind"] == "bullets"
+    assert len(body["outline"]["slides"][2]["bullets"]) == 8
+    from pptx import Presentation
+
+    prs = Presentation(io.BytesIO(client.get(body["outputs"][0]["download_url"]).content))
+    assert len(prs.slides) == 4
+    assert any("Two (edited)" in sh.text_frame.text for sh in prs.slides[1].shapes if sh.has_text_frame)
+    assert prs.slides[3].notes_slide.notes_text_frame.text == "say three"
+    with pymupdf.open(stream=client.get(body["outputs"][1]["download_url"]).content, filetype="pdf") as d:
+        assert d.page_count == 4
+    assert client.post("/api/ai/slides/refine", json={"outline": OUTLINE, "index": 0,
+                                                      "instruction": "shorter"}).status_code == 503
+
+
+def test_slides_refine_with_mock(client, fake):
+    fake.responder = lambda kw: json_message({"kind": "bullets", "title": "One, shorter", "bullets": ["a"],
+                                              "notes": "brief", "chart": None, "pages": [1]})
+    r = client.post("/api/ai/slides/refine", json={"outline": OUTLINE, "index": 1, "instruction": "make it shorter"})
+    assert r.status_code == 200, r.text
+    assert r.json()["index"] == 1 and r.json()["slide"]["title"] == "One, shorter"
+    text = _user_text(fake.calls[-1])
+    assert "make it shorter" in text and "index 1" in text
+    assert fake.calls[-1]["output_config"]["format"]["type"] == "json_schema"
+    assert client.post("/api/ai/slides/refine", json={"outline": OUTLINE, "index": 5,
+                                                      "instruction": "x"}).status_code == 400
+
+
+# ---- spaces: office uploads, connectors, duplicate, org sharing, audio ----------------------------------
+
+
+def _space(client, name="Room") -> str:
+    r = client.post("/api/ai/spaces", json={"name": name})
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def test_space_office_upload_converts_with_libreoffice(client, fake, monkeypatch):
+    from fastapi import HTTPException
+
+    from app.storage import store
+    from app.tools import convert
+
+    sid = _space(client)
+    doc = upload(client, b"PK\x03\x04 not really a docx", "report.docx",
+                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    calls = []
+
+    def fake_convert(file_id, progress=None):
+        calls.append(file_id)
+        return store.save_bytes(make_pdf(2, "Converted"), "report.pdf", "application/pdf")
+
+    monkeypatch.setattr(convert, "office_to_pdf_file", fake_convert)
+    r = client.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "upload", "file_id": doc["file_id"]})
+    assert r.status_code == 200, r.text
+    assert calls == [doc["file_id"]] and r.json()["has_pdf"] and r.json()["pages"] == 2
+    assert r.json()["title"] == "report.docx"
+
+    def missing(file_id, progress=None):
+        raise HTTPException(status_code=501, detail="LibreOffice is not installed.")
+
+    monkeypatch.setattr(convert, "office_to_pdf_file", missing)
+    x = upload(client, b"PK\x03\x04", "sheet.xlsx", "application/vnd.ms-excel")
+    r = client.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "upload", "file_id": x["file_id"]})
+    assert r.status_code == 501 and r.json()["detail"]["code"] == "libreoffice_missing"
+    assert "LibreOffice" in r.json()["detail"]["message"]
+    # transcripts are added as speaker turns
+    v = upload(client, VTT.encode(), "standup.vtt", "text/vtt")
+    r = client.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "upload", "file_id": v["file_id"]})
+    assert r.status_code == 200, r.text
+    txt = client.get(f"/api/ai/spaces/{sid}/sources/{r.json()['id']}/text").json()
+    assert "[00:01:05] Grace Hopper:" in json.dumps(txt)
+
+
+def test_space_office_upload_real_libreoffice(client, fake):
+    import shutil
+
+    if not (shutil.which("soffice") or shutil.which("libreoffice")):
+        pytest.skip("LibreOffice (soffice) is not installed")
+    import docx as pydocx
+
+    d = pydocx.Document()
+    d.add_paragraph("Quarterly report: revenue grew.")
+    buf = io.BytesIO()
+    d.save(buf)
+    sid = _space(client, "LO")
+    f = upload(client, buf.getvalue(), "q.docx")
+    r = client.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "upload", "file_id": f["file_id"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["has_pdf"]
+
+
+def test_space_connector_source(client, fake, monkeypatch):
+    from app.tools import connectors
+
+    seen = {}
+
+    class FakeProv:
+        id = "dropbox"
+
+        def download(self, token, item_id, limit):
+            seen["args"] = (token, item_id, limit)
+            return SimpleNamespace(data=make_pdf(1, "Cloud"), name="cloud.pdf", mime="application/pdf")
+
+    monkeypatch.setattr(connectors, "_provider", lambda p, *a, **k: FakeProv())
+    monkeypatch.setattr(connectors, "_run", lambda db, owner, prov, fn: fn("tok-123"))
+    sid = _space(client, "Cloud")
+    r = client.post(f"/api/ai/spaces/{sid}/sources",
+                    json={"kind": "connector", "provider": "dropbox", "item_id": "id:abc"})
+    assert r.status_code == 200, r.text
+    assert r.json()["kind"] == "connector" and r.json()["ref"] == "dropbox:id:abc" and r.json()["has_pdf"]
+    assert seen["args"][:2] == ("tok-123", "id:abc")
+    assert client.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "connector"}).status_code == 400
+
+
+MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\xff\xfb\x90\x00" + b"\x00" * 400
+
+
+def test_space_audio_overview_item_and_duplicate(client, fake):
+    sid = _space(client, "Podcast room")
+    src = client.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "text", "text": "Payment within 45 days.",
+                                                              "title": "Terms"}).json()
+    client.post(f"/api/ai/spaces/{sid}/notes", json={"body": "Remember the deadline", "title": "N1"})
+    mp3 = upload(client, MP3, "overview.mp3", "audio/mpeg")
+    items = [
+        {"kind": "summary", "title": "Summary", "body": "About payments", "source_ids": [src["id"]]},
+        {"kind": "audio", "title": "Audio overview", "lines": [{"speaker": "A", "text": "Welcome."},
+                                                               {"speaker": "B", "text": "Hi!"}],
+         "audio_file_id": mp3["file_id"], "duration_seconds": 12},
+    ]
+    r = client.put(f"/api/ai/spaces/{sid}/overview", json={"items": items})
+    assert r.status_code == 200, r.text
+    audio = next(i for i in r.json()["overview"]["items"] if i["kind"] == "audio")
+    assert re.fullmatch(r"audio-[0-9a-f]{32}\.mp3", audio["audio_key"]) and len(audio["lines"]) == 2
+    assert "audio_file_id" not in audio
+    play = client.get(f"/api/ai/spaces/{sid}/audio/{audio['audio_key']}")
+    assert play.status_code == 200 and play.content == MP3 and play.headers["content-type"] == "audio/mpeg"
+    assert client.get(f"/api/ai/spaces/{sid}/audio/../../etc").status_code == 404
+    assert client.get(f"/api/ai/spaces/{sid}/audio/audio-{'0' * 32}.mp3").status_code == 404
+    not_mp3 = upload(client, b"hello", "x.mp3", "audio/mpeg")
+    bad = client.put(f"/api/ai/spaces/{sid}/overview",
+                     json={"items": [{"kind": "audio", "title": "x", "audio_file_id": not_mp3["file_id"]}]})
+    assert bad.status_code == 400
+    empty = client.put(f"/api/ai/spaces/{sid}/overview", json={"items": [{"kind": "audio", "title": "x"}]})
+    assert empty.status_code == 400
+
+    # duplicate: sources, overview (with audio) and notes, nothing else
+    client.post(f"/api/ai/spaces/{sid}/links", json={"role": "viewer"})
+    dup = client.post(f"/api/ai/spaces/{sid}/duplicate", json={})
+    assert dup.status_code == 200, dup.text
+    d = dup.json()
+    assert d["id"] != sid and d["name"] == "Podcast room (copy)" and d["role"] == "owner"
+    assert [s["title"] for s in d["source_list"]] == ["Terms"] and d["source_list"][0]["id"] != src["id"]
+    ov = d["overview"]["items"]
+    assert ov[0]["source_ids"] == [d["source_list"][0]["id"]]
+    new_audio = next(i for i in ov if i["kind"] == "audio")
+    assert new_audio["audio_key"] != audio["audio_key"]
+    assert client.get(f"/api/ai/spaces/{d['id']}/audio/{new_audio['audio_key']}").content == MP3
+    assert [n["title"] for n in client.get(f"/api/ai/spaces/{d['id']}/notes").json()["notes"]] == ["N1"]
+    assert client.get(f"/api/ai/spaces/{d['id']}/links").json()["links"] == []
+    txt = client.get(f"/api/ai/spaces/{d['id']}/sources/{d['source_list'][0]['id']}/text").json()
+    assert "45 days" in json.dumps(txt)
+    named = client.post(f"/api/ai/spaces/{sid}/duplicate", json={"name": "Second"}).json()
+    assert named["name"] == "Second"
+
+    # removing the audio item deletes its file
+    keep = [i for i in r.json()["overview"]["items"] if i["kind"] != "audio"]
+    assert client.put(f"/api/ai/spaces/{sid}/overview", json={"items": keep}).status_code == 200
+    assert client.get(f"/api/ai/spaces/{sid}/audio/{audio['audio_key']}").status_code == 404
+
+
+def test_space_org_share_everyone_in_my_organization(aclient, fake_client):
+    from app.db import session_scope
+    from app.models.teams import Membership, Organization
+
+    owner_id = str(uuid.uuid4())
+    member_id = str(uuid.uuid4())
+    owner = _auth(owner_id, "lead@acme.test", "Lead")
+    member = _auth(member_id, "dev@acme.test", "Dev")
+    stranger = _auth(str(uuid.uuid4()), "eve@else.test", "Eve")
+    for h in (owner, member, stranger):
+        assert aclient.get("/api/auth/me", headers=h).status_code == 200
+    with session_scope() as s:
+        org = Organization(name="Acme", slug="acme-spaces", owner_user_id=owner_id)
+        other = Organization(name="Other", slug="other-spaces", owner_user_id=member_id)
+        s.add_all([org, other])
+        s.flush()
+        s.add(Membership(org_id=org.id, user_id=owner_id, role="owner"))
+        s.add(Membership(org_id=org.id, user_id=member_id, role="member"))
+        s.add(Membership(org_id=other.id, user_id=member_id, role="owner"))
+        org_id, other_id = org.id, other.id
+    sid = aclient.post("/api/ai/spaces", json={"name": "Team room"}, headers=owner).json()["id"]
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=member).status_code == 404
+    lst = aclient.get(f"/api/ai/spaces/{sid}/org-shares", headers=owner).json()
+    assert [o["name"] for o in lst["organizations"]] == ["Acme"] and lst["shares"] == []
+    # only your own organizations, only the owner
+    assert aclient.post(f"/api/ai/spaces/{sid}/org-shares", json={"org_id": other_id},
+                        headers=owner).status_code == 404
+    r = aclient.post(f"/api/ai/spaces/{sid}/org-shares", json={"org_id": org_id, "role": "viewer"}, headers=owner)
+    assert r.status_code == 200, r.text
+    share = r.json()
+    assert share["org_name"] == "Acme" and share["role"] == "viewer"
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=member).json()["role"] == "viewer"
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=stranger).status_code == 404
+    shared = aclient.get("/api/ai/spaces/shared-with-me", headers=member).json()["spaces"]
+    assert [x["id"] for x in shared] == [sid] and shared[0]["via_org"] == "Acme"
+    r = aclient.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "text", "text": "x"}, headers=member)
+    assert r.status_code == 403
+    assert aclient.post(f"/api/ai/spaces/{sid}/org-shares", json={"org_id": org_id, "role": "x"},
+                        headers=owner).status_code == 422
+    aclient.post(f"/api/ai/spaces/{sid}/org-shares", json={"org_id": org_id, "role": "contributor"}, headers=owner)
+    assert aclient.post(f"/api/ai/spaces/{sid}/sources", json={"kind": "text", "text": "From dev"},
+                        headers=member).status_code == 200
+    assert aclient.get(f"/api/ai/spaces/{sid}/org-shares", headers=member).status_code == 403
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=owner).json()["org_shared"] is True
+    assert aclient.delete(f"/api/ai/spaces/{sid}/org-shares/{share['id']}", headers=owner).json()["deleted"]
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=member).status_code == 404
+
+
+def test_space_org_share_stops_when_owner_leaves_org(aclient, fake_client):
+    from sqlalchemy import delete
+
+    from app.db import session_scope
+    from app.models.teams import Membership, Organization
+
+    owner_id = str(uuid.uuid4())
+    member_id = str(uuid.uuid4())
+    owner = _auth(owner_id, "boss@leave.test", "Boss")
+    member = _auth(member_id, "dev@leave.test", "Dev")
+    for h in (owner, member):
+        assert aclient.get("/api/auth/me", headers=h).status_code == 200
+    with session_scope() as s:
+        org = Organization(name="Leavers", slug="leavers-spaces", owner_user_id=member_id)
+        s.add(org)
+        s.flush()
+        s.add(Membership(org_id=org.id, user_id=owner_id, role="member"))
+        s.add(Membership(org_id=org.id, user_id=member_id, role="owner"))
+        org_id = org.id
+    sid = aclient.post("/api/ai/spaces", json={"name": "Leaving room"}, headers=owner).json()["id"]
+    r = aclient.post(f"/api/ai/spaces/{sid}/org-shares", json={"org_id": org_id, "role": "contributor"},
+                     headers=owner)
+    assert r.status_code == 200, r.text
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=member).json()["role"] == "contributor"
+    with session_scope() as s:
+        s.execute(delete(Membership).where(Membership.org_id == org_id, Membership.user_id == owner_id))
+    assert aclient.get(f"/api/ai/spaces/{sid}", headers=member).status_code == 404
+    shared = aclient.get("/api/ai/spaces/shared-with-me", headers=member).json()["spaces"]
+    assert sid not in [x["id"] for x in shared]

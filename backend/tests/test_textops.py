@@ -494,10 +494,13 @@ def test_replace_reports_partially_undrawable_matches(client):
     f = upload(client, src, "mix.pdf")
     r = client.post(
         "/api/textops/spellcheck/fix",
-        json={"file_id": f["file_id"], "corrections": [
-            {"word": "alpha", "replacement": "\U0001f600"},
-            {"word": "omega", "replacement": "Omega"},
-        ]},
+        json={
+            "file_id": f["file_id"],
+            "corrections": [
+                {"word": "alpha", "replacement": "\U0001f600"},
+                {"word": "omega", "replacement": "Omega"},
+            ],
+        },
     )
     assert r.status_code == 200, r.text
     data = r.json()["data"]
@@ -585,3 +588,69 @@ def test_replace_only_touches_matched_runs_on_rotated_cropped_page(client):
     assert r.status_code == 200 and r.json()["data"]["replacements"] == 2
     words = sorted(w[4] for w in _open(download(client, r.json()["outputs"][0]))[0].get_text("words"))
     assert words == sorted(["X", "beta", "gamma", "delta", "beta", "X"])
+
+
+# ---- original fonts (app.fontmatch) ------------------------------------------------------------------
+
+
+def _embedded_pdf(subset: bool = False) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_font(fontname="DroidF", fontbuffer=pymupdf.Font("cjk").buffer)
+    page.insert_text((72, 100), "Embedded typeface sample", fontname="DroidF", fontsize=14)
+    page.insert_text((72, 140), "Standard Helvetica line", fontsize=12)
+    if subset:
+        doc.subset_fonts()
+    return doc.tobytes(garbage=3, deflate=True)
+
+
+def _no_installed_fonts(monkeypatch, files=()):
+    from app import fontmatch
+
+    monkeypatch.setattr(fontmatch, "font_index", lambda: fontmatch.FontIndex(list(files)))
+    monkeypatch.setattr(fontmatch, "fc_match", lambda *a, **k: None)
+    monkeypatch.setattr(fontmatch, "bundled_fonts", lambda: [])
+
+
+def test_replace_keeps_embedded_font_when_every_glyph_is_present(client, monkeypatch):
+    _no_installed_fonts(monkeypatch)
+    f = upload(client, _embedded_pdf())
+    res = client.post("/api/textops/replace", json={"file_id": f["file_id"], "find": "sample", "replace": "example"})
+    assert res.status_code == 200, res.text
+    page = _open(download(client, res.json()["outputs"][0]))[0]
+    assert "example" in page.get_text() and "sample" not in page.get_text()
+    new = [s for s in _spans(page) if "example" in s["text"]]
+    assert new and "Droid" in new[0]["font"], [s["font"] for s in _spans(page)]
+    # a standard (non-embedded) font stays base-14
+    res = client.post("/api/textops/replace", json={"file_id": f["file_id"], "find": "Standard", "replace": "Usual"})
+    page = _open(download(client, res.json()["outputs"][0]))[0]
+    assert [s["font"] for s in _spans(page) if "Usual" in s["text"]] == ["Helvetica"]
+
+
+def test_replace_reuses_subset_font_for_shown_characters(client, monkeypatch):
+    _no_installed_fonts(monkeypatch)
+    f = upload(client, _embedded_pdf(subset=True))
+    # every letter of "taped" is already shown in the subset ("Embedded typeface sample")
+    res = client.post("/api/textops/replace", json={"file_id": f["file_id"], "find": "sample", "replace": "taped"})
+    page = _open(download(client, res.json()["outputs"][0]))[0]
+    new = [s for s in _spans(page) if "taped" in s["text"]]
+    assert new and "Droid" in new[0]["font"]
+    # "Quiz" is not in the subset and nothing is installed: base-14
+    res = client.post("/api/textops/replace", json={"file_id": f["file_id"], "find": "sample", "replace": "Quiz"})
+    page = _open(download(client, res.json()["outputs"][0]))[0]
+    assert [s["font"] for s in _spans(page) if "Quiz" in s["text"]] == ["Helvetica"]
+
+
+def test_replace_uses_installed_family_when_subset_lacks_glyphs(client, monkeypatch, tmp_path):
+    from app import fontmatch
+
+    path = tmp_path / "DroidSansFallback.ttf"
+    path.write_bytes(pymupdf.Font("cjk").buffer)
+    installed = fontmatch.FontFile(path=str(path), family="Droid Sans Fallback", bold=False, italic=False)
+    _no_installed_fonts(monkeypatch, [installed])
+    f = upload(client, _embedded_pdf(subset=True))
+    res = client.post("/api/textops/replace", json={"file_id": f["file_id"], "find": "sample", "replace": "Quiz"})
+    assert res.status_code == 200, res.text
+    page = _open(download(client, res.json()["outputs"][0]))[0]
+    fonts = [s["font"] for s in _spans(page) if "Quiz" in s["text"]]
+    assert fonts and fonts[0] != "Helvetica" and "Droid" in fonts[0], fonts

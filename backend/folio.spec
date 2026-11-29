@@ -36,6 +36,16 @@ def _no_tests(name: str) -> bool:
 hiddenimports: list[str] = []
 datas: list = []
 
+# Non-Python files shipped inside the app package (font catalog, ICC profiles, templates...),
+# kept at the same relative path so code that loads them next to its module keeps working.
+import os as _os
+
+for _root, _dirs, _files in _os.walk("app"):
+    _dirs[:] = [d for d in _dirs if d != "__pycache__"]
+    for _f in _files:
+        if not _f.endswith((".py", ".pyc")):
+            datas.append((_os.path.join(_root, _f), _root))
+
 # The tool routers are discovered with pkgutil.iter_modules at runtime, which the static
 # analysis cannot follow: list every app module explicitly.
 hiddenimports += collect_submodules("app")

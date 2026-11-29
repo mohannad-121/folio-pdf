@@ -68,6 +68,7 @@ import ContextMenu, { type MenuItem } from './ContextMenu'
 import DocThumb from './DocThumb'
 import { Breadcrumbs, ConfirmDialog, MoveDialog, NameDialog, VersionsDialog } from './dialogs'
 import { formatBytes, formatDate } from './format'
+import { useT } from '../../../lib/i18n'
 
 type View = { kind: 'files'; folderId: string | null } | { kind: 'recent' } | { kind: 'starred' } | { kind: 'trash' } | { kind: 'section'; id: string }
 type Layout = 'grid' | 'list'
@@ -106,6 +107,7 @@ type Dialogs =
   | { kind: 'confirm'; title: string; description: string; confirmLabel: string; action: () => Promise<void> }
 
 export default function LibraryPage() {
+  const tr = useT()
   const access = useLibraryAccess()
   const openAuth = useCheckout((s) => s.openAuth)
 
@@ -123,9 +125,9 @@ export default function LibraryPage() {
         <Card>
           <EmptyState
             icon={<LibraryBig />}
-            title="Sign in to use your library"
-            description="Store documents in Folio, organise them in folders, keep every version and pick up where you left off on any device."
-            action={<Button onClick={() => openAuth('signin')}>Sign in</Button>}
+            title={tr('library.libraryPage.signInToUseYour')}
+            description={tr('library.libraryPage.storeDocumentsInFolioOrganise')}
+            action={<Button onClick={() => openAuth('signin')}>{tr('common.signIn')}</Button>}
           />
         </Card>
       </div>
@@ -135,6 +137,7 @@ export default function LibraryPage() {
 }
 
 function Library() {
+  const tr = useT()
   const view = useView()
   const navigate = useNavigate()
   const sections = useLibrarySections()
@@ -287,7 +290,7 @@ function Library() {
       const f = await openDocument(doc.id, { version })
       openFile(f, doc.id)
     } catch (e) {
-      fail('Could not open the document')(e)
+      fail(tr('library.libraryPage.couldNotOpenTheDocument'))(e)
     }
   }
 
@@ -297,22 +300,22 @@ function Library() {
     patchDocument(doc.id, { starred: !doc.starred }).then((d) => {
       if (view.kind === 'starred' && !d.starred) dropDocs([d.id])
       else updateDoc(d)
-    }, fail('Could not update the star'))
+    }, fail(tr('library.libraryPage.couldNotUpdateTheStar')))
 
   const copy = (doc: LibraryDoc) =>
     copyDocument(doc.id).then((d) => {
-      toast.success('Copy created', d.name)
+      toast.success(tr('common.copyCreated'), d.name)
       reload()
-    }, fail('Could not copy'))
+    }, fail(tr('common.couldNotCopy')))
 
   const trashDocs = async (ids: string[]) => {
     try {
       if (ids.length === 1) await trashDocument(ids[0])
       else await bulkDocuments(ids, 'trash')
       dropDocs(ids)
-      toast.success(ids.length === 1 ? 'Moved to trash' : `${ids.length} documents moved to trash`, 'Items in the trash are deleted for good after 30 days.')
+      toast.success(ids.length === 1 ? tr('library.libraryPage.movedToTrash') : tr('library.libraryPage.lengthDocumentsMovedToTrash', { length: ids.length }), tr('library.libraryPage.itemsInTheTrashAre'))
     } catch (e) {
-      fail('Could not move to trash')(e)
+      fail(tr('library.libraryPage.couldNotMoveToTrash'))(e)
     }
   }
 
@@ -321,18 +324,18 @@ function Library() {
       if (ids.length === 1) await restoreDocument(ids[0])
       else await bulkDocuments(ids, 'restore')
       dropDocs(ids)
-      toast.success(ids.length === 1 ? 'Restored' : `${ids.length} documents restored`)
+      toast.success(ids.length === 1 ? tr('library.libraryPage.restored') : tr('library.libraryPage.lengthDocumentsRestored', { length: ids.length }))
     } catch (e) {
-      fail('Could not restore')(e)
+      fail(tr('library.libraryPage.couldNotRestore'))(e)
     }
   }
 
   const deleteForever = (ids: string[]) =>
     setDialog({
       kind: 'confirm',
-      title: ids.length === 1 ? 'Delete forever?' : `Delete ${ids.length} documents forever?`,
-      description: 'This removes every version and cannot be undone.',
-      confirmLabel: 'Delete forever',
+      title: ids.length === 1 ? tr('library.libraryPage.deleteForever') : tr('library.libraryPage.deleteLengthDocumentsForever', { length: ids.length }),
+      description: tr('library.libraryPage.thisRemovesEveryVersionAnd'),
+      confirmLabel: tr('common.deleteForever'),
       action: async () => {
         if (ids.length === 1) await deleteDocumentPermanently(ids[0])
         else await bulkDocuments(ids, 'delete')
@@ -345,13 +348,13 @@ function Library() {
     bulkDocuments(ids, star ? 'star' : 'unstar').then(() => {
       setDocs((cur) => cur?.map((d) => (ids.includes(d.id) ? { ...d, starred: star } : d)) ?? cur)
       if (view.kind === 'starred' && !star) dropDocs(ids)
-    }, fail('Could not update stars'))
+    }, fail(tr('library.libraryPage.couldNotUpdateStars')))
 
   const moveTo = async (docIds: string[], folderIds: string[], target: string | null) => {
     if (docIds.length) await bulkDocuments(docIds, 'move', target)
     for (const id of folderIds) await patchFolder(id, { parent_id: target })
     const n = docIds.length + folderIds.length
-    toast.success(n === 1 ? 'Moved' : `${n} items moved`)
+    toast.success(n === 1 ? tr('library.libraryPage.moved') : tr('library.libraryPage.nItemsMoved', { n }))
     setSelected(new Set())
     reload()
   }
@@ -361,11 +364,11 @@ function Library() {
     setUpload({ count: files.length, progress: 0 })
     try {
       const docsAdded = await uploadToLibrary(files, view.kind === 'files' ? folderId : null, (p) => setUpload({ count: files.length, progress: p }))
-      toast.success(docsAdded.length === 1 ? 'Added to your library' : `${docsAdded.length} documents added`, docsAdded.length === 1 ? docsAdded[0].name : undefined)
+      toast.success(docsAdded.length === 1 ? tr('library.libraryPage.addedToYourLibrary') : tr('library.libraryPage.lengthDocumentsAdded', { length: docsAdded.length }), docsAdded.length === 1 ? docsAdded[0].name : undefined)
       if (view.kind !== 'files' && view.kind !== 'recent') navigate('/library')
       else reload()
     } catch (e) {
-      fail('Upload failed')(e)
+      fail(tr('common.uploadFailed'))(e)
       refreshUsage()
     } finally {
       setUpload(null)
@@ -400,18 +403,18 @@ function Library() {
   const docMenu = (doc: LibraryDoc): MenuItem[] =>
     view.kind === 'trash'
       ? [
-          { id: 'restore', label: 'Restore', icon: <RotateCcw />, onSelect: () => void restoreDocs([doc.id]) },
-          { id: 'delete', label: 'Delete forever', icon: <Trash />, danger: true, separator: true, onSelect: () => deleteForever([doc.id]) },
+          { id: 'restore', label: tr('common.restore'), icon: <RotateCcw />, onSelect: () => void restoreDocs([doc.id]) },
+          { id: 'delete', label: tr('common.deleteForever'), icon: <Trash />, danger: true, separator: true, onSelect: () => deleteForever([doc.id]) },
         ]
       : [
-          { id: 'open', label: 'Open in viewer', icon: <ExternalLink />, onSelect: () => void openDoc(doc) },
-          { id: 'rename', label: 'Rename', icon: <Pencil />, separator: true, onSelect: () => setDialog({ kind: 'rename-doc', doc }) },
-          { id: 'move', label: 'Move to…', icon: <FolderInput />, onSelect: () => setDialog({ kind: 'move', docIds: [doc.id], folderIds: [], current: doc.folder_id }) },
-          { id: 'copy', label: 'Make a copy', icon: <Copy />, onSelect: () => void copy(doc) },
-          { id: 'star', label: doc.starred ? 'Remove star' : 'Star', icon: doc.starred ? <StarOff /> : <Star />, onSelect: () => void toggleStar(doc) },
-          { id: 'versions', label: 'Version history', icon: <FileClock />, separator: true, onSelect: () => setVersionsOf(doc) },
-          { id: 'download', label: 'Download', icon: <Download />, onSelect: () => void downloadDocument(doc).catch(fail('Download failed')) },
-          { id: 'trash', label: 'Move to trash', icon: <Trash />, danger: true, separator: true, onSelect: () => void trashDocs([doc.id]) },
+          { id: 'open', label: tr('common.openInViewer'), icon: <ExternalLink />, onSelect: () => void openDoc(doc) },
+          { id: 'rename', label: tr('library.libraryPage.rename'), icon: <Pencil />, separator: true, onSelect: () => setDialog({ kind: 'rename-doc', doc }) },
+          { id: 'move', label: tr('library.libraryPage.moveTo'), icon: <FolderInput />, onSelect: () => setDialog({ kind: 'move', docIds: [doc.id], folderIds: [], current: doc.folder_id }) },
+          { id: 'copy', label: tr('library.libraryPage.makeACopy'), icon: <Copy />, onSelect: () => void copy(doc) },
+          { id: 'star', label: doc.starred ? tr('library.libraryPage.removeStar') : tr('library.libraryPage.star'), icon: doc.starred ? <StarOff /> : <Star />, onSelect: () => void toggleStar(doc) },
+          { id: 'versions', label: tr('library.libraryPage.versionHistory'), icon: <FileClock />, separator: true, onSelect: () => setVersionsOf(doc) },
+          { id: 'download', label: tr('common.download'), icon: <Download />, onSelect: () => void downloadDocument(doc).catch(fail(tr('common.downloadFailed'))) },
+          { id: 'trash', label: tr('library.libraryPage.moveToTrash'), icon: <Trash />, danger: true, separator: true, onSelect: () => void trashDocs([doc.id]) },
         ]
 
   const folderMenu = (f: LibraryFolder): MenuItem[] =>
@@ -419,26 +422,26 @@ function Library() {
       ? [
           {
             id: 'restore',
-            label: 'Restore folder',
+            label: tr('library.libraryPage.restoreFolder'),
             icon: <RotateCcw />,
             onSelect: () =>
               void restoreFolder(f.id).then(() => {
-                toast.success('Folder restored', f.name)
+                toast.success(tr('library.libraryPage.folderRestored'), f.name)
                 reload()
-              }, fail('Could not restore')),
+              }, fail(tr('library.libraryPage.couldNotRestore'))),
           },
           {
             id: 'delete',
-            label: 'Delete forever',
+            label: tr('common.deleteForever'),
             icon: <Trash />,
             danger: true,
             separator: true,
             onSelect: () =>
               setDialog({
                 kind: 'confirm',
-                title: `Delete "${f.name}" forever?`,
-                description: 'The folder and every document inside it are deleted permanently.',
-                confirmLabel: 'Delete forever',
+                title: tr('library.libraryPage.deleteNameForever', { name: f.name }),
+                description: tr('library.libraryPage.theFolderAndEveryDocument'),
+                confirmLabel: tr('common.deleteForever'),
                 action: async () => {
                   await deleteFolderPermanently(f.id)
                   reload()
@@ -447,20 +450,20 @@ function Library() {
           },
         ]
       : [
-          { id: 'open', label: 'Open folder', icon: <Folder />, onSelect: () => openFolder(f.id) },
-          { id: 'rename', label: 'Rename', icon: <Pencil />, separator: true, onSelect: () => setDialog({ kind: 'rename-folder', folder: f }) },
-          { id: 'move', label: 'Move to…', icon: <FolderInput />, onSelect: () => setDialog({ kind: 'move', docIds: [], folderIds: [f.id], current: f.parent_id }) },
+          { id: 'open', label: tr('library.libraryPage.openFolder'), icon: <Folder />, onSelect: () => openFolder(f.id) },
+          { id: 'rename', label: tr('library.libraryPage.rename'), icon: <Pencil />, separator: true, onSelect: () => setDialog({ kind: 'rename-folder', folder: f }) },
+          { id: 'move', label: tr('library.libraryPage.moveTo'), icon: <FolderInput />, onSelect: () => setDialog({ kind: 'move', docIds: [], folderIds: [f.id], current: f.parent_id }) },
           {
             id: 'trash',
-            label: 'Move to trash',
+            label: tr('library.libraryPage.moveToTrash'),
             icon: <Trash />,
             danger: true,
             separator: true,
             onSelect: () =>
               void trashFolder(f.id).then((r) => {
-                toast.success('Folder moved to trash', r.documents ? `${r.documents} document${r.documents === 1 ? '' : 's'} inside went with it.` : undefined)
+                toast.success(tr('library.libraryPage.folderMovedToTrash'), r.documents ? tr('library.libraryPage.documentsDocumentValueInsideWent', { documents: r.documents, value: r.documents === 1 ? '' : 's' }) : undefined)
                 reload()
-              }, fail('Could not move to trash')),
+              }, fail(tr('library.libraryPage.couldNotMoveToTrash'))),
           },
         ]
 
@@ -538,7 +541,7 @@ function Library() {
       e.stopPropagation()
       try {
         const ids = JSON.parse(raw) as string[]
-        void moveTo(ids, [], target).catch(fail('Could not move'))
+        void moveTo(ids, [], target).catch(fail(tr('library.libraryPage.couldNotMove')))
       } catch {
         /* not ours */
       }
@@ -550,23 +553,23 @@ function Library() {
   const section = view.kind === 'section' ? sections.find((s) => s.id === view.id) : undefined
   const title =
     view.kind === 'trash'
-      ? 'Trash'
+      ? tr('library.libraryPage.trash')
       : view.kind === 'recent'
-        ? 'Recent'
+        ? tr('library.libraryPage.recent')
         : view.kind === 'starred'
-          ? 'Starred'
+          ? tr('library.libraryPage.starred')
           : view.kind === 'section'
-            ? (section?.label ?? 'Library')
+            ? (section?.label ?? tr('common.library'))
             : searching
-              ? `Results for "${q}"`
-              : (trail[trail.length - 1]?.name ?? 'All files')
+              ? tr('library.libraryPage.resultsForQ', { q })
+              : (trail[trail.length - 1]?.name ?? tr('common.allFiles'))
 
   const navItems: { to: string; label: string; icon: React.ReactNode; active: boolean; drop?: boolean }[] = [
-    { to: '/library', label: 'All files', icon: <LibraryBig />, active: view.kind === 'files', drop: true },
-    { to: '/library/recent', label: 'Recent', icon: <Clock />, active: view.kind === 'recent' },
-    { to: '/library/starred', label: 'Starred', icon: <Star />, active: view.kind === 'starred' },
+    { to: '/library', label: tr('common.allFiles'), icon: <LibraryBig />, active: view.kind === 'files', drop: true },
+    { to: '/library/recent', label: tr('library.libraryPage.recent'), icon: <Clock />, active: view.kind === 'recent' },
+    { to: '/library/starred', label: tr('library.libraryPage.starred'), icon: <Star />, active: view.kind === 'starred' },
     ...sections.map((s) => ({ to: `/library/s/${s.id}`, label: s.label, icon: <s.icon size={16} />, active: view.kind === 'section' && view.id === s.id })),
-    { to: '/library/trash', label: 'Trash', icon: <Trash />, active: view.kind === 'trash' },
+    { to: '/library/trash', label: tr('library.libraryPage.trash'), icon: <Trash />, active: view.kind === 'trash' },
   ]
 
   const showFolders = (view.kind === 'files' || view.kind === 'trash') && !searching && folders.length > 0
@@ -576,16 +579,16 @@ function Library() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8" onDragOver={onDragOver} onDragLeave={(e) => e.currentTarget === e.target && setDragUpload(false)} onDrop={onDrop}>
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
         {/* Sidebar */}
-        <aside aria-label="Library" className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+        <aside aria-label={tr('common.library')} className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <div className="flex gap-2 lg:flex-col">
             <Button leftIcon={<CloudUpload />} onClick={() => fileInput.current?.click()} loading={!!upload} className="flex-1 lg:flex-none" disabled={view.kind === 'trash'}>
-              Upload
+              {tr('common.upload')}
             </Button>
             <Button variant="secondary" leftIcon={<FolderPlus />} onClick={() => setDialog({ kind: 'new-folder' })} className="flex-1 lg:flex-none" disabled={view.kind !== 'files'}>
-              New folder
+              {tr('library.libraryPage.newFolder')}
             </Button>
           </div>
-          <nav aria-label="Library sections">
+          <nav aria-label={tr('library.libraryPage.librarySections')}>
             <ul className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:pb-0">
               {navItems.map((n) => (
                 <li key={n.to} className="shrink-0">
@@ -609,19 +612,19 @@ function Library() {
           {usage && (
             <div className="hidden rounded-xl border border-border bg-surface p-3 lg:block">
               <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted">
-                <HardDrive size={14} aria-hidden="true" /> Storage
+                <HardDrive size={14} aria-hidden="true" /> {tr('library.libraryPage.storage')}
               </div>
               <ProgressBar
                 value={usage.quota_bytes ? usage.bytes_used / usage.quota_bytes : 0}
-                label="Library storage used"
+                label={tr('library.libraryPage.libraryStorageUsed')}
                 barClassName={usage.bytes_used / Math.max(1, usage.quota_bytes) > 0.9 ? 'bg-red-500' : undefined}
               />
               <div className="mt-2 text-xs text-muted tabular">
-                {formatBytes(usage.bytes_used)} of {formatBytes(usage.quota_bytes)} used
+                {tr('library.libraryPage.bytesOfBytes2Used', { bytes: formatBytes(usage.bytes_used), bytes2: formatBytes(usage.quota_bytes) })}
               </div>
               <div className="text-xs text-muted">
-                {usage.documents} document{usage.documents === 1 ? '' : 's'}
-                {usage.trashed_documents ? ` · ${usage.trashed_documents} in trash` : ''}
+                {tr('library.libraryPage.documentsDocumentValue', { documents: usage.documents, value: usage.documents === 1 ? '' : 's' })}
+                {usage.trashed_documents ? tr('library.libraryPage.trashedDocumentsInTrash', { trashed_documents: usage.trashed_documents }) : ''}
               </div>
             </div>
           )}
@@ -631,7 +634,7 @@ function Library() {
         <section className="relative min-w-0" aria-label={title}>
           <header className="mb-4 flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <div className="text-eyebrow mb-0.5 text-brand-600 dark:text-brand-300">Library</div>
+              <div className="text-eyebrow mb-0.5 text-brand-600 dark:text-brand-300">{tr('common.library')}</div>
               {view.kind === 'files' && folderId && !searching ? (
                 <Breadcrumbs trail={[{ id: null, name: 'All files' }, ...trail]} onNavigate={openFolder} />
               ) : (
@@ -641,20 +644,20 @@ function Library() {
             {view.kind !== 'section' && (
               <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                 <label className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-                  <span className="sr-only">Search the library</span>
+                  <span className="sr-only">{tr('library.libraryPage.searchTheLibrary')}</span>
                   <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
                   <input
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder={view.kind === 'trash' ? 'Search the trash' : 'Search names and tags'}
+                    placeholder={view.kind === 'trash' ? tr('library.libraryPage.searchTheTrash') : tr('library.libraryPage.searchNamesAndTags')}
                     className="h-9 w-full rounded-lg border border-border-strong bg-surface ps-9 pe-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30"
                   />
                 </label>
                 {view.kind !== 'recent' && (
                   <div className="flex items-center gap-1">
                     <label className="sr-only" htmlFor="library-sort">
-                      Sort by
+                      {tr('library.libraryPage.sortBy')}
                     </label>
                     <select
                       id="library-sort"
@@ -665,17 +668,17 @@ function Library() {
                       }}
                       className="h-9 rounded-lg border border-border-strong bg-surface px-2 text-sm outline-none focus:border-brand-500"
                     >
-                      <option value="updated">Last modified</option>
-                      <option value="opened">Last opened</option>
-                      <option value="name">Name</option>
-                      <option value="size">Size</option>
-                      <option value="created">Date added</option>
+                      <option value="updated">{tr('library.libraryPage.lastModified')}</option>
+                      <option value="opened">{tr('library.libraryPage.lastOpened')}</option>
+                      <option value="name">{tr('common.name')}</option>
+                      <option value="size">{tr('common.size')}</option>
+                      <option value="created">{tr('library.libraryPage.dateAdded')}</option>
                     </select>
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={prefs.order === 'asc' ? 'Ascending order, switch to descending' : 'Descending order, switch to ascending'}
-                      title={prefs.order === 'asc' ? 'Ascending' : 'Descending'}
+                      aria-label={prefs.order === 'asc' ? tr('library.libraryPage.ascendingOrderSwitchToDescending') : tr('library.libraryPage.descendingOrderSwitchToAscending')}
+                      title={prefs.order === 'asc' ? tr('library.libraryPage.ascending') : tr('library.libraryPage.descending')}
                       onClick={() => setPrefs((p) => ({ ...p, order: p.order === 'asc' ? 'desc' : 'asc' }))}
                       className="px-2"
                     >
@@ -687,10 +690,10 @@ function Library() {
                   size="sm"
                   value={prefs.layout}
                   onChange={(layout) => setPrefs((p) => ({ ...p, layout }))}
-                  aria-label="Layout"
+                  aria-label={tr('common.layout')}
                   options={[
-                    { value: 'grid', label: <span className="sr-only">Grid</span>, icon: <LayoutGrid size={14} /> },
-                    { value: 'list', label: <span className="sr-only">List</span>, icon: <List size={14} /> },
+                    { value: 'grid', label: <span className="sr-only">{tr('common.grid')}</span>, icon: <LayoutGrid size={14} /> },
+                    { value: 'list', label: <span className="sr-only">{tr('library.libraryPage.list')}</span>, icon: <List size={14} /> },
                   ]}
                 />
                 {view.kind === 'trash' && (docs?.length || folders.length) ? (
@@ -701,18 +704,18 @@ function Library() {
                     onClick={() =>
                       setDialog({
                         kind: 'confirm',
-                        title: 'Empty the trash?',
-                        description: 'Everything in the trash is deleted permanently, with all versions.',
-                        confirmLabel: 'Empty trash',
+                        title: tr('library.libraryPage.emptyTheTrash'),
+                        description: tr('library.libraryPage.everythingInTheTrashIs'),
+                        confirmLabel: tr('library.libraryPage.emptyTrash'),
                         action: async () => {
                           const r = await emptyTrash()
-                          toast.success('Trash emptied', `${r.deleted} document${r.deleted === 1 ? '' : 's'} deleted.`)
+                          toast.success(tr('library.libraryPage.trashEmptied'), tr('library.libraryPage.deletedDocumentValueDeleted', { deleted: r.deleted, value: r.deleted === 1 ? '' : 's' }))
                           reload()
                         },
                       })
                     }
                   >
-                    Empty trash
+                    {tr('library.libraryPage.emptyTrash')}
                   </Button>
                 ) : null}
               </div>
@@ -722,46 +725,46 @@ function Library() {
           {upload && (
             <div className="mb-4 rounded-xl border border-border bg-surface p-3">
               <div className="mb-2 text-sm">
-                Uploading {upload.count} file{upload.count === 1 ? '' : 's'}…
+                {tr('library.libraryPage.uploadingCountFileValue', { count: upload.count, value: upload.count === 1 ? '' : 's' })}
               </div>
-              <ProgressBar value={upload.progress >= 1 ? null : upload.progress} showValue label="Upload progress" />
+              <ProgressBar value={upload.progress >= 1 ? null : upload.progress} showValue label={tr('library.libraryPage.uploadProgress')} />
             </div>
           )}
 
           {selected.size > 0 && (
-            <div role="toolbar" aria-label="Selection actions" className="sticky top-16 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand-500/40 bg-surface/95 p-2 shadow-card backdrop-blur">
-              <Button variant="ghost" size="sm" leftIcon={<X />} onClick={() => setSelected(new Set())} aria-label="Clear selection">
-                {selected.size} selected
+            <div role="toolbar" aria-label={tr('library.libraryPage.selectionActions')} className="sticky top-16 z-20 mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-brand-500/40 bg-surface/95 p-2 shadow-card backdrop-blur">
+              <Button variant="ghost" size="sm" leftIcon={<X />} onClick={() => setSelected(new Set())} aria-label={tr('common.clearSelection')}>
+                {tr('library.libraryPage.sizeSelected', { size: selected.size })}
               </Button>
               <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
               {view.kind === 'trash' ? (
                 <>
                   <Button size="sm" variant="secondary" leftIcon={<RotateCcw />} onClick={() => void restoreDocs(selectedIds)}>
-                    Restore
+                    {tr('common.restore')}
                   </Button>
                   <Button size="sm" variant="danger" leftIcon={<Trash />} onClick={() => deleteForever(selectedIds)}>
-                    Delete forever
+                    {tr('common.deleteForever')}
                   </Button>
                 </>
               ) : (
                 <>
                   <Button size="sm" variant="secondary" leftIcon={<FolderInput />} onClick={() => setDialog({ kind: 'move', docIds: selectedIds, folderIds: [], current: folderId })}>
-                    Move
+                    {tr('library.libraryPage.move')}
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<Star />} onClick={() => void starMany(selectedIds, true)}>
-                    Star
+                    {tr('library.libraryPage.star')}
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<StarOff />} onClick={() => void starMany(selectedIds, false)}>
-                    Unstar
+                    {tr('library.libraryPage.unstar')}
                   </Button>
                   <Button size="sm" variant="danger" leftIcon={<Trash />} onClick={() => void trashDocs(selectedIds)}>
-                    Move to trash
+                    {tr('library.libraryPage.moveToTrash')}
                   </Button>
                 </>
               )}
               {docs && !allSelected && (
                 <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setSelected(new Set(docs.map((d) => d.id)))}>
-                  Select all {docs.length}
+                  {tr('library.libraryPage.selectAllLength', { length: docs.length })}
                 </Button>
               )}
             </div>
@@ -772,7 +775,7 @@ function Library() {
               <section.Component openFile={openFile} />
             ) : (
               <Card>
-                <EmptyState icon={<LibraryBig />} title="This section is not available" description="The feature that provides it is not enabled on this server." />
+                <EmptyState icon={<LibraryBig />} title={tr('library.libraryPage.thisSectionIsNotAvailable')} description={tr('library.libraryPage.theFeatureThatProvidesIt')} />
               </Card>
             )
           ) : docs === null ? (
@@ -785,11 +788,11 @@ function Library() {
             <Card>
               <EmptyState
                 icon={<LibraryBig />}
-                title="Could not load your library"
+                title={tr('library.libraryPage.couldNotLoadYourLibrary')}
                 description={error}
                 action={
                   <Button variant="secondary" onClick={reload}>
-                    Try again
+                    {tr('common.tryAgain')}
                   </Button>
                 }
               />
@@ -802,7 +805,7 @@ function Library() {
             <>
               {showFolders && (
                 <div className="mb-6">
-                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Folders</h2>
+                  <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{tr('common.folders')}</h2>
                   <ul className={prefs.layout === 'grid' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4' : 'divide-y divide-border rounded-xl border border-border bg-surface'}>
                     {folders.map((f) => {
                       const items = () => folderMenu(f)
@@ -827,13 +830,13 @@ function Library() {
                             <div className="truncate text-sm font-medium">{f.name}</div>
                             <div className="text-xs text-muted">
                               {view.kind === 'trash'
-                                ? `Trashed ${formatDate(f.trashed_at)}`
-                                : `${f.document_count} file${f.document_count === 1 ? '' : 's'}${f.folder_count ? ` · ${f.folder_count} folder${f.folder_count === 1 ? '' : 's'}` : ''}`}
+                                ? tr('library.libraryPage.trashedDate', { date: formatDate(f.trashed_at) })
+                                : tr('library.libraryPage.documentCountFileValueValue2', { document_count: f.document_count, value: f.document_count === 1 ? '' : 's', value2: f.folder_count ? tr('library.libraryPage.folderCountFolderValue', { folder_count: f.folder_count, value: f.folder_count === 1 ? '' : 's' }) : '' })}
                             </div>
                           </button>
                           <button
                             type="button"
-                            aria-label={`More actions for ${f.name}`}
+                            aria-label={tr('library.libraryPage.moreActionsForName', { name: f.name })}
                             aria-haspopup="menu"
                             onClick={(e) => menuFromButton(e.currentTarget, items(), `${f.name} actions`)}
                             className="relative z-10 rounded-md p-1 text-muted hover:bg-surface-3 hover:text-fg"
@@ -849,7 +852,7 @@ function Library() {
 
               {docs.length > 0 && (
                 <>
-                  {showFolders && <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Files</h2>}
+                  {showFolders && <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{tr('library.libraryPage.files')}</h2>}
                   {prefs.layout === 'grid' ? (
                     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                       {docs.map((d) => (
@@ -878,11 +881,11 @@ function Library() {
                           className="size-4 accent-brand-600"
                           checked={allSelected}
                           onChange={() => setSelected(allSelected ? new Set() : new Set(docs.map((d) => d.id)))}
-                          aria-label="Select all"
+                          aria-label={tr('common.selectAll')}
                         />
-                        <span>Name</span>
-                        <span>Size</span>
-                        <span>{view.kind === 'trash' ? 'Trashed' : view.kind === 'recent' ? 'Opened' : 'Modified'}</span>
+                        <span>{tr('common.name')}</span>
+                        <span>{tr('common.size')}</span>
+                        <span>{view.kind === 'trash' ? tr('library.libraryPage.trashed') : view.kind === 'recent' ? tr('common.opened') : tr('common.modified')}</span>
                         <span />
                       </div>
                       <ul className="divide-y divide-border">
@@ -918,7 +921,7 @@ function Library() {
                           setLoadingMore(false)
                         }}
                       >
-                        Load more ({total - docs.length} remaining)
+                        {tr('library.libraryPage.loadMoreCountRemaining', { count: total - docs.length })}
                       </Button>
                     </div>
                   )}
@@ -932,7 +935,7 @@ function Library() {
             <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/80 dark:bg-brand-500/10" aria-hidden="true">
               <div className="flex flex-col items-center gap-2 text-brand-700 dark:text-brand-200">
                 <CloudUpload className="size-10" />
-                <div className="text-sm font-semibold">Drop files to add them {folderId ? `to "${trail[trail.length - 1]?.name ?? 'this folder'}"` : 'to your library'}</div>
+                <div className="text-sm font-semibold">{tr('library.libraryPage.dropFilesToAddThem')} {folderId ? tr('library.libraryPage.toName', { name: trail[trail.length - 1]?.name ?? tr('library.libraryPage.thisFolder') }) : tr('library.libraryPage.toYourLibrary')}</div>
               </div>
             </div>
           )}
@@ -955,10 +958,10 @@ function Library() {
 
       <NameDialog
         open={dialog.kind === 'new-folder'}
-        title="New folder"
-        label="Folder name"
+        title={tr('library.libraryPage.newFolder')}
+        label={tr('library.libraryPage.folderName')}
         initial="Untitled folder"
-        confirmLabel="Create"
+        confirmLabel={tr('common.create')}
         onClose={() => setDialog({ kind: 'none' })}
         onSubmit={async (name) => {
           await createFolder(name, folderId)
@@ -967,10 +970,10 @@ function Library() {
       />
       <NameDialog
         open={dialog.kind === 'rename-doc' || dialog.kind === 'rename-folder'}
-        title={dialog.kind === 'rename-folder' ? 'Rename folder' : 'Rename document'}
-        label="Name"
+        title={dialog.kind === 'rename-folder' ? tr('library.libraryPage.renameFolder') : tr('library.libraryPage.renameDocument')}
+        label={tr('common.name')}
         initial={dialog.kind === 'rename-doc' ? dialog.doc.name : dialog.kind === 'rename-folder' ? dialog.folder.name : ''}
-        confirmLabel="Rename"
+        confirmLabel={tr('library.libraryPage.rename')}
         onClose={() => setDialog({ kind: 'none' })}
         onSubmit={async (name) => {
           if (dialog.kind === 'rename-doc') updateDoc(await patchDocument(dialog.doc.id, { name }))
@@ -982,7 +985,7 @@ function Library() {
       />
       <MoveDialog
         open={dialog.kind === 'move'}
-        title={dialog.kind === 'move' && dialog.docIds.length + dialog.folderIds.length > 1 ? `Move ${dialog.docIds.length + dialog.folderIds.length} items` : 'Move to folder'}
+        title={dialog.kind === 'move' && dialog.docIds.length + dialog.folderIds.length > 1 ? tr('library.libraryPage.moveCountItems', { count: dialog.docIds.length + dialog.folderIds.length }) : tr('library.libraryPage.moveToFolder')}
         currentFolderId={dialog.kind === 'move' ? dialog.current : null}
         excludeFolderIds={dialog.kind === 'move' ? dialog.folderIds : undefined}
         onClose={() => setDialog({ kind: 'none' })}
@@ -1015,18 +1018,19 @@ function Library() {
 }
 
 function EmptyStateFor({ view, searching, onUpload }: { view: View; searching: boolean; onUpload: () => void }) {
-  if (searching) return <EmptyState icon={<Search />} title="No matches" description="Try another name or tag." />
-  if (view.kind === 'trash') return <EmptyState icon={<Trash />} title="The trash is empty" description="Deleted documents stay here for 30 days before they are removed for good." />
-  if (view.kind === 'recent') return <EmptyState icon={<Clock />} title="Nothing opened yet" description="Documents you open from the library show up here." />
-  if (view.kind === 'starred') return <EmptyState icon={<Star />} title="No starred documents" description="Star the documents you use most to find them here." />
+  const tr = useT()
+  if (searching) return <EmptyState icon={<Search />} title={tr('common.noMatches')} description={tr('library.libraryPage.tryAnotherNameOrTag')} />
+  if (view.kind === 'trash') return <EmptyState icon={<Trash />} title={tr('library.libraryPage.theTrashIsEmpty')} description={tr('library.libraryPage.deletedDocumentsStayHereFor')} />
+  if (view.kind === 'recent') return <EmptyState icon={<Clock />} title={tr('library.libraryPage.nothingOpenedYet')} description={tr('library.libraryPage.documentsYouOpenFromThe')} />
+  if (view.kind === 'starred') return <EmptyState icon={<Star />} title={tr('library.libraryPage.noStarredDocuments')} description={tr('library.libraryPage.starTheDocumentsYouUse')} />
   return (
     <EmptyState
       icon={<CloudUpload />}
-      title={view.kind === 'files' && view.folderId ? 'This folder is empty' : 'Your library is empty'}
-      description="Drag files here or upload them. Documents in your library are kept with their full version history."
+      title={view.kind === 'files' && view.folderId ? tr('library.libraryPage.thisFolderIsEmpty') : tr('library.libraryPage.yourLibraryIsEmpty')}
+      description={tr('library.libraryPage.dragFilesHereOrUpload')}
       action={
         <Button leftIcon={<CloudUpload />} onClick={onUpload}>
-          Upload files
+          {tr('library.libraryPage.uploadFiles')}
         </Button>
       }
     />
@@ -1050,6 +1054,7 @@ interface DocItemProps {
 }
 
 function DocItem({ doc, layout, trash, selected, selecting, dateField = 'updated', onToggle, onOpen, onStar, onMenu, onContextMenu, onKeyMenu, onDragStart }: DocItemProps) {
+  const tr = useT()
   const click = (e: ReactMouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || selecting || trash) {
       e.preventDefault()
@@ -1071,7 +1076,7 @@ function DocItem({ doc, layout, trash, selected, selecting, dateField = 'updated
           onToggle(true)
         }
       }}
-      aria-label={`Select ${doc.name}`}
+      aria-label={tr('library.libraryPage.selectName', { name: doc.name })}
       className="size-4 accent-brand-600"
     />
   )
@@ -1080,7 +1085,7 @@ function DocItem({ doc, layout, trash, selected, selecting, dateField = 'updated
       type="button"
       onClick={onStar}
       aria-pressed={doc.starred}
-      aria-label={doc.starred ? `Remove star from ${doc.name}` : `Star ${doc.name}`}
+      aria-label={doc.starred ? tr('library.libraryPage.removeStarFromName', { name: doc.name }) : tr('library.libraryPage.starName', { name: doc.name })}
       className={clsx('relative z-10 rounded-md p-1 transition-colors hover:bg-surface-3', doc.starred ? 'text-amber-500' : 'text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
     >
       <Star size={16} fill={doc.starred ? 'currentColor' : 'none'} />
@@ -1089,7 +1094,7 @@ function DocItem({ doc, layout, trash, selected, selecting, dateField = 'updated
   const more = (
     <button
       type="button"
-      aria-label={`More actions for ${doc.name}`}
+      aria-label={tr('library.libraryPage.moreActionsForName', { name: doc.name })}
       aria-haspopup="menu"
       onClick={(e) => onMenu(e.currentTarget)}
       className="relative z-10 rounded-md p-1 text-muted hover:bg-surface-3 hover:text-fg"

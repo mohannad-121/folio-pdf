@@ -1,15 +1,21 @@
 /**
  * Filling forms in the viewer: the fillable widgets (from the field details when loaded, else
- * the plain field list), tab order, live AFSimple_Calculate results, "Clear form" and
- * "Next required field". Values are pending `form_value` ops like every other edit.
+ * the plain field list), tab order, live AFSimple_Calculate and simplified-field-notation
+ * results, range validation, "Clear form" (and ResetForm buttons) and "Next required field".
+ * Values are pending `form_value` ops like every other edit.
+ *
+ * Everything here works without document JavaScript: simplified field notation is parsed by a
+ * small expression parser (never eval). Custom scripts run in the sandboxed runtime
+ * (viewer/jsRuntime) only when the user enables document JavaScript.
  */
 import { useMemo } from 'react'
-import { simpleCalculate } from './afFormat'
-import type { FieldCalculation, FieldFormat } from './designTypes'
+import { parseNumber, simpleCalculate } from './afFormat'
+import type { FieldCalculation, FieldFormat, FieldValidation } from './designTypes'
 import { keyOfExisting } from './formDesign'
 import { newId } from './ops'
 import { useViewer, type ViewerState } from './store'
-import type { FieldVisibility, PendingOp, RectT } from './types'
+import type { FieldAction, FieldVisibility, PendingOp, RectT } from './types'
+import { translate } from '../lib/i18n'
 
 export interface FillField {
   key: string
@@ -26,6 +32,10 @@ export interface FillField {
   maxLen: number | null
   format: FieldFormat | null
   calculate: FieldCalculation | null
+  validate: FieldValidation | null
+  /** Push buttons: the mouse-up action. */
+  action: FieldAction | { type: 'other'; action?: string } | null
+  caption: string
   tooltip: string
   signed: boolean
   tabIndex: number | null
@@ -54,6 +64,9 @@ export function fillFieldsOf(s: Pick<ViewerState, 'fieldDetails' | 'fields' | 'f
       maxLen: f.max_len,
       format: f.format,
       calculate: f.calculate,
+      validate: f.validate ?? null,
+      action: f.action ?? null,
+      caption: f.caption ?? '',
       tooltip: f.tooltip,
       signed: !!f.signed,
       tabIndex: f.tab_index,
@@ -81,6 +94,9 @@ export function fillFieldsOf(s: Pick<ViewerState, 'fieldDetails' | 'fields' | 'f
       maxLen: f.max_len,
       format: null,
       calculate: null,
+      validate: null,
+      action: null,
+      caption: '',
       tooltip: extra.tooltip ?? '',
       signed: false,
       tabIndex: null,
@@ -117,7 +133,152 @@ export function useFillValues(fields: FillField[]): Values {
   return useMemo(() => valuesOf(fields, { ops }), [fields, ops])
 }
 
-/** Calculated fields (AFSimple_Calculate) recomputed from `values`. Returns only the changed ones. */
+// ---- simplified field notation ---------------------------------------------------------------
+
+const SFN_FUNCS: Record<string, (...a: number[]) => number> = {
+  min: Math.min,
+  max: Math.max,
+  abs: Math.abs,
+  round: Math.round,
+  floor: Math.floor,
+  ceil: Math.ceil,
+  sqrt: Math.sqrt,
+  pow: Math.pow,
+}
+
+function numberOf(v: string | boolean | undefined): number {
+  if (typeof v === 'boolean') return v ? 1 : 0
+  if (v == null || v === '') return 0
+  const n = Number(String(v).replace(/,/g, '').trim())
+  if (Number.isFinite(n)) return n
+  return parseNumber(String(v)) ?? 0
+}
+
+type SfnToken = { t: 'num' | 'name' | 'op'; v: string }
+
+function sfnTokens(src: string): SfnToken[] | null {
+  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|"((?:[^"\\]|\\.)*)"|([A-Za-z_][\w.]*)|([-+*/(),]))\s*/y
+  const toks: SfnToken[] = []
+  let pos = 0
+  while (pos < src.length) {
+    re.lastIndex = pos
+    const m = re.exec(src)
+    if (!m || re.lastIndex === pos) return null
+    pos = re.lastIndex
+    if (m[1] != null) toks.push({ t: 'num', v: m[1] })
+    else if (m[2] != null) toks.push({ t: 'name', v: m[2].replace(/\\(.)/g, '$1') })
+    else if (m[3] != null) toks.push({ t: 'name', v: m[3] })
+    else if (m[4] != null) toks.push({ t: 'op', v: m[4] })
+    if (toks.length > 2000) return null
+  }
+  return toks
+}
+
+/**
+ * Evaluate simplified field notation (`(qty * price) - discount`, `"unit price" * 2`) with field
+ * values. Supports + - * / ( ), unary minus, numbers, field names (dotted, or quoted when they
+ * contain spaces) and min/max/abs/round/floor/ceil/sqrt/pow. Returns null for a malformed
+ * expression. No eval.
+ */
+export function evaluateSfn(expr: string, valueOf: (name: string) => string | boolean | undefined): number | null {
+  const toks = sfnTokens(expr.trim())
+  if (!toks || !toks.length) return null
+  let i = 0
+  let depth = 0
+  const isOp = (v: string) => toks[i]?.t === 'op' && toks[i].v === v
+  const eat = (v: string) => {
+    if (!isOp(v)) return false
+    i++
+    return true
+  }
+  const primary = (): number => {
+    const tk = toks[i++]
+    if (!tk) throw new Error('end')
+    if (tk.t === 'num') return Number(tk.v)
+    if (tk.t === 'op' && tk.v === '(') {
+      const v = expression()
+      if (!eat(')')) throw new Error(')')
+      return v
+    }
+    if (tk.t === 'op' && (tk.v === '-' || tk.v === '+')) {
+      const v = primary()
+      return tk.v === '-' ? -v : v
+    }
+    if (tk.t === 'name') {
+      const fname = tk.v.startsWith('Math.') ? tk.v.slice(5) : tk.v
+      if (Object.hasOwn(SFN_FUNCS, fname) && isOp('(')) {
+        i++
+        const args: number[] = []
+        if (!eat(')')) {
+          do args.push(expression())
+          while (eat(','))
+          if (!eat(')')) throw new Error(')')
+        }
+        return SFN_FUNCS[fname](...args)
+      }
+      return numberOf(valueOf(tk.v))
+    }
+    throw new Error('token')
+  }
+  const term = (): number => {
+    let v = primary()
+    for (;;) {
+      if (eat('*')) v *= primary()
+      else if (eat('/')) {
+        const d = primary()
+        v = d === 0 ? 0 : v / d
+      } else return v
+    }
+  }
+  function expression(): number {
+    if (++depth > 200) throw new Error('depth')
+    let v = term()
+    for (;;) {
+      if (eat('+')) v += term()
+      else if (eat('-')) v -= term()
+      else break
+    }
+    depth--
+    return v
+  }
+  try {
+    const v = expression()
+    return i === toks.length && Number.isFinite(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
+/** The field names a simplified-field-notation expression reads. */
+export function sfnFieldNames(expr: string): string[] {
+  const toks = sfnTokens(expr.trim()) ?? []
+  const out: string[] = []
+  toks.forEach((tk, i) => {
+    if (tk.t !== 'name') return
+    const fname = tk.v.startsWith('Math.') ? tk.v.slice(5) : tk.v
+    if (Object.hasOwn(SFN_FUNCS, fname) && toks[i + 1]?.t === 'op' && toks[i + 1].v === '(') return
+    if (!out.includes(tk.v)) out.push(tk.v)
+  })
+  return out
+}
+
+/** A failed numeric range check (AFRange_Validate) as a message, or null when `value` is fine. */
+export function rangeError(f: Pick<FillField, 'validate' | 'name' | 'tooltip'>, value: string): string | null {
+  const v = f.validate
+  if (v?.kind !== 'range' || value.trim() === '') return null
+  const n = numberOf(value)
+  const lo = v.min ?? null
+  const hi = v.max ?? null
+  if ((lo != null && n < lo) || (hi != null && n > hi)) {
+    const label = f.tooltip || f.name
+    if (lo != null && hi != null) return translate('viewer.fillForm.labelTheValueMustBe', { label, lo, hi })
+    if (lo != null) return translate('viewer.fillForm.labelTheValueMustBe2', { label, lo })
+    return translate('viewer.fillForm.labelTheValueMustBe3', { label: String(label), hi: String(hi) })
+  }
+  return null
+}
+
+/** Calculated fields (AFSimple_Calculate and simplified field notation) recomputed from `values`. Returns only the changed ones. */
 export function recalc(fields: FillField[], values: Values): Values {
   const out: Values = {}
   const cur = { ...values }
@@ -126,8 +287,14 @@ export function recalc(fields: FillField[], values: Values): Values {
     let changed = false
     for (const f of fields) {
       const c = f.calculate
-      if (c?.kind !== 'predefined' || !c.fields?.length || f.widget !== 0) continue
-      const next = simpleCalculate(c.op ?? 'sum', c.fields.map((n) => cur[n]))
+      if (f.widget !== 0 || !c) continue
+      let next: string
+      if (c.kind === 'predefined' && c.fields?.length) next = simpleCalculate(c.op ?? 'sum', c.fields.map((n) => cur[n]))
+      else if (c.kind === 'sfn' && c.expression) {
+        const r = evaluateSfn(c.expression, (n) => cur[n])
+        if (r == null) continue
+        next = String(Number(r.toFixed(8)))
+      } else continue
       if (cur[f.name] !== next) {
         cur[f.name] = next
         out[f.name] = next
@@ -139,12 +306,15 @@ export function recalc(fields: FillField[], values: Values): Values {
   return out
 }
 
-/** Set several field values as one undo step, recalculating dependent totals. */
-export function setFieldValues(patch: Values, fields?: FillField[]): void {
+/**
+ * Set several field values as one undo step, recalculating dependent totals (unless the
+ * JavaScript runtime owns the calculations: `recalc: false`).
+ */
+export function setFieldValues(patch: Values, fields?: FillField[], opts: { recalc?: boolean } = {}): void {
   const s = useViewer.getState()
   const list = fields ?? fillFieldsOf(s)
   const values = { ...valuesOf(list, s), ...patch }
-  const all = { ...patch, ...recalc(list, values) }
+  const all = opts.recalc === false ? { ...patch } : { ...patch, ...recalc(list, values) }
   const pageOf = new Map(list.map((f) => [f.name, f.page]))
   const ops: PendingOp[] = s.ops.slice()
   for (const [name, value] of Object.entries(all)) {
@@ -156,26 +326,31 @@ export function setFieldValues(patch: Values, fields?: FillField[]): void {
   s.commitOps(ops)
 }
 
-const FILLABLE = new Set(['text', 'checkbox', 'radio', 'combobox', 'listbox'])
+export const FILLABLE = new Set(['text', 'checkbox', 'radio', 'combobox', 'listbox'])
 
 export function isEmptyValue(f: FillField, values: Values): boolean {
   const v = values[f.name]
   return v === '' || v === false || v == null || v === 'Off'
 }
 
-/** Clear every fillable field (one undo step). Returns how many values changed. */
-export function clearForm(): number {
+/**
+ * Clear every fillable field, or only `names` (a ResetForm action; a name also clears its
+ * children, e.g. "address" clears "address.city"). One undo step. Returns how many values changed.
+ */
+export function clearForm(names?: string[] | null, opts: { recalc?: boolean } = {}): number {
   const s = useViewer.getState()
   const list = fillFieldsOf(s)
   const values = valuesOf(list, s)
   const patch: Values = {}
+  const wanted = names?.length ? names : null
   for (const f of list) {
     if (!FILLABLE.has(f.type) || f.readonly || f.name in patch) continue
+    if (wanted && !wanted.some((n) => f.name === n || f.name.startsWith(n + '.'))) continue
     if (isEmptyValue(f, values)) continue
     patch[f.name] = f.type === 'checkbox' ? false : ''
   }
   const n = Object.keys(patch).length
-  if (n) setFieldValues(patch, list)
+  if (n) setFieldValues(patch, list, opts)
   return n
 }
 

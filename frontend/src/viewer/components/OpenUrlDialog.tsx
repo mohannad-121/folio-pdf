@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useOpenDocuments } from '../hooks/useOpenDocuments'
 import { useShell } from '../shell'
 import { btnCls, btnPrimaryCls, Dialog, inputCls, Spinner } from './ui'
+import { useT } from '../../lib/i18n'
 
 /** "Open from URL…": the server downloads the file (public addresses only) and it opens in a new tab. */
 export default function OpenUrlDialog() {
@@ -12,6 +13,7 @@ export default function OpenUrlDialog() {
 }
 
 function OpenUrlForm({ initial }: { initial: string }) {
+  const t = useT()
   const [url, setUrl] = useState(initial)
   const [error, setError] = useState<string | null>(null)
   const { openUrl, busy } = useOpenDocuments()
@@ -27,17 +29,17 @@ function OpenUrlForm({ initial }: { initial: string }) {
   }
   return (
     <Dialog
-      title="Open from URL"
+      title={t('viewer.openUrlDialog.openFromUrl')}
       onClose={close}
       width="max-w-md"
       footer={
         <>
           <button type="button" className={btnCls} onClick={close}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button type="submit" form="v-open-url" className={btnPrimaryCls} disabled={busy || !url.trim()}>
             {busy ? <Spinner className="h-3.5 w-3.5 border-white/40 border-t-white" /> : <Globe size={15} />}
-            {busy ? 'Downloading…' : 'Open'}
+            {busy ? t('common.downloading') : t('common.open')}
           </button>
         </>
       }
@@ -51,7 +53,7 @@ function OpenUrlForm({ initial }: { initial: string }) {
         className="flex flex-col gap-2"
       >
         <label htmlFor="v-open-url-input" className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
-          Address of a PDF
+          {t('viewer.openUrlDialog.addressOfAPdf')}
         </label>
         <input
           id="v-open-url-input"
@@ -73,7 +75,7 @@ function OpenUrlForm({ initial }: { initial: string }) {
           </p>
         ) : (
           <p id="v-open-url-help" className="text-xs text-neutral-500">
-            The file is downloaded by the Folio server and opened in a new tab. Only public web addresses are allowed.
+            {t('viewer.openUrlDialog.theFileIsDownloadedBy')}
           </p>
         )}
       </form>

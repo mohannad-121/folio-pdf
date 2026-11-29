@@ -1,4 +1,4 @@
-"""Print-production tables: per-user stored trap presets (see ``app.tools.production``)."""
+"""Print-production tables: per-user stored trap and flattener presets (see ``app.tools.production``)."""
 
 from __future__ import annotations
 
@@ -33,5 +33,18 @@ class TrapPreset(Base):
     sliding_trap_limit: Mapped[float] = mapped_column(Float, default=70.0)
     trap_color_reduction: Mapped[float] = mapped_column(Float, default=100.0)
     extra: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON: image trapping options
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class FlattenerPreset(Base):
+    """A named transparency-flattener setting (resolutions, text handling, clipping), scoped like trap presets."""
+
+    __tablename__ = "flattener_presets"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    settings: Mapped[str] = mapped_column(Text, default="{}")  # JSON: app.flattener.FlattenOptions fields
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

@@ -25,6 +25,7 @@ import CodePicker from './CodePicker'
 import { redactApply, redactCoded, redactMarks, redactPending, redactSearch, type Appearance, type CodeSet, type LogEntry, type PendingMark, type RedactBody } from './policiesApi'
 import { Check, Downloads, Field, Notice, Warnings } from './shared'
 import { checkboxCls, inputCls, message } from './sharedUtils'
+import { translate, useT } from '../../../lib/i18n'
 
 type Rect = [number, number, number, number]
 
@@ -41,11 +42,11 @@ interface Hit {
 }
 
 const PII: { key: 'emails' | 'phones' | 'ssn' | 'credit_cards' | 'iban'; label: string }[] = [
-  { key: 'emails', label: 'Email addresses' },
-  { key: 'phones', label: 'Phone numbers' },
-  { key: 'ssn', label: 'U.S. Social Security numbers' },
-  { key: 'credit_cards', label: 'Credit card numbers' },
-  { key: 'iban', label: 'IBANs' },
+  { key: 'emails', get label() { return translate('policies.redactWorkspace.emailAddresses') } },
+  { key: 'phones', get label() { return translate('policies.redactWorkspace.phoneNumbers') } },
+  { key: 'ssn', get label() { return translate('policies.redactWorkspace.uSSocialSecurityNumbers') } },
+  { key: 'credit_cards', get label() { return translate('policies.redactWorkspace.creditCardNumbers') } },
+  { key: 'iban', get label() { return translate('policies.redactWorkspace.ibans') } },
 ]
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2]
@@ -92,6 +93,7 @@ function boxStyle(p: PdfPageInfo, r: number[]) {
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { sets: CodeSet[] | null; codeSetId: string; onCodeSetChange: (id: string) => void }) {
+  const t = useT()
   /* document */
   const [file, setFile] = useState<FileOut | null>(null)
   const [info, setInfo] = useState<PdfInfo | null>(null)
@@ -145,7 +147,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
     const i = await getPdfInfo(f.file_id, pw || undefined)
     if (i.encrypted && i.page_count === 0) {
       setNeedsPassword(true)
-      if (pw) throw new Error('That password is not correct.')
+      if (pw) throw new Error(t('policies.redactWorkspace.thatPasswordIsNotCorrect'))
       return
     }
     setNeedsPassword(false)
@@ -157,7 +159,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
     } catch {
       setPending([])
     }
-  }, [])
+  }, [t])
 
   const onFiles = async (files: File[]) => {
     const f = files[0]
@@ -210,7 +212,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
     e.preventDefault()
     if (!file) return
     const anyPii = PII.some((p) => pii[p.key])
-    if (!terms.trim() && !regex.trim() && !anyPii) return setSearchError('Enter words, a regular expression or pick a PII pattern.')
+    if (!terms.trim() && !regex.trim() && !anyPii) return setSearchError(t('policies.redactWorkspace.enterWordsARegularExpression'))
     setSearching(true)
     setSearchError(null)
     try {
@@ -234,9 +236,9 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
         return [...cur, ...fresh].sort((a, b) => a.page - b.page || a.rect[1] - b.rect[1] || a.rect[0] - b.rect[0])
       })
       setResult(null)
-      if (!r.count) toast.info('No matches found')
+      if (!r.count) toast.info(t('policies.redactWorkspace.noMatchesFound'))
       else {
-        toast.success(`${r.count} match${r.count === 1 ? '' : 'es'} found`, added < r.count ? `${r.count - added} already in the list` : undefined)
+        toast.success(t('policies.redactWorkspace.countMatchValueFound', { count: r.count, value: r.count === 1 ? '' : 'es' }), added < r.count ? t('policies.redactWorkspace.countAlreadyInTheList', { count: r.count - added }) : undefined)
         const first = r.occurrences[0]
         if (first) setPage(first.page)
       }
@@ -273,7 +275,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
     const rect: Rect = [round2(Math.min(ax, bx)), round2(Math.min(ay, by)), round2(Math.max(ax, bx)), round2(Math.max(ay, by))]
     if (rect[2] - rect[0] < 3 || rect[3] - rect[1] < 3) return
     const id = `area:${page}:${rect.join(':')}`
-    const hit: Hit = { id, page, rect, kind: 'region', label: 'Drawn area', context: '', codes: [...defaultCodes], selected: true }
+    const hit: Hit = { id, page, rect, kind: 'region', label: t('policies.redactWorkspace.drawnArea'), context: '', codes: [...defaultCodes], selected: true }
     setHits((cur) => [...cur, hit].sort((a, b) => a.page - b.page || a.rect[1] - b.rect[1]))
     setActiveHit(id)
   }
@@ -281,8 +283,8 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
     if (!pageInfo) return
     const [W, H] = unrotatedSize(pageInfo)
     const id = `page:${page}`
-    if (hits.some((h) => h.id === id)) return toast.info('This page is already marked')
-    const hit: Hit = { id, page, rect: [0, 0, round2(W), round2(H)], kind: 'page', label: `Whole page ${page}`, context: '', codes: [...defaultCodes], selected: true, wholePage: true }
+    if (hits.some((h) => h.id === id)) return toast.info(t('policies.redactWorkspace.thisPageIsAlreadyMarked'))
+    const hit: Hit = { id, page, rect: [0, 0, round2(W), round2(H)], kind: 'page', label: t('policies.redactWorkspace.wholePagePage', { page }), context: '', codes: [...defaultCodes], selected: true, wholePage: true }
     setHits((cur) => [...cur, hit].sort((a, b) => a.page - b.page || a.rect[1] - b.rect[1]))
   }
 
@@ -291,7 +293,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
   const setAllSelected = (v: boolean) => setHits((cur) => cur.map((h) => ({ ...h, selected: v })))
   const codesToSelected = () => {
     setHits((cur) => cur.map((h) => (h.selected ? { ...h, codes: [...defaultCodes] } : h)))
-    toast.success(`Codes set on ${selected.length} hit${selected.length === 1 ? '' : 's'}`)
+    toast.success(t('policies.redactWorkspace.codesSetOnLengthHit', { length: selected.length, value: selected.length === 1 ? '' : 's' }))
   }
   const removeUnselected = () => setHits((cur) => cur.filter((h) => h.selected))
   const focusHit = (h: Hit) => {
@@ -319,8 +321,8 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
   const run = async (mode: 'apply' | 'mark') => {
     const b = body()
     if (!b) return
-    if (!b.items.length && !(mode === 'apply' && pending.length)) return setRunError('Select at least one hit or area to redact.')
-    if (ap.overlay_text === 'custom' && !ap.custom_text?.trim()) return setRunError('Enter the custom overlay text, or choose another overlay.')
+    if (!b.items.length && !(mode === 'apply' && pending.length)) return setRunError(t('policies.redactWorkspace.selectAtLeastOneHit'))
+    if (ap.overlay_text === 'custom' && !ap.custom_text?.trim()) return setRunError(t('policies.redactWorkspace.enterTheCustomOverlayText'))
     setRunning(mode)
     setRunError(null)
     setResult(null)
@@ -332,7 +334,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
             ? await redactCoded(b)
             : await redactApply({ file_id: b.file_id, password: b.password, code_set: b.code_set, custom_code_set_id: b.custom_code_set_id, add_log_page: b.add_log_page, export_log: b.export_log })
       setResult({ mode, res })
-      toast.success(mode === 'apply' ? 'Redactions applied' : 'Marked for redaction')
+      toast.success(mode === 'apply' ? t('policies.redactWorkspace.redactionsApplied') : t('policies.redactWorkspace.markedForRedaction'))
     } catch (e) {
       setRunError(message(e))
     } finally {
@@ -356,29 +358,29 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
   if (!file || !info) {
     return (
       <Card padding="lg">
-        <CardHeader icon={<SquareDashedMousePointer size={18} />} title="Redact with codes" description="Upload a PDF, find what to remove, label each redaction with an exemption code, then apply. The redaction log lists every box with its codes and reason, never the removed text." />
+        <CardHeader icon={<SquareDashedMousePointer size={18} />} title={t('policies.redactWorkspace.redactWithCodes')} description={t('policies.redactWorkspace.uploadAPdfFindWhat')} />
         <div className="space-y-4">
-          {!needsPassword && <UploadDropzone onFiles={(f) => void onFiles(f)} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} title="Drop a PDF to redact" hint="or click to choose a file" label="Choose a PDF to redact" disabled={loading} />}
+          {!needsPassword && <UploadDropzone onFiles={(f) => void onFiles(f)} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} title={t('policies.redactWorkspace.dropAPdfToRedact')} hint={t('policies.redactWorkspace.orClickToChooseA')} label={t('policies.redactWorkspace.chooseAPdfToRedact')} disabled={loading} />}
           {loading && (
             <div aria-live="polite">
-              <p className="mb-1 text-xs text-muted">Opening document…</p>
-              <ProgressBar value={null} label="Opening document" />
+              <p className="mb-1 text-xs text-muted">{t('policies.redactWorkspace.openingDocument')}</p>
+              <ProgressBar value={null} label={t('policies.redactWorkspace.openingDocument2')} />
             </div>
           )}
           {needsPassword && file && (
             <form onSubmit={unlock} className="mx-auto max-w-sm space-y-3 rounded-xl border border-border p-4">
               <p className="text-sm">
-                <strong>{file.name}</strong> is password protected.
+                <strong>{file.name}</strong> {t('policies.redactWorkspace.isPasswordProtected')}
               </p>
-              <Field label="Document password">
+              <Field label={t('policies.redactWorkspace.documentPassword')}>
                 <input type="password" autoComplete="off" className={inputCls} value={pwDraft} onChange={(e) => setPwDraft(e.target.value)} autoFocus />
               </Field>
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={reset}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
                 <Button type="submit" loading={loading} disabled={!pwDraft}>
-                  Open
+                  {t('common.open')}
                 </Button>
               </div>
             </form>
@@ -396,18 +398,18 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">{file.name}</div>
           <div className="text-xs text-muted">
-            {info.page_count} page{info.page_count === 1 ? '' : 's'} · {selected.length} of {hits.length} redaction{hits.length === 1 ? '' : 's'} selected
-            {!info.has_text && ' · No text layer: draw areas or run OCR first'}
+            {t('policies.redactWorkspace.pageCountPageValueLength', { page_count: info.page_count, value: info.page_count === 1 ? '' : 's', length: selected.length, length2: hits.length, value2: hits.length === 1 ? '' : 's' })}
+            {!info.has_text && t('policies.redactWorkspace.noTextLayerDrawAreas')}
           </div>
         </div>
         <Button size="sm" variant="ghost" leftIcon={<RotateCcw />} onClick={reset}>
-          Another PDF
+          {t('policies.redactWorkspace.anotherPdf')}
         </Button>
       </Card>
 
       {pending.length > 0 && (
         <Notice tone="info">
-          This PDF already has {pending.length} pending redaction mark{pending.length === 1 ? '' : 's'} (shown dashed in red). Applying will apply them too and list them first in the log.
+          {t('policies.redactWorkspace.thisPdfAlreadyHasLength', { length: pending.length, value: pending.length === 1 ? '' : 's' })}
         </Notice>
       )}
 
@@ -416,20 +418,20 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
         <div className="min-w-0 space-y-6">
           <Card padding="md" as="section" aria-labelledby="find-head">
             <h2 id="find-head" className="mb-3 flex items-center gap-2 text-sm font-semibold">
-              <ScanSearch size={16} aria-hidden="true" /> Find text to redact
+              <ScanSearch size={16} aria-hidden="true" /> {t('policies.redactWorkspace.findTextToRedact')}
             </h2>
             <form onSubmit={runSearch} className="space-y-3">
-              <Field label="Words or phrases" help="One per line.">
-                <textarea className={clsx(inputCls, 'min-h-20')} value={terms} onChange={(e) => setTerms(e.target.value)} placeholder={'Jane Doe\nProject Falcon'} />
+              <Field label={t('policies.redactWorkspace.wordsOrPhrases')} help={t('policies.redactWorkspace.onePerLine')}>
+                <textarea className={clsx(inputCls, 'min-h-20')} value={terms} onChange={(e) => setTerms(e.target.value)} placeholder={t('policies.redactWorkspace.janeDoeProjectFalcon')} />
               </Field>
-              <Field label="Regular expression (optional)" help="Python syntax, e.g. \bCASE-\d{6}\b">
+              <Field label={t('policies.redactWorkspace.regularExpressionOptional')} help={t('policies.redactWorkspace.pythonSyntaxEGBcase')}>
                 <input className={clsx(inputCls, 'font-mono text-xs')} value={regex} onChange={(e) => setRegex(e.target.value)} spellCheck={false} />
               </Field>
               <fieldset>
                 <legend className="mb-1.5 flex w-full items-center text-sm font-medium">
-                  <span className="mr-auto">Personal data</span>
+                  <span className="mr-auto">{t('policies.redactWorkspace.personalData')}</span>
                   <button type="button" className="text-xs font-normal text-brand-600 hover:underline dark:text-brand-300" onClick={() => setPii(Object.fromEntries(PII.map((p) => [p.key, !PII.every((x) => pii[x.key])])))}>
-                    {PII.every((x) => pii[x.key]) ? 'None' : 'All'}
+                    {PII.every((x) => pii[x.key]) ? t('common.none') : t('common.all')}
                   </button>
                 </legend>
                 <div className="space-y-1.5">
@@ -439,25 +441,25 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                 </div>
               </fieldset>
               <div className="grid grid-cols-2 gap-2">
-                <Check checked={caseSensitive} onChange={setCaseSensitive} label="Match case" />
-                <Check checked={wholeWords} onChange={setWholeWords} label="Whole words" />
+                <Check checked={caseSensitive} onChange={setCaseSensitive} label={t('policies.redactWorkspace.matchCase')} />
+                <Check checked={wholeWords} onChange={setWholeWords} label={t('policies.redactWorkspace.wholeWords')} />
               </div>
-              <Field label="Pages">
-                <input className={inputCls} value={pages} onChange={(e) => setPages(e.target.value)} placeholder="all, or 1-3,5" />
+              <Field label={t('common.pages')}>
+                <input className={inputCls} value={pages} onChange={(e) => setPages(e.target.value)} placeholder={t('policies.redactWorkspace.allOr135')} />
               </Field>
               {searchError && <Notice tone="error">{searchError}</Notice>}
               <Button type="submit" block loading={searching} leftIcon={<ScanSearch />}>
-                Find
+                {t('common.find')}
               </Button>
             </form>
           </Card>
 
           <Card padding="md" as="section" aria-labelledby="codes-head">
             <h2 id="codes-head" className="mb-3 text-sm font-semibold">
-              Redaction codes
+              {t('common.redactionCodes')}
             </h2>
             <div className="space-y-3">
-              <Field label="Code set">
+              <Field label={t('policies.redactWorkspace.codeSet')}>
                 <select className={inputCls} value={set?.id ?? ''} onChange={(e) => onCodeSetChange(e.target.value)} disabled={!sets}>
                   {(sets ?? []).map((s) => (
                     <option key={s.id} value={s.id}>
@@ -468,11 +470,11 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                 </select>
               </Field>
               <div>
-                <span className="mb-1 block text-sm font-medium">Codes for new hits</span>
-                <CodePicker codes={codes} value={defaultCodes} onChange={setDefaultCodes} label="Default codes" size="sm" placeholder="Choose codes" />
+                <span className="mb-1 block text-sm font-medium">{t('policies.redactWorkspace.codesForNewHits')}</span>
+                <CodePicker codes={codes} value={defaultCodes} onChange={setDefaultCodes} label={t('policies.redactWorkspace.defaultCodes')} size="sm" placeholder={t('policies.redactWorkspace.chooseCodes')} />
               </div>
               <Button size="sm" variant="secondary" block disabled={!selected.length} onClick={codesToSelected}>
-                Use these codes on the {selected.length} selected
+                {t('policies.redactWorkspace.useTheseCodesOnThe', { length: selected.length })}
               </Button>
             </div>
           </Card>
@@ -480,41 +482,41 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
           <Card padding="md" as="section" aria-labelledby="hits-head">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <h2 id="hits-head" className="mr-auto text-sm font-semibold">
-                Redactions <span className="font-normal text-muted">({hits.length})</span>
+                {t('policies.redactWorkspace.redactions')} <span className="font-normal text-muted">({hits.length})</span>
               </h2>
               {hits.length > 0 && (
                 <>
                   <button type="button" className="text-xs text-brand-600 hover:underline dark:text-brand-300" onClick={() => setAllSelected(selected.length !== hits.length)}>
-                    {selected.length === hits.length ? 'Select none' : 'Select all'}
+                    {selected.length === hits.length ? t('policies.redactWorkspace.selectNone') : t('common.selectAll')}
                   </button>
                   {selected.length < hits.length && (
                     <button type="button" className="text-xs text-muted hover:text-fg hover:underline" onClick={removeUnselected}>
-                      Remove unselected
+                      {t('policies.redactWorkspace.removeUnselected')}
                     </button>
                   )}
                 </>
               )}
             </div>
             {hits.length ? (
-              <ul className="-mx-1 max-h-[32rem] space-y-1 overflow-y-auto px-1" aria-label="Redactions">
+              <ul className="-mx-1 max-h-[32rem] space-y-1 overflow-y-auto px-1" aria-label={t('policies.redactWorkspace.redactions')}>
                 {hits.map((h, i) => (
                   <li key={h.id} className={clsx('rounded-lg border p-2 transition', h.id === activeHit ? 'border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_6%,var(--color-surface))]' : 'border-border')}>
                     <div className="flex items-start gap-2">
-                      <input type="checkbox" className={clsx(checkboxCls, 'mt-1')} checked={h.selected} onChange={(e) => patchHit(h.id, { selected: e.target.checked })} aria-label={`Redact ${h.label} on page ${h.page}`} />
+                      <input type="checkbox" className={clsx(checkboxCls, 'mt-1')} checked={h.selected} onChange={(e) => patchHit(h.id, { selected: e.target.checked })} aria-label={t('policies.redactWorkspace.redactLabelOnPagePage', { label: h.label, page: h.page })} />
                       <button type="button" className="min-w-0 flex-1 rounded text-left focus-visible:outline-2 focus-visible:outline-brand-500" onClick={() => focusHit(h)}>
                         <span className="flex items-center gap-1.5">
                           <span className="truncate text-sm font-medium">{h.label}</span>
                           <Badge className="shrink-0">p.{h.page}</Badge>
                         </span>
                         {h.context && <span className="mt-0.5 line-clamp-2 block text-xs text-muted">{h.context}</span>}
-                        <span className="mt-0.5 block text-[11px] text-muted capitalize">{h.kind === 'pii' ? 'Personal data' : h.kind}</span>
+                        <span className="mt-0.5 block text-[11px] text-muted capitalize">{h.kind === 'pii' ? t('policies.redactWorkspace.personalData') : h.kind}</span>
                       </button>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-2 pl-6">
-                      <CodePicker codes={codes} value={h.codes} onChange={(v) => patchHit(h.id, { codes: v })} label={`Codes for redaction ${i + 1}`} />
+                      <CodePicker codes={codes} value={h.codes} onChange={(v) => patchHit(h.id, { codes: v })} label={t('policies.redactWorkspace.codesForRedactionCount', { count: i + 1 })} />
                       {(h.kind === 'region' || h.kind === 'page') && (
                         <button type="button" className="text-xs text-muted hover:text-red-600" onClick={() => setHits((cur) => cur.filter((x) => x.id !== h.id))}>
-                          Remove
+                          {t('common.remove')}
                         </button>
                       )}
                     </div>
@@ -522,21 +524,21 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                 ))}
               </ul>
             ) : (
-              <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">Run a search, or draw areas on the page preview.</p>
+              <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted">{t('policies.redactWorkspace.runASearchOrDraw')}</p>
             )}
           </Card>
         </div>
 
         {/* -------- right: preview + output */}
         <div className="min-w-0 space-y-6">
-          <Card padding="none" as="section" aria-label="Page preview" className="overflow-hidden">
+          <Card padding="none" as="section" aria-label={t('policies.redactWorkspace.pagePreview')} className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
               <div className="flex items-center gap-1">
-                <Button size="xs" variant="ghost" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label="Previous page">
+                <Button size="xs" variant="ghost" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} aria-label={t('common.previousPage')}>
                   <ChevronLeft className="rtl:rotate-180" />
                 </Button>
                 <label className="flex items-center gap-1 text-xs text-muted">
-                  <span className="sr-only">Page</span>
+                  <span className="sr-only">{t('common.page')}</span>
                   <input
                     type="number"
                     min={1}
@@ -550,30 +552,30 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                   />
                   / {info.page_count}
                 </label>
-                <Button size="xs" variant="ghost" onClick={() => setPage((p) => Math.min(info.page_count, p + 1))} disabled={page >= info.page_count} aria-label="Next page">
+                <Button size="xs" variant="ghost" onClick={() => setPage((p) => Math.min(info.page_count, p + 1))} disabled={page >= info.page_count} aria-label={t('common.nextPage')}>
                   <ChevronRight className="rtl:rotate-180" />
                 </Button>
               </div>
               <div className="flex items-center gap-1">
-                <Button size="xs" variant="ghost" onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)])} disabled={zoom <= ZOOMS[0]} aria-label="Zoom out">
+                <Button size="xs" variant="ghost" onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)])} disabled={zoom <= ZOOMS[0]} aria-label={t('common.zoomOut')}>
                   <ZoomOut />
                 </Button>
                 <span className="w-10 text-center text-xs text-muted tabular-nums">{Math.round(zoom * 100)}%</span>
-                <Button size="xs" variant="ghost" onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)])} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} aria-label="Zoom in">
+                <Button size="xs" variant="ghost" onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)])} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} aria-label={t('common.zoomIn')}>
                   <ZoomIn />
                 </Button>
               </div>
               <div className="ml-auto flex items-center gap-1">
                 <Button size="xs" variant={drawMode ? 'primary' : 'secondary'} leftIcon={<SquareDashed />} aria-pressed={drawMode} onClick={() => setDrawMode((d) => !d)}>
-                  {drawMode ? 'Drawing: drag on page' : 'Draw area'}
+                  {drawMode ? t('policies.redactWorkspace.drawingDragOnPage') : t('policies.redactWorkspace.drawArea')}
                 </Button>
                 <Button size="xs" variant="secondary" onClick={addWholePage}>
-                  Whole page
+                  {t('policies.redactWorkspace.wholePage')}
                 </Button>
               </div>
             </div>
             {hitsPerPage.size > 0 && (
-              <div className="flex gap-1 overflow-x-auto border-b border-border px-3 py-1.5" aria-label="Pages with redactions">
+              <div className="flex gap-1 overflow-x-auto border-b border-border px-3 py-1.5" aria-label={t('policies.redactWorkspace.pagesWithRedactions')}>
                 {[...hitsPerPage.entries()]
                   .sort((a, b) => a[0] - b[0])
                   .map(([p, n]) => (
@@ -587,11 +589,11 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
               {pageInfo && (
                 <div className="@container relative mx-auto bg-white shadow-card" style={{ width: `${zoom * 100}%`, maxWidth: zoom <= 1 ? `${Math.round(pageInfo.width * 1.6 * zoom)}px` : undefined, aspectRatio: `${pageInfo.width} / ${pageInfo.height}` }}>
                   {imgState === 'loading' && <Skeleton className="absolute inset-0 rounded-none" />}
-                  {imgState === 'error' && <p className="absolute inset-0 grid place-items-center text-sm text-muted">Could not render this page.</p>}
+                  {imgState === 'error' && <p className="absolute inset-0 grid place-items-center text-sm text-muted">{t('policies.redactWorkspace.couldNotRenderThisPage')}</p>}
                   <img
                     key={imgSrc}
                     src={imgSrc}
-                    alt={`Page ${page}`}
+                    alt={t('policies.redactWorkspace.pagePage', { page })}
                     className={clsx('absolute inset-0 size-full select-none', imgState !== 'ok' && 'opacity-0')}
                     draggable={false}
                     onLoad={() => setImgDone({ src: imgSrc, ok: true })}
@@ -606,7 +608,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                     onPointerCancel={() => setDraft(null)}
                   >
                     {pagePending.map((m, i) => (
-                      <span key={`pending-${i}`} className="pointer-events-none absolute border-2 border-dashed border-red-500 bg-red-500/10" style={boxStyle(pageInfo, m.rect)} title={`Existing mark: ${m.codes.join(', ') || m.overlay_text || 'no code'}`} />
+                      <span key={`pending-${i}`} className="pointer-events-none absolute border-2 border-dashed border-red-500 bg-red-500/10" style={boxStyle(pageInfo, m.rect)} title={t('policies.redactWorkspace.existingMarkCodes', { codes: m.codes.join(', ') || m.overlay_text || t('policies.redactWorkspace.noCode') })} />
                     ))}
                     {pageHits.map((h) => (
                       <button
@@ -619,7 +621,7 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                           setActiveHit(h.id)
                           patchHit(h.id, { selected: !h.selected })
                         }}
-                        aria-label={`${h.selected ? 'Unselect' : 'Select'} ${h.label}`}
+                        aria-label={`${h.selected ? t('policies.redactWorkspace.unselect') : t('common.select')} ${h.label}`}
                         aria-pressed={h.selected}
                         className={clsx(
                           'absolute flex items-center justify-center overflow-hidden transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500',
@@ -647,38 +649,38 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                 </div>
               )}
             </div>
-            <p className="border-t border-border px-3 py-2 text-xs text-muted">Solid boxes will be redacted; dashed blue boxes are found but not selected. Click a box to toggle it.</p>
+            <p className="border-t border-border px-3 py-2 text-xs text-muted">{t('policies.redactWorkspace.solidBoxesWillBeRedacted')}</p>
           </Card>
 
           <Card padding="md" as="section" aria-labelledby="out-head">
             <h2 id="out-head" className="mb-3 text-sm font-semibold">
-              Appearance and log
+              {t('policies.redactWorkspace.appearanceAndLog')}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Overlay text">
+              <Field label={t('policies.redactWorkspace.overlayText')}>
                 <select className={inputCls} value={ap.overlay_text} onChange={(e) => setAp((a) => ({ ...a, overlay_text: e.target.value as Appearance['overlay_text'] }))}>
-                  <option value="codes">Redaction codes</option>
-                  <option value="custom">Custom text</option>
-                  <option value="none">None (plain box)</option>
+                  <option value="codes">{t('common.redactionCodes')}</option>
+                  <option value="custom">{t('policies.redactWorkspace.customText')}</option>
+                  <option value="none">{t('policies.redactWorkspace.nonePlainBox')}</option>
                 </select>
               </Field>
               {ap.overlay_text === 'custom' ? (
-                <Field label="Custom overlay text">
+                <Field label={t('policies.redactWorkspace.customOverlayText')}>
                   <input className={inputCls} value={ap.custom_text ?? ''} maxLength={200} onChange={(e) => setAp((a) => ({ ...a, custom_text: e.target.value }))} placeholder="WITHHELD" />
                 </Field>
               ) : (
                 <div className="sm:pt-7">
-                  <Check checked={ap.use_code_descriptions} disabled={ap.overlay_text !== 'codes'} onChange={(v) => setAp((a) => ({ ...a, use_code_descriptions: v }))} label="Show descriptions instead of codes" />
+                  <Check checked={ap.use_code_descriptions} disabled={ap.overlay_text !== 'codes'} onChange={(v) => setAp((a) => ({ ...a, use_code_descriptions: v }))} label={t('policies.redactWorkspace.showDescriptionsInsteadOfCodes')} />
                 </div>
               )}
               <div className="flex gap-3">
-                <Field label="Box colour">
+                <Field label={t('policies.redactWorkspace.boxColour')}>
                   <input type="color" className="h-9 w-14 cursor-pointer rounded-md border border-border-strong bg-surface p-0.5" value={ap.fill} onChange={(e) => setAp((a) => ({ ...a, fill: e.target.value }))} />
                 </Field>
-                <Field label="Text colour">
+                <Field label={t('policies.redactWorkspace.textColour')}>
                   <input type="color" className="h-9 w-14 cursor-pointer rounded-md border border-border-strong bg-surface p-0.5" value={ap.text_color} onChange={(e) => setAp((a) => ({ ...a, text_color: e.target.value }))} />
                 </Field>
-                <Field label="Font size">
+                <Field label={t('common.fontSize')}>
                   <input
                     type="number"
                     min={3}
@@ -693,25 +695,25 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
                   />
                 </Field>
               </div>
-              <Field label="Reason (for the log)">
-                <input className={inputCls} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Third-party personal data" />
+              <Field label={t('policies.redactWorkspace.reasonForTheLog')}>
+                <input className={inputCls} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder={t('policies.redactWorkspace.thirdPartyPersonalData')} />
               </Field>
-              <Field label="Reviewer name (optional)" help="Defaults to your account name.">
+              <Field label={t('policies.redactWorkspace.reviewerNameOptional')} help={t('policies.redactWorkspace.defaultsToYourAccountName')}>
                 <input className={inputCls} value={author} maxLength={200} onChange={(e) => setAuthor(e.target.value)} />
               </Field>
               <div className="space-y-2 sm:pt-6">
-                <Check checked={addLogPage} onChange={setAddLogPage} label="Append a redaction log page" />
-                <Check checked={exportLog} onChange={setExportLog} label="Also export the log as CSV" />
+                <Check checked={addLogPage} onChange={setAddLogPage} label={t('policies.redactWorkspace.appendARedactionLogPage')} />
+                <Check checked={exportLog} onChange={setExportLog} label={t('policies.redactWorkspace.alsoExportTheLogAs')} />
               </div>
             </div>
             {runError && <Notice tone="error" className="mt-4">{runError}</Notice>}
             <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
-              <span className="mr-auto text-xs text-muted">Applying removes the text, images and graphics under each box permanently.</span>
+              <span className="mr-auto text-xs text-muted">{t('policies.redactWorkspace.applyingRemovesTheTextImages')}</span>
               <Button variant="secondary" leftIcon={<Highlighter />} loading={running === 'mark'} disabled={!!running || !selected.length} onClick={() => void run('mark')}>
-                Mark only
+                {t('policies.redactWorkspace.markOnly')}
               </Button>
               <Button variant="danger" leftIcon={<Eraser />} loading={running === 'apply'} disabled={!!running || (!selected.length && !pending.length)} onClick={() => void run('apply')}>
-                Apply {selected.length + pending.length || ''} redaction{selected.length + pending.length === 1 ? '' : 's'}
+                {t('policies.redactWorkspace.applyCountRedactionValue', { count: selected.length + pending.length || '', value: selected.length + pending.length === 1 ? '' : 's' })}
               </Button>
             </div>
           </Card>
@@ -724,24 +726,25 @@ export default function RedactWorkspace({ sets, codeSetId, onCodeSetChange }: { 
 }
 
 function ResultView({ mode, res }: { mode: 'apply' | 'mark'; res: ToolResult }) {
+  const t = useT()
   const data = res.data as { redactions?: number; marked?: number; by_code?: Record<string, number>; log?: LogEntry[]; marks?: LogEntry[]; log_pages?: number; pages_redacted?: number }
   const log = data.log ?? data.marks ?? []
   return (
     <Card padding="md" as="section" aria-labelledby="result-head" className="space-y-4">
       <div>
         <h2 id="result-head" className="text-sm font-semibold">
-          {mode === 'apply' ? `${data.redactions ?? log.length} redaction${(data.redactions ?? log.length) === 1 ? '' : 's'} applied` : `${data.marked ?? log.length} mark${(data.marked ?? log.length) === 1 ? '' : 's'} added`}
+          {mode === 'apply' ? t('policies.redactWorkspace.redactionsRedactionValueApplied', { redactions: data.redactions ?? log.length, value: (data.redactions ?? log.length) === 1 ? '' : 's' }) : t('policies.redactWorkspace.markedMarkValueAdded', { marked: data.marked ?? log.length, value: (data.marked ?? log.length) === 1 ? '' : 's' })}
         </h2>
         <p className="text-xs text-muted">
           {mode === 'apply'
-            ? `${data.pages_redacted ?? 0} page${data.pages_redacted === 1 ? '' : 's'} changed${data.log_pages ? `, ${data.log_pages} log page${data.log_pages === 1 ? '' : 's'} appended` : ''}.`
-            : 'Nothing has been removed yet. Review the marks in any PDF editor, then apply them here or with Apply Redaction Marks.'}
+            ? t('policies.redactWorkspace.pagesRedactedPageValueChanged', { pages_redacted: data.pages_redacted ?? 0, value: data.pages_redacted === 1 ? '' : 's', value2: data.log_pages ? t('policies.redactWorkspace.logPagesLogPageValue', { log_pages: data.log_pages, value: data.log_pages === 1 ? '' : 's' }) : '' })
+            : t('policies.redactWorkspace.nothingHasBeenRemovedYet')}
         </p>
       </div>
       <Warnings items={res.warnings} />
       <Downloads files={res.outputs} />
       {data.by_code && Object.keys(data.by_code).length > 0 && (
-        <div className="flex flex-wrap gap-1.5" aria-label="Redactions by code">
+        <div className="flex flex-wrap gap-1.5" aria-label={t('policies.redactWorkspace.redactionsByCode')}>
           {Object.entries(data.by_code).map(([c, n]) => (
             <Badge key={c} tone="neutral" size="md">
               <span className="font-mono">{c}</span> · {n}
@@ -752,15 +755,15 @@ function ResultView({ mode, res }: { mode: 'apply' | 'mark'; res: ToolResult }) 
       {log.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full min-w-[36rem] text-left text-sm">
-            <caption className="sr-only">Redaction log</caption>
+            <caption className="sr-only">{t('policies.redactWorkspace.redactionLog')}</caption>
             <thead className="bg-surface-2 text-xs text-muted">
               <tr>
                 <th scope="col" className="px-3 py-2 font-medium">#</th>
-                <th scope="col" className="px-3 py-2 font-medium">Page</th>
-                <th scope="col" className="px-3 py-2 font-medium">Codes</th>
-                <th scope="col" className="px-3 py-2 font-medium">Description</th>
-                <th scope="col" className="px-3 py-2 font-medium">Reason</th>
-                <th scope="col" className="px-3 py-2 font-medium">Type</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t('common.page')}</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t('policies.redactWorkspace.codes')}</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t('common.description')}</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t('policies.redactWorkspace.reason')}</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t('common.type')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

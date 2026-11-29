@@ -6,9 +6,10 @@
  * the field to be saved first. With several fields selected, General and Appearance change all.
  */
 import clsx from 'clsx'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Braces, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { useT, type MessageKey, type TFunction } from '../../lib/i18n'
+import { useNavigate } from 'react-router-dom'
+import { useT, type MessageKey, type TFunction, translate } from '../../lib/i18n'
 import { displayValue, formatDateParts } from '../afFormat'
 import type { FieldCalculation, FieldFormat, FieldValidation } from '../designTypes'
 import { blockedByPendingEdits, requestSave, runServerChange } from '../docSwap'
@@ -96,10 +97,33 @@ export default function FieldPropertiesPanel() {
         {active === 'calculate' && <ServerTab f={f}>{(d) => <CalculateTab f={d} />}</ServerTab>}
         {active === 'actions' && <ActionsTab f={f} />}
       </div>
+      {!multi && <EditJavaScriptButton f={f} />}
       <button type="button" className={clsx(btnCls, 'w-full text-red-600 dark:text-red-400')} onClick={() => deleteFields(fields.map((x) => x.key))}>
         <Trash2 size={14} /> {multi ? t('fd.deleteN', { count: fields.length }) : t('fd.delete')}
       </button>
     </div>
+  )
+}
+
+/** Open the JavaScript editor with this field's scripts selected (saved fields only). */
+function EditJavaScriptButton({ f }: { f: DesignField }) {
+  const tr = useT()
+  const navigate = useNavigate()
+  const fileId = useViewer((s) => s.fileId)
+  const saved = !!f.detail
+  return (
+    <button
+      type="button"
+      className={clsx(btnCls, 'w-full')}
+      disabled={!fileId || !saved}
+      title={saved ? tr('viewer.fieldPropertiesPanel.editTheKeystrokeFormatValidate') : tr('viewer.fieldPropertiesPanel.saveTheFormFirstTo')}
+      onClick={() => {
+        if (!fileId || blockedByPendingEdits()) return
+        navigate(`/tools/javascript?file=${encodeURIComponent(fileId)}&field=${encodeURIComponent(f.name)}`)
+      }}
+    >
+      <Braces size={14} /> {tr('viewer.fieldPropertiesPanel.editJavascript')}
+    </button>
   )
 }
 
@@ -294,11 +318,11 @@ function ColorRow({ text, value, allowNone, onChange }: { text: string; value: s
 
 const FONTS: { v: FieldFontName; label: string }[] = [
   { v: 'helv', label: 'Helvetica' },
-  { v: 'hebo', label: 'Helvetica Bold' },
+  { v: 'hebo', get label() { return translate('viewer.fieldPropertiesPanel.helveticaBold') } },
   { v: 'tiro', label: 'Times' },
-  { v: 'tibo', label: 'Times Bold' },
+  { v: 'tibo', get label() { return translate('viewer.fieldPropertiesPanel.timesBold') } },
   { v: 'cour', label: 'Courier' },
-  { v: 'cobo', label: 'Courier Bold' },
+  { v: 'cobo', get label() { return translate('viewer.fieldPropertiesPanel.courierBold') } },
 ]
 
 function AppearanceTab({ fields }: { fields: DesignField[] }) {
@@ -319,7 +343,7 @@ function AppearanceTab({ fields }: { fields: DesignField[] }) {
                 {w === 0 ? t('fd.none') : t(w === 1 ? 'fd.thin' : w === 2 ? 'fd.medium' : 'fd.thick')}
               </option>
             ))}
-            {![0, 1, 2, 3].includes(f.props.border_width) && <option value={f.props.border_width}>{f.props.border_width}pt</option>}
+            {![0, 1, 2, 3].includes(f.props.border_width) && <option value={f.props.border_width}>{t('viewer.fieldPropertiesPanel.borderWidthPt', { border_width: f.props.border_width })}</option>}
           </select>
         </label>
         <label className={label}>
@@ -403,7 +427,7 @@ function OptionsTab({ f }: { f: DesignField }) {
             }}
           />
         ) : (
-          <span className="rounded bg-neutral-100 px-2 py-1 font-mono text-[11px] dark:bg-neutral-800">{f.props.export_value || 'Yes'}</span>
+          <span className="rounded bg-neutral-100 px-2 py-1 font-mono text-[11px] dark:bg-neutral-800">{f.props.export_value || t('common.yes')}</span>
         )}
         <span className="text-[11px] text-neutral-400">{t(f.kind === 'radio' ? 'fd.exportRadioHint' : 'fd.exportCheckHint')}</span>
       </label>
@@ -422,9 +446,9 @@ function BarcodeOptions({ f }: { f: DesignField }) {
       <label className={label}>
         <span className="font-medium">{t('fd.symbology')}</span>
         <select className={small} disabled={!editable} value={b.symbology} onChange={(e) => set({ symbology: e.target.value as BarcodeSpec['symbology'] })}>
-          <option value="qr">QR Code</option>
-          <option value="pdf417">PDF417</option>
-          <option value="datamatrix">Data Matrix</option>
+          <option value="qr">{t('viewer.fieldPropertiesPanel.qrCode')}</option>
+          <option value="pdf417">{t('viewer.fieldPropertiesPanel.pdf417')}</option>
+          <option value="datamatrix">{t('viewer.fieldPropertiesPanel.dataMatrix')}</option>
         </select>
       </label>
       <label className={label}>
@@ -736,7 +760,7 @@ function ValidateTab({ f }: { f: DesignField }) {
           </div>
         )}
         <Radio checked={kind === 'custom'} onChange={() => setKind('custom')} label={t('fd.val.custom')} />
-        {kind === 'custom' && <textarea rows={4} aria-label={t('fd.val.custom')} className={clsx(inputCls, 'font-mono text-[11px]')} value={script} placeholder="event.rc = event.value.length > 2;" onChange={(e) => setScript(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
+        {kind === 'custom' && <textarea rows={4} aria-label={t('fd.val.custom')} className={clsx(inputCls, 'font-mono text-[11px]')} value={script} placeholder={t('viewer.fieldPropertiesPanel.eventRcEventValueLength')} onChange={(e) => setScript(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
       </div>
       <button type="button" className={clsx(btnPrimaryCls, 'w-full')} disabled={bad || (kind === 'custom' && !script.trim())} onClick={apply}>
         {t('fd.applyValidate')}
@@ -800,12 +824,12 @@ function CalculateTab({ f }: { f: DesignField }) {
         <Radio checked={kind === 'sfn'} onChange={() => setKind('sfn')} label={t('fd.calc.sfn')} />
         {kind === 'sfn' && (
           <div className="ps-5">
-            <input aria-label={t('fd.calc.sfn')} className={clsx(small, 'font-mono')} value={expr} placeholder="(Price * Qty) - Discount" onChange={(e) => setExpr(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+            <input aria-label={t('fd.calc.sfn')} className={clsx(small, 'font-mono')} value={expr} placeholder={t('viewer.fieldPropertiesPanel.priceQtyDiscount')} onChange={(e) => setExpr(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
             <span className="text-[11px] text-neutral-400">{t('fd.calc.sfnHint')}</span>
           </div>
         )}
         <Radio checked={kind === 'custom'} onChange={() => setKind('custom')} label={t('fd.calc.custom')} />
-        {kind === 'custom' && <textarea rows={4} aria-label={t('fd.calc.custom')} className={clsx(inputCls, 'font-mono text-[11px]')} value={script} placeholder='event.value = this.getField("a").value * 2;' onChange={(e) => setScript(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
+        {kind === 'custom' && <textarea rows={4} aria-label={t('fd.calc.custom')} className={clsx(inputCls, 'font-mono text-[11px]')} value={script} placeholder={t('viewer.fieldPropertiesPanel.eventValueThisGetfieldA')} onChange={(e) => setScript(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />}
       </div>
       <button type="button" className={clsx(btnPrimaryCls, 'w-full')} disabled={disabled} onClick={apply}>
         {t('fd.applyCalculate')}

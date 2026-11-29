@@ -11,6 +11,7 @@ import { handleGatingError } from '../lib/upgrade'
 import { errorMessage } from '../lib/libraryClient'
 import { downloadUrl } from '../lib/api'
 import { gotoCitation, hasUnsavedEdits } from './serviceActions'
+import { useAssistantAsk } from './services'
 import { useShell } from './shell'
 import { docStore, useViewer } from './store'
 import { Spinner } from './components/ui'
@@ -25,6 +26,9 @@ export default function AssistantBody({ fileId, ai, ui }: { fileId: string; ai: 
   const { SetupScreen } = ui
   const { status } = ai.useAiStatus()
   const [busy, setBusy] = useState(false)
+  // "Explain" / "Summarize selection" / "Ask AI" from the page: asked as soon as the panel is ready.
+  const pending = useAssistantAsk((s) => s.question)
+  const onPendingUsed = useCallback(() => useAssistantAsk.setState({ question: null }), [])
 
   const onNavigate = useCallback((page: number, _rect?: number[], citation?: Citation) => gotoCitation(fileId, page, citation?.cited_text), [fileId])
 
@@ -76,7 +80,7 @@ export default function AssistantBody({ fileId, ai, ui }: { fileId: string; ai: 
   }
   return (
     <div className="relative flex h-full flex-col px-3 pt-2">
-      <AssistantPanel fileId={fileId} onNavigate={onNavigate} onApplyAction={(plan, target) => void onApplyAction(plan, target)} className="h-full" />
+      <AssistantPanel fileId={fileId} onNavigate={onNavigate} onApplyAction={(plan, target) => void onApplyAction(plan, target)} initialQuestion={pending} onInitialQuestionUsed={onPendingUsed} className="h-full" />
       {busy && (
         <div className="absolute inset-0 grid place-items-center bg-white/60 backdrop-blur-[1px] dark:bg-neutral-950/60" role="status" aria-live="polite">
           <span className="flex items-center gap-2 text-sm font-medium">

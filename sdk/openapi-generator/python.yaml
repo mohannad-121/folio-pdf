@@ -1,0 +1,8 @@
+# openapi-generator config for the Python client. Used by scripts/gen-sdks.sh.
+generatorName: python
+outputDir: sdk/generated/python
+additionalProperties:
+  packageName: folio_pdf_client
+  projectName: folio-pdf-client
+  packageVersion: "1.0.0"
+  library: urllib3

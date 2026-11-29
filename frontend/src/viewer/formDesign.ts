@@ -18,6 +18,7 @@ import type { FieldDetail, FieldProposal } from './designTypes'
 import { newId, sameRect } from './ops'
 import { docStore, useViewer, type DocStore } from './store'
 import type { Align, BarcodeSpec, BorderStyle, DesignKind, EditOp, FieldAction, FieldFontName, FieldPatch, FieldVisibility, NewFieldSpec, PendingOp, RectT } from './types'
+import { translate } from '../lib/i18n'
 
 export type AddFieldOp = Extract<EditOp, { type: 'add_field' }>
 type UpdateFieldOp = Extract<EditOp, { type: 'update_field' }>
@@ -319,7 +320,7 @@ export function defaultFieldSize(kind: DesignKind): [number, number] {
 }
 
 const NAME_STEM: Record<DesignKind, string> = {
-  text: 'Text',
+  get text() { return translate('common.text') },
   multiline: 'Text',
   checkbox: 'Check Box',
   radio: 'Group',

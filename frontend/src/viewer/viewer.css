@@ -27,6 +27,8 @@
 .v-tip[data-tip-side="top"]:hover::after { transform: translate(-50%, 0); }
 .v-tip[data-tip-side="right"]:hover::after { transform: translate(0, -50%); }
 .v-tip[data-tip-side="left"]:hover::after { transform: translate(0, -50%); }
+/* The JS tooltip host (components/TooltipHost.tsx) draws the tips in a portal instead. */
+.v-tips-js .v-tip[data-tip]::after { display: none; }
 
 /* pdf.js v6 text layer: complete the rules from pdf_viewer.css that index.css
    does not include. --total-scale-factor is set inline per page. */
@@ -245,7 +247,9 @@
 
 /* Small screens: the side panels overlay the page instead of squeezing it. */
 @media (max-width: 640px) {
-  .v-sidebar { position: absolute; z-index: 30; left: 0; top: 0; bottom: 0; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4); }
+  .v-sidebar { position: absolute; z-index: 30; inset-inline-end: 0; top: 0; bottom: 0; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4); max-width: calc(100% - 2.75rem); }
+  /* Keep the right rail (which toggles this panel, zoom, fit, rotate) reachable beside the overlay. */
+  .v-sidebar:has(~ .v-rail) { inset-inline-end: 2.75rem; }
 }
 
 /* ---- comment tools, measure, focus pulse ---------------------------------------------- */
@@ -335,4 +339,53 @@
 .v-cert-field:hover, .v-cert-field:focus-visible { background: rgba(53, 92, 255, 0.2); outline: none; box-shadow: 0 0 0 2px #355cff; }
 @media (prefers-reduced-motion: reduce) {
   .v-design-ghost { animation: none; }
+}
+
+/* ---- touch gestures (usePinchZoom): the browser pans, the viewer handles pinch and double-tap ---- */
+.v-scroll { touch-action: pan-x pan-y; }
+
+/* ---- article threads (ArticleLayer) ------------------------------------------------------------ */
+.v-bead { position: absolute; border: 2px solid currentColor; border-radius: 3px; background: color-mix(in srgb, currentColor 7%, transparent); cursor: pointer; padding: 0; }
+.v-bead:hover, .v-bead:focus-visible { background: color-mix(in srgb, currentColor 14%, transparent); outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 35%, transparent); }
+.v-bead-draft { border-style: dashed; cursor: crosshair; pointer-events: none; }
+.v-bead-active { border-width: 3px; background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 25%, transparent); }
+.v-bead-num { position: absolute; left: -2px; top: -2px; min-width: 18px; padding: 0 4px; border-radius: 3px 0 3px 0; color: #fff; font: 600 10px/16px ui-sans-serif, system-ui, sans-serif; text-align: center; }
+
+/* ---- media playback (MediaLayer) ------------------------------------------------------------------- */
+.v-media-slot { position: absolute; display: grid; place-items: center; border-radius: 2px; }
+.v-media-poster { background: transparent; border: 0; padding: 0; cursor: pointer; }
+.v-media-poster:hover, .v-media-poster:focus-visible { outline: 2px solid rgba(37, 99, 235, 0.85); outline-offset: 1px; }
+.v-media-play { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: rgba(17, 24, 39, 0.72); color: #fff; opacity: 0; transition: opacity 0.15s ease; }
+.v-media-poster:hover .v-media-play, .v-media-poster:focus-visible .v-media-play { opacity: 1; }
+.v-media-note { max-width: 90%; border-radius: 4px; background: rgba(17, 24, 39, 0.8); color: #fff; padding: 2px 6px; font-size: 11px; text-align: center; }
+.v-media-player { position: absolute; overflow: hidden; background: #000; border-radius: 2px; color: #fff; }
+.v-media-player:focus-visible { outline: 2px solid #2563eb; }
+.v-media-audio { background: transparent; display: flex; align-items: flex-end; }
+.v-media-floating { border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.v-media-bar { position: absolute; inset-inline: 0; bottom: 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px; font-size: 11px; transition: opacity 0.25s ease, transform 0.25s ease; }
+.v-media-audio .v-media-bar { position: relative; width: 100%; border-radius: 6px; }
+.v-media-bar-hidden { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.v-media-player:focus-within .v-media-bar-hidden { opacity: 1; transform: none; pointer-events: auto; }
+.v-media-btn { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 4px; color: #fff; background: transparent; border: 0; }
+.v-media-btn:hover, .v-media-btn:focus-visible { background: rgba(255, 255, 255, 0.18); outline: none; }
+.v-media-time { flex-shrink: 0; min-width: 30px; text-align: center; }
+.v-media-seek { position: relative; flex: 1; min-width: 40px; display: flex; align-items: center; }
+.v-media-seek input { width: 100%; accent-color: #fff; }
+.v-media-volume { width: 56px; flex-shrink: 1; min-width: 24px; accent-color: #fff; }
+.v-media-chapter { position: absolute; top: 50%; width: 3px; height: 12px; margin-left: -1px; transform: translateY(-50%); border: 0; padding: 0; border-radius: 1px; background: #fbbf24; cursor: pointer; }
+.v-media-chapter:hover, .v-media-chapter:focus-visible { width: 5px; margin-left: -2px; outline: none; box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45); }
+.v-media-chapters { position: absolute; bottom: 30px; right: 0; z-index: 2; max-height: 180px; min-width: 180px; overflow: auto; margin: 0; padding: 4px; list-style: none; border-radius: 6px; background: rgba(17, 24, 39, 0.96); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+.v-media-chapters button { display: block; width: 100%; padding: 4px 6px; border: 0; border-radius: 4px; background: transparent; color: #fff; text-align: start; font-size: 11px; }
+.v-media-chapters button:hover, .v-media-chapters button:focus-visible { background: rgba(255, 255, 255, 0.15); outline: none; }
+.v-media-blocked, .v-media-close { position: absolute; display: grid; place-items: center; border: 0; color: #fff; background: rgba(17, 24, 39, 0.72); }
+.v-media-blocked { left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 999px; }
+.v-media-close { right: 4px; top: 4px; width: 24px; height: 24px; border-radius: 4px; }
+.v-media-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; font-size: 12px; background: rgba(17, 24, 39, 0.85); }
+.v-media-preview { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 2px dashed #2563eb; border-radius: 3px; background: rgba(37, 99, 235, 0.12); color: #1d4ed8; font-size: 11px; font-weight: 600; pointer-events: none; }
+.v-media-preview-set { background: repeating-linear-gradient(135deg, rgba(37, 99, 235, 0.14) 0 10px, rgba(37, 99, 235, 0.06) 10px 20px); }
+.v-media-insert { position: absolute; z-index: 30; width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 8px; border: 1px solid rgb(229 229 229); background: #fff; color: rgb(23 23 23); font-size: 11px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); }
+[data-theme=dark] .v-media-insert { border-color: rgb(64 64 64); background: rgb(23 23 23); color: rgb(245 245 245); }
+[data-theme=dark] .v-media-preview { color: #93c5fd; }
+@media (prefers-reduced-motion: reduce) {
+  .v-media-bar, .v-media-play { transition: none; }
 }

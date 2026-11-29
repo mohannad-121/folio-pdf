@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Connect to a Folio server</title>
+    <style>
+      :root {
+        --bg: #fafafa;
+        --card: #ffffff;
+        --border: #e4e4ec;
+        --text: #12131c;
+        --muted: #646a85;
+        --brand: #3443f5;
+        --violet: #7c3aed;
+        --ok: #12804a;
+        --ok-bg: #e7f8ef;
+        --err: #b42318;
+        --err-bg: #fdecea;
+        --input: #ffffff;
+        --ring: rgb(52 67 245 / 0.28);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0a0f;
+          --card: #12131c;
+          --border: #262838;
+          --text: #e8eaf6;
+          --muted: #8a90b4;
+          --ok: #4ade80;
+          --ok-bg: rgb(18 128 74 / 0.18);
+          --err: #fca5a5;
+          --err-bg: rgb(180 35 24 / 0.2);
+          --input: #0f1018;
+          --ring: rgb(129 140 248 / 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--bg); color: var(--text); }
+      body { font: 14px/1.5 Inter, 'Segoe UI', system-ui, -apple-system, sans-serif; padding: 22px 24px 28px; }
+      header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+      .mark { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; background: linear-gradient(135deg, #4a63ff, var(--brand) 45%, var(--violet)); }
+      .mark svg { width: 20px; height: 20px; }
+      h1 { font-size: 18px; margin: 0; }
+      h2 { font-size: 15px; margin: 0 0 8px; }
+      .lead { color: var(--muted); margin: 4px 0 16px; }
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+      label { display: block; font-weight: 600; font-size: 13px; margin: 10px 0 4px; }
+      .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
+      input, select {
+        width: 100%; font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--border);
+        border-radius: 8px; padding: 7px 10px; outline: none;
+      }
+      input:focus-visible, select:focus-visible, button:focus-visible { box-shadow: 0 0 0 3px var(--ring); border-color: var(--brand); }
+      button {
+        font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--card); color: var(--text);
+        border-radius: 8px; padding: 6px 14px; cursor: pointer; outline: none;
+      }
+      button:hover:not(:disabled) { border-color: var(--brand); }
+      button:disabled { opacity: 0.55; cursor: default; }
+      button.primary { background: linear-gradient(135deg, var(--brand), var(--violet)); color: #fff; border: 0; }
+      button.danger { color: var(--err); }
+      .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+      .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+      .note { border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-top: 12px; }
+      .note.ok { background: var(--ok-bg); color: var(--ok); }
+      .note.err { background: var(--err-bg); color: var(--err); }
+      .muted { color: var(--muted); }
+      .mono { font-family: 'JetBrains Mono', Consolas, Menlo, monospace; font-size: 12.5px; word-break: break-all; }
+      .bar { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 8px; }
+      .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--brand), var(--violet)); transition: width 0.2s; }
+      [hidden] { display: none !important; }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      @media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 1 0 6 16.5" /><path d="m12 13 0 8" /><path d="m9 16 3-3 3 3" /></svg>
+      </div>
+      <h1>Folio server</h1>
+    </header>
+    <p class="lead">Connect this app to your team's or your own Folio server, then sync your local library to it.</p>
+
+    <section class="card" id="connect-card" aria-labelledby="connect-title">
+      <h2 id="connect-title">Connect</h2>
+      <form id="connect-form" novalidate>
+        <label for="url">Server address</label>
+        <input id="url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://folio.example.com" required spellcheck="false" />
+        <label for="token">Sign-in token</label>
+        <input id="token" name="token" type="password" autocomplete="off" placeholder="folio_…" spellcheck="false" aria-describedby="token-hint" />
+        <p class="hint" id="token-hint">An API key from Account &gt; API keys on that server. Leave it empty for a server without accounts. It is stored encrypted with your system keychain when available.</p>
+        <div class="actions">
+          <button type="button" id="close">Cancel</button>
+          <button type="submit" class="primary" id="connect">Connect</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" id="status-card" aria-labelledby="status-title" hidden>
+      <div class="row">
+        <h2 id="status-title">Connected</h2>
+        <button type="button" class="danger" id="disconnect">Disconnect</button>
+      </div>
+      <div class="mono" id="server-url"></div>
+      <div class="muted" id="server-user"></div>
+      <div class="muted" id="key-note"></div>
+    </section>
+
+    <section class="card" id="sync-card" aria-labelledby="sync-title" hidden>
+      <div class="row">
+        <h2 id="sync-title">Sync library</h2>
+        <button type="button" class="primary" id="sync-now">Sync now</button>
+      </div>
+      <p class="hint">Documents that are only in this app are uploaded. Newer local copies are saved as new versions on the server. If both sides changed, both copies are kept.</p>
+      <label for="interval">Sync automatically</label>
+      <select id="interval">
+        <option value="0">Off</option>
+        <option value="15">Every 15 minutes</option>
+        <option value="60">Every hour</option>
+        <option value="360">Every 6 hours</option>
+        <option value="1440">Once a day</option>
+      </select>
+      <div id="sync-progress" class="bar" hidden><div></div></div>
+      <p class="hint" id="sync-message" aria-live="polite"></p>
+    </section>
+
+    <div id="note" class="note" role="status" aria-live="polite" hidden></div>
+
+    <script>
+      (function () {
+        'use strict';
+        const api = window.folioDesktop;
+        const $ = (id) => document.getElementById(id);
+        const note = $('note');
+        const show = (kind, text) => {
+          note.hidden = !text;
+          note.className = 'note ' + kind;
+          note.textContent = text || '';
+        };
+        if (!api || !api.server) {
+          show('err', 'This window only works inside the Folio PDF desktop app.');
+          $('connect').disabled = true;
+          return;
+        }
+
+        const fmtTime = (iso) => {
+          if (!iso) return '';
+          try {
+            return new Date(iso).toLocaleString();
+          } catch (e) {
+            return iso;
+          }
+        };
+
+        function renderSync(st) {
+          if (!st) return;
+          const running = st.state === 'running';
+          $('sync-now').disabled = running;
+          $('sync-now').textContent = running ? 'Syncing…' : 'Sync now';
+          const bar = $('sync-progress');
+          bar.hidden = !running;
+          bar.firstElementChild.style.width = Math.round((st.progress || 0) * 100) + '%';
+          const when = st.lastRun ? ' · ' + fmtTime(st.lastRun) : '';
+          $('sync-message').textContent = (st.message || (st.lastRun ? '' : 'Not synced yet')) + (running ? '' : when);
+          $('sync-message').style.color = st.state === 'error' ? 'var(--err)' : '';
+        }
+
+        function render(info) {
+          const on = !!(info && info.connected);
+          $('connect-card').hidden = on;
+          $('status-card').hidden = !on;
+          $('sync-card').hidden = !on;
+          if (on) {
+            $('server-url').textContent = info.url;
+            $('server-user').textContent = info.user ? 'Signed in as ' + (info.user.name ? info.user.name + ' (' + info.user.email + ')' : info.user.email) : 'No account (self-hosted server)';
+            $('key-note').textContent = info.encrypted ? 'The token is stored encrypted.' : 'This system has no keychain, so the token is stored unencrypted in config.json.';
+            $('interval').value = String(info.syncIntervalMinutes || 0);
+            renderSync(info.sync);
+          } else {
+            setTimeout(() => $('url').focus(), 0);
+          }
+          if (info && info.portFallback) {
+            show('err', 'The local engine had to use a random port (' + info.port + '). Cloud connectors need re-registering for this session; set FOLIO_DESKTOP_PORT to a free port.');
+          }
+        }
+
+        $('connect-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const url = $('url').value.trim();
+          if (!/^https?:\/\//i.test(url)) {
+            show('err', 'Enter an address that starts with https:// (or http:// on your own network).');
+            $('url').focus();
+            return;
+          }
+          $('connect').disabled = true;
+          $('connect').textContent = 'Checking…';
+          show('', '');
+          try {
+            const info = await api.server.connect(url, $('token').value);
+            $('token').value = '';
+            render(info);
+            show('ok', 'Connected. Use File > Sync library or the button below to upload your library.');
+          } catch (err) {
+            show('err', String((err && err.message) || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+          } finally {
+            $('connect').disabled = false;
+            $('connect').textContent = 'Connect';
+          }
+        });
+
+        $('disconnect').addEventListener('click', async () => {
+          render(await api.server.disconnect());
+          show('ok', 'Disconnected. Your local library is unchanged.');
+        });
+
+        $('sync-now').addEventListener('click', async () => {
+          show('', '');
+          renderSync(await api.sync.run());
+        });
+
+        $('interval').addEventListener('change', async (e) => {
+          render(await api.sync.setInterval(Number(e.target.value)));
+        });
+
+        $('close').addEventListener('click', () => window.close());
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') window.close();
+        });
+
+        api.sync.onStatus(renderSync);
+        api.server.onChange(render);
+        api.server.info().then(render).catch((err) => show('err', String((err && err.message) || err)));
+      })();
+    </script>
+  </body>
+</html>

@@ -10,26 +10,46 @@ official SDK through ``client.beta.messages`` with server-side refusal fallbacks
 Usage is metered per owner and month (``ai_usage``) against a per-plan token allowance
 (free 0, plus 200k, pro 2M, max 10M; ``FOLIO_AI_MONTHLY_TOKENS_<TIER>`` overrides, -1 = unlimited).
 Image generation is not available (Claude does not generate images); ``/status`` says so.
+
+Also here: answer feedback (thumbs up / down with a note) and its stats, public share links for one
+answer (``/ai/shared/<token>``, expiring snapshots), transcripts (.vtt / .srt / .txt / .md / .docx)
+for chat and summaries with ``{turn, timestamp}`` citations, multi-document natural-language actions,
+and editing a generated deck (refine one slide with the model, re-render without it).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import re
+import secrets
+from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import select
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..ai import providers as prov
-from ..ai.actions import ALLOWED_ENDPOINTS, available_intents, compile_calls, document_digest, tool_defs
+from ..ai.actions import ALLOWED_ENDPOINTS, available_intents, compile_calls, documents_digest, tool_defs
 from ..ai.chat import ChatRequest, chat_or_http, stream_chat
-from ..ai.common import check_quota, http_error, owner_of, quota_info, record_usage, wants_sse
-from ..ai.docs import LoadedDoc, combined_sha, find_rects, load_file, prepare
+from ..ai.common import (
+    RateLimiter,
+    check_quota,
+    display_name,
+    http_error,
+    owner_of,
+    quota_info,
+    record_usage,
+    sse,
+    wants_sse,
+)
+from ..ai.docs import LoadedDoc, combined_sha, find_rects, load_file, page_timestamps, prepare, turn_for
 from ..ai.media import render_mp3, tts_enabled
 from ..ai.prompts import (
     JSON_SYSTEM,
@@ -38,20 +58,24 @@ from ..ai.prompts import (
     PODCAST_SYSTEM,
     REDACT_SYSTEM,
     REWRITE_MODES,
+    SLIDE_REFINE_SYSTEM,
     SLIDES_SYSTEM,
     SUMMARY_KIND,
+    TRANSCRIPT_HINT,
     WRITING_SYSTEM,
     podcast_schema,
     redact_schema,
     rewrite_schema,
+    slide_schema,
     slides_schema,
     summary_schema,
 )
 from ..ai.providers import AiError, Usage, get_provider, provider_name
-from ..auth import Principal, get_principal
-from ..db import get_db, iso
+from ..auth import Principal, client_ip, get_principal
+from ..config import settings
+from ..db import get_db, iso, session_scope, utcnow
 from ..jobs import jobs
-from ..models.ai import AiConversation, AiMessage
+from ..models.ai import AiConversation, AiMessage, AiSharedAnswer
 from ..pdfutil import file_out, with_suffix
 from ..schemas import JobOut, ToolResult
 from ..storage import store
@@ -83,7 +107,9 @@ TOOL_TIERS: dict[str, str] = {
     "ai-audio-overview": "pro",
     "ai-audio-render": "pro",
     "ai-slides": "pro",
+    "ai-slides-render": "pro",
     "ai-conversations": "free",
+    "ai-share-answer": "free",
     "pdf-spaces": "pro",
     # collaborators act in someone else's space (the owner's allowance pays for AI calls there)
     "ai-space-ask": "free",
@@ -101,7 +127,9 @@ TOOL_LABELS: dict[str, str] = {
     "ai-audio-overview": "Audio overviews",
     "ai-audio-render": "Audio overview MP3 rendering",
     "ai-slides": "Document to presentation",
+    "ai-slides-render": "Re-rendering an edited presentation",
     "ai-conversations": "AI conversations",
+    "ai-share-answer": "Sharing an AI answer",
     "pdf-spaces": "PDF Spaces",
     "ai-space-ask": "Asking questions in a Space",
     "ai-space-collab": "Collaborating in a Space",
@@ -110,6 +138,9 @@ _S = "/api/ai/spaces/{space_id}"
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/ai/chat"): "ai-assistant",
     ("DELETE", "/api/ai/conversations/{conversation_id}"): "ai-conversations",
+    ("POST", "/api/ai/conversations/{conversation_id}/messages/{message_id}/feedback"): "ai-conversations",
+    ("POST", "/api/ai/conversations/{conversation_id}/messages/{message_id}/share"): "ai-share-answer",
+    ("DELETE", "/api/ai/shares/{share_id}"): "ai-share-answer",
     ("POST", "/api/ai/summary"): "ai-summary",
     ("POST", "/api/ai/rewrite"): "ai-rewrite",
     ("POST", "/api/ai/translate-document"): "ai-translate",
@@ -119,6 +150,8 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/ai/audio-overview"): "ai-audio-overview",
     ("POST", "/api/ai/audio-overview/render"): "ai-audio-render",
     ("POST", "/api/ai/slides"): "ai-slides",
+    ("POST", "/api/ai/slides/refine"): "ai-slides",
+    ("POST", "/api/ai/slides/render"): "ai-slides-render",
     # spaces: creating, managing and sharing (owner, Pro)
     ("POST", "/api/ai/spaces"): "pdf-spaces",
     ("PUT", _S): "pdf-spaces",
@@ -129,6 +162,9 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", _S + "/links"): "pdf-spaces",
     ("DELETE", _S + "/links/{link_id}"): "pdf-spaces",
     ("POST", _S + "/unshare"): "pdf-spaces",
+    ("POST", _S + "/duplicate"): "pdf-spaces",
+    ("POST", _S + "/org-shares"): "pdf-spaces",
+    ("DELETE", _S + "/org-shares/{share_id}"): "pdf-spaces",
     ("POST", _S + "/access-requests/{request_id}/approve"): "pdf-spaces",
     ("POST", _S + "/access-requests/{request_id}/decline"): "pdf-spaces",
     # spaces: AI inside a space (charged to the space owner's allowance)
@@ -154,7 +190,16 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/ai/spaces/join/{token}"): "ai-space-collab",
 }
 MULTI_INPUT_TOOLS: set[str] = {"ai-assistant"}
-NON_TASK_TOOLS: set[str] = {"ai-actions-run", "ai-conversations", "pdf-spaces", "ai-space-ask", "ai-space-collab"}
+NON_TASK_TOOLS: set[str] = {
+    "ai-actions-run",
+    "ai-conversations",
+    "ai-share-answer",
+    "ai-slides-render",
+    "pdf-spaces",
+    "ai-space-ask",
+    "ai-space-collab",
+}
+MULTI_INPUT_TOOLS |= {"ai-actions", "ai-actions-run"}
 FEATURES: dict[str, list[str]] = {
     "plus": ["AI Assistant trial allowance: 200k AI tokens a month (when AI is enabled on the server)"],
     "pro": [
@@ -167,6 +212,67 @@ FEATURES: dict[str, list[str]] = {
 
 
 # ---- helpers ----------------------------------------------------------------------------------
+
+
+class AiAdminSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FOLIO_", env_file=".env", extra="ignore")
+
+    # E-mail addresses (comma-separated JSON list) that see AI feedback statistics for every user.
+    ai_admin_emails: list[str] = []
+    # Days a shared answer link stays valid when the request does not say.
+    ai_share_default_days: int = 30
+
+
+ai_admin_settings = AiAdminSettings()
+shared_limiter = RateLimiter(60, 60.0)  # per IP: public shared-answer pages
+
+
+def _is_ai_admin(principal: Principal) -> bool:
+    email = (principal.email or "").strip().lower()
+    return bool(email) and email in {e.strip().lower() for e in ai_admin_settings.ai_admin_emails if e.strip()}
+
+
+def _transcript_citations(citations: list[dict[str, Any]], loaded: list[LoadedDoc]) -> bool:
+    """Add ``{turn, timestamp, speaker}`` to citations of transcript sources. True when any changed."""
+    changed = False
+    for c in citations:
+        di = c.get("doc_index")
+        if not isinstance(di, int) or not 0 <= di < len(loaded) or not loaded[di].turns:
+            continue
+        t = turn_for(loaded[di], int(c.get("page") or 0), str(c.get("cited_text") or ""))
+        if t is None:
+            continue
+        c.update({"turn": t["turn"], "timestamp": t["timestamp"], "speaker": t["speaker"], "kind": "transcript"})
+        changed = True
+    return changed
+
+
+def _persist_citations(message_id: str | None, citations: list[dict[str, Any]]) -> None:
+    if not message_id:
+        return
+    with session_scope() as db:
+        m = db.get(AiMessage, message_id)
+        if m is not None:
+            m.citations = citations
+
+
+def _with_transcripts(result: dict[str, Any], loaded: list[LoadedDoc]) -> dict[str, Any]:
+    if _transcript_citations(result.get("citations") or [], loaded):
+        _persist_citations(result.get("message_id"), result["citations"])
+    return result
+
+
+def _sse_with_transcripts(stream, loaded: list[LoadedDoc]):  # noqa: ANN001 - generator of SSE chunks
+    for chunk in stream:
+        if chunk.startswith("event: done\n"):
+            try:
+                data = json.loads(chunk.split("data: ", 1)[1])
+            except (IndexError, ValueError):
+                yield chunk
+                continue
+            yield sse("done", _with_transcripts(data, loaded))
+            continue
+        yield chunk
 
 
 def _ai(fn, *args, **kwargs):
@@ -297,13 +403,16 @@ class ChatIn(BaseModel):
 
 
 def _respond(req: ChatRequest, request: Request):
+    transcripts = any(ld.turns for ld in req.loaded)
     if wants_sse(request.headers.get("accept")):
+        stream = stream_chat(req)
         return StreamingResponse(
-            stream_chat(req),
+            _sse_with_transcripts(stream, req.loaded) if transcripts else stream,
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
-    return chat_or_http(req)
+    result = chat_or_http(req)
+    return _with_transcripts(result, req.loaded) if transcripts else result
 
 
 @api.post("/chat")
@@ -363,6 +472,8 @@ def _conv_out(c: AiConversation, messages: list[AiMessage] | None = None) -> dic
                 "segments": (m.meta or {}).get("segments"),
                 "follow_ups": (m.meta or {}).get("follow_ups") or [],
                 "selection": (m.meta or {}).get("selection"),
+                "feedback": m.feedback or 0,
+                "feedback_note": m.feedback_note,
                 "created": iso(m.created_at),
             }
             for m in messages
@@ -422,6 +533,226 @@ def delete_conversation(
         db.delete(m)
     db.delete(c)
     return {"deleted": True}
+
+
+# ---- feedback -------------------------------------------------------------------------------------
+
+
+class FeedbackIn(BaseModel):
+    rating: Literal[1, -1, 0]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+def _own_message(db: Session, conversation_id: str, message_id: str, principal: Principal) -> tuple:
+    c = _own_conv(db, conversation_id, principal)
+    m = db.get(AiMessage, message_id[:36])
+    if m is None or m.conversation_id != c.id:
+        raise HTTPException(status_code=404, detail="Message not found")
+    return c, m
+
+
+@router.post("/conversations/{conversation_id}/messages/{message_id}/feedback")
+def message_feedback(
+    conversation_id: str,
+    message_id: str,
+    body: FeedbackIn,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Rate an answer: 1 helpful, -1 not helpful, 0 clears the rating. Owner only."""
+    _c, m = _own_message(db, conversation_id, message_id, principal)
+    if m.role != "assistant":
+        raise HTTPException(status_code=400, detail="Only answers can be rated")
+    m.feedback = body.rating or None
+    note = (body.note or "").strip()
+    m.feedback_note = note[:2000] if note and body.rating else None
+    m.feedback_at = utcnow() if body.rating else None
+    return {"message_id": m.id, "feedback": body.rating, "feedback_note": m.feedback_note}
+
+
+@router.get("/feedback/stats")
+def feedback_stats(
+    scope: Literal["mine", "all"] = "mine",
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Answer ratings: your own (default), or everyone's for AI admins (``FOLIO_AI_ADMIN_EMAILS``)."""
+    if scope == "all" and not _is_ai_admin(principal):
+        raise HTTPException(status_code=403, detail="Only AI administrators can see everyone's feedback")
+    q = (
+        select(AiMessage.feedback, func.count())
+        .join(AiConversation, AiConversation.id == AiMessage.conversation_id)
+        .where(AiMessage.role == "assistant", AiMessage.feedback.is_not(None), AiMessage.feedback != 0)
+    )
+    rq = (
+        select(AiMessage, AiConversation.title)
+        .join(AiConversation, AiConversation.id == AiMessage.conversation_id)
+        .where(AiMessage.feedback == -1)
+    )
+    if scope == "mine":
+        owner = owner_of(principal)
+        q = q.where(AiConversation.owner == owner)
+        rq = rq.where(AiConversation.owner == owner)
+    counts = {int(r): int(n) for r, n in db.execute(q.group_by(AiMessage.feedback)).all()}
+    up, down = counts.get(1, 0), counts.get(-1, 0)
+    answers_q = (
+        select(func.count())
+        .select_from(AiMessage)
+        .join(AiConversation, AiConversation.id == AiMessage.conversation_id)
+        .where(AiMessage.role == "assistant")
+    )
+    if scope == "mine":
+        answers_q = answers_q.where(AiConversation.owner == owner_of(principal))
+    answers = int(db.scalar(answers_q) or 0)
+    recent = db.execute(rq.order_by(AiMessage.feedback_at.desc()).limit(20)).all()
+    return {
+        "scope": scope,
+        "is_admin": _is_ai_admin(principal),
+        "answers": answers,
+        "rated": up + down,
+        "up": up,
+        "down": down,
+        "satisfaction": round(up / (up + down), 3) if up + down else None,
+        "recent_negative": [
+            {
+                "conversation_id": m.conversation_id,
+                "message_id": m.id,
+                "conversation": title,
+                "note": m.feedback_note,
+                "excerpt": (m.content or "")[:240],
+                "rated_at": iso(m.feedback_at),
+            }
+            for m, title in recent
+        ],
+    }
+
+
+# ---- share an answer --------------------------------------------------------------------------------
+
+
+class ShareAnswerIn(BaseModel):
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+
+
+_SHARE_KEEP = ("index", "page", "cited_text", "document", "turn", "timestamp", "speaker")
+
+
+def _share_token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def answer_markdown(question: str, answer: str, citations: list[dict[str, Any]], documents: list[str]) -> str:
+    """Markdown export of one answer with its numbered citations."""
+    lines = []
+    if question.strip():
+        lines += [f"> **Question:** {question.strip()}", ""]
+    lines += [answer.strip(), ""]
+    if citations:
+        lines.append("**Sources**")
+        lines.append("")
+        for c in citations:
+            where = f"{c['timestamp']}" if c.get("timestamp") else f"p. {c.get('page')}" if c.get("page") else ""
+            who = f" {c['speaker']}:" if c.get("speaker") else ""
+            doc = f"{c.get('document')}, " if c.get("document") and len(documents) > 1 else ""
+            quote = re.sub(r"\s+", " ", str(c.get("cited_text") or "")).strip()
+            lines.append(f"{c.get('index', '')}. {doc}{where} -{who} \u201c{quote[:500]}\u201d")
+    return "\n".join(lines).strip() + "\n"
+
+
+def _question_for(db: Session, m: AiMessage) -> str:
+    q = db.scalars(
+        select(AiMessage)
+        .where(
+            AiMessage.conversation_id == m.conversation_id,
+            AiMessage.role == "user",
+            AiMessage.created_at <= m.created_at,
+        )
+        .order_by(AiMessage.created_at.desc(), AiMessage.id.desc())
+        .limit(1)
+    ).first()
+    return q.content if q is not None else ""
+
+
+@router.post("/conversations/{conversation_id}/messages/{message_id}/share")
+def share_answer(
+    conversation_id: str,
+    message_id: str,
+    body: ShareAnswerIn | None = None,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Create a public, expiring link to a snapshot of one answer (question, answer, cited quotes)."""
+    c, m = _own_message(db, conversation_id, message_id, principal)
+    if m.role != "assistant" or not (m.content or "").strip():
+        raise HTTPException(status_code=400, detail="Only answers can be shared")
+    owner = owner_of(principal)
+    active = db.scalar(
+        select(func.count())
+        .select_from(AiSharedAnswer)
+        .where(AiSharedAnswer.owner == owner, AiSharedAnswer.revoked_at.is_(None))
+    )
+    if (active or 0) >= 1000:
+        raise HTTPException(status_code=400, detail="You have too many shared answers; revoke some first")
+    days = (body.expires_in_days if body else None) or max(1, min(365, ai_admin_settings.ai_share_default_days))
+    token = secrets.token_urlsafe(32)
+    citations = [{k: v for k, v in x.items() if k in _SHARE_KEEP} for x in (m.citations or []) if isinstance(x, dict)]
+    question = _question_for(db, m)
+    row = AiSharedAnswer(
+        token_hash=_share_token_hash(token),
+        owner=owner,
+        conversation_id=c.id,
+        message_id=m.id,
+        question=question[:8000],
+        answer=m.content,
+        citations=citations[:100],
+        documents=list(c.file_names or [])[:20],
+        shared_by_name=display_name(principal)[:200],
+        expires_at=utcnow() + timedelta(days=days),
+    )
+    db.add(row)
+    db.flush()
+    return {
+        "id": row.id,
+        "token": token,
+        "url": settings.public_url.rstrip("/") + f"/ai/shared/{token}",
+        "expires_at": iso(row.expires_at),
+        "markdown": answer_markdown(question, m.content, citations, row.documents),
+    }
+
+
+@router.delete("/shares/{share_id}")
+def revoke_shared_answer(share_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    row = db.get(AiSharedAnswer, share_id[:36])
+    if row is None or row.owner != owner_of(principal):
+        raise HTTPException(status_code=404, detail="Shared answer not found")
+    row.revoked_at = row.revoked_at or utcnow()
+    return {"revoked": True}
+
+
+@router.get("/shared/{token}")
+def shared_answer(token: str, request: Request, db: Session = Depends(get_db)):
+    """Public: the shared snapshot of an answer. 404 for unknown tokens, 410 once expired or revoked."""
+    shared_limiter.check(client_ip(request))
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{20,100}", token):
+        raise HTTPException(status_code=404, detail="Shared answer not found")
+    row = db.scalar(select(AiSharedAnswer).where(AiSharedAnswer.token_hash == _share_token_hash(token)))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Shared answer not found")
+    if row.revoked_at is not None or (row.expires_at is not None and row.expires_at < utcnow()):
+        raise HTTPException(
+            status_code=410, detail={"code": "share_expired", "message": "This shared answer is no longer available."}
+        )
+    row.views = (row.views or 0) + 1
+    return {
+        "question": row.question,
+        "answer": row.answer,
+        "citations": row.citations or [],
+        "documents": row.documents or [],
+        "shared_by": row.shared_by_name,
+        "created": iso(row.created_at),
+        "expires_at": iso(row.expires_at),
+        "markdown": answer_markdown(row.question, row.answer, row.citations or [], row.documents or []),
+    }
 
 
 # ---- summaries ----------------------------------------------------------------------------------
@@ -594,6 +925,8 @@ def summary(body: SummaryIn, principal: Principal = Depends(get_principal)):
         instr.append(f"<instructions>\n{body.prompt}\n</instructions>")
     if body.language:
         instr.append(f"Write the summary in {body.language}.")
+    if ld.turns:
+        instr.append(TRANSCRIPT_HINT)
     if prepared.retrieval:
         instr.append("Only part of the document is included; summarize what is provided.")
     data, usage = _ai(provider.json, JSON_SYSTEM, prepared.docs, "\n".join(instr), summary_schema(), effort="high")
@@ -611,6 +944,7 @@ def summary(body: SummaryIn, principal: Principal = Depends(get_principal)):
         "page_count": len(ld.pages),
         "outputs": outputs,
         "retrieval": prepared.retrieval,
+        "transcript": {"turns": len(ld.turns), "page_timestamps": page_timestamps(ld)} if ld.turns else None,
         "usage": usage.as_dict(),
     }
 
@@ -707,31 +1041,46 @@ def translate_document(body: TranslateDocIn, principal: Principal = Depends(get_
 # ---- natural-language actions -------------------------------------------------------------------
 
 
+MAX_ACTION_FILES = 20
+
+
+def _action_ids(file_id: str | None, file_ids: list[str] | None) -> list[str]:
+    ids = list(dict.fromkeys(([file_id] if file_id else []) + list(file_ids or [])))
+    if not ids:
+        raise HTTPException(status_code=400, detail="Provide file_id or file_ids")
+    if len(ids) > MAX_ACTION_FILES:
+        raise HTTPException(status_code=400, detail=f"Run AI actions on at most {MAX_ACTION_FILES} documents at once")
+    for fid in ids:
+        store.get(fid)
+    return ids
+
+
 class PlanIn(BaseModel):
-    file_id: str
+    file_id: str | None = None
+    file_ids: list[str] | None = Field(default=None, max_length=MAX_ACTION_FILES)
     instruction: str = Field(min_length=1, max_length=2000)
 
 
 @api.post("/actions/plan")
 def plan_actions(body: PlanIn, request: Request, principal: Principal = Depends(get_principal)):
+    """Plan tool steps for one document or several (each step then runs once per document)."""
     from .actions import build_catalog  # noqa: PLC0415
 
     owner, tier = _caller(principal)
     provider = _ai(get_provider)
     check_quota(owner, tier)
-    store.get(body.file_id)
+    ids = _action_ids(body.file_id, body.file_ids)
+    multi = len(ids) > 1
     catalog = build_catalog(request.app)
-    intents = available_intents(catalog)
+    intents = available_intents(catalog, multi)
     tools = tool_defs(intents, catalog)
-    prompt = (
-        f"<document>\n{document_digest(body.file_id)}\n</document>\n\n"
-        f"<request>\n{body.instruction}\n</request>\n\nPropose the tool calls now."
-    )
+    prompt = f"{documents_digest(ids)}\n\n<request>\n{body.instruction}\n</request>\n\nPropose the tool calls now."
     calls, text, usage = _ai(provider.plan, PLANNER_SYSTEM, tools, prompt, effort="low")
     record_usage(owner, usage)
-    steps, warnings = compile_calls(calls, body.file_id, catalog)
+    steps, warnings = compile_calls(calls, ids[0], catalog, multi)
     return {
-        "file_id": body.file_id,
+        "file_id": ids[0],
+        "file_ids": ids,
         "instruction": body.instruction,
         "steps": steps,
         "message": text or (None if steps else "I could not map that request to a Folio tool."),
@@ -743,37 +1092,44 @@ def plan_actions(body: PlanIn, request: Request, principal: Principal = Depends(
 class PlanStep(BaseModel):
     endpoint: str | None = Field(default=None, max_length=200)
     options: dict[str, Any] = Field(default_factory=dict)
-    kind: Literal["tool", "suggestion"] = "tool"
+    kind: Literal["tool", "suggestion", "redact_request"] = "tool"
     label: str | None = Field(default=None, max_length=120)
     intent: str | None = Field(default=None, max_length=60)
 
 
 class ExecuteIn(BaseModel):
-    file_id: str
+    file_id: str | None = None
+    file_ids: list[str] | None = Field(default=None, max_length=MAX_ACTION_FILES)
     plan: list[PlanStep] = Field(min_length=1, max_length=12)
 
 
 @api.post("/actions/execute")
 def execute_actions(body: ExecuteIn, request: Request, principal: Principal = Depends(get_principal)):
+    """Run a confirmed plan; every step runs once per document (``input_mode`` ``each``)."""
     from .actions import ActionIn, OutputSpec, StepIn, _forward_headers, build_catalog, execute  # noqa: PLC0415
 
-    store.get(body.file_id)
+    ids = _action_ids(body.file_id, body.file_ids)
     catalog = build_catalog(request.app)
     steps = []
     suggestions = []
     for s in body.plan:
+        if s.kind == "redact_request":
+            raise HTTPException(
+                status_code=400,
+                detail="Review the spans found for the redaction request and confirm them before running the plan",
+            )
         if s.kind == "suggestion" or s.endpoint is None:
             suggestions.append({"intent": s.intent, **s.options})
             continue
         if s.endpoint not in ALLOWED_ENDPOINTS or s.endpoint not in catalog:
             raise HTTPException(status_code=400, detail=f"{s.endpoint} is not an allowed AI action")
-        steps.append(StepIn(endpoint=s.endpoint, options=s.options, label=s.label))
+        if s.endpoint == "/api/security/redact" and "regions" in s.options and len(ids) > 1:
+            raise HTTPException(status_code=400, detail="Confirmed redaction regions apply to a single document")
+        steps.append(StepIn(endpoint=s.endpoint, options=s.options, label=s.label, input_mode="each"))
     if not steps:
         return {"outputs": [], "data": {"steps": []}, "warnings": [], "suggestions": suggestions}
     definition = ActionIn(name="AI action", steps=steps, output=OutputSpec(naming=""))
-    result = execute(
-        definition, [body.file_id], principal=principal, headers=_forward_headers(request), app=request.app
-    )
+    result = execute(definition, ids, principal=principal, headers=_forward_headers(request), app=request.app)
     out = result.model_dump()
     out["suggestions"] = suggestions
     return out
@@ -793,7 +1149,7 @@ def redact_suggest(body: RedactSuggestIn, principal: Principal = Depends(get_pri
     owner, tier = _caller(principal)
     provider = _ai(get_provider)
     check_quota(owner, tier)
-    ld = load_file(body.file_id, body.password)
+    ld = load_file(body.file_id, body.password, transcripts=False)
     prepared = prepare([ld], body.instruction)
     prompt = f"<redact>\n{body.instruction}\n</redact>\nList every span to redact."
     data, usage = _ai(provider.json, REDACT_SYSTEM, prepared.docs, prompt, redact_schema(), effort="medium")
@@ -969,7 +1325,7 @@ def _logo_path(file_id: str | None) -> Path | None:
 @api.post("/slides")
 def slides(body: SlidesIn, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     from ..ai.slides import Brand as SlideBrand  # noqa: PLC0415
-    from ..ai.slides import build_pdf, build_pptx, normalize_outline  # noqa: PLC0415
+    from ..ai.slides import normalize_outline, render_deck  # noqa: PLC0415
 
     owner, tier = _caller(principal)
     provider = _ai(get_provider)
@@ -991,22 +1347,77 @@ def slides(body: SlidesIn, principal: Principal = Depends(get_principal), db: Se
     outline, warnings = normalize_outline(data, body.slide_count)
     brand = SlideBrand(primary=body.brand.primary_color, font=body.brand.font, logo=logo)
     base = loaded[0].title if len(loaded) == 1 else "space"
-    stem = re.sub(r"[^\w\-]+", "-", Path(base).stem).strip("-")[:60] or "presentation"
-    pid, ppath = store.output_path(f"{stem}-slides.pptx")
-    n = build_pptx(outline, body.style, brand, body.include_speaker_notes, ppath)
-    pptx_out = file_out(
-        store.register_output(pid, ppath, "application/vnd.openxmlformats-officedocument.presentationml.presentation")
-    )
-    did, dpath = store.output_path(f"{stem}-slides.pdf")
-    build_pdf(outline, body.style, brand, dpath)
-    pdf_out = file_out(store.register_output(did, dpath, "application/pdf"))
+    n, outputs = render_deck(outline, body.style, brand, body.include_speaker_notes, Path(base).stem, store)
     return {
         "outline": outline,
         "slide_count": n,
-        "outputs": [pptx_out, pdf_out],
+        "outputs": outputs,
         "warnings": warnings,
         "usage": usage.as_dict(),
     }
+
+
+def _outline_in(outline: dict[str, Any]) -> dict[str, Any]:
+    from ..ai.slides import normalize_outline  # noqa: PLC0415
+
+    if len(json.dumps(outline, default=str)) > 400_000:
+        raise HTTPException(status_code=413, detail="The outline is too large")
+    clean, _ = normalize_outline(outline, None)
+    return clean
+
+
+class SlideRefineIn(BaseModel):
+    outline: dict[str, Any]
+    index: int = Field(ge=0, le=59, description="0-based index into outline.slides")
+    instruction: str = Field(min_length=1, max_length=2000)
+    language: Lang = Field(default=None, max_length=40)
+
+
+@api.post("/slides/refine")
+def refine_slide(body: SlideRefineIn, principal: Principal = Depends(get_principal)):
+    """Rewrite one slide of an outline following an instruction; returns that slide only."""
+    from ..ai.slides import normalize_slide  # noqa: PLC0415
+
+    outline = _outline_in(body.outline)
+    if body.index >= len(outline["slides"]):
+        raise HTTPException(status_code=400, detail="There is no slide at that index")
+    owner, tier = _caller(principal)
+    provider = _ai(get_provider)
+    check_quota(owner, tier)
+    lines = [
+        f"<outline>\n{json.dumps(outline, ensure_ascii=False)}\n</outline>",
+        f"Slide to change: index {body.index} of 'slides' (0-based), titled "
+        f"{json.dumps(outline['slides'][body.index]['title'], ensure_ascii=False)}.",
+        f"<instruction>\n{body.instruction}\n</instruction>",
+    ]
+    if body.language:
+        lines.append(f"Write the slide in {body.language}.")
+    data, usage = _ai(provider.json, SLIDE_REFINE_SYSTEM, [], "\n\n".join(lines), slide_schema(), effort="medium")
+    record_usage(owner, usage)
+    if not isinstance(data, dict) or not (str(data.get("title") or "").strip() or data.get("bullets")):
+        raise HTTPException(status_code=502, detail={"code": "ai_bad_output", "message": "No slide was returned."})
+    return {"index": body.index, "slide": normalize_slide(data), "usage": usage.as_dict()}
+
+
+class SlideRenderIn(BaseModel):
+    outline: dict[str, Any]
+    style: Literal["business", "pitch", "lecture", "minimal"] = "business"
+    brand: Brand = Field(default_factory=Brand)
+    include_speaker_notes: bool = True
+    name: str = Field(default="presentation", max_length=120)
+
+
+@router.post("/slides/render")
+def render_slides(body: SlideRenderIn):
+    """Build the .pptx and PDF of an (edited) outline. No model call, so it works without a provider."""
+    from ..ai.slides import Brand as SlideBrand  # noqa: PLC0415
+    from ..ai.slides import render_deck  # noqa: PLC0415
+
+    outline = _outline_in(body.outline)
+    logo = _logo_path(body.brand.logo_file_id)
+    brand = SlideBrand(primary=body.brand.primary_color, font=body.brand.font, logo=logo)
+    n, outputs = render_deck(outline, body.style, brand, body.include_speaker_notes, Path(body.name).stem, store)
+    return {"outline": outline, "slide_count": n, "outputs": outputs, "warnings": []}
 
 
 # ---- spaces (separate module) ---------------------------------------------------------------------

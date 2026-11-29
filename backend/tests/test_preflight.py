@@ -588,9 +588,8 @@ def test_convert_colors_auto_and_errors(client):
     fid = upload(client, make_pdf(1), "a.pdf")["file_id"]
     r = client.post("/api/preflight/convert-colors", json={"file_id": fid, "target": "rgb", "dpi": 72})
     assert r.status_code == 200, r.text
-    assert r.json()["data"]["method"] == ("ghostscript" if HAS_GS else "rasterize")
+    assert r.json()["data"]["method"] == ("ghostscript" if HAS_GS else "native")
     if not HAS_GS:
-        assert "Ghostscript" in r.json()["warnings"][0]
         r = client.post("/api/preflight/convert-colors", json={"file_id": fid, "method": "ghostscript"})
         assert r.status_code == 501 and "FOLIO_GS_BIN" in r.json()["detail"]
     assert client.post("/api/preflight/convert-colors", json={"file_id": fid, "target": "lab"}).status_code == 422
@@ -670,3 +669,277 @@ def test_report_pdf(client):
     text = "".join(p.get_text(flags=0) for p in doc)
     assert "Fonts not embedded" in text and "p. 1" in text and "Helvetica" in text
     assert client.post("/api/preflight/report", json={"file_id": fid, "profile_id": "zzz"}).status_code == 404
+
+
+# ---- production checks, linked fixups and native colour conversion -------------------------------------------
+
+
+def _press_pdf() -> bytes:
+    """RGB text, small rich black, small black that knocks out, and a white box set to overprint."""
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(595, 842))
+    page = pdf.pages[0]
+    page.obj.Resources = pikepdf.Dictionary(
+        Font=pikepdf.Dictionary(F1=pikepdf.Dictionary(Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1,
+                                                       BaseFont=pikepdf.Name.Helvetica,
+                                                       Encoding=pikepdf.Name.WinAnsiEncoding)),
+        ExtGState=pikepdf.Dictionary(GS1=pikepdf.Dictionary(Type=pikepdf.Name.ExtGState, OP=True, op=True)))
+    page.obj.Contents = pdf.make_stream(
+        b"BT /F1 10 Tf 1 0 0 rg 72 700 Td (RGB text) Tj ET\n"
+        b"BT /F1 8 Tf 0.6 0.5 0.4 1 k 72 680 Td (Rich black) Tj ET\n"
+        b"BT /F1 8 Tf 0 0 0 1 k 72 660 Td (Black small) Tj ET\n"
+        b"q /GS1 gs 0 0 0 0 k 100 500 50 50 re f Q\n")
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def test_catalog_has_production_checks_and_fixups(client):
+    body = client.get("/api/preflight/checks").json()
+    ids = {c["id"] for c in body["checks"]}
+    new = {"text_rgb_or_spot", "rich_black_text", "black_text_not_overprinting", "white_overprint", "image_colorspace",
+           "image_16bit", "jpx_used", "icc_version", "lab_used", "transparency_pdfx", "ocg_used",
+           "form_transparency_group", "annotations_in_trim", "missing_glyphs", "invalid_fonts", "type1_fonts",
+           "postscript_xobjects", "weak_encryption", "pdfa_forbidden_actions", "pdfa_annotation_flags",
+           "pdfa_interpolate", "pdfa_file_id", "pdfa_lzw", "pdfa_identification"}
+    assert new <= ids and len(new) >= 20 and len(ids) >= 55
+    fixups = {f["id"] for f in body["fixups"]}
+    assert {"downsample_images", "flatten_transparency", "convert_colors_cmyk", "remove_white_overprint",
+            "set_black_text_overprint", "convert_to_pdfx", "remove_embedded_files", "remove_metadata",
+            "set_trim_from_media"} <= fixups
+    white = next(c for c in body["checks"] if c["id"] == "white_overprint")
+    assert white["default_fixups"] == ["remove_white_overprint"]
+
+
+def test_press_checks_report_page_and_bbox(client):
+    fid = upload(client, _press_pdf(), "press.pdf")["file_id"]
+    checks = [{"check": c} for c in ("text_rgb_or_spot", "rich_black_text", "black_text_not_overprinting",
+                                     "white_overprint", "type1_fonts", "pdfa_identification")]
+    data = _run(client, fid, checks=checks)
+    for cid, text_y in (("text_rgb_or_spot", 142), ("rich_black_text", 162), ("black_text_not_overprinting", 182)):
+        res = _result(data, cid)
+        assert res["count"] == 1, (cid, res)
+        hit = res["hits"][0]
+        assert hit["page"] == 1 and hit["bbox"] == hit["rect"]
+        x0, y0, x1, y1 = hit["bbox"]
+        assert x0 == pytest.approx(72, abs=1) and y0 < text_y < y1, (cid, hit)
+    white = _result(data, "white_overprint")
+    assert white["status"] == "fail" and white["hits"][0]["bbox"] == pytest.approx([100, 292, 150, 342], abs=0.5)
+    assert _result(data, "type1_fonts")["count"] == 1
+    assert _result(data, "pdfa_identification")["status"] == "fail"
+
+
+def test_overprint_fixups_and_trim_from_media(client):
+    fid = upload(client, _press_pdf(), "press.pdf")["file_id"]
+    r = client.post("/api/preflight/fix", json={"file_id": fid, "remove_white_overprint": True,
+                                                "set_black_text_overprint": True, "black_text_max_size_pt": 9,
+                                                "set_trim_from_media": True, "trim_inset_mm": 5})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    fixes = {f["fixup"]: f for f in res["data"]["fixes"]}
+    assert fixes["remove_white_overprint"]["changed"] == 1 and fixes["set_black_text_overprint"]["changed"] == 1
+    recheck = {x["check"]: x["status"] for x in res["data"]["preflight"]["results"]}
+    assert recheck["white_overprint"] == "pass" and recheck["black_text_not_overprinting"] == "pass"
+    out = _open(download(client, res["outputs"][0]))
+    inset = 5 * 72 / 25.4
+    assert out[0].trimbox.x0 == pytest.approx(inset, abs=0.05) and out[0].trimbox.width == pytest.approx(
+        595 - 2 * inset, abs=0.05)
+    # the rich black text (not pure K) and RGB text keep knocking out
+    data = _run(client, res["outputs"][0]["file_id"], checks=[{"check": "rich_black_text"}])
+    assert _result(data, "rich_black_text")["count"] == 1
+
+
+def test_profile_linked_fixups_run_only_for_failing_checks(client):
+    fid = upload(client, _press_pdf(), "press.pdf")["file_id"]
+    body = {"name": "Linked fixups", "checks": [
+        {"check": "white_overprint", "fixups": ["remove_white_overprint"]},
+        {"check": "trim_box_missing", "fixups": ["set_trim_from_media"]},
+        {"check": "hairlines"},  # passes, so its default fixup must not run
+        {"check": "black_text_not_overprinting", "fixups": []},  # failing but nothing linked
+    ]}
+    r = client.post("/api/preflight/profiles", json=body)
+    assert r.status_code == 200, r.text
+    prof = r.json()
+    assert prof["checks"][2]["fixups"] == ["fix_hairlines"] and prof["checks"][3]["fixups"] == []
+    r = client.post("/api/preflight/fix-profile", json={"file_id": fid, "profile_id": prof["id"]})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert {x["fixup"] for x in res["data"]["linked"]} == {"remove_white_overprint", "set_trim_from_media"}
+    assert {f["fixup"] for f in res["data"]["fixes"]} == {"remove_white_overprint", "set_trim_from_media"}
+    after = {x["check"]: x["status"] for x in res["data"]["preflight"]["results"]}
+    assert after["white_overprint"] == "pass" and after["trim_box_missing"] == "pass"
+    assert after["black_text_not_overprinting"] != "pass"
+    bad = {"name": "Bad", "checks": [{"check": "white_overprint", "fixups": ["nope"]}]}
+    assert client.post("/api/preflight/profiles", json=bad).status_code == 422
+    client.delete(f"/api/preflight/profiles/{prof['id']}")
+
+
+def test_structural_fixups_embedded_files_metadata_pdfx_and_flatten(client):
+    doc = _open(make_pdf(1, "Fixups"))
+    doc.embfile_add("notes.txt", b"secret notes")
+    doc.set_metadata({"title": "Private", "author": "Someone"})
+    doc[0].draw_rect(pymupdf.Rect(100, 300, 300, 400), color=None, fill=(0, 0, 1), fill_opacity=0.4)
+    fid = upload(client, doc.tobytes(), "fix.pdf")["file_id"]
+    r = client.post("/api/preflight/fix", json={"file_id": fid, "remove_embedded_files": True,
+                                                "remove_metadata": True, "flatten_transparency": True,
+                                                "convert_to_pdfx": "x-4"})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    fixes = {f["fixup"]: f for f in res["data"]["fixes"]}
+    assert fixes["remove_embedded_files"]["changed"] == 1 and fixes["flatten_transparency"]["changed"] == 1
+    raw = download(client, res["outputs"][0])
+    out = _open(raw)
+    assert out.embfile_count() == 0 and "Fixups page 1" in out[0].get_text()
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        assert str(pdf.docinfo["/GTS_PDFXVersion"]) == "PDF/X-4"
+        assert pdf.docinfo.get("/Author") is None
+        assert str(pdf.Root.OutputIntents[0].S) == "/GTS_PDFX"
+        from app.flattener import transparent_pages
+
+        assert transparent_pages(pdf) == []
+    recheck = {x["check"]: x["status"] for x in res["data"]["preflight"]["results"]}
+    assert recheck["embedded_files"] == "pass" and recheck["transparency"] == "pass"
+    assert recheck["output_intent_missing"] == "pass"
+
+
+def test_downsample_fixup_reuses_optimizer(client):
+    from PIL import Image
+
+    img = Image.new("RGB", (1200, 1200), (200, 30, 30))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    doc = _open(make_pdf(1))
+    doc[0].insert_image(pymupdf.Rect(72, 200, 216, 344), stream=buf.getvalue())  # 1200 px / 2 in = 600 ppi
+    fid = upload(client, doc.tobytes(), "big.pdf")["file_id"]
+    r = client.post("/api/preflight/fix", json={"file_id": fid, "downsample_images": True,
+                                                "downsample_above_ppi": 450, "downsample_target_ppi": 300})
+    assert r.status_code == 200, r.text
+    assert next(f for f in r.json()["data"]["fixes"] if f["fixup"] == "downsample_images")["changed"] == 1
+    out = _open(download(client, r.json()["outputs"][0]))
+    (info,) = out[0].get_images(full=True)
+    assert info[2] == 600  # 2 in at 300 ppi
+
+
+def _rgb_art_pdf() -> bytes:
+    from PIL import Image
+
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.draw_rect(pymupdf.Rect(72, 72, 200, 200), color=None, fill=(1, 0, 0))
+    page.insert_text((72, 300), "Black text", fontsize=12, color=(0, 0, 0))
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), (0, 128, 255)).save(buf, "PNG")
+    page.insert_image(pymupdf.Rect(300, 300, 400, 400), stream=buf.getvalue())
+    return doc.tobytes()
+
+
+def _content(raw: bytes) -> bytes:
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        c = pdf.pages[0].Contents
+        return b"".join(x.read_bytes() for x in (c if isinstance(c, pikepdf.Array) else [c]))
+
+
+def test_convert_colors_native_vector_and_images(client):
+    fid = upload(client, _rgb_art_pdf(), "art.pdf")["file_id"]
+    r = client.post("/api/preflight/convert-colors", json={"file_id": fid, "target": "cmyk", "method": "native",
+                                                           "destination": "fogra39"})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["data"]["method"] == "native" and res["data"]["converted"]["images"] == 1
+    raw = download(client, res["outputs"][0])
+    content = _content(raw).decode()
+    red = next(line for line in content.splitlines() if line.endswith(" k") and not line.startswith("0 0 0 1"))
+    c, m, y, k = (float(v) for v in red.split()[:4])
+    assert c < 0.1 and m > 0.85 and y > 0.85 and k < 0.1  # the RGB red rectangle is now a CMYK k operator
+    assert " rg" not in content and "0 0 0 1 k" in content  # pure black stays 100% K
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        (xo,) = pdf.pages[0].Resources.XObject.values()
+        assert xo.ColorSpace == "/DeviceCMYK"
+        im = pikepdf.PdfImage(xo).as_pil_image()
+        assert im.mode == "CMYK"
+        c0, m0, y0, k0 = im.getpixel((5, 5))
+        assert c0 > 150 and y0 < 40  # (0, 128, 255) is a cyan-blue
+    assert "Black text" in _open(raw)[0].get_text()
+
+
+def test_convert_colors_native_options(client):
+    fid = upload(client, _rgb_art_pdf(), "art.pdf")["file_id"]
+    # text excluded: its colour is restored around the text, the rectangle is converted
+    r = client.post("/api/preflight/convert-colors", json={"file_id": fid, "target": "gray", "method": "native",
+                                                           "convert_images": False, "preserve_black": False,
+                                                           "intent": "perceptual"})
+    assert r.status_code == 200, r.text
+    raw = download(client, r.json()["outputs"][0])
+    content = _content(raw).decode()
+    assert " g\n" in content or content.rstrip().endswith(" g")
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        (xo,) = pdf.pages[0].Resources.XObject.values()
+        assert xo.ColorSpace != pikepdf.Name.DeviceGray  # images were not selected
+    bad = client.post("/api/preflight/convert-colors", json={"file_id": fid, "target": "gray", "method": "native",
+                                                             "destination": "fogra39"})
+    assert bad.status_code == 422
+
+
+def test_generated_icc_profiles_load():
+    from PIL import Image, ImageCms
+
+    from app.tools import preflight
+
+    cmyk = ImageCms.ImageCmsProfile(io.BytesIO(preflight.generic_cmyk_icc()))
+    srgb = ImageCms.createProfile("sRGB")
+    t = ImageCms.buildTransform(srgb, cmyk, "RGB", "CMYK", renderingIntent=1)
+    c, m, y, k = ImageCms.applyTransform(Image.new("RGB", (1, 1), (255, 0, 0)), t).getpixel((0, 0))
+    assert c < 25 and m > 220 and y > 220
+    gray = ImageCms.ImageCmsProfile(io.BytesIO(preflight.gray22_icc()))
+    g = ImageCms.buildTransform(srgb, gray, "RGB", "L")
+    assert 100 < ImageCms.applyTransform(Image.new("RGB", (1, 1), (128, 128, 128)), g).getpixel((0, 0)) < 160
+
+
+def test_convert_colors_native_shadings_converted_or_rasterised(tmp_path):
+    from app.tools import preflight
+
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(300, 300))
+    fn0 = pdf.make_stream(bytes([255, 0, 0, 0, 0, 255]))  # a sampled function: not convertible as vectors
+    fn0.FunctionType, fn0.Domain, fn0.Range, fn0.Size, fn0.BitsPerSample = 0, [0, 1], [0, 1, 0, 1, 0, 1], [2], 8
+    sampled = pikepdf.Dictionary(ShadingType=2, ColorSpace=pikepdf.Name.DeviceRGB, Coords=[0, 0, 300, 0],
+                                 Function=fn0, Extend=[True, True])
+    expo = pikepdf.Dictionary(ShadingType=2, ColorSpace=pikepdf.Name.DeviceRGB, Coords=[0, 0, 300, 0],
+                              Function=pikepdf.Dictionary(FunctionType=2, Domain=[0, 1], C0=[1, 0, 0], C1=[0, 0, 1],
+                                                          N=1))
+    pdf.pages[0].obj.Resources = pikepdf.Dictionary(Shading=pikepdf.Dictionary(S0=sampled, S1=expo))
+    pdf.pages[0].obj.Contents = pdf.make_stream(b"q 0 0 300 150 re W n /S0 sh Q q 0 150 300 150 re W n /S1 sh Q")
+    src = tmp_path / "shade.pdf"
+    pdf.save(src)
+    data, stats, warnings = preflight.convert_native(src, None, [0], "cmyk", preflight.generic_cmyk_icc())
+    assert stats["shadings"] == 1 and stats["shadings_rasterized"] == 1
+    assert any("rasterised" in w for w in warnings)
+    with pikepdf.open(io.BytesIO(data)) as out:
+        res = out.pages[0].Resources
+        assert res.Shading.S1.ColorSpace == "/DeviceCMYK" and float(res.Shading.S1.Function.C0[1]) > 0.9
+        (img,) = res.XObject.values()
+        assert img.ColorSpace == "/DeviceCMYK"
+    pix = _open(data)[0].get_pixmap(dpi=36)
+    assert pix.pixel(5, 40)[0] > 200 and pix.pixel(5, 120)[0] > 200  # both still start red
+
+
+def test_convert_colors_rejects_malformed_custom_icc(client):
+    fid = upload(client, make_pdf(1, "ICC"), "icc.pdf")["file_id"]
+    bad = b"\0" * 16 + b"CMYK" + b"\0" * 16 + b"acsp" + b"\0" * 200
+    icc = upload(client, bad, "x.icc")["file_id"]
+    r = client.post("/api/preflight/convert-colors", json={"file_id": fid, "target": "cmyk", "method": "native",
+                                                           "destination": "custom", "icc_file_id": icc})
+    assert r.status_code == 422, r.text
+    assert "ICC profile" in r.json()["detail"]
+
+
+def test_profile_trim_fixup_uses_the_inset_parameter(client):
+    fid = upload(client, _press_pdf(), "press.pdf")["file_id"]
+    checks = [{"check": "trim_box_missing", "params": {"trim_inset_mm": 4}, "fixups": ["set_trim_from_media"]}]
+    r = client.post("/api/preflight/fix-profile", json={"file_id": fid, "checks": checks})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    fix = next(f for f in res["data"]["fixes"] if f["fixup"] == "set_trim_from_media")
+    assert "4 mm" in fix["detail"]
+    out = _open(download(client, res["outputs"][0]))
+    assert out[0].trimbox.x0 == pytest.approx(4 * 72 / 25.4, abs=0.05)

@@ -9,6 +9,7 @@ import clsx from 'clsx'
 import { renderUrl } from '../../../lib/api'
 import { Button, Segmented, Switch } from '../../../components/ui'
 import type { DocSlot, IgnoreRegion, Rect } from './compareApi'
+import { useT } from '../../../lib/i18n'
 
 interface Props {
   old: DocSlot
@@ -21,6 +22,7 @@ let seq = 0
 const MIN_PT = 4
 
 export function RegionEditor({ old: oldSlot, new: newSlot, regions, onChange }: Props) {
+  const t = useT()
   const [side, setSide] = useState<'old' | 'new'>('new')
   const [page, setPage] = useState(1)
   const [allPages, setAllPages] = useState(true)
@@ -76,25 +78,25 @@ export function RegionEditor({ old: oldSlot, new: newSlot, regions, onChange }: 
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Segmented
             size="sm"
-            aria-label="Document to draw on"
+            aria-label={t('compare.regionEditor.documentToDrawOn')}
             value={side}
             onChange={(v) => {
               setSide(v)
               setPage(1)
             }}
             options={[
-              { value: 'old', label: 'Old' },
-              { value: 'new', label: 'New' },
+              { value: 'old', label: t('common.old') },
+              { value: 'new', label: t('common.new') },
             ]}
           />
           <div className="ml-auto flex items-center gap-1 text-sm">
-            <Button variant="ghost" size="xs" aria-label="Previous page" disabled={p <= 1} onClick={() => setPage(p - 1)}>
+            <Button variant="ghost" size="xs" aria-label={t('common.previousPage')} disabled={p <= 1} onClick={() => setPage(p - 1)}>
               <ChevronLeft />
             </Button>
             <span className="tabular-nums text-muted">
-              Page {p} / {count}
+              {t('compare.regionEditor.pagePCount', { p, count })}
             </span>
-            <Button variant="ghost" size="xs" aria-label="Next page" disabled={p >= count} onClick={() => setPage(p + 1)}>
+            <Button variant="ghost" size="xs" aria-label={t('common.nextPage')} disabled={p >= count} onClick={() => setPage(p + 1)}>
               <ChevronRight />
             </Button>
           </div>
@@ -109,10 +111,10 @@ export function RegionEditor({ old: oldSlot, new: newSlot, regions, onChange }: 
             onPointerUp={onUp}
             onPointerCancel={onUp}
             role="application"
-            aria-label="Drag on the page to add an area to ignore"
+            aria-label={t('compare.regionEditor.dragOnThePageTo')}
           >
             {loaded !== src && <div className="absolute inset-0 animate-pulse bg-surface-3" aria-hidden="true" />}
-            <img src={src} alt={`${side === 'old' ? 'Old' : 'New'} page ${p}`} className="absolute inset-0 size-full" draggable={false} onLoad={() => setLoaded(src)} />
+            <img src={src} alt={t('compare.regionEditor.valuePageP', { value: side === 'old' ? t('common.old') : t('common.new'), p })} className="absolute inset-0 size-full" draggable={false} onLoad={() => setLoaded(src)} />
             {visible.map((r) => (
               <div key={r.key} className="absolute border-2 border-dashed border-slate-600 bg-slate-500/25" style={pct(r.rect)} />
             ))}
@@ -121,33 +123,33 @@ export function RegionEditor({ old: oldSlot, new: newSlot, regions, onChange }: 
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-muted">Drag on the page to mark an area to ignore, such as a date stamp, header or page number.</p>
-        <Switch size="sm" checked={allPages} onChange={setAllPages} label="Apply to every page" />
-        <Switch size="sm" checked={bothDocs} onChange={setBothDocs} label="Apply to both versions" />
+        <p className="text-xs text-muted">{t('compare.regionEditor.dragOnThePageTo2')}</p>
+        <Switch size="sm" checked={allPages} onChange={setAllPages} label={t('compare.regionEditor.applyToEveryPage')} />
+        <Switch size="sm" checked={bothDocs} onChange={setBothDocs} label={t('compare.regionEditor.applyToBothVersions')} />
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">Ignored areas ({regions.length})</h4>
+          <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">{t('compare.regionEditor.ignoredAreasLength', { length: regions.length })}</h4>
           {regions.length > 0 && (
             <Button variant="ghost" size="xs" leftIcon={<Trash />} onClick={() => onChange([])}>
-              Clear
+              {t('common.clear')}
             </Button>
           )}
         </div>
         {regions.length === 0 ? (
-          <p className="text-xs text-muted">None yet.</p>
+          <p className="text-xs text-muted">{t('compare.regionEditor.noneYet')}</p>
         ) : (
           <ul className="flex max-h-56 flex-col gap-1 overflow-auto">
             {regions.map((r, i) => (
               <li key={r.key} className={clsx('flex items-center gap-2 rounded-lg border border-border px-2 py-1 text-xs', visible.includes(r) && 'bg-surface-2')}>
                 <span className="min-w-0 flex-1 truncate">
-                  {i + 1}. {r.doc === 'both' ? 'Both' : r.doc === 'old' ? 'Old' : 'New'} · {r.page ? `page ${r.page}` : 'all pages'} ·{' '}
+                  {i + 1}. {r.doc === 'both' ? t('compare.regionEditor.both') : r.doc === 'old' ? t('common.old') : t('common.new')} · {r.page ? t('compare.regionEditor.pagePage', { page: r.page }) : t('compare.regionEditor.allPages')} ·{' '}
                   <span className="tabular-nums text-muted">
-                    {Math.round(r.rect[2] - r.rect[0])}×{Math.round(r.rect[3] - r.rect[1])} pt
+                    {t('compare.regionEditor.roundRound2Pt', { round: Math.round(r.rect[2] - r.rect[0]), round2: Math.round(r.rect[3] - r.rect[1]) })}
                   </span>
                 </span>
                 <button
                   type="button"
                   className="rounded p-0.5 text-muted hover:bg-surface-3 hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
-                  aria-label={`Remove ignored area ${i + 1}`}
+                  aria-label={t('compare.regionEditor.removeIgnoredAreaCount', { count: i + 1 })}
                   onClick={() => onChange(regions.filter((x) => x !== r))}
                 >
                   <X size={14} />

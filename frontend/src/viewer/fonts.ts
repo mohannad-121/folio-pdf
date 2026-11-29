@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
-import type { FontFamilyName, FontName, TextSpan } from './types'
+import type { BundledFont, DocFontRef, FontFamilyName, FontName, PageFont, TextSpan } from './types'
+import { translate } from '../lib/i18n'
 
 /** Base-14 variants per family: [regular, bold, italic, bold-italic] (PyMuPDF short names). */
 const VARIANTS: Record<FontFamilyName, [FontName, FontName, FontName, FontName]> = {
@@ -88,7 +89,7 @@ export function guessFont(span: TextSpan | undefined): FontName {
   return styledFont(family, bold, italic)
 }
 
-export interface TextStyleValue {
+export interface TextStyleValue extends DocFontRef {
   font: FontName
   underline?: boolean
   strike?: boolean
@@ -129,4 +130,50 @@ export function measureText(text: string, font: FontName | string | undefined, s
   const p = fontParts(font)
   measureCtx.font = `${p.italic ? 'italic ' : ''}${p.bold ? 700 : 400} ${size}px ${fontFamily(font)}`
   return measureCtx.measureText(text).width
+}
+
+// ---- "Document fonts": fonts embedded in the PDF and bundled fonts ------------------------------
+
+/** One entry of the "Document fonts" group of the font pickers. */
+export interface DocFontOption {
+  /** Select value: `x:<xref>` (embedded) or `b:<id>` (bundled). */
+  key: string
+  label: string
+  ref: DocFontRef
+  family: string
+  bold: boolean
+  italic: boolean
+  /** Shown as a hint: subset fonts may lack characters (an installed copy or a standard font fills in). */
+  note?: string
+}
+
+/** Select value of a document font reference, or null for a base-14 font. */
+export function docFontKey(ref: DocFontRef | undefined | null): string | null {
+  if (ref?.fontfile) return `b:${ref.fontfile}`
+  if (ref?.font_xref) return `x:${ref.font_xref}`
+  return null
+}
+
+/** The "Document fonts" of a page (embedded, reusable) followed by the bundled families. */
+export function docFontOptions(pageFonts: PageFont[] | undefined, bundled: BundledFont[]): DocFontOption[] {
+  const out: DocFontOption[] = []
+  const seen = new Set<string>()
+  for (const f of pageFonts ?? []) {
+    if (!f.embedded) continue
+    const label = `${f.family || f.name}${f.bold ? translate('viewer.fonts.bold') : ''}${f.italic ? translate('viewer.fonts.italic') : ''}`
+    if (seen.has(label)) continue
+    seen.add(label)
+    out.push({ key: `x:${f.xref}`, label, ref: { font_xref: f.xref }, family: f.family || f.name, bold: !!f.bold, italic: !!f.italic, note: f.subset ? 'subset' : undefined })
+  }
+  for (const b of bundled) {
+    const label = `${b.family}${b.bold ? translate('viewer.fonts.bold') : ''}${b.italic ? translate('viewer.fonts.italic') : ''}`
+    out.push({ key: `b:${b.id}`, label, ref: { fontfile: b.id }, family: b.family, bold: b.bold, italic: b.italic })
+  }
+  return out
+}
+
+/** CSS previewing a document font (the browser uses an installed copy of the family when it has one). */
+export function docFontCss(opt: Pick<DocFontOption, 'family' | 'bold' | 'italic'>, fallback: FontName | string | undefined): CSSProperties {
+  const fam = opt.family.replace(/["\\]/g, '')
+  return { fontFamily: `"${fam}", ${fontFamily(fallback)}`, fontWeight: opt.bold ? 700 : 400, fontStyle: opt.italic ? 'italic' : 'normal' }
 }

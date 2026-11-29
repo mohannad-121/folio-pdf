@@ -1,0 +1,9 @@
+# openapi-generator config for the C# (.NET) client. Used by scripts/gen-sdks.sh.
+generatorName: csharp
+outputDir: sdk/generated/csharp
+additionalProperties:
+  packageName: FolioPdf.Client
+  packageVersion: "1.0.0"
+  targetFramework: net8.0
+  library: httpclient
+  nullableReferenceTypes: true

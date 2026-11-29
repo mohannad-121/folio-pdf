@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { desktopBridge } from '../desktop'
+import { pathEditOf, upsertPathEdit } from '../components/PathEditLayer'
 import { openFindReplace } from '../editing'
 import { styleShortcut } from '../fonts'
 import { enterPresentation } from '../presentation'
@@ -265,6 +266,18 @@ export function useKeyboardShortcuts(enabled: boolean, actions: ShortcutActions)
       if ((e.key === 'Delete' || e.key === 'Backspace') && s.selection?.kind === 'op') {
         e.preventDefault()
         s.removeOp(s.selection.id)
+        return
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && s.selection?.kind === 'path') {
+        // Edit Object: a selected vector path is deleted on save (its box handles the key itself
+        // while focused; this covers a selection made without focusing the box).
+        const { page, seqno } = s.selection
+        const cached = s.paths[page]
+        const bbox = pathEditOf(s.ops, page, seqno)?.op.bbox ?? (cached && cached.fileId === s.fileId ? cached.items.find((x) => x.seqno === seqno)?.bbox : undefined)
+        if (bbox) {
+          e.preventDefault()
+          upsertPathEdit(page, seqno, bbox, { delete: true })
+        }
         return
       }
       if (mod || e.altKey) return

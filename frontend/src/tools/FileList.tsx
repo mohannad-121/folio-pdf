@@ -10,6 +10,7 @@ import { pop, tween } from '../lib/motion'
 import ToolFileThumb from '../components/ToolFileThumb'
 import { Badge, ProgressBar } from '../components/ui'
 import { isPdfType, type InputFile } from './types'
+import { useT } from '../lib/i18n'
 
 interface Props {
   files: InputFile[]
@@ -54,6 +55,7 @@ export default function FileList({ files, onRemove, onReorder, sortable = false 
 }
 
 function Row({ file, index, onRemove, sortable, first }: { file: InputFile; index: number; onRemove: (id: string) => void; sortable: boolean; first: boolean }) {
+  const t = useT()
   const reduce = useReducedMotion()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: file.localId, disabled: !sortable })
   const isPdf = isPdfType(file.content_type, file.name)
@@ -81,7 +83,7 @@ function Row({ file, index, onRemove, sortable, first }: { file: InputFile; inde
           {...attributes}
           {...listeners}
           className="-ml-1 cursor-grab touch-none rounded-md p-1 text-muted-2 transition hover:bg-surface-2 hover:text-fg active:cursor-grabbing"
-          aria-label={`Reorder ${file.name}`}
+          aria-label={t('tools.fileList.reorderName', { name: file.name })}
         >
           <GripVertical size={16} />
         </button>
@@ -96,20 +98,20 @@ function Row({ file, index, onRemove, sortable, first }: { file: InputFile; inde
           <span className="tabular">{formatBytes(file.size)}</span>
           {file.page_count != null && (
             <span className="tabular">
-              {file.page_count} page{file.page_count === 1 ? '' : 's'}
+              {t('tools.fileList.pageCountPageValue', { page_count: file.page_count, value: file.page_count === 1 ? '' : 's' })}
             </span>
           )}
           {file.status === 'uploading' && (
-            <span className="text-[var(--accent,var(--color-brand-600))] tabular">Uploading {Math.round(file.progress * 100)}%</span>
+            <span className="text-[var(--accent,var(--color-brand-600))] tabular">{t('tools.fileList.uploadingRound', { round: Math.round(file.progress * 100) })}</span>
           )}
-          {file.status === 'ready' && <Badge tone="success">Ready</Badge>}
+          {file.status === 'ready' && <Badge tone="success">{t('tools.fileList.ready')}</Badge>}
           {file.status === 'error' && (
             <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
-              <CircleExclamationPoint size={12} /> {file.error ?? 'Upload failed'}
+              <CircleExclamationPoint size={12} /> {file.error ?? t('common.uploadFailed')}
             </span>
           )}
         </div>
-        {file.status === 'uploading' && <ProgressBar value={file.progress} size="xs" className="mt-1.5" label={`Uploading ${file.name}`} />}
+        {file.status === 'uploading' && <ProgressBar value={file.progress} size="xs" className="mt-1.5" label={t('tools.fileList.uploadingName', { name: file.name })} />}
       </div>
       <RowMenu file={file} isPdf={isPdf && ready} onRemove={() => onRemove(file.localId)} />
     </motion.li>
@@ -117,6 +119,7 @@ function Row({ file, index, onRemove, sortable, first }: { file: InputFile; inde
 }
 
 function RowMenu({ file, isPdf, onRemove }: { file: InputFile; isPdf: boolean; onRemove: () => void }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const reduce = useReducedMotion()
@@ -140,7 +143,7 @@ function RowMenu({ file, isPdf, onRemove }: { file: InputFile; isPdf: boolean; o
 
   if (!ready) {
     return (
-      <button type="button" onClick={onRemove} className="rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-red-600" aria-label={`Remove ${file.name}`}>
+      <button type="button" onClick={onRemove} className="rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-red-600" aria-label={t('tools.fileList.removeName', { name: file.name })}>
         <X size={16} />
       </button>
     )
@@ -149,7 +152,7 @@ function RowMenu({ file, isPdf, onRemove }: { file: InputFile; isPdf: boolean; o
   const item = 'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition hover:bg-surface-2'
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Actions for ${file.name}`} className={clsx('rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={t('tools.fileList.actionsForName', { name: file.name })} className={clsx('rounded-md p-1.5 text-muted-2 transition hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
         <EllipsisVertical size={16} />
       </button>
       <AnimatePresence>
@@ -157,11 +160,11 @@ function RowMenu({ file, isPdf, onRemove }: { file: InputFile; isPdf: boolean; o
           <motion.div role="menu" variants={reduce ? undefined : pop} initial="initial" animate="animate" exit="exit" className="absolute top-full right-0 z-20 mt-1 w-44 origin-top-right rounded-xl border border-border bg-surface p-1 shadow-lift">
             {isPdf && (
               <Link role="menuitem" to={`/view/${file.file_id}`} className={item} onClick={() => setOpen(false)}>
-                <ExternalLink size={14} className="text-muted" /> Open in viewer
+                <ExternalLink size={14} className="text-muted" /> {t('common.openInViewer')}
               </Link>
             )}
             <a role="menuitem" href={downloadUrl(file.file_id as string)} download={file.name} className={item} onClick={() => setOpen(false)}>
-              <Download size={14} className="text-muted" /> Download
+              <Download size={14} className="text-muted" /> {t('common.download')}
             </a>
             <button
               type="button"
@@ -172,7 +175,7 @@ function RowMenu({ file, isPdf, onRemove }: { file: InputFile; isPdf: boolean; o
                 onRemove()
               }}
             >
-              <Trash size={14} /> Remove
+              <Trash size={14} /> {t('common.remove')}
             </button>
           </motion.div>
         )}

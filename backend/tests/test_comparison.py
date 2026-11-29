@@ -350,7 +350,9 @@ def test_modes_endpoint(client):
     r = client.get("/api/comparison/modes")
     assert r.status_code == 200
     values = [m["value"] for m in r.json()["modes"]]
-    assert values == ["auto", "text", "text-and-graphics", "scanned", "presentation", "drawing", "spreadsheet"]
+    assert values == [
+        "auto", "text", "content-flow", "text-and-graphics", "scanned", "presentation", "drawing", "spreadsheet"
+    ]
     assert all(m["description"] for m in r.json()["modes"])
     assert "page-moved" in [t["value"] for t in r.json()["change_types"]]
 
@@ -601,3 +603,73 @@ def test_report_with_many_changes_is_fast(client):
     payload = json.loads(download(client, res["outputs"][1]))
     assert len(payload["changes"]) == data["summary"]["total"]
     assert elapsed < 60  # was minutes before the Story/grouped-path rewrite; generous for loaded CI machines
+
+
+# ---- report_types filtering and content-flow mode ---------------------------------------------
+
+
+def test_report_types_filter_pdf_json_and_annotations(client, ab):
+    a, b, w = ab
+    full = _compare(client, a, b, report="json")["data"]
+    assert {"text-replace", "page-inserted"} <= {c["type"] for c in full["changes"]}
+    res = _compare(client, a, b, report="both", report_types=["text-replace"])
+    data = res["data"]
+    # the on-screen list keeps everything; the reports only hold the chosen types
+    assert len(data["changes"]) == len(full["changes"]) and data["report_types"] == ["text-replace"]
+    payload = json.loads(download(client, res["outputs"][1]))
+    assert payload["changes"] and {c["type"] for c in payload["changes"]} == {"text-replace"}
+    assert payload["summary"]["total"] == len(payload["changes"]) and payload["report_types"] == ["text-replace"]
+    report = _open(download(client, res["outputs"][0]))
+    assert "zeppelin" in "".join(page.get_text() for page in report)
+    # without unchanged sheets, only the pair holding a chosen change gets a sheet
+    only = _compare(client, a, b, include_unchanged_pages=False, report_types=["text-replace"])["outputs"][0]
+    every = _compare(client, a, b, include_unchanged_pages=False)["outputs"][0]
+    assert only["page_count"] < every["page_count"]
+    # annotated copy: only highlights for the replaced word, no page frames or deletion notes
+    r = client.post(
+        "/api/comparison/annotate",
+        json={"file_ids": [a["file_id"], b["file_id"]], "report_types": ["text-replace"]},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["annotations"] == {"Highlight": 1}
+    # unknown types are rejected
+    bad = client.post(
+        "/api/comparison/compare", json={"file_ids": [a["file_id"], b["file_id"]], "report_types": ["nope"]}
+    )
+    assert bad.status_code == 422
+
+
+def _flow_doc(lines: list[str], per_page: list[int], numbered: bool = True) -> bytes:
+    doc = pymupdf.open()
+    i = 0
+    for n in per_page:
+        page = doc.new_page(width=595, height=842)
+        for k in range(n):
+            page.insert_text((72, 120 + 22 * k), lines[i], fontsize=11)
+            i += 1
+        if numbered:
+            page.insert_text((280, 815), f"Page {doc.page_count}", fontsize=9)
+            page.insert_text((72, 40), "Annual review draft", fontsize=9)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_content_flow_ignores_reflow_across_page_break(client):
+    lines = _lines(7, n_lines=16)
+    old = upload(client, _flow_doc(lines, [10, 6]), "flow-old.pdf")
+    new = upload(client, _flow_doc(lines, [8, 8]), "flow-new.pdf")
+    per_page = _compare(client, old, new, report="json", mode="text")["data"]
+    assert per_page["summary"]["total"] > 0  # lines 9-10 look deleted on p1 and inserted on p2
+    flow = _compare(client, old, new, report="json", mode="content-flow")["data"]
+    assert flow["mode"] == "content-flow" and flow["summary"]["total"] == 0, flow["changes"]
+
+    # a real edit is still found and mapped to the page and rects where it now lives
+    edited = list(lines)
+    edited[9] = edited[9] + " zeppelin"
+    new2 = upload(client, _flow_doc(edited, [8, 8]), "flow-new2.pdf")
+    res = _compare(client, old, new2, report="both", mode="content-flow")
+    ch = res["data"]["changes"]
+    assert len(ch) == 1 and ch[0]["type"] == "text-insert" and ch[0]["new"] == "zeppelin"
+    assert ch[0]["new_page"] == 2 and ch[0]["new_rects"]
+    assert res["outputs"][0]["name"] == "comparison-report.pdf"

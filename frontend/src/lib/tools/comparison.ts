@@ -14,6 +14,7 @@ const MODE: OptionField = {
     { value: 'auto', label: 'Detect automatically' },
     { value: 'text-and-graphics', label: 'Text and graphics' },
     { value: 'text', label: 'Text only' },
+    { value: 'content-flow', label: 'Content flow (ignore re-pagination)' },
     { value: 'scanned', label: 'Scanned documents' },
     { value: 'presentation', label: 'Presentations / slides' },
     { value: 'drawing', label: 'Drawings / plans' },

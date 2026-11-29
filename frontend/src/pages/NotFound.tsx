@@ -4,22 +4,24 @@ import { ArrowLeft, Search } from 'lucide-react'
 import { useCommandPalette } from '../components/CommandPalette'
 import clsx from 'clsx'
 import { Button, buttonBase, buttonSizes, buttonVariants } from '../components/ui'
+import { useT } from '../lib/i18n'
 
 export default function NotFound() {
+  const t = useT()
   const reduce = useReducedMotion()
   const openPalette = useCommandPalette((s) => s.setOpen)
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center px-4 py-20 text-center sm:py-28">
       <LostPages animate={!reduce} />
       <p className="mt-8 text-xs font-semibold tracking-[0.2em] text-muted-2 uppercase">404</p>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">This page went missing</h1>
-      <p className="mt-3 max-w-md text-muted text-pretty">That tool or page doesn't exist — maybe it was renamed, or a link lost a letter on the way here.</p>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{t('pages.notFound.thisPageWentMissing')}</h1>
+      <p className="mt-3 max-w-md text-muted text-pretty">{t('pages.notFound.thatToolOrPageDoesnt')}</p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <Link to="/" className={clsx(buttonBase, buttonVariants.primary, buttonSizes.lg, 'btn-press')}>
-          <ArrowLeft /> Back to all tools
+          <ArrowLeft /> {t('pages.notFound.backToAllTools')}
         </Link>
         <Button size="lg" variant="secondary" leftIcon={<Search />} onClick={() => openPalette(true)}>
-          Search tools
+          {t('common.searchTools')}
         </Button>
       </div>
     </div>

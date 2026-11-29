@@ -5,6 +5,7 @@ import { CircleExclamationPoint, Eye, EyeOff, Lock, RefreshCw } from 'lucide-rea
 import clsx from 'clsx'
 import { passwordStrength } from '../../lib/auth'
 import { instant, spring } from '../../lib/motion'
+import { useT } from '../../lib/i18n'
 
 const STRENGTH_COLORS = ['bg-red-500', 'bg-red-500', 'bg-amber-500', 'bg-lime-500', 'bg-emerald-500']
 const STRENGTH_TEXT = ['text-red-600 dark:text-red-400', 'text-red-600 dark:text-red-400', 'text-amber-700 dark:text-amber-300', 'text-lime-700 dark:text-lime-300', 'text-emerald-700 dark:text-emerald-300']
@@ -61,6 +62,7 @@ interface PasswordFieldProps {
 }
 
 export function PasswordField({ label = 'Password', value, onChange, meter, autoComplete, error, hint, aside, placeholder, autoFocus }: PasswordFieldProps) {
+  const tr = useT()
   const id = useId()
   const reduce = useReducedMotion()
   const [show, setShow] = useState(false)
@@ -84,11 +86,11 @@ export function PasswordField({ label = 'Password', value, onChange, meter, auto
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-help`}
-          placeholder={placeholder ?? (autoComplete === 'new-password' ? 'At least 8 characters' : '••••••••')}
+          placeholder={placeholder ?? (autoComplete === 'new-password' ? tr('cmp.auth.authBits.atLeast8Characters') : '••••••••')}
           data-autofocus={autoFocus ? true : undefined}
           autoFocus={autoFocus}
         />
-        <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md p-2 text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+        <button type="button" onClick={() => setShow((s) => !s)} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md p-2 text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label={show ? tr('cmp.auth.authBits.hidePassword') : tr('cmp.auth.authBits.showPassword')} aria-pressed={show}>
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
@@ -128,6 +130,7 @@ export function ErrorNote({ error, children }: { error: string | null; children?
 
 /** "Resend code" with a cooldown countdown. `startedAt` resets the timer (e.g. Date.now() after sending). */
 export function ResendButton({ onResend, startedAt, cooldown = 60, className }: { onResend: () => Promise<void>; startedAt: number | null; cooldown?: number; className?: string }) {
+  const tr = useT()
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState(false)
   const left = startedAt ? Math.max(0, cooldown - Math.floor((now - startedAt) / 1000)) : 0
@@ -154,10 +157,10 @@ export function ResendButton({ onResend, startedAt, cooldown = 60, className }: 
       <RefreshCw size={13} className={clsx(busy && 'animate-spin')} aria-hidden="true" />
       {left > 0 ? (
         <span>
-          Resend code in <span className="tabular">0:{String(left).padStart(2, '0')}</span>
+          {tr('cmp.auth.authBits.resendCodeIn')} <span className="tabular">0:{String(left).padStart(2, '0')}</span>
         </span>
       ) : (
-        'Resend code'
+        tr('cmp.auth.authBits.resendCode')
       )}
     </button>
   )

@@ -532,3 +532,190 @@ def test_ffmpeg_timeout_falls_back_to_placeholder(client, monkeypatch):
     r, _ = _embed(client, media=_mp4(), name="clip.mp4", poster="frame")
     assert r.status_code == 200, r.text
     assert r.json()["data"]["poster"] == "placeholder"
+
+
+# ---- viewer playback: stream endpoint, trim, chapters, skin ---------------------------------------
+
+
+def test_stream_endpoint_with_range(client):
+    wav = _wav(4000)
+    r, _m = _embed(client, media=wav, page=1, fallback=True)
+    assert r.status_code == 200, r.text
+    out = r.json()["outputs"][0]
+    rows = client.get(f"/api/media/{out['file_id']}/playback").json()["data"]["media"]
+    assert len(rows) == 1 and rows[0]["streamable"] is True  # the Screen fallback is not listed twice
+    xref = rows[0]["xref"]
+    url = f"/api/media/{out['file_id']}/stream/{xref}"
+    full = client.get(url)
+    assert full.status_code == 200 and full.content == wav
+    assert full.headers["content-type"].startswith("audio/wav")
+    assert full.headers["accept-ranges"] == "bytes" and full.headers["x-content-type-options"] == "nosniff"
+    part = client.get(url, headers={"Range": "bytes=10-109"})
+    assert part.status_code == 206 and part.content == wav[10:110]
+    assert part.headers["content-range"] == f"bytes 10-109/{len(wav)}"
+    tail = client.get(url, headers={"Range": "bytes=-16"})
+    assert tail.status_code == 206 and tail.content == wav[-16:]
+    assert client.get(url, headers={"Range": f"bytes={len(wav) + 10}-"}).status_code == 416
+    # served again from the cache, identical
+    assert client.get(url).content == wav
+    # not a media annotation / unknown object
+    assert client.get(f"/api/media/{out['file_id']}/stream/1").status_code in (404, 422)
+    assert client.get(f"/api/media/{out['file_id']}/stream/999999").status_code == 404
+
+
+def test_stream_mp4_mime_and_linked_media_is_not_streamed(client):
+    mp4 = _mp4()
+    r, _m = _embed(client, media=mp4, name="clip.mp4")
+    out = r.json()["outputs"][0]
+    xref = r.json()["data"]["media"][0]["xref"]
+    s = client.get(f"/api/media/{out['file_id']}/stream/{xref}")
+    assert s.status_code == 200 and s.content == mp4 and s.headers["content-type"] == "video/mp4"
+
+    f = upload(client, make_pdf(1), "doc.pdf")
+    r = client.post("/api/media/link", json={"file_id": f["file_id"], "url": "https://example.com/v.mp4"})
+    out = r.json()["outputs"][0]
+    row = client.get(f"/api/media/{out['file_id']}/playback").json()["data"]["media"][0]
+    assert row["streamable"] is False and row["url"] == "https://example.com/v.mp4"
+    assert client.get(f"/api/media/{out['file_id']}/stream/{row['xref']}").status_code == 422
+
+
+def test_stream_encrypted_pdf_needs_password(client):
+    r, _m = _embed(client)
+    data = download(client, r.json()["outputs"][0])
+    with _pike(data) as pdf:
+        buf = io.BytesIO()
+        pdf.save(buf, encryption=pikepdf.Encryption(owner="o", user="u"))
+    f = upload(client, buf.getvalue(), "locked.pdf")
+    xref = client.get(f"/api/media/{f['file_id']}/playback?password=u").json()["data"]["media"][0]["xref"]
+    assert client.get(f"/api/media/{f['file_id']}/stream/{xref}?password=u").status_code == 200
+    # the cached copy of an encrypted PDF still needs a password that opens it
+    assert client.get(f"/api/media/{f['file_id']}/stream/{xref}").status_code == 401
+    assert client.get(f"/api/media/{f['file_id']}/stream/{xref}?password=x").status_code == 401
+
+
+def _cache_files(file_id: str) -> list[str]:
+    from app.storage import store
+
+    folder = store.get(file_id).fs_path.parent
+    return sorted(p.name for p in folder.iterdir() if p.name.startswith(".media-"))
+
+
+def test_stream_cache_is_one_copy_per_annotation(client):
+    """Junk ?password= values on an unencrypted PDF must not multiply the cached media."""
+    r, _m = _embed(client, media=_wav(4000), page=1)
+    out = r.json()["outputs"][0]
+    xref = r.json()["data"]["media"][0]["xref"]
+    for i in range(20):
+        assert client.get(f"/api/media/{out['file_id']}/stream/{xref}?password=junk{i}").status_code == 200
+    assert client.get(f"/api/media/{out['file_id']}/stream/{xref}").status_code == 200
+    names = _cache_files(out["file_id"])
+    assert [n for n in names if n.endswith(".bin")] == [f".media-{xref}.bin"]
+    assert not [n for n in names if n.endswith(".tmp")]
+
+
+def test_stream_token_replaces_the_password(client):
+    r, _m = _embed(client)
+    data = download(client, r.json()["outputs"][0])
+    with _pike(data) as pdf:
+        buf = io.BytesIO()
+        pdf.save(buf, encryption=pikepdf.Encryption(owner="o", user="u"))
+    f = upload(client, buf.getvalue(), "locked.pdf")
+    # the password goes in the body; rows carry a token for the player's src
+    assert client.post("/api/media/playback", json={"file_id": f["file_id"]}).status_code == 401
+    pb = client.post("/api/media/playback", json={"file_id": f["file_id"], "password": "u"})
+    assert pb.status_code == 200, pb.text
+    row = pb.json()["data"]["media"][0]
+    token = row["stream_token"]
+    url = f"/api/media/{f['file_id']}/stream/{row['xref']}"
+    # /playback decoded the encrypted asset already, so the token alone streams it
+    ok = client.get(f"{url}?t={token}")
+    assert ok.status_code == 200 and ok.headers["referrer-policy"] == "no-referrer"
+    assert client.get(f"{url}?t={token}", headers={"Range": "bytes=0-9"}).status_code == 206
+    # the token is bound to file + annotation and is tamper-proof
+    assert client.get(url).status_code == 401
+    assert client.get(f"{url}?t={token[:-2]}xx").status_code == 401
+    assert client.get(f"/api/media/{f['file_id']}/stream/{row['xref'] + 1}?t={token}").status_code in (401, 404, 422)
+    assert not media_mod.check_stream_token(f["file_id"], row["xref"], "1.abc")
+    expired = media_mod.stream_token(f["file_id"], row["xref"], now=0)
+    assert not media_mod.check_stream_token(f["file_id"], row["xref"], expired)
+    # the owner password also opens a cached encrypted asset; a wrong one does not
+    assert client.get(f"{url}?password=o").status_code == 200
+    assert client.get(f"{url}?password=bad").status_code == 401
+
+
+def test_trim_chapters_and_skin_round_trip(client):
+    chapters = [
+        {"time_s": 30, "title": "Results", "action": {"type": "uri", "uri": "https://example.com/results"}},
+        {"time_s": 2.5, "title": "Intro", "action": {"type": "goto", "page": 2}},
+        {"time_s": 12, "title": "Method"},
+    ]
+    r, _m = _embed(
+        client, media=_mp4(), name="clip.mp4", fallback=True, trim_start=1.5, trim_end=45,
+        chapters=chapters, skin_color="#3366FF", skin_opacity=0.6, skin_autohide=True,
+    )
+    assert r.status_code == 200, r.text
+    rows = r.json()["data"]["media"]
+    rich = next(x for x in rows if x["type"] == "RichMedia")
+    screen = next(x for x in rows if x["type"] == "Screen")
+    for row in (rich, screen):
+        assert row["trim_start"] == 1.5 and row["trim_end"] == 45
+        assert [c["title"] for c in row["chapters"]] == ["Intro", "Method", "Results"]
+        assert row["chapters"][0]["action"] == {"type": "goto", "page": 2}
+        assert row["chapters"][1]["action"] is None
+        assert row["chapters"][2]["action"] == {"type": "uri", "uri": "https://example.com/results"}
+        assert row["skin_color"] == "#3366ff" and row["skin_opacity"] == 0.6 and row["skin_autohide"] is True
+
+    out = r.json()["outputs"][0]
+    with _pike(download(client, out)) as pdf:
+        (annot,) = _annots(pdf, 1, "/RichMedia")
+        fv = str(annot.RichMediaContent.Configurations[0].Instances[0].Params.FlashVars)
+        assert "trimStart=1.5" in fv and "trimEnd=45" in fv and "skinColor=%233366ff" in fv
+        cmd = annot.FolioChapters[0].Command
+        assert cmd.Type == pikepdf.Name.RichMediaCommand and str(cmd.C) == "seek" and float(cmd.A[0]) == 2.5
+        assert annot.FolioChapters[0].A.S == pikepdf.Name.GoTo
+        assert annot.FolioChapters[0].A.D[0].objgen == pdf.pages[1].obj.objgen
+        (scr,) = _annots(pdf, 1, "/Screen")
+        clip = scr.A.R.C
+        assert clip.S == pikepdf.Name.MCS and clip.D.S == pikepdf.Name.MCD
+        assert float(clip.BE.B.T.V) == 1.5 and float(clip.BE.E.T.V) == 45
+
+    # the stream still resolves through the clip section, and listing still finds the asset
+    listed = client.get(f"/api/media/{out['file_id']}").json()["data"]["media"]
+    assert next(x for x in listed if x["type"] == "Screen")["source"] == "embedded"
+
+    # settings: clear the end point and the chapters, keep the rest
+    body = {"file_id": out["file_id"], "xref": rich["xref"], "trim_end": 0, "chapters": [], "skin_color": ""}
+    r = client.post("/api/media/settings", json=body)
+    assert r.status_code == 200, r.text
+    for row in r.json()["data"]["media"]:
+        assert row["trim_start"] == 1.5 and row["trim_end"] is None and row["chapters"] == []
+        assert row["skin_color"] is None and row["skin_autohide"] is True
+    with _pike(download(client, r.json()["outputs"][0])) as pdf:
+        (annot,) = _annots(pdf, 1, "/RichMedia")
+        fv = str(annot.RichMediaContent.Configurations[0].Instances[0].Params.FlashVars)
+        assert "trimEnd" not in fv and "skinColor" not in fv and "/FolioChapters" not in annot
+
+
+def test_trim_and_chapter_validation(client):
+    r, _m = _embed(client, trim_start=10, trim_end=5)
+    assert r.status_code == 422
+    r, _m = _embed(client, chapters=[{"time_s": 1, "action": {"type": "goto"}}])
+    assert r.status_code == 422
+    r, _m = _embed(client, chapters=[{"time_s": 1, "action": {"type": "uri", "uri": "javascript:alert(1)"}}])
+    assert r.status_code == 422
+    r, _m = _embed(client, chapters=[{"time_s": 1, "action": {"type": "goto", "page": 99}}])
+    assert r.status_code == 422
+    r, _m = _embed(client, skin_color="red")
+    assert r.status_code == 422
+
+
+def test_chapters_as_text_from_the_tool_form(client):
+    text = "0:02.5 Intro -> page 2\n1:30 Results -> https://example.com/r\n95 Credits"
+    r, _m = _embed(client, chapters=text)
+    assert r.status_code == 200, r.text
+    chapters = r.json()["data"]["media"][0]["chapters"]
+    assert [(c["time_s"], c["title"]) for c in chapters] == [(2.5, "Intro"), (90.0, "Results"), (95.0, "Credits")]
+    assert chapters[0]["action"] == {"type": "goto", "page": 2}
+    assert chapters[1]["action"] == {"type": "uri", "uri": "https://example.com/r"}
+    r, _m = _embed(client, chapters="soon Intro")
+    assert r.status_code == 422

@@ -10,7 +10,8 @@ import { useRecentFiles } from '../../../tools/store'
 import { ChangeList } from './ChangeList'
 import { OverlayView } from './OverlayView'
 import { SideBySide, type ViewHandle } from './SideBySide'
-import { errorMessage, isTypingTarget, pairKey, pairLabel, runAnnotate, STATUS_META, TONE_DOT, type Change, type ChangeType, type CompareInput, type CompareResult } from './compareApi'
+import { errorMessage, isTypingTarget, pairKey, pairLabel, runAnnotate, runExport, STATUS_META, TONE_DOT, type Change, type ChangeType, type CompareInput, type CompareResult } from './compareApi'
+import { useT } from '../../../lib/i18n'
 
 type ViewMode = 'side' | 'overlay' | 'swipe'
 
@@ -29,6 +30,7 @@ function similarityTone(p: number): string {
 }
 
 export function ResultsView({ input, result, onEdit }: Props) {
+  const tr = useT()
   const { data, report, warnings } = result
   const { summary, pairs } = data
   const all = useMemo(() => data.changes ?? [], [data.changes])
@@ -40,6 +42,7 @@ export function ResultsView({ input, result, onEdit }: Props) {
   const [showMarks, setShowMarks] = useState(true)
   const [zoom, setZoom] = useState(100)
   const [hidden, setHidden] = useState<Set<ChangeType>>(new Set())
+  const [exporting, setExporting] = useState<'pdf' | 'json' | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [currentPair, setCurrentPair] = useState(0)
   const [navTick, setNavTick] = useState(0)
@@ -158,13 +161,30 @@ export function ResultsView({ input, result, onEdit }: Props) {
   const openAnnotated = async () => {
     setAnnotating(0)
     try {
-      const out = await runAnnotate(input, (f) => setAnnotating(f))
+      const out = await runAnnotate(input, (f) => setAnnotating(f), hidden)
       addRecent(out, 'output')
       navigate(`/view/${out.file_id}`)
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Could not create the annotated copy', errorMessage(e))
+      if (!handleGatingError(e)) toast.error(tr('compare.resultsView.couldNotCreateTheAnnotated'), errorMessage(e))
     } finally {
       setAnnotating(null)
+    }
+  }
+
+  const exportReport = async (kind: 'pdf' | 'json') => {
+    setExporting(kind)
+    try {
+      const out = await runExport(input, kind, hidden)
+      const a = document.createElement('a')
+      a.href = downloadUrl(out)
+      a.download = out.name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } catch (e) {
+      if (!handleGatingError(e)) toast.error(tr('compare.resultsView.couldNotCreateTheReport'), errorMessage(e))
+    } finally {
+      setExporting(null)
     }
   }
 
@@ -172,7 +192,7 @@ export function ResultsView({ input, result, onEdit }: Props) {
   const pair = pairs[currentPair]
   const stats: { label: string; value: number; tone?: string }[] = [
     { label: 'changes', value: summary.total },
-    { label: 'pages changed', value: summary.pages_changed },
+    { label: tr('compare.resultsView.pagesChanged'), value: summary.pages_changed },
     { label: 'matched', value: summary.pages_matched },
     { label: 'moved', value: summary.pages_moved, tone: 'text-blue-600 dark:text-blue-400' },
     { label: 'inserted', value: summary.pages_inserted, tone: 'text-emerald-600 dark:text-emerald-400' },
@@ -185,7 +205,7 @@ export function ResultsView({ input, result, onEdit }: Props) {
         <div className="flex items-center gap-4">
           <div className="text-center">
             <div className={clsx('text-3xl font-semibold tabular-nums tracking-tight', similarityTone(summary.similarity_percent))}>{summary.similarity_percent.toFixed(summary.similarity_percent % 1 ? 1 : 0)}%</div>
-            <div className="text-[11px] text-muted">similar</div>
+            <div className="text-[11px] text-muted">{tr('compare.resultsView.similar')}</div>
           </div>
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm font-medium">
@@ -218,15 +238,22 @@ export function ResultsView({ input, result, onEdit }: Props) {
         </dl>
         <div className="flex flex-wrap gap-2 lg:ml-auto">
           <Button variant="ghost" size="sm" leftIcon={<Settings2 />} onClick={onEdit}>
-            Edit settings
+            {tr('compare.resultsView.editSettings')}
           </Button>
-          {report && (
+          {report && hidden.size === 0 ? (
             <a href={downloadUrl(report)} className="inline-flex h-8 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 text-sm font-medium hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-500" download>
-              <Download size={16} aria-hidden="true" /> Report PDF
+              <Download size={16} aria-hidden="true" /> {tr('compare.resultsView.reportPdf')}
             </a>
+          ) : (
+            <Button variant="secondary" size="sm" leftIcon={<Download />} loading={exporting === 'pdf'} disabled={exporting !== null || visible.length === 0} onClick={() => void exportReport('pdf')} title={hidden.size ? tr('compare.resultsView.onlyTheChangeTypesShown') : undefined}>
+              {hidden.size ? tr('compare.resultsView.filteredReportPdf') : tr('compare.resultsView.reportPdf')}
+            </Button>
           )}
+          <Button variant="secondary" size="sm" leftIcon={<Download />} loading={exporting === 'json'} disabled={exporting !== null} onClick={() => void exportReport('json')} title={hidden.size ? tr('compare.resultsView.onlyTheChangeTypesShown') : tr('compare.resultsView.machineReadableListOfEvery')}>
+            JSON
+          </Button>
           <Button size="sm" leftIcon={<ExternalLink />} onClick={() => void openAnnotated()} loading={annotating !== null} loadingLabel={annotating ? `${Math.round(annotating * 100)}%` : undefined}>
-            Open annotated new version
+            {tr('compare.resultsView.openAnnotatedNewVersion')}
           </Button>
         </div>
       </header>
@@ -243,8 +270,8 @@ export function ResultsView({ input, result, onEdit }: Props) {
       )}
 
       {/* page-pair navigator */}
-      <nav aria-label="Page pairs" className="flex items-center gap-2">
-        <Button variant="ghost" size="xs" aria-label="Previous page pair" disabled={currentPair <= 0} onClick={() => goPair(currentPair - 1)}>
+      <nav aria-label={tr('compare.resultsView.pagePairs')} className="flex items-center gap-2">
+        <Button variant="ghost" size="xs" aria-label={tr('compare.resultsView.previousPagePair')} disabled={currentPair <= 0} onClick={() => goPair(currentPair - 1)}>
           <ChevronLeft />
         </Button>
         <ol className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
@@ -257,7 +284,7 @@ export function ResultsView({ input, result, onEdit }: Props) {
                   type="button"
                   onClick={() => goPair(k)}
                   aria-current={cur ? 'true' : undefined}
-                  title={`${pairLabel(p)} · ${meta.label}${p.changes ? ` · ${p.changes} changes` : ''}`}
+                  title={`${pairLabel(p)} · ${meta.label}${p.changes ? tr('compare.resultsView.changesChanges', { changes: p.changes }) : ''}`}
                   className={clsx(
                     'flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-brand-500',
                     cur ? 'border-brand-500 bg-brand-50 text-fg dark:bg-brand-500/15' : 'border-border bg-surface text-muted hover:bg-surface-2 hover:text-fg',
@@ -276,50 +303,50 @@ export function ResultsView({ input, result, onEdit }: Props) {
             )
           })}
         </ol>
-        <Button variant="ghost" size="xs" aria-label="Next page pair" disabled={currentPair >= pairs.length - 1} onClick={() => goPair(currentPair + 1)}>
+        <Button variant="ghost" size="xs" aria-label={tr('compare.resultsView.nextPagePair')} disabled={currentPair >= pairs.length - 1} onClick={() => goPair(currentPair + 1)}>
           <ChevronRight />
         </Button>
       </nav>
 
       <div className="flex flex-col gap-4 lg:h-[calc(100dvh-9rem)] lg:min-h-[34rem] lg:flex-row">
-        <section aria-label="Pages" className="flex h-[70dvh] min-h-[26rem] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface lg:h-auto">
+        <section aria-label={tr('common.pages')} className="flex h-[70dvh] min-h-[26rem] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface lg:h-auto">
           <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
             <Segmented
               size="sm"
-              aria-label="View"
+              aria-label={tr('common.view')}
               value={view}
               onChange={setView}
               options={[
-                { value: 'side', label: 'Side by side', icon: <Columns2 size={14} /> },
-                { value: 'overlay', label: 'Overlay', icon: <Layers size={14} /> },
-                { value: 'swipe', label: 'Swipe', icon: <SquareSplitHorizontal size={14} /> },
+                { value: 'side', label: tr('compare.resultsView.sideBySide'), icon: <Columns2 size={14} /> },
+                { value: 'overlay', label: tr('compare.resultsView.overlay'), icon: <Layers size={14} /> },
+                { value: 'swipe', label: tr('compare.resultsView.swipe'), icon: <SquareSplitHorizontal size={14} /> },
               ]}
             />
             {view === 'side' && (
               <Button variant={sync ? 'secondary' : 'ghost'} size="xs" aria-pressed={sync} onClick={() => setSync((v) => !v)} leftIcon={sync ? <Link2 /> : <Link2Off />}>
-                Sync scroll
+                {tr('compare.resultsView.syncScroll')}
               </Button>
             )}
             <Button variant={showMarks ? 'secondary' : 'ghost'} size="xs" aria-pressed={showMarks} onClick={() => setShowMarks((v) => !v)} leftIcon={showMarks ? <Eye /> : <EyeOff />}>
-              Highlights
+              {tr('compare.resultsView.highlights')}
             </Button>
             <div className="flex items-center gap-0.5">
-              <Button variant="ghost" size="xs" aria-label="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>
+              <Button variant="ghost" size="xs" aria-label={tr('common.zoomOut')} disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>
                 <ZoomOut />
               </Button>
               <span className="w-10 text-center text-xs tabular-nums text-muted" aria-live="polite">
                 {zoom}%
               </span>
-              <Button variant="ghost" size="xs" aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>
+              <Button variant="ghost" size="xs" aria-label={tr('common.zoomIn')} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>
                 <ZoomIn />
               </Button>
             </div>
             <div className="ml-auto flex items-center gap-1">
-              <span className="mr-1 hidden text-xs text-muted tabular-nums sm:inline">{visible.length ? (selIndex >= 0 ? `${selIndex + 1} / ${visible.length}` : `${visible.length} changes`) : 'No changes'}</span>
-              <Button variant="secondary" size="xs" aria-label="Previous change (P)" title="Previous change (P)" disabled={!visible.length} onClick={() => step(-1)}>
+              <span className="mr-1 hidden text-xs text-muted tabular-nums sm:inline">{visible.length ? (selIndex >= 0 ? `${selIndex + 1} / ${visible.length}` : tr('compare.resultsView.lengthChanges', { length: visible.length })) : tr('compare.resultsView.noChanges')}</span>
+              <Button variant="secondary" size="xs" aria-label={tr('compare.resultsView.previousChangeP')} title={tr('compare.resultsView.previousChangeP')} disabled={!visible.length} onClick={() => step(-1)}>
                 <ChevronUp />
               </Button>
-              <Button variant="secondary" size="xs" aria-label="Next change (N)" title="Next change (N)" disabled={!visible.length} onClick={() => step(1)}>
+              <Button variant="secondary" size="xs" aria-label={tr('compare.resultsView.nextChangeN')} title={tr('compare.resultsView.nextChangeN')} disabled={!visible.length} onClick={() => step(1)}>
                 <ChevronDown />
               </Button>
               <span className="ml-1 hidden items-center gap-1 text-[11px] text-muted xl:flex">
@@ -347,7 +374,7 @@ export function ResultsView({ input, result, onEdit }: Props) {
             </div>
           ) : null}
         </section>
-        <aside aria-label="Change list" className="flex h-[28rem] min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface lg:h-auto lg:w-80 xl:w-96">
+        <aside aria-label={tr('compare.resultsView.changeList')} className="flex h-[28rem] min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface lg:h-auto lg:w-80 xl:w-96">
           <ChangeList all={all} visible={visible} pairs={pairs} pairOf={pairOf} hidden={hidden} onToggleType={toggleType} onSetHidden={setHidden} selectedId={selectedId} onSelect={select} />
         </aside>
       </div>

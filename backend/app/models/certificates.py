@@ -9,6 +9,8 @@ Rows are scoped by ``owner`` (the principal subject: a user id or ``ip:<addr>`` 
   store key encrypted it so a key change produces a clear error instead of garbage.
 * :class:`TrustedCertificate` keeps a DER certificate plus the Acrobat-style trust settings used
   when validating signatures.
+* :class:`CertDirectory` is an LDAP server searched for recipients' certificates; its bind password
+  is encrypted with the same store key.
 """
 
 from __future__ import annotations
@@ -77,5 +79,25 @@ class TrustedCertificate(Base):
     trust_dynamic_content: Mapped[bool] = mapped_column(Boolean, default=False)
     trust_javascript: Mapped[bool] = mapped_column(Boolean, default=False)
     source: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class CertDirectory(Base):
+    """An LDAP directory server searched for other people's certificates (Acrobat's "Directory
+    Servers"). The bind password is encrypted at rest with the ID store's Fernet key (``key_id``)."""
+
+    __tablename__ = "cert_directories"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    host: Mapped[str] = mapped_column(String(255))
+    port: Mapped[int] = mapped_column(Integer, default=389)
+    base_dn: Mapped[str] = mapped_column(String(500), default="")
+    bind_dn: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    bind_password_enc: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    key_id: Mapped[str | None] = mapped_column(String(16), nullable=True)  # store key of bind_password_enc
+    use_ssl: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)

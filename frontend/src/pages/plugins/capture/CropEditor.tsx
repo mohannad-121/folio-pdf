@@ -9,6 +9,7 @@ import { isConvexQuad, type Pt, type Quad } from './detect'
 import { FILTERS, type FilterName } from './imaging'
 import type { CapturedPage } from './pages'
 import { useLockBodyScroll } from './hooks'
+import { useT } from '../../../lib/i18n'
 
 export interface CropResult {
   quad: Quad
@@ -28,6 +29,7 @@ const LOUPE = 112
 const ZOOM = 2.5
 
 export default function CropEditor({ page, docFilter, onCancel, onSave }: Props) {
+  const t = useT()
   useLockBodyScroll()
   const boxRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -116,21 +118,21 @@ export default function CropEditor({ page, docFilter, onCancel, onSave }: Props)
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Adjust page corners"
+      aria-label={t('capture.cropEditor.adjustPageCorners')}
       className="fixed inset-0 z-[60] flex flex-col bg-neutral-950 text-white outline-none"
     >
       <div className="flex items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
         <button type="button" className={tool} onClick={onCancel}>
-          <X aria-hidden="true" /> Cancel
+          <X aria-hidden="true" /> {t('common.cancel')}
         </button>
-        <p className="text-sm font-semibold">Adjust corners</p>
+        <p className="text-sm font-semibold">{t('capture.cropEditor.adjustCorners')}</p>
         <button
           type="button"
           className={clsx(tool, 'bg-brand-600 hover:bg-brand-500')}
           disabled={!valid}
           onClick={() => onSave({ quad, rotation, filter })}
         >
-          <Check aria-hidden="true" /> Done
+          <Check aria-hidden="true" /> {t('common.done')}
         </button>
       </div>
 
@@ -140,7 +142,7 @@ export default function CropEditor({ page, docFilter, onCancel, onSave }: Props)
             <>
               <img
                 src={page.url}
-                alt="Captured page"
+                alt={t('capture.cropEditor.capturedPage')}
                 draggable={false}
                 className="absolute"
                 style={{ left: ox, top: oy, width: iw, height: ih }}
@@ -159,7 +161,7 @@ export default function CropEditor({ page, docFilter, onCancel, onSave }: Props)
                 <button
                   key={i}
                   type="button"
-                  aria-label={`${CORNER_LABELS[i]}: use arrow keys to move (Shift for larger steps)`}
+                  aria-label={t('capture.cropEditor.valueUseArrowKeysTo', { value: CORNER_LABELS[i] })}
                   className="absolute grid size-11 -translate-x-1/2 -translate-y-1/2 cursor-grab place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
                   style={{ left: ox + x * iw, top: oy + y * ih, touchAction: 'none' }}
                   onPointerDown={onPointerDown(i)}
@@ -196,14 +198,14 @@ export default function CropEditor({ page, docFilter, onCancel, onSave }: Props)
 
       {!valid && (
         <p role="alert" className="px-4 text-center text-sm text-red-300">
-          The corners cross over. Drag them so they outline the page.
+          {t('capture.cropEditor.theCornersCrossOverDrag')}
         </p>
       )}
 
       <div className="space-y-3 px-3 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex flex-wrap items-center justify-center gap-1">
           <button type="button" className={tool} disabled={!page.detected} onClick={() => page.detected && setQuad(page.detected)}>
-            <ScanSearch aria-hidden="true" /> Auto-detect
+            <ScanSearch aria-hidden="true" /> {t('capture.cropEditor.autoDetect')}
           </button>
           <button
             type="button"
@@ -217,15 +219,15 @@ export default function CropEditor({ page, docFilter, onCancel, onSave }: Props)
               ])
             }
           >
-            <Maximize aria-hidden="true" /> Whole photo
+            <Maximize aria-hidden="true" /> {t('capture.cropEditor.wholePhoto')}
           </button>
           <button type="button" className={tool} onClick={() => setRotation((r) => (r + 90) % 360)}>
-            <RotateCw aria-hidden="true" /> Rotate{rotation ? ` (${rotation}°)` : ''}
+            <RotateCw aria-hidden="true" /> {t('capture.cropEditor.rotateValue', { value: rotation ? ` (${rotation}°)` : '' })}
           </button>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label="Filter for this page">
+        <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label={t('capture.cropEditor.filterForThisPage')}>
           <button type="button" role="radio" aria-checked={filter === null} className={chip(filter === null)} onClick={() => setFilter(null)}>
-            Same as document ({FILTERS.find((f) => f.value === docFilter)?.label})
+            {t('capture.cropEditor.sameAsDocument')}{FILTERS.find((f) => f.value === docFilter)?.label})
           </button>
           {FILTERS.map((f) => (
             <button key={f.value} type="button" role="radio" aria-checked={filter === f.value} className={chip(filter === f.value)} onClick={() => setFilter(f.value)}>

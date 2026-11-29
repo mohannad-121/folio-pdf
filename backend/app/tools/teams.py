@@ -92,8 +92,8 @@ Role = Literal["owner", "admin", "member", "billing"]
 InviteRole = Literal["admin", "member", "billing"]
 ADMINS = ("owner", "admin")
 SEAT_MANAGERS = ("owner", "admin", "billing")
-SHARE_KINDS = ("template", "stamp", "action", "policy", "redaction-codes")
-ShareKind = Literal["template", "stamp", "action", "policy", "redaction-codes"]
+SHARE_KINDS = ("template", "stamp", "action", "policy", "redaction-codes", "esign-template")
+ShareKind = Literal["template", "stamp", "action", "policy", "redaction-codes", "esign-template"]
 VERIFY_PREFIX = "folio-verify="
 SSO_AMR = ("sso/saml", "sso")
 
@@ -319,6 +319,42 @@ def shared_refs(db: Session, user: User | None, kind: str) -> list[dict]:
         }
         for r, name in rows
     ]
+
+
+def can_use_shared(db: Session, user: User | None, kind: str, ref_id: str) -> SharedResource | None:
+    """The share that lets ``user`` use resource ``ref_id`` of ``kind``, or ``None``.
+
+    The resource must be shared with an org ``user`` belongs to, and it must still belong to the
+    member who shared it: a resource that was deleted, or (for tables keyed by id) reassigned to
+    someone else since, is no longer usable through the old share.
+    """
+    if user is None or kind not in SHARE_KINDS or not ref_id:
+        return None
+    ids = org_ids_for(db, user.id)
+    if not ids:
+        return None
+    shares = db.scalars(
+        select(SharedResource).where(
+            SharedResource.org_id.in_(ids), SharedResource.kind == kind, SharedResource.ref_id == str(ref_id)
+        )
+    ).all()
+    if not shares:
+        return None
+    model = _resource_model(kind)
+    if model is None:
+        return None
+    row = db.get(model, ref_id)
+    if row is None:
+        return None
+    owner = str(getattr(row, "owner", "") or "")
+    for share in shares:
+        # The sharer must still be a member of the org the resource was shared with.
+        member = db.scalar(
+            select(Membership).where(Membership.org_id == share.org_id, Membership.user_id == share.shared_by)
+        )
+        if member is not None and hmac.compare_digest(owner.encode(), str(share.shared_by).encode()):
+            return share
+    return None
 
 
 # ---- small helpers --------------------------------------------------------------------------
@@ -1313,6 +1349,7 @@ _RESOURCE_MODELS: dict[str, tuple[str, str]] = {
     "action": ("app.models.actions", "SavedAction"),
     "policy": ("app.models.policies", "SecurityPolicy"),
     "redaction-codes": ("app.models.policies", "RedactionCodeSet"),
+    "esign-template": ("app.models.esign", "EsignTemplate"),
 }
 
 

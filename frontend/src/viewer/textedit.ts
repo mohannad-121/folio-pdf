@@ -5,6 +5,7 @@
 import { guessFont, measureText } from './fonts'
 import { opPage } from './ops'
 import type { Align, EditOp, PageTextSpans, PendingOp, RectT, TextBlock, TextLine, TextSpan } from './types'
+import { translate } from '../lib/i18n'
 
 export type ReplaceTextOp = Extract<EditOp, { type: 'replace_text' }>
 
@@ -53,6 +54,9 @@ export function lineHeightFactor(block: TextBlock): number | undefined {
   return f >= 0.8 && f <= 3 ? Math.round(f * 100) / 100 : undefined
 }
 
+/** Names of the standard (base-14) PDF fonts. */
+const STANDARD_FONT = /^(helvetica|times|courier|symbol|zapfdingbats)/i
+
 /** Style fields of a replace_text op taken from the span being replaced. */
 function styleOf(span: TextSpan | undefined): Pick<ReplaceTextOp, 'font_size' | 'color' | 'font' | 'font_xref'> {
   const out: Pick<ReplaceTextOp, 'font_size' | 'color' | 'font' | 'font_xref'> = {
@@ -60,8 +64,10 @@ function styleOf(span: TextSpan | undefined): Pick<ReplaceTextOp, 'font_size' | 
     color: span?.color,
     font: guessFont(span),
   }
-  // Keep the document's own typeface when its program is embedded (the backend checks glyphs).
-  if (span?.embedded && span.font_xref) out.font_xref = span.font_xref
+  // Keep the document's own typeface: its embedded program when it has every glyph, else (subset
+  // fonts, fonts that are not embedded) an installed copy of the same family - the backend decides
+  // (app/fontmatch.py). Standard base-14 fonts that are not embedded map to base-14 directly.
+  if (span?.font_xref && (span.embedded || !STANDARD_FONT.test(span.font.replace(/^[A-Z]{6}\+/, '')))) out.font_xref = span.font_xref
   return out
 }
 
@@ -194,16 +200,16 @@ function escapeRe(s: string): string {
 
 /** Global RegExp for a query, or an Error describing an invalid regular expression. */
 export function buildMatcher(query: string, o: MatchOptions): RegExp | Error {
-  if (!query) return new Error('Type something to find')
+  if (!query) return new Error(translate('viewer.textedit.typeSomethingToFind'))
   const core = o.regex ? query : escapeRe(query)
   const src = o.wholeWord ? `(?<![\\p{L}\\p{N}_])(?:${core})(?![\\p{L}\\p{N}_])` : core
   try {
     const re = new RegExp(src, `gu${o.matchCase ? '' : 'i'}`)
-    if (re.test('')) return new Error('The pattern matches empty text')
+    if (re.test('')) return new Error(translate('viewer.textedit.thePatternMatchesEmptyText'))
     re.lastIndex = 0
     return re
   } catch (e) {
-    return new Error(`Invalid regular expression: ${(e as Error).message}`)
+    return new Error(translate('viewer.textedit.invalidRegularExpressionMessage', { message: (e as Error).message }))
   }
 }
 

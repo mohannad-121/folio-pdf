@@ -10,6 +10,7 @@ import type { OptionValues } from '../../../tools/types'
 import { Badge, Button, ProgressBar, toast } from '../../../components/ui'
 import ScanShell, { Section } from './ScanShell'
 import { SCAN_ACCEPT, useScanRun } from './run'
+import { translate, useT } from '../../../lib/i18n'
 
 const TOOL_ID = 'append-scan'
 
@@ -23,6 +24,7 @@ function defaults(): OptionValues {
 
 /** Add Scanned Pages: one target PDF plus any number of scans (images or PDFs), in order. */
 export default function AppendPage() {
+  const t = useT()
   const tool = TOOLS_BY_ID[TOOL_ID]
   const state = useScanRun(tool)
   const [params, setParams] = useSearchParams()
@@ -38,7 +40,7 @@ export default function AppendPage() {
     if (!id) return
     getFile(id)
       .then(setTarget)
-      .catch(() => toast.error('Could not open the handed-over file'))
+      .catch(() => toast.error(translate('scan.appendPage.couldNotOpenTheHanded')))
     params.delete('file')
     setParams(params, { replace: true })
   }, [params, setParams])
@@ -50,7 +52,7 @@ export default function AppendPage() {
       if (which === 'target') setTarget(outs[0] ?? null)
       else setScans((cur) => [...cur, ...outs])
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Upload failed', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(t('common.uploadFailed'), e instanceof Error ? e.message : String(e))
     } finally {
       setUploading(null)
     }
@@ -77,7 +79,7 @@ export default function AppendPage() {
     <ScanShell toolId={TOOL_ID} state={state}>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="min-w-0 space-y-6">
-          <Section title="1. PDF to add pages to">
+          <Section title={t('scan.appendPage.n1PdfToAddPages')}>
             {target ? (
               <div className="flex items-center gap-3 rounded-xl border border-border px-3 py-2 text-sm">
                 <FileText size={16} className="shrink-0 text-muted" />
@@ -86,24 +88,24 @@ export default function AppendPage() {
                   {target.page_count ? `${target.page_count} p · ` : ''}
                   {formatBytes(target.size)}
                 </span>
-                <button type="button" onClick={() => setTarget(null)} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Remove ${target.name}`}>
+                <button type="button" onClick={() => setTarget(null)} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('scan.appendPage.removeName', { name: target.name })}>
                   <X size={14} />
                 </button>
               </div>
             ) : (
-              <UploadDropzone onFiles={(f) => void upload(f, 'target')} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} size="sm" title="Drop the PDF" hint="The document the scans go into." label="Choose a PDF" />
+              <UploadDropzone onFiles={(f) => void upload(f, 'target')} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} size="sm" title={t('scan.appendPage.dropThePdf')} hint={t('scan.appendPage.theDocumentTheScansGo')} label={t('common.chooseAPdf')} />
             )}
             {uploading?.which === 'target' && <ProgressBar value={uploading.frac} size="sm" className="mt-3" />}
           </Section>
 
-          <Section title="2. Scans to add" actions={scans.length > 0 && <Badge tone="neutral">{scans.length} file{scans.length === 1 ? '' : 's'}</Badge>}>
+          <Section title={t('scan.appendPage.n2ScansToAdd')} actions={scans.length > 0 && <Badge tone="neutral">{t('scan.appendPage.lengthFileValue', { length: scans.length, value: scans.length === 1 ? '' : 's' })}</Badge>}>
             <UploadDropzone
               onFiles={(f) => void upload(f, 'scans')}
               accept={SCAN_ACCEPT}
               size="sm"
-              title={scans.length ? 'Add more scans' : 'Drop scans or photos'}
-              hint="JPG, PNG, TIFF or scanned PDFs. They are inserted in this order."
-              label="Choose scans"
+              title={scans.length ? t('scan.appendPage.addMoreScans') : t('scan.appendPage.dropScansOrPhotos')}
+              hint={t('scan.appendPage.jpgPngTiffOrScanned')}
+              label={t('scan.appendPage.chooseScans')}
             />
             {uploading?.which === 'scans' && <ProgressBar value={uploading.frac} size="sm" className="mt-3" />}
             {scans.length > 0 && (
@@ -116,13 +118,13 @@ export default function AppendPage() {
                       {pdf ? <FileText size={16} className="shrink-0 text-muted" /> : <FileImage size={16} className="shrink-0 text-muted" />}
                       <span className="min-w-0 flex-1 truncate">{f.name}</span>
                       <span className="shrink-0 text-xs text-muted">{formatBytes(f.size)}</span>
-                      <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30" aria-label={`Move ${f.name} up`}>
+                      <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30" aria-label={t('scan.appendPage.moveNameUp', { name: f.name })}>
                         <ArrowUp size={14} />
                       </button>
-                      <button type="button" onClick={() => move(i, 1)} disabled={i === scans.length - 1} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30" aria-label={`Move ${f.name} down`}>
+                      <button type="button" onClick={() => move(i, 1)} disabled={i === scans.length - 1} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30" aria-label={t('scan.appendPage.moveNameDown', { name: f.name })}>
                         <ArrowDown size={14} />
                       </button>
-                      <button type="button" onClick={() => setScans((cur) => cur.filter((x) => x.file_id !== f.file_id))} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Remove ${f.name}`}>
+                      <button type="button" onClick={() => setScans((cur) => cur.filter((x) => x.file_id !== f.file_id))} className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('scan.appendPage.removeName', { name: f.name })}>
                         <X size={14} />
                       </button>
                     </li>
@@ -134,7 +136,7 @@ export default function AppendPage() {
         </div>
 
         <div className="min-w-0 space-y-6">
-          <Section title="3. Where and how">
+          <Section title={t('scan.appendPage.n3WhereAndHow')}>
             <OptionsForm
               tool={tool}
               values={values}
@@ -145,9 +147,9 @@ export default function AppendPage() {
           </Section>
           <div className="flex flex-wrap items-center gap-3">
             <Button size="lg" variant="accent" onClick={start} disabled={!target || !scans.length || blocked || uploading !== null} rightIcon={<ArrowRight />}>
-              Add {scans.length > 1 ? `${scans.length} scans` : 'scan'}
+              {t('common.add2')} {scans.length > 1 ? t('scan.appendPage.lengthScans', { length: scans.length }) : 'scan'}
             </Button>
-            {!target && <span className="text-xs text-muted">Choose the PDF first.</span>}
+            {!target && <span className="text-xs text-muted">{t('scan.appendPage.chooseThePdfFirst')}</span>}
           </div>
         </div>
       </div>

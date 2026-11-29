@@ -21,6 +21,7 @@ import {
 } from './policiesApi'
 import { Check, Field, Notice } from './shared'
 import { ENCRYPTION_LABELS, MODIFY_LABELS, PRINT_LABELS, fmtDate, inputCls, message } from './sharedUtils'
+import { useT } from '../../../lib/i18n'
 
 const CERT_ACCEPT = '.cer,.crt,.pem,.der,.p7b,.p7c'
 const DEFAULT_PERMS: Permissions = { print: 'high', modify: 'none', copy: true, accessibility: true }
@@ -43,8 +44,9 @@ export interface PolicyDialogProps {
 const cn = (subject: string) => /(?:^|,)CN=([^,]+)/.exec(subject)?.[1] ?? subject
 
 export default function PolicyDialog({ open, onClose, policy, template, onSaved }: PolicyDialogProps) {
+  const tr = useT()
   return (
-    <Dialog open={open} onClose={onClose} size="lg" title={policy ? `Edit “${policy.name}”` : 'New security policy'} description="Policies save protection settings once so you can apply them to many documents.">
+    <Dialog open={open} onClose={onClose} size="lg" title={policy ? tr('policies.policyDialog.editName', { name: policy.name }) : tr('policies.policyDialog.newSecurityPolicy')} description={tr('policies.policyDialog.policiesSaveProtectionSettingsOnce')}>
       {/* Dialog children mount on open, so the form starts from the policy's current values every time. */}
       {open && <PolicyForm onClose={onClose} policy={policy} template={template ?? null} onSaved={onSaved} />}
     </Dialog>
@@ -52,6 +54,7 @@ export default function PolicyDialog({ open, onClose, policy, template, onSaved 
 }
 
 function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogProps, 'open' | 'template'> & { template: Policy | null }) {
+  const tr = useT()
   const editing = !!policy
   const seed = policy ?? template
   const [name, setName] = useState(policy ? policy.name : template ? `${template.name} (custom)` : '')
@@ -65,7 +68,7 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
   const [clearUser, setClearUser] = useState(false)
   const [clearOwner, setClearOwner] = useState(false)
   const [recipients, setRecipients] = useState<Pending[]>(() =>
-    (policy?.settings.recipients ?? []).map((r) => ({ type: 'stored', key: `fp:${r.fingerprint}`, label: cn(r.subject), detail: `Expires ${fmtDate(r.not_after)}`, value: r })),
+    (policy?.settings.recipients ?? []).map((r) => ({ type: 'stored', key: `fp:${r.fingerprint}`, label: cn(r.subject), detail: tr('policies.policyDialog.expiresDate', { date: fmtDate(r.not_after) }), value: r })),
   )
   const [trusted, setTrusted] = useState<TrustedCert[] | null>(null)
   const [trustedError, setTrustedError] = useState<string | null>(null)
@@ -91,7 +94,7 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
   const addTrusted = (id: string) => {
     const t = trusted?.find((c) => c.id === id)
     if (!t || chosenFingerprints.has(t.fingerprint)) return
-    setRecipients((rs) => [...rs, { type: 'trusted', key: `t:${t.id}`, label: t.common_name || cn(t.subject), detail: t.expired ? 'Expired' : `Expires ${fmtDate(t.not_after)}`, value: t.id }])
+    setRecipients((rs) => [...rs, { type: 'trusted', key: `t:${t.id}`, label: t.common_name || cn(t.subject), detail: t.expired ? tr('common.expired') : tr('policies.policyDialog.expiresDate', { date: fmtDate(t.not_after) }), value: t.id }])
   }
 
   const onUpload = async (list: FileList | null) => {
@@ -100,9 +103,9 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
     setUploading(true)
     try {
       const out: FileOut[] = await uploadFiles(files)
-      setRecipients((rs) => [...rs, ...out.map((f) => ({ type: 'file' as const, key: `f:${f.file_id}`, label: f.name, detail: 'Uploaded certificate file', value: f.file_id }))])
+      setRecipients((rs) => [...rs, ...out.map((f) => ({ type: 'file' as const, key: `f:${f.file_id}`, label: f.name, detail: tr('policies.policyDialog.uploadedCertificateFile'), value: f.file_id }))])
     } catch (e) {
-      toast.error('Upload failed', message(e))
+      toast.error(tr('common.uploadFailed'), message(e))
     } finally {
       setUploading(false)
       if (fileInput.current) fileInput.current.value = ''
@@ -112,8 +115,8 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
-    if (!name.trim()) return setError('Give the policy a name.')
-    if (kind !== 'certificate' && userPw && ownerPw && userPw === ownerPw) return setError('The open password and the permissions password must differ.')
+    if (!name.trim()) return setError(tr('policies.policyDialog.giveThePolicyAName'))
+    if (kind !== 'certificate' && userPw && ownerPw && userPw === ownerPw) return setError(tr('policies.policyDialog.theOpenPasswordAndThe'))
     const settings: PolicyBody['settings'] = { permissions: perms, encryption, encrypt_metadata: encryptMetadata }
     if (kind === 'certificate') {
       settings.recipients = recipients.map((r): RecipientRef => r.value)
@@ -144,28 +147,40 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
       <form onSubmit={submit} className="flex max-h-[75vh] flex-col">
         <div className="space-y-5 overflow-y-auto px-5 py-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name">
+            <Field label={tr('common.name')}>
               <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required data-autofocus />
             </Field>
-            <Field label="Description (optional)">
+            <Field label={tr('policies.policyDialog.descriptionOptional')}>
               <input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
             </Field>
           </div>
 
           {kind === 'folio' ? (
-            <Notice tone="info">This policy uses a permissions password managed by Folio. Its type cannot be changed here.</Notice>
+            <div className="space-y-2">
+              <Notice tone="info">{tr('policies.policyDialog.thisPolicyUsesAPermissions')}</Notice>
+              <dl className="grid gap-x-4 gap-y-1 rounded-xl border border-border px-4 py-3 text-sm sm:grid-cols-[auto_1fr]">
+                <dt className="text-muted">{tr('common.expires')}</dt>
+                <dd>
+                  {policy?.settings.expires_at ? new Date(policy.settings.expires_at).toLocaleString() : tr('common.never')}
+                  {policy?.settings.expires_at && policy.settings.expiry_action === 'read_only' ? tr('policies.policyDialog.thenViewOnly') : ''}
+                </dd>
+                <dt className="text-muted">{tr('policies.policyDialog.allowedReaders')}</dt>
+                <dd className="min-w-0 break-words">{policy?.settings.allowed_users?.length ? policy.settings.allowed_users.join(', ') : tr('policies.policyDialog.anyoneWithTheDocument')}</dd>
+              </dl>
+              <p className="text-xs text-muted">{tr('policies.policyDialog.changeExpiryAndReadersFrom')}</p>
+            </div>
           ) : (
             <div>
               <span id="policy-kind" className="mb-1.5 block text-sm font-medium">
-                Protect with
+                {tr('policies.policyDialog.protectWith')}
               </span>
               <Segmented<PolicyKind>
                 aria-labelledby="policy-kind"
                 value={kind}
                 onChange={setKind}
                 options={[
-                  { value: 'password', label: 'Passwords', icon: <KeyRound size={14} aria-hidden="true" /> },
-                  { value: 'certificate', label: 'Certificates', icon: <FileKey size={14} aria-hidden="true" /> },
+                  { value: 'password', label: tr('policies.policyDialog.passwords'), icon: <KeyRound size={14} aria-hidden="true" /> },
+                  { value: 'certificate', label: tr('policies.policyDialog.certificates'), icon: <FileKey size={14} aria-hidden="true" /> },
                 ]}
               />
             </div>
@@ -173,32 +188,32 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
 
           {kind === 'password' && (
             <fieldset className="space-y-3 rounded-xl border border-border p-4">
-              <legend className="px-1 text-sm font-semibold">Passwords</legend>
+              <legend className="px-1 text-sm font-semibold">{tr('policies.policyDialog.passwords')}</legend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Field label="Open password (optional)" help={editing && s?.has_user_password && !clearUser ? 'Stored. Leave empty to keep it.' : 'Needed to open the document. Leave empty to open freely.'}>
+                  <Field label={tr('common.openPasswordOptional')} help={editing && s?.has_user_password && !clearUser ? tr('policies.policyDialog.storedLeaveEmptyToKeep') : tr('policies.policyDialog.neededToOpenTheDocument')}>
                     <input type="password" autoComplete="new-password" className={inputCls} value={userPw} onChange={(e) => setUserPw(e.target.value)} maxLength={128} disabled={clearUser} />
                   </Field>
-                  {editing && policy?.settings.has_user_password && <Check checked={clearUser} onChange={setClearUser} label="Remove the stored open password" />}
+                  {editing && policy?.settings.has_user_password && <Check checked={clearUser} onChange={setClearUser} label={tr('policies.policyDialog.removeTheStoredOpenPassword')} />}
                 </div>
                 <div className="space-y-2">
                   <Field
-                    label="Permissions password (optional)"
-                    help={editing && s?.has_owner_password && !clearOwner ? 'Stored. Leave empty to keep it.' : 'Protects the permissions. If empty, one is generated each time and shown once.'}
+                    label={tr('policies.policyDialog.permissionsPasswordOptional')}
+                    help={editing && s?.has_owner_password && !clearOwner ? tr('policies.policyDialog.storedLeaveEmptyToKeep') : tr('policies.policyDialog.protectsThePermissionsIfEmpty')}
                   >
                     <input type="password" autoComplete="new-password" className={inputCls} value={ownerPw} onChange={(e) => setOwnerPw(e.target.value)} maxLength={128} disabled={clearOwner} />
                   </Field>
-                  {editing && policy?.settings.has_owner_password && <Check checked={clearOwner} onChange={setClearOwner} label="Remove the stored permissions password" />}
+                  {editing && policy?.settings.has_owner_password && <Check checked={clearOwner} onChange={setClearOwner} label={tr('policies.policyDialog.removeTheStoredPermissionsPassword')} />}
                 </div>
               </div>
-              <p className="text-xs text-muted">Stored passwords are never shown again. Anyone who can use this policy can protect files with them.</p>
+              <p className="text-xs text-muted">{tr('policies.policyDialog.storedPasswordsAreNeverShown')}</p>
             </fieldset>
           )}
 
           {kind === 'certificate' && (
             <fieldset className="space-y-3 rounded-xl border border-border p-4">
-              <legend className="px-1 text-sm font-semibold">Recipients</legend>
-              <p className="text-xs text-muted">Only people holding the private key of one of these certificates can open protected files. You can also add recipients each time you apply the policy.</p>
+              <legend className="px-1 text-sm font-semibold">{tr('common.recipients')}</legend>
+              <p className="text-xs text-muted">{tr('policies.policyDialog.onlyPeopleHoldingThePrivate')}</p>
               {recipients.length ? (
                 <ul className="divide-y divide-border rounded-lg border border-border">
                   {recipients.map((r) => (
@@ -210,18 +225,18 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
                         </div>
                         <div className="truncate text-xs text-muted">{r.detail}</div>
                       </div>
-                      <Badge tone={r.type === 'stored' ? 'success' : 'neutral'}>{r.type === 'stored' ? 'In policy' : r.type === 'trusted' ? 'Trust store' : 'New file'}</Badge>
-                      <button type="button" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Remove ${r.label}`} onClick={() => setRecipients((rs) => rs.filter((x) => x.key !== r.key))}>
+                      <Badge tone={r.type === 'stored' ? 'success' : 'neutral'}>{r.type === 'stored' ? tr('policies.policyDialog.inPolicy') : r.type === 'trusted' ? tr('policies.policyDialog.trustStore') : tr('policies.policyDialog.newFile')}</Badge>
+                      <button type="button" className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label={tr('policies.policyDialog.removeLabel', { label: r.label })} onClick={() => setRecipients((rs) => rs.filter((x) => x.key !== r.key))}>
                         <X size={14} />
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted">No recipients yet.</p>
+                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted">{tr('policies.policyDialog.noRecipientsYet')}</p>
               )}
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <Field label="Add from trusted identities" className="min-w-0 flex-1" help={trustedError ? `Trust store unavailable: ${trustedError}` : trusted && !trusted.length ? 'Your trust store is empty.' : undefined}>
+                <Field label={tr('policies.policyDialog.addFromTrustedIdentities')} className="min-w-0 flex-1" help={trustedError ? tr('policies.policyDialog.trustStoreUnavailableTrustederror', { trustedError }) : trusted && !trusted.length ? tr('policies.policyDialog.yourTrustStoreIsEmpty') : undefined}>
                   <select
                     className={inputCls}
                     value=""
@@ -231,7 +246,7 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
                       e.target.value = ''
                     }}
                   >
-                    <option value="">{trusted === null && !trustedError ? 'Loading…' : availableTrusted.length ? 'Choose a certificate…' : 'No more certificates'}</option>
+                    <option value="">{trusted === null && !trustedError ? tr('common.loading2') : availableTrusted.length ? tr('policies.policyDialog.chooseACertificate') : tr('policies.policyDialog.noMoreCertificates')}</option>
                     {availableTrusted.map((t) => (
                       <option key={t.id} value={t.id}>
                         {(t.common_name || cn(t.subject)) + (t.expired ? ' (expired)' : '')}
@@ -241,16 +256,16 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
                 </Field>
                 <input ref={fileInput} type="file" accept={CERT_ACCEPT} multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void onUpload(e.target.files)} />
                 <Button variant="secondary" leftIcon={<Upload />} loading={uploading} onClick={() => fileInput.current?.click()}>
-                  Upload .cer / .pem
+                  {tr('policies.policyDialog.uploadCerPem')}
                 </Button>
               </div>
             </fieldset>
           )}
 
           <fieldset className="space-y-4 rounded-xl border border-border p-4">
-            <legend className="px-1 text-sm font-semibold">Permissions</legend>
+            <legend className="px-1 text-sm font-semibold">{tr('policies.policyDialog.permissions')}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Printing allowed">
+              <Field label={tr('policies.policyDialog.printingAllowed')}>
                 <select className={inputCls} value={perms.print} onChange={(e) => setPerm('print', e.target.value as PrintLevel)}>
                   {(['none', 'low', 'high'] as const).map((v) => (
                     <option key={v} value={v}>
@@ -259,7 +274,7 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
                   ))}
                 </select>
               </Field>
-              <Field label="Changes allowed">
+              <Field label={tr('policies.policyDialog.changesAllowed')}>
                 <select className={inputCls} value={perms.modify} onChange={(e) => setPerm('modify', e.target.value as ModifyLevel)}>
                   {(['none', 'assembly', 'forms', 'annotations', 'all'] as const).map((v) => (
                     <option key={v} value={v}>
@@ -270,14 +285,14 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
               </Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Check checked={perms.copy} onChange={(v) => setPerm('copy', v)} label="Allow copying text, images and other content" />
-              <Check checked={perms.accessibility} onChange={(v) => setPerm('accessibility', v)} label="Allow text access for screen readers" />
+              <Check checked={perms.copy} onChange={(v) => setPerm('copy', v)} label={tr('policies.policyDialog.allowCopyingTextImagesAnd')} />
+              <Check checked={perms.accessibility} onChange={(v) => setPerm('accessibility', v)} label={tr('policies.policyDialog.allowTextAccessForScreen')} />
             </div>
           </fieldset>
 
           <fieldset className="space-y-4 rounded-xl border border-border p-4">
-            <legend className="px-1 text-sm font-semibold">Encryption</legend>
-            <Field label="Algorithm" help={encryption === 'rc4-128' ? 'RC4 is weak and only for very old readers.' : undefined}>
+            <legend className="px-1 text-sm font-semibold">{tr('policies.policyDialog.encryption')}</legend>
+            <Field label={tr('policies.policyDialog.algorithm')} help={encryption === 'rc4-128' ? tr('policies.policyDialog.rc4IsWeakAndOnly') : undefined}>
               <select className={inputCls} value={encryption} onChange={(e) => setEncryption(e.target.value as EncryptionAlg)}>
                 {(['aes-256', 'aes-128', 'rc4-128'] as const).map((v) => (
                   <option key={v} value={v}>
@@ -286,7 +301,7 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
                 ))}
               </select>
             </Field>
-            <Check checked={encryptMetadata} onChange={setEncryptMetadata} label="Encrypt document metadata" help="Untick to let search engines and indexers read the title, author and keywords." />
+            <Check checked={encryptMetadata} onChange={setEncryptMetadata} label={tr('policies.policyDialog.encryptDocumentMetadata')} help={tr('policies.policyDialog.untickToLetSearchEngines')} />
           </fieldset>
 
           {error && <Notice tone="error">{error}</Notice>}
@@ -294,14 +309,14 @@ function PolicyForm({ onClose, policy, template, onSaved }: Omit<PolicyDialogPro
         <div className={clsx('flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-3')}>
           {editing && kind === 'certificate' && recipients.length === 0 && (
             <span className="mr-auto inline-flex items-center gap-1 text-xs text-muted">
-              <Trash2 size={12} aria-hidden="true" /> All recipients removed
+              <Trash2 size={12} aria-hidden="true" /> {tr('policies.policyDialog.allRecipientsRemoved')}
             </span>
           )}
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {tr('common.cancel')}
           </Button>
           <Button type="submit" loading={saving}>
-            {editing ? 'Save changes' : 'Create policy'}
+            {editing ? tr('common.saveChanges') : tr('policies.policyDialog.createPolicy')}
           </Button>
         </div>
       </form>

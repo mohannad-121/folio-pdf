@@ -25,15 +25,28 @@ import json
 import os
 import re
 import statistics
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import pikepdf
 import pymupdf
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 
-from .. import plans
+from .. import fontmatch, plans
+from ..fontmatch import (  # noqa: F401 - embedded-font helpers, re-exported for other modules
+    REUSABLE_FONT_EXTS,
+    embedded_font_buffer,
+    font_with_cmap,
+    lookup_font,
+    missing_glyphs,
+    page_font_table,
+    shown_glyph_map,
+)
+from ..fontmatch import same_font_name as _same_font_name  # noqa: F401
+from ..fontmatch import strip_subset as _strip_subset  # noqa: F401
 from ..pdfutil import file_out, open_pdf, save_doc, with_suffix
 from ..schemas import ToolResult, parse_page_spec
 from ..storage import store
@@ -49,6 +62,20 @@ plans.OP_LABELS.setdefault("measure", "Measurement comments")
 for _op in ("update_field", "delete_field"):
     plans.OP_TIERS.setdefault(_op, plans.TOOL_TIERS.get("create-form", "plus"))
     plans.OP_LABELS.setdefault(_op, "Editing form fields")
+# Edit Object for vector paths: same tier as the other content edits.
+plans.OP_TIERS.setdefault("edit_path", "plus")
+plans.OP_LABELS.setdefault("edit_path", "Editing vector objects")
+
+# ---- plan gating for the endpoints added here (merged into app.plans at import time) --------------
+TOOL_TIERS: dict[str, str] = {"edit-content": "plus"}
+TOOL_LABELS: dict[str, str] = {"edit-content": "Editing page content objects"}
+ROUTE_TOOLS: dict[tuple[str, str], str] = {("POST", "/api/edit/content-ops"): "edit-content"}
+FEATURES: dict[str, list[str]] = {
+    "plus": [
+        "Content panel: reorder, delete, copy and tag page content objects; edit vector objects in place",
+        "Links to pages, named destinations, other files and e-mail, with custom borders and highlight",
+    ],
+}
 
 Rect4 = tuple[float, float, float, float]
 Point2 = tuple[float, float]
@@ -208,8 +235,42 @@ _BASE14_FAMILY = {v: fam for fam, variants in BASE14_STYLES.items() for v in var
 _CSS_FAMILY = {"helv": "Helvetica,sans-serif", "tiro": "Times,serif", "cour": "Courier,monospace"}
 
 
+def _dl_fonts():
+    """The downloadable font library (``app.tools.fonts``), or ``None`` when it is unavailable."""
+    try:
+        from . import fonts as dlfonts
+    except Exception:  # noqa: BLE001 - optional module
+        return None
+    return dlfonts
+
+
+def _dl_parse(name: str | None) -> tuple[str, bool, bool] | None:
+    """``(family_id, bold, italic)`` of a downloaded-font name (``gf-<id>[--b|--i|--bi]``)."""
+    if not name or not str(name).startswith("gf-"):
+        return None
+    dl = _dl_fonts()
+    return dl.parse_font_name(name) if dl else None
+
+
+def _dl_face(name: str | None, text: str, bold: bool | None = None, italic: bool | None = None):
+    """``(path, pdf font tag)`` of the cached downloaded font ``name`` drawing every character of
+    ``text`` (``bold`` / ``italic`` override the name's own style), else ``None``."""
+    parsed = _dl_parse(name)
+    if parsed is None:
+        return None
+    dl = _dl_fonts()
+    fid, b, i = parsed
+    hit = dl.cached_face(fid, b if bold is None else bold, i if italic is None else italic)
+    if hit is None or dl.missing_chars(hit[0], text):
+        return None
+    return hit[0], dl.pdf_font_tag(fid, hit[1])
+
+
 def font_style(name: str | None) -> tuple[str, bool, bool]:
     """``(family, bold, italic)`` of a base-14 short name (unknown names count as Helvetica)."""
+    dl = _dl_parse(name)
+    if dl is not None:
+        return "helv", dl[1], dl[2]
     n = font_for(name).lower()
     fam = _BASE14_FAMILY.get(n, "helv")
     idx = BASE14_STYLES[fam].index(n) if n in BASE14_STYLES[fam] else 0
@@ -224,6 +285,9 @@ def styled_font(name: str | None, bold: bool | None = None, italic: bool | None 
     n = font_for(name)
     if bold is None and italic is None:
         return n
+    dl = _dl_parse(n)
+    if dl is not None:  # a downloaded family keeps its family, only the style changes
+        return _dl_fonts().font_name(dl[0], dl[1] if bold is None else bold, dl[2] if italic is None else italic)
     fam, b, i = font_style(n)
     b = b if bold is None else bold
     i = i if italic is None else italic
@@ -239,7 +303,16 @@ def _has_rtl(text: str) -> bool:
 
 
 def font_kwargs(text: str, fontname: str) -> dict[str, Any]:
-    """``fontname``/``fontfile`` kwargs for ``insert_text``/``insert_textbox`` able to render ``text``."""
+    """``fontname``/``fontfile`` kwargs for ``insert_text``/``insert_textbox`` able to render ``text``.
+
+    ``fontname`` may name a downloaded family (``gf-<id>``, see app.tools.fonts): its cached file is
+    embedded when it draws every character, else the same-style Helvetica (and the usual fallbacks)."""
+    if _dl_parse(fontname) is not None:
+        face = _dl_face(fontname, text)
+        if face is not None:
+            return {"fontname": face[1], "fontfile": str(face[0])}
+        _, b, i = font_style(fontname)
+        fontname = BASE14_STYLES["helv"][(1 if b else 0) + (2 if i else 0)]
     if not needs_fallback_font(text):
         return {"fontname": font_for(fontname)}
     if _has_rtl(text):
@@ -247,128 +320,6 @@ def font_kwargs(text: str, fontname: str) -> dict[str, Any]:
         if ttf is not None:
             return {"fontname": "FolioUni", "fontfile": str(ttf)}
     return {"fontname": "china-s"}  # Droid Sans Fallback: CJK, Cyrillic, Greek, ...
-
-
-# Font programs PyMuPDF can re-embed for new text (Type 1 and Type 3 fonts are not reused).
-REUSABLE_FONT_EXTS = {"ttf", "otf", "cff"}
-_SUBSET_PREFIX = re.compile(r"^[A-Z]{6}\+")
-
-
-def _strip_subset(name: str) -> str:
-    return _SUBSET_PREFIX.sub("", name or "")
-
-
-def page_font_table(page: pymupdf.Page) -> dict[str, tuple[int, str, str]]:
-    """``{font name without subset prefix: (xref, ext, type)}`` for the fonts a page uses."""
-    out: dict[str, tuple[int, str, str]] = {}
-    for item in page.get_fonts(full=True):
-        xref, ext, ftype, basefont = item[0], item[1], item[2], item[3]
-        key = _strip_subset(basefont)
-        # prefer an embedded program when the same name appears twice
-        if key not in out or (out[key][1] not in REUSABLE_FONT_EXTS and ext in REUSABLE_FONT_EXTS):
-            out[key] = (xref, ext, ftype)
-    return out
-
-
-def lookup_font(table: dict[str, tuple[int, str, str]], span_font: str) -> tuple[int, str, str] | None:
-    """Entry of :func:`page_font_table` for a span's font name. MuPDF truncates long names (31 chars,
-    counting the subset prefix), so a unique prefix match is accepted as well."""
-    name = _strip_subset(span_font)
-    if name in table:
-        return table[name]
-    if len(name) < 6:
-        return None
-    hits = [v for k, v in table.items() if k.startswith(name)]
-    return hits[0] if len(hits) == 1 else None
-
-
-def embedded_font_buffer(doc: pymupdf.Document, xref: int) -> tuple[str, bytes] | None:
-    """``(font name, font program)`` of an embedded TrueType/OpenType/CFF font, or ``None``."""
-    try:
-        name, ext, ftype, buf = doc.extract_font(xref)
-    except Exception:  # noqa: BLE001 - not a font / broken object
-        return None
-    if ftype == "Type3" or ext not in REUSABLE_FONT_EXTS or not buf:
-        return None
-    return _strip_subset(name), buf
-
-
-def missing_glyphs(font: pymupdf.Font, text: str) -> list[str]:
-    """Characters of ``text`` (line breaks aside) that ``font`` has no glyph for."""
-    return sorted({ch for ch in text if ch not in "\r\n\t" and not font.has_glyph(ord(ch))})
-
-
-def _same_font_name(trace_name: str, font_name: str) -> bool:
-    """MuPDF truncates font names in text traces; accept a prefix match either way."""
-    a, b = _strip_subset(trace_name), _strip_subset(font_name)
-    if not a or not b:
-        return False
-    return a == b or (len(a) >= 6 and b.startswith(a)) or (len(b) >= 6 and a.startswith(b))
-
-
-def shown_glyph_map(doc: pymupdf.Document, xref: int, font_name: str, max_pages: int = 200) -> dict[int, int]:
-    """``{unicode: glyph id}`` of the characters the document already shows in font ``xref``.
-
-    Subset fonts (Type0 / Identity-H) are usually embedded without a Unicode cmap, so their glyphs
-    cannot be looked up by character; the text trace pairs each shown character with its glyph."""
-    umap: dict[int, int] = {}
-    scanned = 0
-    for page in doc:
-        if scanned >= max_pages:
-            break
-        if not any(f[0] == xref for f in page.get_fonts()):
-            continue
-        scanned += 1
-        try:
-            trace = page.get_texttrace()
-        except Exception:  # noqa: BLE001 - damaged content stream
-            continue
-        for span in trace:
-            if not _same_font_name(span.get("font", ""), font_name):
-                continue
-            for ch in span.get("chars", ()):
-                ucs, gid = int(ch[0]), int(ch[1])
-                if ucs >= 32 and ucs != 0xFFFD and gid > 0:
-                    umap.setdefault(ucs, gid)
-    return umap
-
-
-def font_with_cmap(buf: bytes, umap: dict[int, int]) -> bytes | None:
-    """``buf`` (TrueType / OpenType) with a Unicode cmap built from ``umap`` merged into its own,
-    or ``None`` when the font program cannot be rewritten."""
-    try:
-        from fontTools.ttLib import TTFont, newTable
-        from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
-    except ImportError:  # pragma: no cover - fontTools ships with the requirements
-        return None
-    try:
-        tt = TTFont(io.BytesIO(buf), lazy=False)
-        order = tt.getGlyphOrder()
-        mapping: dict[int, str] = {}
-        if "cmap" in tt:
-            mapping.update(tt["cmap"].getBestCmap() or {})
-        for ucs, gid in umap.items():
-            if gid < len(order):
-                mapping.setdefault(ucs, order[gid])
-        if not mapping:
-            return None
-        cmap = newTable("cmap")
-        cmap.tableVersion = 0
-        bmp = CmapSubtable.newSubtable(4)
-        bmp.platformID, bmp.platEncID, bmp.language = 3, 1, 0
-        bmp.cmap = {u: g for u, g in mapping.items() if u <= 0xFFFF}
-        cmap.tables = [bmp]
-        if any(u > 0xFFFF for u in mapping):
-            full = CmapSubtable.newSubtable(12)
-            full.platformID, full.platEncID, full.language = 3, 10, 0
-            full.cmap = dict(mapping)
-            cmap.tables.append(full)
-        tt["cmap"] = cmap
-        out = io.BytesIO()
-        tt.save(out)
-        return out.getvalue()
-    except Exception:  # noqa: BLE001 - unusual / damaged font program
-        return None
 
 
 def insert_fitted_text(
@@ -393,12 +344,23 @@ def insert_fitted_text(
     Returns ``(used_size, warnings)``. Falls back to an unclipped ``insert_text`` at the box origin when the
     text still does not fit (and says so in the warnings)."""
     warnings: list[str] = []
+    if fk is None and _dl_parse(fontname) is not None:
+        face = _dl_face(fontname, text)
+        if face is None:
+            label = _dl_fonts().family_label(_dl_parse(fontname)[0])
+            warnings.append(
+                f"font {label} is not downloaded on this server or lacks characters; used a standard font instead"
+            )
+        elif _has_rtl(text):
+            fk = {"_html": {"path": face[0], "family": face[1]}}
     if fk is None:
         fk = font_kwargs(text, fontname)
-        if "fontfile" in fk or fk["fontname"] != font_for(fontname):
+        if not fk["fontname"].startswith("FolioG") and ("fontfile" in fk or fk["fontname"] != font_for(fontname)):
             warnings.append(f"used fallback font {fk['fontname']} for non-Latin text")
     ur = to_page_space(page, rect)
     rot = text_rotation(page, rotate)
+    if "_html" in fk:
+        return _insert_html_text(page, ur, text, size, rgb, align, rot, overlay, fk["_html"], lineheight, warnings)
     lh: dict[str, Any] = {"lineheight": lineheight} if lineheight else {}
     s = size
     while True:
@@ -413,6 +375,37 @@ def insert_fitted_text(
     page.insert_text(start, text, fontsize=s, color=rgb, rotate=rot, overlay=overlay, **fk, **lh)
     warnings.append("text overflowed its box; inserted unclipped at the box origin")
     return s, warnings
+
+
+def _insert_html_text(page, ur, text, size, rgb, align, rot, overlay, face, lineheight, warnings, opacity=1.0):
+    """Right-to-left text in a downloaded font: ``insert_htmlbox`` shapes it (HarfBuzz + bidi) and
+    embeds the font subset; it scales the text down when it does not fit ``ur`` (page space)."""
+    fam = face["family"]
+    col = "#" + "".join(f"{round(max(0.0, min(1.0, v)) * 255):02x}" for v in (rgb or (0, 0, 0)))
+    talign = {0: "left", 1: "center", 2: "right", 3: "justify"}.get(align, "left")
+    lh = f"line-height:{lineheight:.3f};" if lineheight else ""
+    css = (
+        f'@font-face{{font-family:"{fam}";src:url("{face["path"].name}");}}'
+        f'p{{margin:0;font-family:"{fam}";font-size:{size:.2f}px;color:{col};text-align:{talign};{lh}}}'
+    )
+    body = "<br>".join(html.escape(line) for line in text.split("\n"))
+    archive = pymupdf.Archive(str(face["path"].parent))
+    spare, scale = page.insert_htmlbox(
+        ur, f'<p dir="rtl">{body}</p>', css=css, archive=archive, rotate=rot, overlay=overlay, opacity=opacity
+    )
+    if spare < 0:
+        warnings.append("text overflowed its box")
+    return size * (scale or 1), warnings
+
+
+def _dl_html_face(fontname: str | None, text: str) -> dict[str, Any] | None:
+    """For right-to-left ``text`` in a cached downloaded font: the face for ``_insert_html_text``
+    (``insert_text`` neither shapes nor reorders, so Arabic would come out as reversed, unjoined
+    letters). ``None`` for anything else."""
+    if not text or not _has_rtl(text) or _dl_parse(fontname) is None:
+        return None
+    face = _dl_face(fontname, text)
+    return {"path": face[0], "family": face[1]} if face is not None else None
 
 
 # ---- images ----------------------------------------------------------------------------
@@ -742,11 +735,24 @@ def text_spans(file_id: str, page: int, password: str | None = None):
                     )
                 lines.append({"bbox": disp_list(pg, ln["bbox"]), "spans": spans})
             blocks.append({"bbox": disp_list(pg, b["bbox"]), "lines": lines})
-        return {"width": pg.rect.width, "height": pg.rect.height, "rotation": pg.rotation, "blocks": blocks}
+        return {
+            "width": pg.rect.width,
+            "height": pg.rect.height,
+            "rotation": pg.rotation,
+            "blocks": blocks,
+            # every font of the page ("Document fonts" in the viewer): {xref, name, family, embedded, subset}
+            "fonts": fontmatch.page_font_list(pg),
+        }
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
     finally:
         doc.close()
+
+
+@router.get("/bundled-fonts")
+def bundled_fonts():
+    """Fonts every document can use for new or edited text (bundled Noto families), by id."""
+    return {"fonts": [b.public() for b in fontmatch.bundled_fonts()]}
 
 
 @router.get("/images/{file_id}/{page}")
@@ -836,6 +842,15 @@ def list_links(file_id: str, password: str | None = None):
                     item["file"] = ln["file"]
                 if "name" in ln:
                     item["name"] = ln["name"]
+                if ln.get("nameddest"):
+                    item["name"] = ln["nameddest"]
+                if item["kind"] == "uri" and str(item.get("uri", "")).lower().startswith("mailto:"):
+                    item["kind"] = "email"
+                if item.get("xref"):
+                    details = _link_details(doc, item["xref"])
+                    if "file" in details:
+                        item["file"] = details["file"]  # the literal /F, without "#nameddest=..."
+                    item.update({k: v for k, v in details.items() if k not in item})
                 out.append(item)
     finally:
         doc.close()
@@ -1267,6 +1282,9 @@ class FreeTextOp(_PageOp):
     strike: bool = False
 
 
+BundledFontId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
+
+
 class TextOp(_PageOp):
     type: Literal["text"]
     rect: Rect4
@@ -1280,6 +1298,10 @@ class TextOp(_PageOp):
     italic: bool | None = None
     underline: bool = False
     strike: bool = False
+    # "Document fonts": a font embedded in this document (its xref) or a bundled font id
+    # (GET /api/edit/bundled-fonts); ``font`` is the base-14 fallback
+    font_xref: int | None = Field(default=None, ge=1)
+    fontfile: BundledFontId | None = None
 
 
 class ImageOp(_PageOp):
@@ -1314,12 +1336,59 @@ class ReplaceImageOp(_PageOp):
     image_file_id: str
 
 
+LinkKind = Literal["uri", "page", "named", "file", "email"]
+LinkBorderStyle = Literal["solid", "dashed", "beveled", "inset", "underline"]
+LinkHighlight = Literal["none", "invert", "outline", "push"]
+
+
 class LinkOp(_PageOp):
+    """A link annotation. ``kind`` (inferred from ``uri`` / ``target_page`` when omitted):
+
+    * ``uri``: web address (http, https, ftp, tel, mailto)
+    * ``page``: a page of this document, ``zoom_mode`` fit (whole page) or xyz (``dest_left`` /
+      ``dest_top`` in displayed points of the target page, ``zoom`` 1 = 100%, empty = keep)
+    * ``named``: a named destination of this document (GET /api/navigation/destinations)
+    * ``file``: another file (relative path or URL), at ``target_page`` or its destination ``remote_name``
+    * ``email``: ``mailto:`` built from ``email`` / ``subject`` / ``body``
+
+    Appearance: ``border_width`` (0 = invisible), ``border_style``, ``color`` and ``highlight``."""
+
     type: Literal["link"]
     rect: Rect4
-    uri: str | None = None
+    kind: LinkKind | None = None
+    uri: str | None = Field(default=None, max_length=2048)
     target_page: int | None = Field(default=None, ge=1)
+    zoom_mode: Literal["fit", "xyz"] = "fit"
+    dest_left: float | None = None
+    dest_top: float | None = None
+    zoom: float | None = Field(default=None, ge=0, le=64)
+    name: str | None = Field(default=None, max_length=255)
+    file: str | None = Field(default=None, max_length=2048)
+    remote_name: str | None = Field(default=None, max_length=255)
+    new_window: bool = False
+    email: str | None = Field(default=None, max_length=320)
+    subject: str | None = Field(default=None, max_length=500)
+    body: str | None = Field(default=None, max_length=4000)
+    border_width: float = Field(default=0, ge=0, le=12)
+    border_style: LinkBorderStyle = "solid"
+    color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    highlight: LinkHighlight = "invert"
     remove_xref: int | None = None
+
+    def resolved_kind(self) -> LinkKind:
+        if self.kind:
+            return self.kind
+        if self.uri:
+            return "email" if self.uri.lower().startswith("mailto:") else "uri"
+        if self.target_page:
+            return "page"
+        if self.name:
+            return "named"
+        if self.file:
+            return "file"
+        if self.email:
+            return "email"
+        raise ValueError("link needs uri or target_page")
 
 
 class DeleteLinkOp(_PageOp):
@@ -1354,7 +1423,10 @@ class ReplaceTextOp(_PageOp):
     underline: bool = False
     strike: bool = False
     # xref of the span's embedded font: reuse that typeface for the new text when it has every glyph
+    # (else an installed copy of the same family, see app.fontmatch)
     font_xref: int | None = Field(default=None, ge=1)
+    # a bundled font id (GET /api/edit/bundled-fonts) instead of the document's font
+    fontfile: BundledFontId | None = None
     # line distance as a factor of the font size, for multi-line (block) replacements
     line_height: float | None = Field(default=None, ge=0.5, le=4)
     # where the new text is laid out when it needs more room than the erased ``rect`` (an edited
@@ -1556,7 +1628,66 @@ class MeasureOp(_PageOp):
         return self
 
 
-class SetMetadataOp(BaseModel):
+class EditPathOp(_PageOp):
+    """Edit Object for an existing vector path: ``seqno`` from GET /api/edit/paths. Delete it, or move /
+    scale it (displayed points, scale about its top-left corner) and change its stroke, fill ("#rrggbb", or
+    "none" to remove) and stroke width (points). Applied before every other op of the request."""
+
+    type: Literal["edit_path"]
+    seqno: int = Field(ge=0)
+    delete: bool = False
+    translate: Point2 | None = None
+    scale: tuple[Annotated[float, Field(gt=0, le=100)], Annotated[float, Field(gt=0, le=100)]] | None = None
+    stroke: str | None = Field(default=None, pattern=r"^(none|#[0-9a-fA-F]{6})$")
+    fill: str | None = Field(default=None, pattern=r"^(none|#[0-9a-fA-F]{6})$")
+    width: float | None = Field(default=None, ge=0, le=100)
+
+
+_BUILTIN_INFO_KEYS = {
+    "title", "author", "subject", "keywords", "creator", "producer", "creationdate", "moddate", "trapped",
+}  # fmt: skip
+# PDF object-structure key names: never stored as custom document properties
+_STRUCTURAL_KEYS = {
+    "type", "subtype", "length", "filter", "decodeparms", "parent", "kids", "count", "root", "info",
+    "prev", "size", "encrypt", "id", "metadata", "resources", "contents", "xrefstm", "dl", "f", "ffilter",
+}  # fmt: skip
+_CUSTOM_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_.\-]{0,62}$")
+MAX_CUSTOM_KEYS = 100
+
+
+class _MetadataFields(BaseModel):
+    """Custom document properties, dates and XMP sync (shared by /metadata and the set_metadata op)."""
+
+    # custom Info dictionary entries; built-in keys (Title, Author...) are rejected
+    custom: dict[str, Annotated[str, Field(max_length=4000)]] | None = None
+    remove_custom: list[str] | None = Field(default=None, max_length=MAX_CUSTOM_KEYS)
+    # ISO 8601 date-times ("2024-05-01T10:20:30+02:00", "2024-05-01"); empty string clears the date
+    creation_date: str | None = Field(default=None, max_length=40)
+    mod_date: str | None = Field(default=None, max_length=40)
+    # write the result into the XMP packet too (dc:title, dc:creator, xmp:CreateDate ...)
+    sync_xmp: bool = False
+
+    @model_validator(mode="after")
+    def _check_custom(self):
+        for k in (self.custom or {}):
+            if not _CUSTOM_KEY_RE.match(k):
+                raise ValueError(f"custom property name {k!r} must be a letter followed by letters, digits, _ . or -")
+            if k.lower() in _BUILTIN_INFO_KEYS:
+                raise ValueError(f"{k!r} is a standard property; set it with its own field")
+            if k.lower() in _STRUCTURAL_KEYS:
+                raise ValueError(f"{k!r} is a reserved PDF key name; choose another property name")
+        if self.custom and len(self.custom) > MAX_CUSTOM_KEYS:
+            raise ValueError(f"at most {MAX_CUSTOM_KEYS} custom properties")
+        for k in self.remove_custom or []:
+            if not _CUSTOM_KEY_RE.match(k) or k.lower() in _BUILTIN_INFO_KEYS:
+                raise ValueError(f"cannot remove {k!r}")
+        for d in (self.creation_date, self.mod_date):
+            if d:
+                iso_to_pdf_date(d)
+        return self
+
+
+class SetMetadataOp(_MetadataFields):
     type: Literal["set_metadata"]
     title: str | None = None
     author: str | None = None
@@ -1595,6 +1726,7 @@ EditOp = Annotated[
     | DeleteFieldOp
     | CropPageOp
     | MeasureOp
+    | EditPathOp
     | SetMetadataOp,
     Field(discriminator="type"),
 ]
@@ -1620,9 +1752,9 @@ class _Ctx:
         self.original_page_count = doc.page_count
         self.page_order: list[int] | None = None
         self.page_count_changed = False  # pages inserted/moved by other ops: original numbers no longer line up
-        # embedded fonts reused for replaced text: xref -> (name, buffer, Font) or False when unusable
-        self.embedded_fonts: dict[int, Any] = {}
-        self.page_fonts: set[tuple[int, int]] = set()  # (page index, font xref) already inserted
+        # embedded fonts reused for replaced text (and their installed stand-ins), see app.fontmatch
+        self.fonts = fontmatch.EmbeddedFonts(doc)
+        self.page_fonts: set[tuple[int, str]] = set()  # (page index, registered font name) already inserted
         # form designer: applied after every other op so all ops address fields by their original names
         self.field_renames: list[tuple[int, str, str]] = []  # (field dict xref, old full name, new full name)
         self.field_deletes: list[tuple[int, int]] = []  # (page index, widget xref)
@@ -1833,6 +1965,7 @@ def _op_text(ctx: _Ctx, op: TextOp):
     clip = to_page_space(page, R(op.rect))
     before = _line_keys(page, clip) if op.underline or op.strike else set()
     rgb = hex_to_rgb(op.color)
+    fk = _chosen_font_kwargs(ctx, page, op)
     _, warns = insert_fitted_text(
         page,
         R(op.rect),
@@ -1842,6 +1975,7 @@ def _op_text(ctx: _Ctx, op: TextOp):
         rgb,
         align_code(op.align),
         op.rotate,
+        fk=fk,
     )
     ctx.warnings.extend(warns)
     _decorate_new_lines(page, clip, before, op.underline, op.strike, rgb)
@@ -2041,20 +2175,234 @@ def _delete_link_xref(page: pymupdf.Page, xref: int) -> bool:
     return False
 
 
+_LINK_SCHEMES = ("http", "https", "ftp", "mailto", "tel")
+_EMAIL_RE = re.compile(r"^[^@\s<>()\[\],;:\\\"]+@[^@\s<>()\[\],;:\\\"]+\.[A-Za-z]{2,}$")
+_H_CODES = {"none": "N", "invert": "I", "outline": "O", "push": "P"}
+_H_NAMES = {v: k for k, v in _H_CODES.items()}
+_BS_CODES = {"solid": "S", "dashed": "D", "beveled": "B", "inset": "I", "underline": "U"}
+_BS_NAMES = {v: k for k, v in _BS_CODES.items()}
+_EXEC_EXT_RE = re.compile(
+    r"\.(exe|com|bat|cmd|scr|pif|cpl|msi|msp|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|jar|reg|sh|bash|command|app|"
+    r"dll|sys|scf|url|inf|appref-ms|application|gadget|msc|chm)$",
+    re.I,
+)
+
+
+def _nav():
+    from . import navigation  # navigation imports this module: import lazily
+
+    return navigation
+
+
+def _clean_link_text(v: str, what: str) -> str:
+    v = v.strip()
+    if not v or any(ord(c) < 32 for c in v):
+        raise ValueError(f"{what} is empty or contains control characters")
+    return v
+
+
+def _safe_uri(uri: str) -> str:
+    uri = _clean_link_text(uri, "URL")
+    if not re.match(r"^[a-z][a-z0-9+.-]*:", uri, re.I):
+        uri = "https://" + uri
+    scheme = uri.split(":", 1)[0].lower()
+    if scheme not in _LINK_SCHEMES:
+        raise ValueError(f"links to {scheme}: addresses are not allowed (use http, https, ftp, mailto or tel)")
+    return uri
+
+
+def mailto_uri(to: str, subject: str | None = None, body: str | None = None) -> str:
+    """``mailto:`` URI (RFC 6068) for an address with optional subject and body."""
+    from urllib.parse import quote
+
+    to = _clean_link_text(to, "e-mail address")
+    if not _EMAIL_RE.match(to):
+        raise ValueError(f"{to!r} is not an e-mail address")
+    q = []
+    if subject:
+        q.append("subject=" + quote(subject, safe=""))
+    if body:
+        q.append("body=" + quote(body.replace("\r\n", "\n").replace("\n", "\r\n"), safe=""))
+    return "mailto:" + quote(to, safe="@.+-_") + ("?" + "&".join(q) if q else "")
+
+
+def _named_dest_is_legacy(doc: pymupdf.Document, name: str) -> bool:
+    try:
+        t, v = doc.xref_get_key(doc.pdf_catalog(), "Dests")
+    except Exception:  # noqa: BLE001
+        return False
+    if t == "xref":
+        try:
+            return name in doc.xref_get_keys(int(v.split()[0]))
+        except Exception:  # noqa: BLE001
+            return False
+    return t == "dict" and f"/{name}" in v
+
+
+def _link_action(ctx: _Ctx, op: LinkOp) -> str:
+    """The ``/A`` dictionary (PDF syntax) of a link op."""
+    nav = _nav()
+    kind = op.resolved_kind()
+    if kind == "uri":
+        if not op.uri:
+            raise ValueError("a web link needs a URL")
+        return f"<</S/URI/URI{nav._uri_string(_safe_uri(op.uri))}>>"
+    if kind == "email":
+        if op.uri and op.uri.lower().startswith("mailto:") and not op.email:
+            uri = _safe_uri(op.uri)
+        else:
+            uri = mailto_uri(op.email or "", op.subject, op.body)
+        return f"<</S/URI/URI{nav._uri_string(uri)}>>"
+    if kind == "page":
+        if not op.target_page or op.target_page > ctx.doc.page_count:
+            raise ValueError(f"target_page {op.target_page} out of range")
+        ref = f"{ctx.doc.page_xref(op.target_page - 1)} 0 R"
+        if op.zoom_mode == "xyz":
+            tp = ctx.doc[op.target_page - 1]
+            left, top = None, None
+            if op.dest_left is not None or op.dest_top is not None:
+                px, py = nav._to_pdf_point(tp, op.dest_left or 0.0, op.dest_top or 0.0)
+                left = px if op.dest_left is not None else None
+                top = py if op.dest_top is not None else None
+            z = op.zoom if op.zoom else None
+            dest = f"[{ref}/XYZ {nav._num_or_null(left)} {nav._num_or_null(top)} {nav._num_or_null(z)}]"
+        else:
+            dest = f"[{ref}/Fit]"
+        return f"<</S/GoTo/D{dest}>>"
+    if kind == "named":
+        name = _clean_link_text(op.name or "", "destination name")
+        if _named_dest_is_legacy(ctx.doc, name) and re.fullmatch(r"[A-Za-z0-9_.\-]+", name):
+            return f"<</S/GoTo/D/{name}>>"
+        return f"<</S/GoTo/D{nav._pdf_string(name)}>>"
+    # another file
+    target = _clean_link_text(op.file or "", "file")
+    if re.match(r"^(javascript|data|vbscript):", target, re.I):
+        raise ValueError("that kind of file link is not allowed")
+    base = re.split(r"[?#]", target, maxsplit=1)[0].rstrip("/\\. ")
+    if _EXEC_EXT_RE.search(base):
+        raise ValueError("file links must point to a document, not a program or script")
+    if re.match(r"^https?://", target, re.I):
+        fspec = f"<</FS/URL/F{nav._pdf_string(target)}>>"
+    else:
+        if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) and not re.match(r"^[a-z]:[\\/]", target, re.I):
+            raise ValueError("file links need a path or an http(s) URL")
+        if re.match(r"^[\\/]{2}", target):
+            # Opening \\host\share\x.pdf makes Windows authenticate to that host (NTLM hash leak).
+            raise ValueError("file links to network shares (\\\\host\\share) are not allowed")
+        fspec = f"<</Type/Filespec/F{nav._pdf_string(target)}/UF{nav._pdf_string(target)}>>"
+    if op.remote_name:
+        dest = nav._pdf_string(_clean_link_text(op.remote_name, "destination name"))
+    else:
+        dest = f"[{max(0, (op.target_page or 1) - 1)}/Fit]"
+    return f"<</S/GoToR/F{fspec}/D{dest}/NewWindow {'true' if op.new_window else 'false'}>>"
+
+
+def _style_link(doc: pymupdf.Document, xref: int, op: LinkOp) -> None:
+    w = round(float(op.border_width), 2)
+    dash = "[3 2]" if op.border_style == "dashed" else ""
+    doc.xref_set_key(xref, "Border", f"[0 0 {_fmt_num(w)}{(' ' + dash) if dash else ''}]")
+    bs = f"<</Type/Border/W {_fmt_num(w)}/S/{_BS_CODES[op.border_style]}{('/D' + dash) if dash else ''}>>"
+    doc.xref_set_key(xref, "BS", bs)
+    rgb = hex_to_rgb(op.color) if op.color else None
+    doc.xref_set_key(xref, "C", "[" + " ".join(_fmt_num(c, 4) for c in rgb) + "]" if rgb else "[]")
+    doc.xref_set_key(xref, "H", "/" + _H_CODES[op.highlight])
+
+
+def _link_xrefs(page: pymupdf.Page) -> set[int]:
+    return {a[0] for a in page.annot_xrefs() if a[1] == pymupdf.PDF_ANNOT_LINK}
+
+
 def _op_link(ctx: _Ctx, op: LinkOp):
     page = ctx.page(op.page)
+    action = _link_action(ctx, op)  # validates before anything changes
     if op.remove_xref is not None and not _delete_link_xref(page, op.remove_xref):
         ctx.warnings.append(f"link xref {op.remove_xref} not found on page {op.page}")
-    link: dict[str, Any] = {"from": to_page_space(page, R(op.rect))}
-    if op.uri:
-        link.update(kind=pymupdf.LINK_URI, uri=op.uri)
-    elif op.target_page:
-        if op.target_page > ctx.doc.page_count:
-            raise ValueError(f"target_page {op.target_page} out of range")
-        link.update(kind=pymupdf.LINK_GOTO, page=op.target_page - 1)
+    before = _link_xrefs(page)
+    page.insert_link({"kind": pymupdf.LINK_URI, "from": to_page_space(page, R(op.rect)), "uri": "https://folio.invalid/"})
+    new = sorted(_link_xrefs(page) - before)
+    if not new:
+        raise ValueError("the link could not be created")
+    xref = new[-1]
+    ctx.doc.xref_set_key(xref, "A", action)
+    _style_link(ctx.doc, xref, op)
+
+
+def _link_details(doc: pymupdf.Document, xref: int) -> dict[str, Any]:
+    """Appearance and action details of a link annotation (for the link properties editor)."""
+    out: dict[str, Any] = {}
+
+    def key(k: str) -> tuple[str, str]:
+        try:
+            return doc.xref_get_key(xref, k)
+        except Exception:  # noqa: BLE001
+            return ("null", "null")
+
+    t, v = key("BS/W")
+    if t == "int" or t == "float":
+        out["border_width"] = float(v)
     else:
-        raise ValueError("link needs uri or target_page")
-    page.insert_link(link)
+        t, v = key("Border")
+        nums = re.findall(r"-?\d+(?:\.\d+)?", v) if t == "array" else []
+        out["border_width"] = float(nums[2]) if len(nums) >= 3 else 1.0
+    t, v = key("BS/S")
+    out["border_style"] = _BS_NAMES.get(v.lstrip("/"), "solid") if t == "name" else "solid"
+    t, v = key("C")
+    nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", v)] if t == "array" else []
+    out["color"] = rgb_to_hex(nums) if len(nums) == 3 else None
+    t, v = key("H")
+    out["highlight"] = _H_NAMES.get(v.lstrip("/"), "invert") if t == "name" else "invert"
+    t, v = key("A/S")
+    s_kind = v.lstrip("/") if t == "name" else ""
+    if s_kind == "GoToR":
+        t2, v2 = key("A/NewWindow")
+        out["new_window"] = v2 == "true"
+        t3, v3 = key("A/D")
+        if t3 == "string":
+            out["remote_name"] = v3
+        elif t3 == "name":
+            out["remote_name"] = v3.lstrip("/")
+        # The literal /F of the action: PyMuPDF folds a remote named destination into its
+        # reported ``file`` ("x.pdf#nameddest=..."), which must not be written back as the path.
+        ft, fv = key("A/F")
+        if ft == "string":
+            out["file"] = fv
+        elif ft in ("dict", "xref"):
+            for sub in ("UF", "F"):
+                st, sv = key(f"A/F/{sub}")
+                if st == "string" and sv:
+                    out["file"] = sv
+                    break
+    if s_kind == "GoTo":
+        t3, v3 = key("A/D")
+        if t3 == "string":
+            out["name"] = v3
+        elif t3 == "name":
+            out["name"] = v3.lstrip("/")
+        elif t3 == "array":
+            m = re.search(r"/(XYZ|Fit\w*)", v3)
+            out["zoom_mode"] = "xyz" if m and m.group(1) == "XYZ" else "fit"
+            if out["zoom_mode"] == "xyz":
+                out.update(_xyz_details(doc, v3))
+    return out
+
+
+_NUM_OR_NULL = r"(-?\d+(?:\.\d+)?|-?\.\d+|null)"
+
+
+def _xyz_details(doc: pymupdf.Document, arr: str) -> dict[str, Any]:
+    """``dest_left`` / ``dest_top`` (displayed space) and ``zoom`` of an ``[p 0 R /XYZ l t z]`` array."""
+    pattern = r"^\[\s*(\d+)\s+\d+\s+R\s*/XYZ\s+" + r"\s+".join([_NUM_OR_NULL] * 3)
+    m = re.match(pattern, arr.strip())
+    if not m:
+        return {}
+    num = [None if g == "null" else float(g) for g in m.groups()[1:]]
+    out: dict[str, Any] = {"dest_left": None, "dest_top": None, "zoom": num[2] if num[2] else None}
+    pxref = int(m.group(1))
+    page_index = next((i for i in range(doc.page_count) if doc.page_xref(i) == pxref), None)
+    if page_index is not None and (num[0] is not None or num[1] is not None):
+        left, top = _nav()._from_pdf_point(doc[page_index], num[0], num[1])
+        out["dest_left"], out["dest_top"] = left, top
+    return out
 
 
 def _op_delete_link(ctx: _Ctx, op: DeleteLinkOp):
@@ -2117,55 +2465,108 @@ def _text_turn_under(page: pymupdf.Page, rect: pymupdf.Rect) -> int:
     return (angle - page.rotation) % 360
 
 
-def _load_embedded_font(ctx: _Ctx, xref: int) -> Any:
-    """Cache entry ``(name, font program, Font)`` for embedded font ``xref``, or ``False`` (with a warning).
+def _load_embedded_font(ctx: _Ctx, xref: int) -> fontmatch.LoadedFont | None:
+    """Load embedded font ``xref`` once (``None`` when it cannot be reused).
 
     Call it before any redaction removes text: subset fonts without a Unicode cmap get one built from the
     characters the document shows in that font, so ``has_glyph`` and text insertion work on them."""
-    cached = ctx.embedded_fonts.get(xref)
-    if cached is not None:
-        return cached
-    got = embedded_font_buffer(ctx.doc, xref)
-    if got is None:
-        ctx.embedded_fonts[xref] = False
-        ctx.warnings.append(f"font xref {xref} is not an embedded TrueType/CFF font; used a standard font instead")
-        return False
-    name, buf = got
-    try:
-        font = pymupdf.Font(fontbuffer=buf)
-    except Exception as e:  # noqa: BLE001 - damaged font program
-        ctx.embedded_fonts[xref] = False
-        ctx.warnings.append(f"embedded font {name} could not be loaded ({e}); used a standard font instead")
-        return False
-    umap = shown_glyph_map(ctx.doc, xref, name)
-    if umap and any(not font.has_glyph(u) for u in umap):
-        patched = font_with_cmap(buf, umap)
-        if patched is not None:
-            try:
-                font, buf = pymupdf.Font(fontbuffer=patched), patched
-            except Exception:  # noqa: BLE001 - keep the original program
-                pass
-    cached = ctx.embedded_fonts[xref] = (name, buf, font)
-    return cached
+    return ctx.fonts.load(xref)
+
+
+def _register_font(ctx: _Ctx, page: pymupdf.Page, fontname: str, buffer: bytes) -> dict[str, Any]:
+    if (page.number, fontname) not in ctx.page_fonts:
+        page.insert_font(fontname=fontname, fontbuffer=buffer)
+        ctx.page_fonts.add((page.number, fontname))
+    return {"fontname": fontname}
+
+
+def _substitute_kwargs(ctx: _Ctx, page: pymupdf.Page, sub: fontmatch.FontMatch) -> dict[str, Any]:
+    tag = re.sub(r"[^A-Za-z0-9]", "", sub.label)[:18] + ("B" if sub.bold else "") + ("I" if sub.italic else "")
+    return _register_font(ctx, page, "FolioM" + tag, sub.font.buffer)
 
 
 def _embedded_font_kwargs(ctx: _Ctx, page: pymupdf.Page, xref: int, text: str) -> dict[str, Any] | None:
     """Font kwargs that write ``text`` with the document's own embedded font ``xref`` (registered on
-    ``page`` under a unique name), or ``None`` with a warning when that font cannot be reused."""
-    cached = _load_embedded_font(ctx, xref)
-    if cached is False:
+    ``page`` under a unique name). When that font lacks glyphs (a subset), an installed copy of the same
+    family is used (app.fontmatch); ``None`` with a warning means: fall back to a base-14 font."""
+    lf = _load_embedded_font(ctx, xref)
+    if lf is None:
+        why = ctx.fonts.errors.get(xref, "not reusable")
+        sub = ctx.fonts.substitute(xref, text)
+        if sub is not None:
+            ctx.warnings.append(f"font xref {xref} is {why}; used the installed font {sub.label} instead")
+            return _substitute_kwargs(ctx, page, sub)
+        ctx.warnings.append(f"font xref {xref} is {why}; used a standard font instead")
         return None
-    name, buf, font = cached
+    missing = missing_glyphs(lf.font, text)
+    if missing:
+        shown = "".join(missing[:10])
+        sub = ctx.fonts.substitute(xref, text)
+        if sub is not None:
+            ctx.warnings.append(
+                f"embedded font {lf.name} lacks glyphs for {shown!r}; used the installed font {sub.label} instead"
+            )
+            return _substitute_kwargs(ctx, page, sub)
+        ctx.warnings.append(f"embedded font {lf.name} lacks glyphs for {shown!r}; used a standard font instead")
+        return None
+    return _register_font(ctx, page, f"FolioE{xref}", lf.buffer)
+
+
+def _downloaded_font_kwargs(
+    ctx: _Ctx, page: pymupdf.Page, font_id: str, text: str, bold: bool, italic: bool
+) -> dict[str, Any] | None:
+    """Font kwargs for a downloaded family (``gf-<id>``, app.tools.fonts) in the requested style
+    (nearest cached style otherwise), or ``None`` with a warning when it is not cached / incomplete."""
+    dl = _dl_fonts()
+    fid, b0, i0 = _dl_parse(font_id)
+    label = dl.family_label(fid)
+    hit = dl.cached_face(fid, bold or b0, italic or i0)
+    if hit is None:
+        ctx.warnings.append(f"font {label} is not downloaded on this server; used a standard font instead")
+        return None
+    path, style = hit
+    missing = dl.missing_chars(path, text)
+    if missing:
+        shown = "".join(missing[:10])
+        ctx.warnings.append(f"font {label} lacks glyphs for {shown!r}; used a standard font instead")
+        return None
+    tag = dl.pdf_font_tag(fid, style)
+    if _has_rtl(text):
+        return {"_html": {"path": path, "family": tag}}
+    return _register_font(ctx, page, tag, path.read_bytes())
+
+
+def _bundled_font_kwargs(
+    ctx: _Ctx, page: pymupdf.Page, font_id: str, text: str, bold: bool = False, italic: bool = False
+) -> dict[str, Any] | None:
+    """Font kwargs for a bundled font (by id), or ``None`` with a warning when it is unknown / incomplete.
+    Downloaded families (``gf-<id>``) are resolved from the font library cache."""
+    b = fontmatch.bundled_font(font_id)
+    if b is None and _dl_parse(font_id) is not None:
+        return _downloaded_font_kwargs(ctx, page, font_id, text, bold, italic)
+    if b is None:
+        ctx.warnings.append(f"font {font_id!r} is not available on this server; used a standard font instead")
+        return None
+    try:
+        font = b.load()
+    except Exception as e:  # noqa: BLE001
+        ctx.warnings.append(f"font {b.family} could not be loaded ({e}); used a standard font instead")
+        return None
     missing = missing_glyphs(font, text)
     if missing:
         shown = "".join(missing[:10])
-        ctx.warnings.append(f"embedded font {name} lacks glyphs for {shown!r}; used a standard font instead")
+        ctx.warnings.append(f"font {b.family} lacks glyphs for {shown!r}; used a standard font instead")
         return None
-    fontname = f"FolioE{xref}"
-    if (page.number, xref) not in ctx.page_fonts:
-        page.insert_font(fontname=fontname, fontbuffer=buf)
-        ctx.page_fonts.add((page.number, xref))
-    return {"fontname": fontname}
+    return _register_font(ctx, page, "FolioB" + re.sub(r"[^A-Za-z0-9]", "", b.id)[:24], font.buffer)
+
+
+def _chosen_font_kwargs(ctx: _Ctx, page: pymupdf.Page, op: TextOp | ReplaceTextOp) -> dict[str, Any] | None:
+    if op.fontfile:
+        _, bold, italic = font_style(styled_font(op.font, op.bold, op.italic))
+        return _bundled_font_kwargs(ctx, page, op.fontfile, op.text, bold, italic)
+    if op.font_xref:
+        return _embedded_font_kwargs(ctx, page, op.font_xref, op.text)
+    return None
 
 
 def _op_replace_text(ctx: _Ctx, op: ReplaceTextOp):
@@ -2183,7 +2584,7 @@ def _op_replace_text(ctx: _Ctx, op: ReplaceTextOp):
     _queue_redact(ctx, op.page, [rect], hex_to_rgb(op.background) or (1, 1, 1), None, False)
     ctx.flush_redactions(op.page)
     page = ctx.page(op.page)
-    fk = _embedded_font_kwargs(ctx, page, op.font_xref, op.text) if op.font_xref else None
+    fk = _chosen_font_kwargs(ctx, page, op)
     # a little slack so descenders fit after the redaction removed the old glyphs
     area = R(op.box) | rect if op.box else rect
     box = pymupdf.Rect(area.x0, area.y0 - 1, area.x1 + 2, area.y1 + 2)
@@ -2549,7 +2950,7 @@ def _op_set_metadata(ctx: _Ctx, op: SetMetadataOp):
         v = getattr(op, k)
         if v is not None:
             md[k] = v
-    ctx.doc.set_metadata(md)
+    apply_metadata(ctx.doc, md, op)
 
 
 def measure_value(op: MeasureOp) -> float:
@@ -2646,6 +3047,7 @@ _HANDLERS = {
     "crop_page": _op_crop_page,
     "measure": _op_measure,
     "set_metadata": _op_set_metadata,
+    "edit_path": lambda ctx, op: None,  # applied up front, see _apply_path_edits
 }
 
 
@@ -2658,12 +3060,20 @@ def apply(req: ApplyRequest):
     try:
         # read embedded fonts while all of their text is still on the pages (replacements redact it)
         for op in req.ops:
-            if isinstance(op, ReplaceTextOp) and op.font_xref:
+            if isinstance(op, (ReplaceTextOp, TextOp)) and op.font_xref:
                 try:
                     _load_embedded_font(ctx, op.font_xref)
                 except Exception:  # noqa: BLE001 - reported by the op itself
-                    ctx.embedded_fonts.pop(op.font_xref, None)
+                    ctx.fonts.cache.pop(op.font_xref, None)
+        # vector path edits address the page content as uploaded: apply them before anything else
+        path_ops = [(i, op) for i, op in enumerate(req.ops, start=1) if isinstance(op, EditPathOp)]
+        if path_ops:
+            a, f = _apply_path_edits(ctx, path_ops, req.strict)
+            applied += a
+            failed += f
         for i, op in enumerate(req.ops, start=1):
+            if isinstance(op, EditPathOp):
+                continue
             try:
                 _HANDLERS[op.type](ctx, op)
                 applied += 1
@@ -2771,12 +3181,57 @@ def _stamp_text(page: pymupdf.Page, text: str, cx: float, cy: float, size: float
     )
 
 
+def _rtl_stamp_source(text: str, size: float, fk: dict[str, Any], face: dict[str, Any], rgb, opacity: float):
+    """A scratch one-page PDF holding ``text`` shaped by ``insert_htmlbox`` (for right-to-left text
+    in a downloaded font), to be placed with ``show_pdf_page`` (which also handles any angle)."""
+    tl = _text_length(text, fk, size)
+    w, h = tl * 1.25 + size, size * 1.9
+    src = pymupdf.open()
+    sp = src.new_page(width=w, height=h)
+    _insert_html_text(sp, pymupdf.Rect(0, 0, w, h), text, size, rgb, 1, 0, True, face, None, [], opacity)
+    return src, w, h
+
+
+def _place_stamp_source(page: pymupdf.Page, src, w: float, h: float, cx: float, cy: float, angle: float, ov: bool):
+    """Place ``src`` centred on displayed point (cx, cy), rotated like ``_stamp_text`` does."""
+    import math
+
+    a = math.radians(angle)
+    bw, bh = w * abs(math.cos(a)) + h * abs(math.sin(a)), w * abs(math.sin(a)) + h * abs(math.cos(a))
+    target = pymupdf.Rect(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2)
+    page.show_pdf_page(to_page_space(page, target), src, 0, rotate=page.rotation + angle, overlay=ov)
+
+
 def _text_watermark(page: pymupdf.Page, req: WatermarkRequest) -> None:
     rgb = hex_to_rgb(req.color) or (1, 0, 0)
     fk = font_kwargs(req.text or "", req.font)
     size = req.font_size
     pr = page.rect
     ov = not req.under
+    face = _dl_html_face(req.font, req.text or "")
+    if face is not None:  # right-to-left text in a downloaded font: shaped once, placed per stamp
+        src, w, h = _rtl_stamp_source(req.text, size, fk, face, rgb, req.opacity)
+        try:
+            if req.position == "tile":
+                step_x, step_y = w, size * 2.5
+                y, row = step_y / 2, 0
+                while y < pr.height + step_y / 2:
+                    x = step_x / 2 if row % 2 == 0 else 0
+                    while x < pr.width + step_x / 2:
+                        _place_stamp_source(page, src, w, h, x, y, req.rotation, ov)
+                        x += step_x
+                    y += step_y
+                    row += 1
+            else:
+                cx, cy = {
+                    "top": (pr.width / 2, size),
+                    "bottom": (pr.width / 2, pr.height - size),
+                    "center": (pr.width / 2, pr.height / 2),
+                }[req.position]
+                _place_stamp_source(page, src, w, h, cx, cy, req.rotation, ov)
+        finally:
+            src.close()
+        return
     if req.position == "tile":
         tl = _text_length(req.text, fk, size)
         step_x, step_y = tl + size, size * 2.5
@@ -2893,10 +3348,17 @@ def draw_slot_text(page: pymupdf.Page, text: str, where: str, size: float, rgb, 
         return
     vert, horiz = where.split("-", 1)
     pr = page.rect
+    y = margin + size if vert == "top" else pr.height - margin
+    face = _dl_html_face(fontname, text)
+    if face is not None:  # right-to-left text in a downloaded font: shaped + bidi via insert_htmlbox
+        box = pymupdf.Rect(margin, y - size * 1.3, pr.width - margin, y + size * 0.6)
+        align = {"left": 0, "center": 1, "right": 2}.get(horiz, 1)
+        ur, rot = to_page_space(page, box), text_rotation(page)
+        _insert_html_text(page, ur, text, size, rgb, align, rot, True, face, None, [])
+        return
     fk = font_kwargs(text, fontname)
     tl = _text_length(text, fk, size)
     x = {"left": margin, "center": (pr.width - tl) / 2, "right": pr.width - margin - tl}[horiz]
-    y = margin + size if vert == "top" else pr.height - margin
     page.insert_text(to_page_space(page, (x, y)), text, fontsize=size, color=rgb, rotate=text_rotation(page), **fk)
 
 
@@ -3048,7 +3510,7 @@ def background(req: BackgroundRequest):
 # ---- metadata --------------------------------------------------------------------------
 
 
-class MetadataRequest(BaseModel):
+class MetadataRequest(_MetadataFields):
     file_id: str
     password: str | None = None
     title: str | None = None
@@ -3060,13 +3522,231 @@ class MetadataRequest(BaseModel):
     strip: bool = False
 
 
+def iso_to_pdf_date(value: str) -> str:
+    """ISO 8601 date / date-time -> PDF date string ``D:YYYYMMDDHHmmSS+HH'mm'`` (naive = UTC)."""
+    v = value.strip()
+    if v.endswith("Z"):
+        v = v[:-1] + "+00:00"
+    try:
+        d = _dt.datetime.fromisoformat(v)
+    except ValueError as e:
+        raise ValueError(f"{value!r} is not an ISO 8601 date") from e
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=_dt.UTC)
+    off = d.utcoffset() or _dt.timedelta(0)
+    mins = int(off.total_seconds() // 60)
+    sign = "+" if mins >= 0 else "-"
+    mins = abs(mins)
+    tz = "Z" if mins == 0 else f"{sign}{mins // 60:02d}'{mins % 60:02d}'"
+    return "D:" + d.strftime("%Y%m%d%H%M%S") + tz
+
+
+_PDF_DATE = re.compile(r"^(?:D:)?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?([Zz+\-])?(\d{2})?'?(\d{2})?'?")
+
+
+def pdf_date_to_iso(value: str | None) -> str | None:
+    """PDF date string -> ISO 8601 (``None`` when it cannot be read)."""
+    if not value:
+        return None
+    m = _PDF_DATE.match(value.strip())
+    if not m:
+        return None
+    y, mo, d, h, mi, se, sign, oh, om = m.groups()
+    try:
+        dt = _dt.datetime(int(y), int(mo or 1), int(d or 1), int(h or 0), int(mi or 0), int(se or 0))
+    except ValueError:
+        return None
+    if sign in ("+", "-"):
+        off = _dt.timedelta(hours=int(oh or 0), minutes=int(om or 0))
+        dt = dt.replace(tzinfo=_dt.timezone(off if sign == "+" else -off))
+    elif sign in ("Z", "z"):
+        dt = dt.replace(tzinfo=_dt.UTC)
+    return dt.isoformat()
+
+
+def _info_xref(doc: pymupdf.Document, create: bool = False) -> int:
+    try:
+        t, v = doc.xref_get_key(-1, "Info")
+    except Exception:  # noqa: BLE001
+        t, v = "null", "null"
+    if t == "xref":
+        return int(v.split()[0])
+    if not create:
+        return 0
+    doc.set_metadata(_std_md(doc))
+    t, v = doc.xref_get_key(-1, "Info")
+    return int(v.split()[0]) if t == "xref" else 0
+
+
+def _std_md(doc: pymupdf.Document) -> dict[str, Any]:
+    md = dict(doc.metadata or {})
+    md.pop("format", None)
+    md.pop("encryption", None)
+    return md
+
+
+def _text_string(s: str) -> str:
+    """A PDF text string (hex): ASCII as is, anything else UTF-16BE with a byte-order mark."""
+    if all(32 <= ord(c) < 127 for c in s):
+        return "<" + s.encode("ascii").hex() + ">"
+    return "<feff" + s.encode("utf-16-be").hex() + ">"
+
+
+def custom_metadata(doc: pymupdf.Document) -> dict[str, str]:
+    """Custom (non-standard) entries of the Info dictionary."""
+    xref = _info_xref(doc)
+    if not xref:
+        return {}
+    out: dict[str, str] = {}
+    for k in doc.xref_get_keys(xref):
+        if k.lower() in _BUILTIN_INFO_KEYS:
+            continue
+        t, v = doc.xref_get_key(xref, k)
+        if t in ("string", "name", "int", "float", "bool"):
+            out[k] = v.lstrip("/") if t == "name" else v
+    return out
+
+
+def apply_metadata(doc: pymupdf.Document, md: dict[str, Any], f: _MetadataFields) -> None:
+    """Write standard fields ``md`` plus custom properties, dates and (optionally) the XMP packet."""
+    md = {k: v for k, v in md.items() if k not in ("format", "encryption")}
+    if f.creation_date is not None:
+        md["creationDate"] = iso_to_pdf_date(f.creation_date) if f.creation_date else ""
+    if f.mod_date is not None:
+        md["modDate"] = iso_to_pdf_date(f.mod_date) if f.mod_date else ""
+    doc.set_metadata(md)
+    if f.custom or f.remove_custom:
+        xref = _info_xref(doc, create=True)
+        if not xref:
+            raise ValueError("the document has no Info dictionary")
+        for k in f.remove_custom or []:
+            doc.xref_set_key(xref, k, "null")
+        existing = set(custom_metadata(doc))
+        if len(existing | set(f.custom or {})) > MAX_CUSTOM_KEYS:
+            raise ValueError(f"at most {MAX_CUSTOM_KEYS} custom properties")
+        for k, v in (f.custom or {}).items():
+            doc.xref_set_key(xref, k, _text_string(v))
+    removed = set(f.remove_custom or [])
+    if f.sync_xmp:
+        sync_xmp(doc, removed=removed)
+    elif removed:
+        _remove_xmp_custom(doc, removed)
+
+
+def sync_xmp(doc: pymupdf.Document, removed: set[str] | None = None) -> None:
+    """Mirror the Info dictionary into the XMP packet (dc:title, dc:creator, dc:description,
+    pdf:Keywords, xmp:CreatorTool, pdf:Producer, xmp:CreateDate / ModifyDate, custom keys as pdfx:)."""
+    md = doc.metadata or {}
+    tmp = pikepdf.new()
+    old = ""
+    try:
+        old = doc.get_xml_metadata() or ""
+    except Exception:  # noqa: BLE001
+        old = ""
+    if old.strip():
+        tmp.Root.Metadata = tmp.make_stream(old.encode("utf-8"), Type=pikepdf.Name.Metadata, Subtype=pikepdf.Name.XML)
+    with tmp.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False) as meta:
+
+        def put(key: str, value: Any) -> None:
+            if value in (None, "", []):
+                if key in meta:
+                    del meta[key]
+            else:
+                meta[key] = value
+
+        put("dc:title", md.get("title") or None)
+        put("dc:creator", [md["author"]] if md.get("author") else None)
+        put("dc:description", md.get("subject") or None)
+        put("pdf:Keywords", md.get("keywords") or None)
+        put("xmp:CreatorTool", md.get("creator") or None)
+        put("pdf:Producer", md.get("producer") or None)
+        put("xmp:CreateDate", pdf_date_to_iso(md.get("creationDate")))
+        put("xmp:ModifyDate", pdf_date_to_iso(md.get("modDate")))
+        custom = custom_metadata(doc)
+        _drop_stale_pdfx(meta, keep=set(custom), removed=removed)
+        for k, v in custom.items():
+            put(f"pdfx:{k}", v)
+    xml = tmp.Root.Metadata.read_bytes().decode("utf-8")
+    doc.set_xml_metadata(xml)
+
+
+_PDFX_NS = "{http://ns.adobe.com/pdfx/1.3/}"
+
+
+def _drop_stale_pdfx(meta: Any, keep: set[str] | None, removed: set[str]) -> bool:
+    """Delete ``pdfx:`` custom properties from an open XMP packet.
+
+    ``removed`` keys always go; with ``keep`` given, every other custom ``pdfx:`` entry that is no
+    longer in the Info dictionary goes too (PDF/X's own ``GTS_*`` entries are left alone)."""
+    changed = False
+    for qk in list(meta):
+        if not qk.startswith(_PDFX_NS):
+            continue
+        local = qk[len(_PDFX_NS) :]
+        if local.startswith("GTS_"):
+            continue
+        if local in removed or (keep is not None and local not in keep):
+            del meta[qk]
+            changed = True
+    return changed
+
+
+def _remove_xmp_custom(doc: pymupdf.Document, removed: set[str]) -> None:
+    """Strip removed custom properties from the XMP packet even when it is not re-synced, so a
+    property deleted for privacy does not keep shipping in the XMP."""
+    try:
+        old = doc.get_xml_metadata() or ""
+    except Exception:  # noqa: BLE001
+        return
+    if not removed or not old.strip():
+        return
+    tmp = pikepdf.new()
+    tmp.Root.Metadata = tmp.make_stream(old.encode("utf-8"), Type=pikepdf.Name.Metadata, Subtype=pikepdf.Name.XML)
+    changed = False
+    with tmp.open_metadata(set_pikepdf_as_editor=False, update_docinfo=False) as meta:
+        changed = _drop_stale_pdfx(meta, keep=None, removed=removed)
+    if changed:
+        doc.set_xml_metadata(tmp.Root.Metadata.read_bytes().decode("utf-8"))
+
+
+def xmp_fields(doc: pymupdf.Document) -> dict[str, Any]:
+    """A few fields of the XMP packet, for display."""
+    try:
+        xml = doc.get_xml_metadata() or ""
+    except Exception:  # noqa: BLE001
+        xml = ""
+    if not xml.strip():
+        return {}
+    tmp = pikepdf.new()
+    tmp.Root.Metadata = tmp.make_stream(xml.encode("utf-8"), Type=pikepdf.Name.Metadata, Subtype=pikepdf.Name.XML)
+    out: dict[str, Any] = {}
+    try:
+        meta = tmp.open_metadata()
+        for k in ("dc:title", "dc:creator", "dc:description", "pdf:Keywords", "xmp:CreatorTool", "pdf:Producer",
+                  "xmp:CreateDate", "xmp:ModifyDate"):
+            if k in meta:
+                v = meta[k]
+                out[k] = list(v) if isinstance(v, (list, set)) else str(v)
+    except Exception:  # noqa: BLE001 - malformed packet
+        return {}
+    return out
+
+
 def _metadata_payload(doc: pymupdf.Document) -> dict[str, Any]:
     has_xml = False
     try:
         has_xml = bool(doc.xref_xml_metadata() > 0)
     except Exception:  # noqa: BLE001
         pass
-    return {"metadata": doc.metadata or {}, "xml_metadata": has_xml, "page_count": doc.page_count}
+    md = doc.metadata or {}
+    return {
+        "metadata": md,
+        "custom": custom_metadata(doc),
+        "dates": {"created": pdf_date_to_iso(md.get("creationDate")), "modified": pdf_date_to_iso(md.get("modDate"))},
+        "xml_metadata": has_xml,
+        "xmp": xmp_fields(doc) if has_xml else {},
+        "page_count": doc.page_count,
+    }
 
 
 @router.post("/metadata", response_model=ToolResult)
@@ -3075,19 +3755,22 @@ def set_metadata(req: MetadataRequest):
     sf = store.get(req.file_id)
     try:
         if req.strip:
+            for k in custom_metadata(doc):
+                doc.xref_set_key(_info_xref(doc), k, "null")
             doc.set_metadata({})
             try:
                 doc.del_xml_metadata()
             except Exception:  # noqa: BLE001
                 pass
-        md = {} if req.strip else dict(doc.metadata or {})
+        md = {} if req.strip else _std_md(doc)
         for k in ("title", "author", "subject", "keywords", "creator", "producer"):
             v = getattr(req, k)
             if v is not None:
                 md[k] = v
-        md.pop("format", None)
-        md.pop("encryption", None)
-        doc.set_metadata(md)
+        try:
+            apply_metadata(doc, md, req)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
         data = _metadata_payload(doc)
         out = save_doc(doc, with_suffix(sf.name, "-metadata"))
     finally:
@@ -3383,3 +4066,898 @@ def flatten_annotations(req: FileRequest):
     finally:
         doc.close()
     return ToolResult(outputs=[file_out(out)])
+
+
+# ---- content streams: content panel and Edit Object for vector paths ------------------------------
+#
+# The page's own content stream is parsed with pikepdf into a tree of painting objects (text objects,
+# images, form XObjects, painted paths) nested in marked-content sections (BDC/BMC..EMC) and
+# graphics-state groups (q..Q). Every node carries its instruction range ``op_range`` (inclusive).
+# Edits rewrite those ranges and keep the graphics state balanced: state an object leaked to what
+# follows (colour, line width, text font, CTM...) is re-established explicitly, see ``_state_diff``.
+
+MAX_CONTENT_NODES = 20_000
+MAX_PATHS = 5_000
+_ARTIFACT_TAG = "Artifact"
+
+_STATE_KEYS = {"w", "J", "j", "M", "d", "ri", "i", "Tc", "Tw", "Tz", "TL", "Tf", "Tr", "Ts"}
+_STROKE_OPS = {"CS", "SC", "SCN", "G", "RG", "K"}
+_FILL_OPS = {"cs", "sc", "scn", "g", "rg", "k"}
+
+
+def _ai():
+    """app.tools.accessibility_fix (content-stream interpreter helpers), imported lazily: it is large."""
+    from . import accessibility_fix
+
+    return accessibility_fix
+
+
+def _ins(operands: list, op: str):
+    return _ai()._instr(operands, op)
+
+
+@dataclass
+class _GState:
+    """The part of the graphics state that a moved / deleted object may leak to what follows."""
+
+    ctm: pymupdf.Matrix
+    vals: dict[str, list]
+    gs: tuple
+
+    def copy(self) -> _GState:
+        return _GState(pymupdf.Matrix(self.ctm), dict(self.vals), self.gs)
+
+    def is_initial(self) -> bool:
+        return not self.vals and not self.gs and _is_identity(self.ctm)
+
+
+def _ident_m() -> pymupdf.Matrix:
+    return pymupdf.Matrix(1, 0, 0, 1, 0, 0)
+
+
+def _is_identity(m: pymupdf.Matrix, tol: float = 1e-6) -> bool:
+    return all(abs(a - b) <= tol for a, b in zip(tuple(m), (1, 0, 0, 1, 0, 0), strict=True))
+
+
+def _nums(a, n: int) -> list[float] | None:
+    try:
+        vals = [float(x) for x in list(a)[:n]]
+    except Exception:  # noqa: BLE001
+        return None
+    return vals if len(vals) == n else None
+
+
+def _gstates(ops: list, wanted: set[int]) -> dict[int, _GState]:
+    """Graphics state *before* each instruction index in ``wanted`` (``len(ops)``: after the last one)."""
+    out: dict[int, _GState] = {}
+    st = _GState(_ident_m(), {}, ())
+    stack: list[_GState] = []
+    for i, ins in enumerate(ops):
+        if i in wanted:
+            out[i] = st.copy()
+        op = str(ins.operator)
+        if op == "q":
+            stack.append(st.copy())
+        elif op == "Q":
+            if stack:
+                st = stack.pop()
+        elif op == "cm":
+            v = _nums(ins.operands, 6)
+            if v:
+                st.ctm = pymupdf.Matrix(*v) * st.ctm
+        elif op in _STATE_KEYS:
+            st.vals[op] = [ins]
+        elif op == "gs":
+            st.gs = (*st.gs, ins)
+        elif op in _STROKE_OPS or op in _FILL_OPS:
+            key = "stroke" if op in _STROKE_OPS else "fill"
+            if op in ("CS", "cs"):
+                st.vals[key] = [ins]
+            elif op in ("SC", "SCN", "sc", "scn"):
+                prev = st.vals.get(key) or []
+                head = [prev[0]] if prev and str(prev[0].operator) in ("CS", "cs") else []
+                st.vals[key] = [*head, ins]
+            else:
+                st.vals[key] = [ins]
+    if len(ops) in wanted:
+        out[len(ops)] = st.copy()
+    return out
+
+
+def _state_diff(target: _GState, base: _GState) -> list:
+    """Instructions that take the graphics state from ``base`` to ``target`` (same nesting level)."""
+    out: list = []
+    if abs(base.ctm.a * base.ctm.d - base.ctm.b * base.ctm.c) > 1e-12:
+        m = target.ctm * ~base.ctm
+        if not _is_identity(m):
+            out.append(_ins([round(v, 6) for v in tuple(m)], "cm"))
+    for k, ins in target.vals.items():
+        if base.vals.get(k) is not ins and base.vals.get(k) != ins:
+            out.extend(ins)
+    common = 0
+    for a, b in zip(target.gs, base.gs, strict=False):
+        if a is not b:
+            break
+        common += 1
+    out.extend(target.gs[common:])
+    return out
+
+
+@dataclass
+class _CNode:
+    kind: str  # marked | group | text | image | path | form | shading
+    start: int
+    end: int = -1
+    tag: str | None = None
+    mcid: int | None = None
+    name: str | None = None
+    paint: str | None = None
+    children: list[_CNode] = field(default_factory=list)
+
+
+def _build_tree(ops: list, named_props=None) -> list[_CNode]:
+    """Nodes of a content stream (see the section comment). Unbalanced streams are closed leniently."""
+    root: list[_CNode] = []
+    stack: list[_CNode] = []
+    count = 0
+
+    def add(n: _CNode) -> None:
+        nonlocal count
+        count += 1
+        (stack[-1].children if stack else root).append(n)
+
+    i, n_ops = 0, len(ops)
+    path_start: int | None = None
+    while i < n_ops and count < MAX_CONTENT_NODES:
+        op = str(ops[i].operator)
+        a = ops[i].operands
+        if op == "q":
+            node = _CNode("group", i)
+            add(node)
+            stack.append(node)
+        elif op == "Q":
+            while stack:
+                top = stack.pop()
+                top.end = i if top.kind == "group" else i - 1
+                if top.kind == "group":
+                    break
+        elif op in ("BDC", "BMC"):
+            tag = str(a[0])[1:] if a else ""
+            mcid = None
+            if op == "BDC" and len(a) > 1:
+                props = a[1]
+                if isinstance(props, pikepdf.Name) and isinstance(named_props, pikepdf.Dictionary):
+                    props = named_props.get(str(props))
+                if isinstance(props, pikepdf.Dictionary) and "/MCID" in props:
+                    try:
+                        mcid = int(props.MCID)
+                    except Exception:  # noqa: BLE001
+                        mcid = None
+            node = _CNode("marked", i, tag=tag, mcid=mcid)
+            add(node)
+            stack.append(node)
+        elif op == "EMC":
+            while stack:
+                top = stack.pop()
+                top.end = i if top.kind == "marked" else i - 1
+                if top.kind == "marked":
+                    break
+        elif op == "BT":
+            j = i + 1
+            while j < n_ops and str(ops[j].operator) != "ET":
+                j += 1
+            add(_CNode("text", i, min(j, n_ops - 1)))
+            i = j
+        elif op in _PATH_BUILD:
+            if path_start is None:
+                path_start = i
+        elif op in _PATH_PAINT:
+            add(_CNode("path", path_start if path_start is not None else i, i, paint=op))
+            path_start = None
+        elif op == "n":
+            path_start = None
+        elif op == "Do":
+            add(_CNode("xobject", i, i, name=str(a[0])[1:] if a else ""))
+        elif op == "INLINE IMAGE":
+            add(_CNode("image", i, i, name="inline"))
+        elif op == "sh":
+            add(_CNode("shading", i, i, name=str(a[0])[1:] if a else ""))
+        i += 1
+    for top in stack:
+        top.end = n_ops - 1
+    return root
+
+
+_PATH_BUILD = {"m", "l", "c", "v", "y", "h", "re"}
+_PATH_PAINT = {"S", "s", "f", "F", "f*", "B", "B*", "b", "b*"}
+
+
+def _walk_nodes(nodes: list[_CNode], prefix: tuple[int, ...] = ()):
+    for i, n in enumerate(nodes):
+        yield (*prefix, i), n
+        yield from _walk_nodes(n.children, (*prefix, i))
+
+
+def _node_at(nodes: list[_CNode], path: list[int]) -> tuple[_CNode, list[_CNode], int]:
+    """(node, its sibling list, its index) for a tree path, or ValueError."""
+    if not path:
+        raise ValueError("empty node path")
+    siblings = nodes
+    node = None
+    for depth, idx in enumerate(path):
+        if not (0 <= idx < len(siblings)):
+            raise ValueError(f"no content node at path {path}")
+        node = siblings[idx]
+        if depth < len(path) - 1:
+            siblings = node.children
+    assert node is not None
+    return node, siblings, path[-1]
+
+
+def _color_hex(ins_list: list | None) -> str | None:
+    """``#rrggbb`` of a DeviceGray / DeviceRGB / DeviceCMYK colour setting, else ``None``."""
+    if not ins_list:
+        return None
+    ins = ins_list[-1]
+    op = str(ins.operator)
+    v = _nums(ins.operands, len(ins.operands))
+    if v is None:
+        return None
+    if op in ("g", "G") and len(v) == 1:
+        return rgb_to_hex((v[0], v[0], v[0]))
+    if op in ("rg", "RG") and len(v) == 3:
+        return rgb_to_hex(v)
+    if op in ("k", "K") and len(v) == 4:
+        c, m, y, k = v
+        return rgb_to_hex(((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)))
+    if op in ("sc", "scn", "SC", "SCN") and len(ins_list) == 2:
+        cs = str(ins_list[0].operands[0]) if ins_list[0].operands else ""
+        if cs == "/DeviceRGB" and len(v) == 3:
+            return rgb_to_hex(v)
+        if cs == "/DeviceGray" and len(v) == 1:
+            return rgb_to_hex((v[0], v[0], v[0]))
+        if cs == "/DeviceCMYK" and len(v) == 4:
+            c, m, y, k = v
+            return rgb_to_hex(((1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)))
+    return None
+
+
+def _expansion(m: pymupdf.Matrix) -> float:
+    return abs(m.a * m.d - m.b * m.c) ** 0.5 or 1.0
+
+
+class _PageContent:
+    """One page opened for content-stream work: pikepdf instructions + PyMuPDF geometry."""
+
+    def __init__(self, pdf: pikepdf.Pdf, fdoc: pymupdf.Document, pno: int) -> None:
+        if not (0 <= pno < len(pdf.pages)):
+            raise ValueError(f"Page {pno + 1} out of range (1-{len(pdf.pages)})")
+        self.pdf = pdf
+        self.pno = pno
+        self.obj = pdf.pages[pno].obj
+        self.fpage = fdoc[pno]
+        self.resources = _ai()._resources(self.obj)
+        self.ops = list(pikepdf.parse_content_stream(self.obj)) if "/Contents" in self.obj else []
+        rot = self.fpage.rotation
+        self.tmat = self.fpage.transformation_matrix  # PDF space -> unrotated page space
+        self.rmat = self.fpage.rotation_matrix if rot else _ident_m()  # unrotated -> displayed
+        props = self.resources.get("/Properties") if isinstance(self.resources, pikepdf.Dictionary) else None
+        self.tree = _build_tree(self.ops, props)
+
+    def disp(self, r: pymupdf.Rect | None) -> list[float] | None:
+        if r is None or r.is_infinite:
+            return None
+        r = pymupdf.Rect(r).normalize()
+        if r.is_empty:
+            # A perfectly horizontal or vertical stroked line has a zero-area box: pad it so the
+            # node can still be highlighted. A box with no extent at all means "no geometry".
+            if r.width <= 0 and r.height <= 0:
+                return None
+            r = pymupdf.Rect(r.x0 - 1, r.y0 - 1, r.x1 + 1, r.y1 + 1)
+        d = (pymupdf.Rect(r) * self.rmat).normalize()
+        return [round(d.x0, 2), round(d.y0, 2), round(d.x1, 2), round(d.y1, 2)]
+
+    def write(self) -> None:
+        self.obj.Contents = self.pdf.make_stream(pikepdf.unparse_content_stream(self.ops))
+
+
+def _open_pike(file_id: str, password: str | None) -> tuple[pikepdf.Pdf, pymupdf.Document]:
+    from ..pdfutil import require_pdf
+
+    sf = require_pdf(file_id)
+    try:
+        pdf = pikepdf.open(sf.fs_path, password=password or "")
+    except pikepdf.PasswordError as e:
+        raise HTTPException(status_code=401, detail="PDF is password protected") from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"Could not open {sf.name}: {e}") from e
+    fdoc = pymupdf.open(sf.fs_path)
+    if fdoc.needs_pass and not fdoc.authenticate(password or ""):
+        fdoc.close()
+        pdf.close()
+        raise HTTPException(status_code=401, detail="PDF is password protected")
+    if fdoc.page_count != len(pdf.pages):
+        fdoc.close()
+        pdf.close()
+        raise HTTPException(status_code=422, detail="The page tree is damaged; repair the PDF first")
+    return pdf, fdoc
+
+
+def _text_preview(ops: list, start: int, end: int) -> str:
+    """Best-effort text of a BT..ET object from its string operands (simple 8-bit fonts)."""
+    parts: list[str] = []
+    for ins in ops[start : end + 1]:
+        op = str(ins.operator)
+        if op in ("Tj", "'", '"') and ins.operands:
+            parts.append(_pdfstr(ins.operands[-1]))
+        elif op == "TJ" and ins.operands:
+            for x in ins.operands[0]:
+                if isinstance(x, pikepdf.String):
+                    parts.append(_pdfstr(x))
+                elif _nums([x], 1) and _nums([x], 1)[0] < -200:
+                    parts.append(" ")
+    text = "".join(parts)
+    printable = sum(1 for c in text if c.isprintable())
+    return text if text and printable >= len(text) * 0.8 else ""
+
+
+def _pdfstr(s) -> str:
+    try:
+        b = bytes(s)
+    except Exception:  # noqa: BLE001
+        return ""
+    if len(b) >= 2 and len(b) % 2 == 0 and b.count(0) >= len(b) // 3:
+        return ""  # two-byte codes (Identity-H): not decodable without the font's cmap
+    return b.decode("latin-1", "replace")
+
+
+_PAINT_WORDS = {"S": "stroked", "s": "stroked", "f": "filled", "F": "filled", "f*": "filled"}
+
+
+def _content_nodes(pc: _PageContent) -> list[dict[str, Any]]:
+    """The JSON tree for the content panel."""
+    ai = _ai()
+    try:
+        scan = ai._scan(pc.ops, pc.resources, pc.tmat)
+        events = scan.events
+    except Exception:  # noqa: BLE001 - damaged stream: no geometry
+        events = []
+    ev_by_end: dict[int, Any] = {}
+    for ev in events:
+        ev_by_end.setdefault(ev.end, ev)
+    # text spans (unrotated space) to give text objects a box and readable text
+    spans: list[tuple[pymupdf.Point, pymupdf.Rect, str]] = []
+    try:
+        rot = pc.fpage.rotation
+        d = pc.fpage.get_text("dict")
+        for b in d.get("blocks", []):
+            for ln in b.get("lines", []):
+                for sp in ln.get("spans", []):
+                    o = pymupdf.Point(sp["origin"]) * (~pc.rmat if rot else _ident_m())
+                    r = pymupdf.Rect(sp["bbox"]) * (~pc.rmat if rot else _ident_m())
+                    spans.append((o, r, sp.get("text", "")))
+    except Exception:  # noqa: BLE001
+        spans = []
+
+    def span_near(p: pymupdf.Point | None) -> tuple[pymupdf.Rect, str] | None:
+        if p is None:
+            return None
+        best, bd = None, 2.5
+        for o, r, t in spans:
+            dd = abs(o.x - p.x) + abs(o.y - p.y)
+            if dd < bd:
+                best, bd = (r, t), dd
+        return best
+
+    xobjs = pc.resources.get("/XObject") if isinstance(pc.resources, pikepdf.Dictionary) else None
+
+    def describe(n: _CNode, path: tuple[int, ...]) -> tuple[dict[str, Any], pymupdf.Rect | None]:
+        kind = n.kind
+        bbox: pymupdf.Rect | None = None
+        preview = ""
+        if kind == "xobject":
+            xo = xobjs.get("/" + (n.name or "")) if isinstance(xobjs, pikepdf.Dictionary) else None
+            sub = str(xo.get("/Subtype", "")) if xo is not None else ""
+            kind = "image" if sub == "/Image" else "form"
+            if kind == "image" and xo is not None:
+                preview = f"Image {int(xo.get('/Width', 0))}×{int(xo.get('/Height', 0))}"
+            else:
+                preview = f"Form XObject /{n.name}"
+            ev = ev_by_end.get(n.end)
+            bbox = ev.bbox if ev is not None else None
+        elif kind == "image":
+            ev = ev_by_end.get(n.end)
+            bbox = ev.bbox if ev is not None else None
+            preview = "Inline image"
+        elif kind == "path":
+            ev = ev_by_end.get(n.end)
+            bbox = ev.bbox if ev is not None else None
+            segs = ev.segments if ev is not None else 0
+            how = _PAINT_WORDS.get(n.paint or "", "filled and stroked")
+            preview = f"Path, {how}" + (f" ({segs} segments)" if segs else "")
+        elif kind == "shading":
+            preview = f"Shading /{n.name}"
+        elif kind == "text":
+            texts: list[str] = []
+            for ev in events:
+                if n.start <= ev.start <= n.end and ev.kind == "text":
+                    hit = span_near(ev.point)
+                    if hit:
+                        bbox = hit[0] if bbox is None else bbox | hit[0]
+                        if hit[1] and hit[1] not in texts:
+                            texts.append(hit[1])
+                    elif ev.point is not None:
+                        pr = pymupdf.Rect(ev.point.x, ev.point.y - 8, ev.point.x + 8, ev.point.y + 2)
+                        bbox = pr if bbox is None else bbox | pr
+            preview = " ".join(texts).strip() or _text_preview(pc.ops, n.start, n.end) or "Text"
+        elif kind == "marked":
+            preview = f"/{n.tag}" + (f" (MCID {n.mcid})" if n.mcid is not None else "")
+        elif kind == "group":
+            preview = "Group (q … Q)"
+        children = []
+        for ci, c in enumerate(n.children):
+            cj, cb = describe(c, (*path, ci))
+            children.append(cj)
+            if cb is not None and not cb.is_empty:
+                bbox = cb if bbox is None else bbox | cb
+        node = {
+            "path": list(path),
+            "kind": kind,
+            "tag": n.tag,
+            "mcid": n.mcid,
+            "preview": preview[:160],
+            "bbox": pc.disp(bbox),
+            "op_range": [n.start, n.end],
+            "artifact": n.kind == "marked" and n.tag == _ARTIFACT_TAG,
+            "children": children,
+        }
+        return node, bbox
+
+    return [describe(n, (i,))[0] for i, n in enumerate(pc.tree)]
+
+
+@router.get("/content-tree/{file_id}/{page}")
+def content_tree(file_id: str, page: int, password: str | None = None):
+    """The page's content objects as a tree (Acrobat's Content panel)."""
+    pdf, fdoc = _open_pike(file_id, password)
+    try:
+        pc = _PageContent(pdf, fdoc, page - 1)
+        nodes = _content_nodes(pc)
+        truncated = sum(1 for _ in _walk_nodes(pc.tree)) >= MAX_CONTENT_NODES
+        return {"page": page, "operators": len(pc.ops), "nodes": nodes, "truncated": truncated}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    finally:
+        fdoc.close()
+        pdf.close()
+
+
+class ContentOp(BaseModel):
+    op: Literal["move-up", "move-down", "delete", "mark-artifact", "copy-to-page"]
+    path: list[Annotated[int, Field(ge=0)]] = Field(min_length=1, max_length=64)
+    target_page: int | None = Field(default=None, ge=1)
+
+
+class ContentOpsRequest(BaseModel):
+    file_id: str
+    password: str | None = None
+    page: int = Field(ge=1)
+    ops: list[ContentOp] = Field(min_length=1, max_length=50)
+
+
+def _swap(pc: _PageContent, a: _CNode, b: _CNode) -> None:
+    """Swap sibling objects ``a`` (earlier) and ``b`` in paint order, keeping the state balanced."""
+    ops = pc.ops
+    st = _gstates(ops, {a.start, a.end + 1, b.start, b.end + 1})
+    sa0, sa1, sb0, sb1 = st[a.start], st[a.end + 1], st[b.start], st[b.end + 1]
+    q, big_q = _ins([], "q"), _ins([], "Q")
+    seg = [q, *_state_diff(sb0, sa0), *ops[b.start : b.end + 1], big_q]
+    seg += [_ins([], "q"), *ops[a.start : a.end + 1], _ins([], "Q")]
+    seg += [*_state_diff(sa1, sa0), *ops[a.end + 1 : b.start], *_state_diff(sb1, sb0)]
+    pc.ops = ops[: a.start] + seg + ops[b.end + 1 :]
+
+
+def _delete_range(pc: _PageContent, n: _CNode) -> None:
+    st = _gstates(pc.ops, {n.start, n.end + 1})
+    keep = _state_diff(st[n.end + 1], st[n.start])  # what the object leaked to what follows
+    pc.ops = pc.ops[: n.start] + keep + pc.ops[n.end + 1 :]
+
+
+def _mark_artifact(pc: _PageContent, n: _CNode) -> bool:
+    if n.kind == "marked" and n.tag == _ARTIFACT_TAG:
+        return False
+    begin = _ins([pikepdf.Name("/" + _ARTIFACT_TAG)], "BMC")
+    pc.ops = pc.ops[: n.start] + [begin, *pc.ops[n.start : n.end + 1], _ins([], "EMC")] + pc.ops[n.end + 1 :]
+    return True
+
+
+def _strip_mcids(ops: list, named_props) -> list:
+    """Copied content must not repeat structure MCIDs: their BDC becomes a plain BMC of the same tag."""
+    out = []
+    for ins in ops:
+        if str(ins.operator) == "BDC" and len(ins.operands) > 1:
+            props = ins.operands[1]
+            if isinstance(props, pikepdf.Name) and isinstance(named_props, pikepdf.Dictionary):
+                props = named_props.get(str(props))
+            if isinstance(props, pikepdf.Dictionary) and "/MCID" in props:
+                out.append(_ins([ins.operands[0]], "BMC"))
+                continue
+        out.append(ins)
+    return out
+
+
+def _own_resources(pdf: pikepdf.Pdf, obj) -> pikepdf.Dictionary:
+    """The page's own /Resources (an inherited dictionary is copied onto the page first)."""
+    res = obj.get("/Resources")
+    if not isinstance(res, pikepdf.Dictionary):
+        inherited = _ai()._resources(obj)
+        res = pikepdf.Dictionary(dict(inherited.items()) if isinstance(inherited, pikepdf.Dictionary) else {})
+        obj.Resources = res
+    return res
+
+
+def _copy_to_page(pc: _PageContent, n: _CNode, target: _PageContent) -> str:
+    """Draw node ``n`` on ``target`` as a Form XObject holding its instructions and the source resources."""
+    pdf = pc.pdf
+    st = _gstates(pc.ops, {n.start})
+    props = pc.resources.get("/Properties") if isinstance(pc.resources, pikepdf.Dictionary) else None
+    body = [*_state_diff(st[n.start], _GState(_ident_m(), {}, ())), *_strip_mcids(pc.ops[n.start : n.end + 1], props)]
+    mb = [float(v) for v in pc.obj.get("/MediaBox", target.obj.get("/MediaBox", [0, 0, 612, 792]))]
+    res = pc.resources if isinstance(pc.resources, pikepdf.Dictionary) else pikepdf.Dictionary()
+    form = pdf.make_stream(
+        pikepdf.unparse_content_stream(body),
+        Type=pikepdf.Name.XObject,
+        Subtype=pikepdf.Name.Form,
+        BBox=pikepdf.Array(mb),
+        Resources=res if res.is_indirect else pdf.make_indirect(pikepdf.Dictionary(dict(res.items()))),
+    )
+    tres = _own_resources(pdf, target.obj)
+    xd = tres.get("/XObject")
+    xd = pikepdf.Dictionary(dict(xd.items())) if isinstance(xd, pikepdf.Dictionary) else pikepdf.Dictionary()
+    k = 1
+    while f"/FolioCopy{k}" in xd:
+        k += 1
+    name = f"FolioCopy{k}"
+    xd["/" + name] = form
+    tres.XObject = xd
+    end = _gstates(target.ops, {len(target.ops)})[len(target.ops)]
+    depth = 0
+    for ins in target.ops:
+        o = str(ins.operator)
+        depth += 1 if o == "q" else -1 if o == "Q" else 0
+    draw = [_ins([], "q"), _ins([pikepdf.Name("/" + name)], "Do"), _ins([], "Q")]
+    if depth == 0 and end.is_initial():
+        target.ops = [*target.ops, *draw]
+    else:  # isolate the existing content so its leaked state cannot change the copy
+        target.ops = [_ins([], "q"), *target.ops] + [_ins([], "Q")] * (max(0, depth) + 1) + draw
+    return name
+
+
+@router.post("/content-ops", response_model=ToolResult)
+def content_ops(req: ContentOpsRequest):
+    """Reorder, delete, mark as artifact or copy content objects of a page (paths from /content-tree).
+
+    Ops run in order; each one addresses the tree as left by the previous ops."""
+    pdf, fdoc = _open_pike(req.file_id, req.password)
+    sf = store.get(req.file_id)
+    warnings: list[str] = []
+    applied = 0
+    try:
+        pages: dict[int, _PageContent] = {}
+
+        def page_content(pno: int) -> _PageContent:
+            if pno not in pages:
+                pages[pno] = _PageContent(pdf, fdoc, pno)
+            pc = pages[pno]
+            props = pc.resources.get("/Properties") if isinstance(pc.resources, pikepdf.Dictionary) else None
+            pc.tree = _build_tree(pc.ops, props)  # re-read after the previous op
+            return pc
+
+        try:
+            src = page_content(req.page - 1)
+        except ValueError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        for i, cop in enumerate(req.ops, start=1):
+            src = page_content(req.page - 1)
+            try:
+                node, siblings, idx = _node_at(src.tree, cop.path)
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=f"op #{i}: {e}") from e
+            if cop.op == "delete":
+                _delete_range(src, node)
+            elif cop.op == "move-up":
+                if idx == 0:
+                    warnings.append(f"op #{i}: the object is already at the back of its group")
+                    continue
+                _swap(src, siblings[idx - 1], node)
+            elif cop.op == "move-down":
+                if idx >= len(siblings) - 1:
+                    warnings.append(f"op #{i}: the object is already at the front of its group")
+                    continue
+                _swap(src, node, siblings[idx + 1])
+            elif cop.op == "mark-artifact":
+                if not _mark_artifact(src, node):
+                    warnings.append(f"op #{i}: the object is already an artifact")
+                    continue
+            else:
+                tp = cop.target_page or req.page
+                if tp > len(pdf.pages):
+                    raise HTTPException(status_code=422, detail=f"op #{i}: target page {tp} out of range")
+                dst = src if tp == req.page else page_content(tp - 1)
+                _copy_to_page(src, node, dst)
+            applied += 1
+        for pc in pages.values():
+            pc.write()
+        fid, path = store.output_path(with_suffix(sf.name, "-content"))
+        pdf.save(path, encryption=True if pdf.is_encrypted else None)
+        out = store.register_output(fid, path, "application/pdf")
+    finally:
+        fdoc.close()
+        pdf.close()
+    return ToolResult(outputs=[file_out(out)], data={"applied": applied}, warnings=warnings)
+
+
+# ---- Edit Object: vector paths ------------------------------------------------------------------
+
+
+@dataclass
+class _PathItem:
+    seqno: int  # ordinal of the painted path in the page's content stream (the edit_path address)
+    start: int
+    end: int
+    paint: str
+    bbox: pymupdf.Rect | None
+    stroke: str | None
+    fill: str | None
+    width: float
+    ctm: pymupdf.Matrix
+
+
+def _painted_paths(ops: list, tmat: pymupdf.Matrix) -> list[_PathItem]:
+    """Every painted path of a content stream (clip-only paths ``W n`` are not painted)."""
+    ranges: list[tuple[int, int, str]] = []
+    start: int | None = None
+    for i, ins in enumerate(ops):
+        op = str(ins.operator)
+        if op in _PATH_BUILD:
+            if start is None:
+                start = i
+        elif op in _PATH_PAINT:
+            ranges.append((start if start is not None else i, i, op))
+            start = None
+            if len(ranges) >= MAX_PATHS:
+                break
+        elif op == "n":
+            start = None
+    if not ranges:
+        return []
+    # producers put state operators (w, colours) between the construction and the painting operator:
+    # the colour / width that paints is the state right before the painting operator
+    states = _gstates(ops, {s for s, _e, _p in ranges} | {e for _s, e, _p in ranges})
+    out: list[_PathItem] = []
+    for k, (s, e, paint) in enumerate(ranges):
+        st, at_paint = states[s], states[e]
+        m = st.ctm * tmat
+        pts: list[pymupdf.Point] = []
+        for ins in ops[s:e]:
+            op = str(ins.operator)
+            if op not in _PATH_BUILD or op == "h":
+                continue
+            v = _nums(ins.operands, len(ins.operands))
+            if not v:
+                continue
+            if op == "re" and len(v) == 4:
+                x, y, w, h = v
+                pts += [pymupdf.Point(px, py) * m for px, py in ((x, y), (x + w, y), (x, y + h), (x + w, y + h))]
+            else:
+                pts += [pymupdf.Point(v[j], v[j + 1]) * m for j in range(0, len(v) - 1, 2)]
+        box = None
+        if pts:
+            box = pymupdf.Rect(pts[0], pts[0])
+            for p in pts[1:]:
+                box |= p
+        lwv = _nums(at_paint.vals["w"][0].operands, 1) if "w" in at_paint.vals else None
+        lw = lwv[0] if lwv else 1.0
+        strokes = paint in ("S", "s", "B", "B*", "b", "b*")
+        fills = paint not in ("S", "s")
+        out.append(
+            _PathItem(
+                k,
+                s,
+                e,
+                paint,
+                box,
+                _paint_color(at_paint, "stroke") if strokes else None,
+                _paint_color(at_paint, "fill") if fills else None,
+                round(lw * _expansion(st.ctm), 3) if strokes else 0.0,
+                st.ctm,
+            )
+        )
+    return out
+
+
+def _paint_color(st: _GState, key: str) -> str | None:
+    """Hex colour of the stroke / fill state: black when never set, ``None`` for other colour spaces."""
+    if key not in st.vals:
+        return "#000000"
+    return _color_hex(st.vals[key])
+
+
+def _fitz_page_ops(page: pymupdf.Page) -> list:
+    doc = page.parent
+    data = b"\n".join(doc.xref_stream(x) or b"" for x in page.get_contents())
+    tmp = pikepdf.new()
+    return list(pikepdf.parse_content_stream(pikepdf.Stream(tmp, data)))
+
+
+def _fitz_write_ops(page: pymupdf.Page, ops: list) -> None:
+    doc = page.parent
+    data = pikepdf.unparse_content_stream(ops)
+    xrefs = page.get_contents()
+    if not xrefs:
+        xref = doc.get_new_xref()
+        doc.update_object(xref, "<<>>")
+        doc.update_stream(xref, data)
+        doc.xref_set_key(page.xref, "Contents", f"{xref} 0 R")
+        return
+    doc.update_stream(xrefs[0], data)
+    if len(xrefs) > 1:
+        doc.xref_set_key(page.xref, "Contents", f"{xrefs[0]} 0 R")
+
+
+@router.get("/paths/{file_id}/{page}")
+def page_paths(file_id: str, page: int, password: str | None = None):
+    """Painted vector paths of a page (displayed space) for Edit Object; ``seqno`` addresses edit_path.
+
+    ``drawing`` links each one to the matching ``page.get_drawings()`` item where one is found."""
+    doc = open_pdf(file_id, password)
+    try:
+        pg = get_page(doc, page)
+        ops = _fitz_page_ops(pg)
+        items = _painted_paths(ops, pg.transformation_matrix)
+        drawings = []
+        try:
+            drawings = pg.get_drawings()
+        except Exception:  # noqa: BLE001
+            drawings = []
+        out = []
+        for it in items:
+            if it.bbox is None:
+                continue
+            disp = from_page_space(pg, pymupdf.Rect(it.bbox))
+            match = None
+            for d in drawings:
+                r = pymupdf.Rect(d.get("rect"))
+                if sum(abs(a - b) for a, b in zip(r, it.bbox, strict=True)) < 2:
+                    match = d.get("seqno")
+                    break
+            out.append(
+                {
+                    "seqno": it.seqno,
+                    "bbox": [round(v, 2) for v in disp],
+                    "stroke": it.stroke,
+                    "fill": it.fill,
+                    "width": it.width,
+                    "paint": it.paint,
+                    "drawing": match,
+                }
+            )
+        return {"width": pg.rect.width, "height": pg.rect.height, "paths": out, "truncated": len(items) >= MAX_PATHS}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    finally:
+        doc.close()
+
+
+def _path_paint_op(paint: str, stroke: str | None, fill: str | None) -> str | None:
+    """New painting operator after stroke / fill were switched on ("#rrggbb") or off ("none")."""
+    strokes = paint in ("S", "s", "B", "B*", "b", "b*")
+    fills = paint not in ("S", "s")
+    closed = paint in ("s", "b", "b*")
+    even_odd = paint.endswith("*")
+    if stroke == "none":
+        strokes = False
+    elif stroke:
+        strokes = True
+    if fill == "none":
+        fills = False
+    elif fill:
+        fills = True
+    if not strokes and not fills:
+        return None
+    if strokes and fills:
+        return ("b" if closed else "B") + ("*" if even_odd else "")
+    if strokes:
+        return "s" if closed else "S"
+    return "f*" if even_odd else "f"
+
+
+_PATH_BUILD_OPS = {"m", "l", "c", "v", "y", "h", "re"}
+
+
+def _clip_reapply(construction: list) -> list:
+    """``<path> W n`` that re-establishes the clip a painted path set, or [] when it set none."""
+    clip = [str(i.operator) for i in construction if str(i.operator) in ("W", "W*")]
+    if not clip:
+        return []
+    geometry = [i for i in construction if str(i.operator) in _PATH_BUILD_OPS]
+    return [*geometry, _ins([], clip[-1]), _ins([], "n")] if geometry else []
+
+
+def _edit_path_ops(item: _PathItem, op: EditPathOp, page: pymupdf.Page, ops: list) -> list:
+    """Replacement instructions for one painted path (an empty edit when it is deleted).
+
+    The path is redrawn inside ``q .. Q`` with a ``cm`` for the move / scale and colour / width set right
+    before the painting operator; state the original instructions leaked to what follows (producers
+    often set ``w`` / colours between construction and painting) is re-established after ``Q``."""
+    st = _gstates(ops, {item.start, item.end + 1})
+    leaked = _state_diff(st[item.end + 1], st[item.start])
+    # A path that also clips (``re W f``) left that clip in force for the content after it; the
+    # q .. Q below would pop it, so the original geometry is clipped again (``W n``) after Q.
+    leaked = _clip_reapply(ops[item.start : item.end]) + leaked
+    paint = None if op.delete else _path_paint_op(item.paint, op.stroke, op.fill)
+    if paint is None:
+        return leaked
+    out = [_ins([], "q")]
+    f = item.ctm * page.transformation_matrix * (page.rotation_matrix if page.rotation else _ident_m())
+    t = _ident_m()
+    if op.scale or op.translate:
+        box = from_page_space(page, pymupdf.Rect(item.bbox)) if item.bbox is not None else pymupdf.Rect(0, 0, 0, 0)
+        sx, sy = op.scale or (1.0, 1.0)
+        dx, dy = op.translate or (0.0, 0.0)
+        t = pymupdf.Matrix(1, 0, 0, 1, -box.x0, -box.y0) * pymupdf.Matrix(sx, 0, 0, sy, 0, 0)
+        t = t * pymupdf.Matrix(1, 0, 0, 1, box.x0 + dx, box.y0 + dy)
+        m = f * t * ~f
+        if not _is_identity(m):
+            out.append(_ins([round(v, 6) for v in tuple(m)], "cm"))
+    out += list(ops[item.start : item.end])  # construction (and clip / state) operators
+    if op.stroke and op.stroke != "none":
+        out.append(_ins([round(c, 4) for c in hex_to_rgb(op.stroke)], "RG"))
+    if op.fill and op.fill != "none":
+        out.append(_ins([round(c, 4) for c in hex_to_rgb(op.fill)], "rg"))
+    if op.width is not None:
+        exp = _expansion(f * t)  # user space -> displayed points after the cm above
+        out.append(_ins([round(op.width / (exp or 1.0), 4)], "w"))
+    out += [_ins([], paint), _ins([], "Q"), *leaked]
+    return out
+
+
+def _apply_path_edits(ctx: _Ctx, path_ops: list[tuple[int, EditPathOp]], strict: bool) -> tuple[int, int]:
+    """Apply every edit_path op (before all other ops, so their path numbers address the original
+    content). Returns (applied, failed)."""
+    applied = failed = 0
+    by_page: dict[int, list[tuple[int, EditPathOp]]] = {}
+    for i, op in path_ops:
+        by_page.setdefault(op.page, []).append((i, op))
+    for pno, items in by_page.items():
+        try:
+            page = ctx.page(pno)
+            ops = _fitz_page_ops(page)
+            paths = {p.seqno: p for p in _painted_paths(ops, page.transformation_matrix)}
+        except Exception as e:  # noqa: BLE001
+            for i, _op in items:
+                failed += 1
+                msg = f"op #{i} (edit_path): {type(e).__name__}: {e}"
+                if strict:
+                    raise HTTPException(status_code=422, detail=msg) from e
+                ctx.warnings.append(msg)
+            continue
+        edits: dict[int, list] = {}
+        for i, op in items:
+            item = paths.get(op.seqno)
+            if item is None or op.seqno in edits:
+                failed += 1
+                why = f"path #{op.seqno} is edited twice" if item else f"no painted path #{op.seqno} on page {pno}"
+                msg = f"op #{i} (edit_path): {why}"
+                if strict:
+                    raise HTTPException(status_code=422, detail=msg)
+                ctx.warnings.append(msg)
+                continue
+            edits[op.seqno] = _edit_path_ops(item, op, page, ops)
+            applied += 1
+        for seqno in sorted(edits, key=lambda k: paths[k].start, reverse=True):
+            it = paths[seqno]
+            ops = ops[: it.start] + edits[seqno] + ops[it.end + 1 :]
+        if edits:
+            _fitz_write_ops(page, ops)
+    return applied, failed

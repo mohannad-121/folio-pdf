@@ -10,15 +10,16 @@ import { useUpgrade, type UpgradeRequest } from '../lib/upgrade'
 import { spring, staggerContainer, staggerItem } from '../lib/motion'
 import { Button, Dialog } from './ui'
 import { TierIcon } from './TierBadge'
+import { translate, useT } from '../lib/i18n'
 
 function titleFor(req: UpgradeRequest, planName: string): string {
   switch (req.code) {
     case 'file_too_large':
-      return 'This file is too big for your plan'
+      return translate('cmp.upgradeDialog.thisFileIsTooBig')
     case 'daily_limit':
-      return 'You have used today’s free tasks'
+      return translate('cmp.upgradeDialog.youHaveUsedTodaysFree')
     default:
-      return req.feature ? `${req.feature} is part of ${planName}` : `This is a ${planName} feature`
+      return req.feature ? translate('cmp.upgradeDialog.featureIsPartOfPlanname', { feature: req.feature, planName }) : translate('cmp.upgradeDialog.thisIsAPlannameFeature', { planName })
   }
 }
 
@@ -43,17 +44,19 @@ function useCountdown(iso: string | undefined): string | null {
 
 /** The shared plan-limit dialog (mounted once in Layout; opened via openUpgrade()). */
 export default function UpgradeDialog() {
+  const tr = useT()
   const open = useUpgrade((s) => s.open)
   const req = useUpgrade((s) => s.req)
   const close = useUpgrade((s) => s.close)
   return (
-    <Dialog open={open && !!req} onClose={close} bare size="md" aria-label="Upgrade your plan">
+    <Dialog open={open && !!req} onClose={close} bare size="md" aria-label={tr('cmp.upgradeDialog.upgradeYourPlan')}>
       {req && <UpgradeBody req={req} close={close} />}
     </Dialog>
   )
 }
 
 function UpgradeBody({ req, close }: { req: UpgradeRequest; close: () => void }) {
+  const tr = useT()
   const navigate = useNavigate()
   const reduce = useReducedMotion()
   usePlans((s) => s.plans) // re-render when the live catalog arrives
@@ -74,7 +77,7 @@ function UpgradeBody({ req, close }: { req: UpgradeRequest; close: () => void })
       <div className={clsx('relative overflow-hidden bg-linear-to-br px-6 pt-6 pb-7', meta.fill, meta.fgOnFill)}>
         <div className="pointer-events-none absolute -top-20 -right-16 size-64 rounded-full bg-white/15 blur-2xl" aria-hidden="true" />
         <div className="bg-grid pointer-events-none absolute inset-0 opacity-30 [--grid-line:rgb(255_255_255/0.25)] [mask-image:linear-gradient(to_left,black,transparent)]" aria-hidden="true" />
-        <button type="button" onClick={close} className="absolute top-3 right-3 rounded-md p-1.5 opacity-80 transition hover:bg-white/15 hover:opacity-100" aria-label="Close">
+        <button type="button" onClick={close} className="absolute top-3 right-3 rounded-md p-1.5 opacity-80 transition hover:bg-white/15 hover:opacity-100" aria-label={tr('common.close')}>
           <X size={16} />
         </button>
         <motion.span initial={reduce ? false : { scale: 0.6, rotate: -12, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={spring} className="relative grid size-12 place-items-center rounded-2xl bg-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.35)] ring-1 ring-white/30 backdrop-blur">
@@ -93,15 +96,15 @@ function UpgradeBody({ req, close }: { req: UpgradeRequest; close: () => void })
               <div className="font-medium">
                 {req.used != null && req.limit != null ? (
                   <span className="tabular">
-                    {req.used} of {req.limit} tasks used today
+                    {tr('cmp.upgradeDialog.usedOfLimitTasksUsed', { used: req.used, limit: req.limit })}
                   </span>
                 ) : (
-                  'Daily limit reached'
+                  tr('cmp.upgradeDialog.dailyLimitReached')
                 )}
               </div>
               {countdown && (
                 <div className="text-muted">
-                  Resets in <span className="font-medium text-fg tabular">{countdown}</span>
+                  {tr('cmp.upgradeDialog.resetsIn')} <span className="font-medium text-fg tabular">{countdown}</span>
                 </div>
               )}
             </div>
@@ -131,7 +134,7 @@ function UpgradeBody({ req, close }: { req: UpgradeRequest; close: () => void })
               void startCheckout(tier, 'monthly')
             }}
           >
-            {onPaid ? `Upgrade to ${plan.name}` : `Start ${plan.trial_days || 7}-day free trial`}
+            {onPaid ? tr('cmp.upgradeDialog.upgradeToName', { name: plan.name }) : tr('cmp.upgradeDialog.startTrialDaysDayFree', { trial_days: plan.trial_days || 7 })}
           </Button>
           <Button
             size="lg"
@@ -141,11 +144,11 @@ function UpgradeBody({ req, close }: { req: UpgradeRequest; close: () => void })
               navigate('/pricing')
             }}
           >
-            Compare plans
+            {tr('common.comparePlans')}
           </Button>
         </div>
         <p className="text-center text-xs text-muted">
-          {onPaid ? 'Prorated automatically. Cancel anytime.' : `Then ${formatPrice(plan.price_monthly)}/month. Cancel anytime before the trial ends and pay nothing.`}
+          {onPaid ? tr('cmp.upgradeDialog.proratedAutomaticallyCancelAnytime') : tr('cmp.upgradeDialog.thenPriceMonthCancelAnytime', { price: formatPrice(plan.price_monthly) })}
         </p>
       </div>
     </div>

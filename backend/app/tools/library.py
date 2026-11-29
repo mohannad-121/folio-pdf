@@ -43,6 +43,9 @@ Other notes: trashed documents are read-only (409 ``trashed``) until restored; n
 stripped of control and bidi-override characters; downloads only render inline for PDF, raster
 images and plain text (everything else is an attachment with ``nosniff`` and a sandbox CSP);
 ``GET /documents/{id}/thumbnail`` renders page 1 straight from library storage.
+
+Webhooks: ``library.document.created`` / ``.versioned`` / ``.deleted`` (``permanent`` false for the
+trash) are sent through :func:`app.tools.webhooks.emit` after the session commits.
 """
 
 from __future__ import annotations
@@ -66,7 +69,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import event, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from ..auth import Principal, effective_tier, get_principal
 from ..config import settings
@@ -422,6 +425,7 @@ class LibraryService:
             )
         )
         db.flush()
+        queue_event(db, owner, "library.document.created", {"document": event_doc(doc), "source": source})
         return doc
 
     def add_version(
@@ -458,6 +462,9 @@ class LibraryService:
         doc.current_version, doc.size, doc.sha256, doc.mime, doc.updated = v, size, sha, mime, now
         doc.page_count = _page_count(target, mime)
         db.flush()
+        queue_event(
+            db, owner, "library.document.versioned", {"document": event_doc(doc), "version": v, "source": source}
+        )
         return ver
 
     # -- reading
@@ -476,6 +483,7 @@ class LibraryService:
 
     # -- deleting
     def delete_document(self, db: Session, doc: LibraryDocument) -> None:
+        queue_event(db, doc.owner, "library.document.deleted", {"document": event_doc(doc), "permanent": True})
         db.query(LibraryVersion).filter(LibraryVersion.doc_id == doc.id).delete(synchronize_session=False)
         path = self.doc_dir(doc)
         db.delete(doc)
@@ -563,6 +571,48 @@ def _fmt(n: int) -> str:
     if n >= 1024 * MB:
         return f"{n / (1024 * MB):.1f} GB"
     return f"{n / MB:.1f} MB"
+
+
+# ---- account-event webhooks (app.tools.webhooks) -------------------------------------------------
+#
+# Events are queued on the session and only sent once its transaction commits, so a rolled-back
+# import (quota exceeded, a failing request) never announces a document that does not exist.
+
+_EVENTS_KEY = "folio_library_events"
+
+
+def event_doc(doc: LibraryDocument) -> dict:
+    return {
+        "id": doc.id,
+        "name": doc.name,
+        "mime": doc.mime,
+        "size": doc.size,
+        "page_count": doc.page_count,
+        "current_version": doc.current_version,
+        "folder_id": doc.folder_id,
+    }
+
+
+def queue_event(db: Session, owner: str, name: str, data: dict) -> None:
+    db.info.setdefault(_EVENTS_KEY, []).append((owner, name, data))
+
+
+@event.listens_for(Session, "after_commit")
+def _send_events(session: Session) -> None:
+    items = session.info.pop(_EVENTS_KEY, None)
+    if not items:
+        return
+    try:
+        from . import webhooks
+    except Exception:  # noqa: BLE001 - webhooks are optional
+        return
+    for owner, name, data in items:
+        webhooks.emit(owner, name, data)
+
+
+@event.listens_for(Session, "after_rollback")
+def _drop_events(session: Session) -> None:
+    session.info.pop(_EVENTS_KEY, None)
 
 
 service = LibraryService()
@@ -1022,6 +1072,9 @@ def _live(doc: LibraryDocument) -> LibraryDocument:
 def _trash_doc(doc: LibraryDocument, now: datetime) -> None:
     if doc.trashed_at is None:
         doc.trashed_at = now
+        db = object_session(doc)
+        if db is not None:
+            queue_event(db, doc.owner, "library.document.deleted", {"document": event_doc(doc), "permanent": False})
 
 
 def _restore_doc(db: Session, doc: LibraryDocument) -> None:

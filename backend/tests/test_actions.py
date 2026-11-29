@@ -540,3 +540,238 @@ def test_pro_plan_runs_steps_as_the_caller(bclient):
     result = _run(bclient, aid, ids)
     assert len(result["outputs"]) == 2 and result["data"]["status"] == "pass"
     assert usage_today(uid) == before + 4  # 2 files x 2 steps, each counted as the caller's task
+
+
+# ---- prompts, instruction steps, step-wise runs ---------------------------------------------------
+
+
+def test_prompt_and_instruction_steps_validate(client):
+    body = {
+        "name": "Ask and pause",
+        "steps": [
+            {"endpoint": "/api/organize/rotate", "options": {"angle": 90}, "prompt_user": True},
+            {"kind": "instruction", "message": "  Check the rotation, then continue.  ", "options": {"x": 1}},
+            {"endpoint": "/api/edit/watermark", "options": {"text": "OK"}},
+        ],
+    }
+    a = _create(client, body)
+    assert a["steps"][0]["prompt_user"] is True
+    inst = a["steps"][1]
+    assert inst["kind"] == "instruction" and inst["message"] == "Check the rotation, then continue."
+    assert inst["endpoint"] == "" and inst["options"] == {}
+    assert not any("Step 2" in w for w in a["warnings"])
+    # an instruction needs a message, a tool step needs an endpoint
+    for bad in ({"kind": "instruction", "message": "  "}, {"kind": "tool"}):
+        r = client.post("/api/actions", json={"name": "bad", "steps": [bad]})
+        assert r.status_code == 422, r.text
+
+
+def test_overrides_from_prompt_answers_are_applied(client):
+    a = _create(client, {"name": "Prompted rotate", "steps": [
+        {"endpoint": "/api/organize/rotate", "options": {"angle": 90}, "prompt_user": True}]})
+    f = upload(client, make_pdf(1), "p.pdf")
+    res = _run(client, a["id"], [f["file_id"]], overrides={"0": {"angle": 180, "file_id": "ignored"}})
+    with _open(client, res["outputs"][0]) as d:
+        assert d[0].rotation == 180
+    res = _run(client, a["id"], [f["file_id"]])  # without answers the saved options apply
+    with _open(client, res["outputs"][0]) as d:
+        assert d[0].rotation == 90
+    # an instruction step takes no overrides
+    b = _create(client, {"name": "Inst", "steps": [{"kind": "instruction", "message": "Look"},
+                                                    {"endpoint": "/api/organize/rotate"}]})
+    r = client.post(f"/api/actions/{b['id']}/run", json={"file_ids": [f["file_id"]], "overrides": {"0": {"a": 1}}})
+    assert r.status_code == 422
+
+
+def test_step_wise_run_pauses_and_resumes_in_order(client):
+    a = _create(client, {"name": "Two pauses", "steps": [
+        {"endpoint": "/api/organize/rotate", "options": {"angle": 90}},
+        {"kind": "instruction", "message": "First check", "label": "Check 1"},
+        {"endpoint": "/api/organize/rotate", "options": {"angle": 90}},
+        {"kind": "instruction", "message": "Second check"},
+        {"endpoint": "/api/edit/watermark", "options": {"text": "DONE"}},
+    ]})
+    f = upload(client, make_pdf(2), "seg.pdf")
+    first = _run(client, a["id"], [f["file_id"]], pause_at_instructions=True)
+    d1 = first["data"]
+    assert d1["status"] == "paused" and d1["paused_at"] == 1 and d1["instruction"] == "First check"
+    assert d1["label"] == "Check 1" and first["outputs"] == []
+    assert [s["status"] for s in d1["steps"]] == ["pass", "paused"]
+    assert len(d1["resume_token"]) >= 40
+    with _open(client, d1["current"][0]) as d:  # the intermediate file can be inspected
+        assert d[0].rotation == 90
+
+    # a made-up token is refused
+    assert client.post("/api/actions/runs/resume", json={"resume_token": "x" * 43}).status_code == 404
+
+    job = client.post("/api/actions/runs/resume", json={"resume_token": d1["resume_token"]})
+    assert job.status_code == 200, job.text
+    second = wait_job(client, job.json())["result"]
+    d2 = second["data"]
+    assert d2["status"] == "paused" and d2["paused_at"] == 3 and d2["instruction"] == "Second check"
+    assert [s["status"] for s in d2["steps"]] == ["pass", "pass", "pass", "paused"]
+    assert d2["steps"][1]["confirmed"] is True
+    # a token works once
+    assert client.post("/api/actions/runs/resume", json={"resume_token": d1["resume_token"]}).status_code == 404
+
+    job = client.post("/api/actions/runs/resume", json={"resume_token": d2["resume_token"]})
+    final = wait_job(client, job.json())["result"]
+    assert final["data"]["status"] == "pass"
+    assert [s["index"] for s in final["data"]["steps"]] == [1, 2, 3, 4, 5]
+    with _open(client, final["outputs"][0]) as d:
+        assert d[0].rotation == 180 and "DONE" in d[0].get_text()
+
+    # without pause_at_instructions the instructions are skipped and the run completes in one go
+    once = _run(client, a["id"], [f["file_id"]])
+    assert once["data"]["status"] == "pass"
+    assert [s["status"] for s in once["data"]["steps"]] == ["pass", "skipped", "pass", "skipped", "pass"]
+
+    # discard
+    p = _run(client, a["id"], [f["file_id"]], pause_at_instructions=True)["data"]
+    assert client.post("/api/actions/runs/discard", json={"resume_token": p["resume_token"]}).json()["discarded"]
+    assert client.post("/api/actions/runs/resume", json={"resume_token": p["resume_token"]}).status_code == 404
+
+
+def test_paused_run_expires(client, monkeypatch):
+    from app.tools import actions
+
+    a = _create(client, {"name": "Expiring", "steps": [{"kind": "instruction", "message": "Wait"},
+                                                        {"endpoint": "/api/organize/rotate"}]})
+    f = upload(client, make_pdf(1), "e.pdf")
+    p = _run(client, a["id"], [f["file_id"]], pause_at_instructions=True)["data"]
+    monkeypatch.setattr(actions, "PAUSE_TTL_SECONDS", -1)
+    assert client.post("/api/actions/runs/resume", json={"resume_token": p["resume_token"]}).status_code == 410
+
+
+def test_watched_folder_skips_instruction_steps(client, tmp_path):
+    from app.tools import actions
+
+    aid = _create(client, {"name": "Watch inst", "steps": [
+        {"kind": "instruction", "message": "Nobody is watching"},
+        {"endpoint": "/api/organize/rotate", "options": {"angle": 270}}]})["id"]
+    inbox, outbox = tmp_path / "in", tmp_path / "out"
+    inbox.mkdir()
+    folder = actions._Folder(id="inst", origin="db", owner=None, path=str(inbox), action_id=aid,
+                             output_path=str(outbox))
+    (inbox / "w.pdf").write_bytes(make_pdf(1))
+    actions.watcher.scan_once([folder])
+    events = actions.watcher.scan_once([folder])
+    assert len(events) == 1 and events[0]["status"] == "pass", events
+    with pymupdf.open(outbox / events[0]["outputs"][0]) as d:
+        assert d[0].rotation == 270
+
+
+# ---- organization-shared actions ------------------------------------------------------------------
+
+
+def _login(c, email: str) -> tuple[str, dict]:
+    import uuid
+
+    from .conftest import make_token
+
+    sub = str(uuid.uuid4())
+    h = {"Authorization": "Bearer " + make_token(sub, email, name=email.split("@")[0])}
+    assert c.get("/api/auth/me", headers=h).status_code == 200
+    return sub, h
+
+
+def test_org_shared_actions_read_only_run_and_duplicate(aclient):
+    from app.db import session_scope
+    from app.models.actions import SavedAction
+    from app.models.teams import Membership, Organization, SharedResource
+
+    owner_id, owner = _login(aclient, "boss@acme.test")
+    member_id, member = _login(aclient, "dev@acme.test")
+    _, stranger = _login(aclient, "eve@else.test")
+    r = aclient.post("/api/actions", json={"name": "Team rotate", "steps": [
+        {"endpoint": "/api/organize/rotate", "options": {"angle": 90}, "prompt_user": True}]}, headers=owner)
+    assert r.status_code == 200, r.text
+    aid = r.json()["id"]
+    with session_scope() as s:
+        org = Organization(name="Acme", slug="acme-actions", owner_user_id=owner_id)
+        s.add(org)
+        s.flush()
+        s.add(Membership(org_id=org.id, user_id=owner_id, role="owner"))
+        s.add(Membership(org_id=org.id, user_id=member_id, role="member"))
+        s.add(SharedResource(org_id=org.id, kind="action", ref_id=aid, label="Team rotate", shared_by=owner_id))
+        org_id = org.id
+
+    lst = aclient.get("/api/actions", headers=member).json()
+    assert lst["shared_count"] == 1
+    sh = next(a for a in lst["actions"] if a["id"] == aid)
+    assert sh["read_only"] is True and sh["shared"]["org_name"] == "Acme" and sh["shared"]["org_id"] == org_id
+    # the owner sees it once, as their own
+    own = [a for a in aclient.get("/api/actions", headers=owner).json()["actions"] if a["id"] == aid]
+    assert len(own) == 1 and own[0]["read_only"] is False
+    # outsiders see nothing
+    assert all(a["id"] != aid for a in aclient.get("/api/actions", headers=stranger).json()["actions"])
+    assert aclient.get(f"/api/actions/{aid}", headers=stranger).status_code == 404
+    f = upload(aclient, make_pdf(1), "team.pdf")
+    r = aclient.post(f"/api/actions/{aid}/run", json={"file_ids": [f["file_id"]]}, headers=stranger)
+    assert r.status_code == 404
+
+    # read-only for members: get / run / duplicate yes, edit / delete no
+    assert aclient.get(f"/api/actions/{aid}", headers=member).json()["read_only"] is True
+    assert aclient.put(f"/api/actions/{aid}", json={"name": "x", "steps": [{"endpoint": "/api/organize/rotate"}]},
+                       headers=member).status_code == 404
+    assert aclient.delete(f"/api/actions/{aid}", headers=member).status_code == 404
+    job = aclient.post(f"/api/actions/{aid}/run", json={"file_ids": [f["file_id"]], "overrides": {"0": {"angle": 180}}},
+                       headers=member)
+    assert job.status_code == 200, job.text
+    done = wait_job(aclient, job.json())
+    assert done["state"] == "done", done
+    with pymupdf.open("pdf", aclient.get(done["result"]["outputs"][0]["download_url"]).content) as d:
+        assert d[0].rotation == 180
+    dup = aclient.post(f"/api/actions/{aid}/duplicate", headers=member)
+    assert dup.status_code == 200 and dup.json()["name"] == "Team rotate" and dup.json()["read_only"] is False
+    mine = aclient.get(f"/api/actions/{dup.json()['id']}", headers=member).json()
+    assert mine["steps"][0]["prompt_user"] is True and mine["read_only"] is False
+
+    # once the sharer leaves the organization, the share stops working (teams.can_use_shared)
+    from sqlalchemy import delete
+
+    with session_scope() as s:
+        s.execute(delete(Membership).where(Membership.org_id == org_id, Membership.user_id == owner_id))
+    assert aclient.get(f"/api/actions/{aid}", headers=member).status_code == 404
+    assert all(a["id"] != aid for a in aclient.get("/api/actions", headers=member).json()["actions"])
+    assert aclient.post(f"/api/actions/{aid}/run", json={"file_ids": [f["file_id"]]}, headers=member).status_code == 404
+    assert aclient.post(f"/api/actions/{aid}/duplicate", headers=member).status_code == 404
+    with session_scope() as s:
+        s.add(Membership(org_id=org_id, user_id=owner_id, role="owner"))
+    assert aclient.get(f"/api/actions/{aid}", headers=member).status_code == 200
+
+    # a stale share (the action no longer belongs to the sharer) is not served
+    with session_scope() as s:
+        s.get(SavedAction, aid).owner = "someone-else"
+    assert aclient.get(f"/api/actions/{aid}", headers=member).status_code == 404
+    assert all(a["id"] != aid for a in aclient.get("/api/actions", headers=member).json()["actions"])
+
+
+def test_run_completed_webhook_event(client, tmp_path, monkeypatch):
+    from app.tools import actions, webhooks
+
+    seen: list[tuple[str, str, dict]] = []
+    monkeypatch.setattr(webhooks, "emit", lambda owner, event, data: seen.append((owner, event, data)))
+    a = _create(client, {"name": "Hooked", "steps": [{"kind": "instruction", "message": "Check"},
+                                                      {"endpoint": "/api/organize/rotate"}]})
+    f = upload(client, make_pdf(1), "hook.pdf")
+    paused = _run(client, a["id"], [f["file_id"]], pause_at_instructions=True)["data"]
+    assert not seen  # a paused run has not finished yet
+    wait_job(client, client.post("/api/actions/runs/resume", json={"resume_token": paused["resume_token"]}).json())
+    assert [e for _, e, _ in seen] == ["watch.run.completed"]
+    assert seen[0][0] and seen[0][2]["status"] == "pass" and seen[0][2]["source"] == "run"
+
+    inbox, outbox = tmp_path / "in", tmp_path / "out"
+    inbox.mkdir()
+    from app.db import session_scope
+    from app.models.actions import SavedAction
+
+    with session_scope() as s:
+        row_owner = s.get(SavedAction, a["id"]).owner
+    folder = actions._Folder(id="hook", origin="db", owner=row_owner, path=str(inbox), action_id=a["id"],
+                             output_path=str(outbox))
+    (inbox / "w.pdf").write_bytes(make_pdf(1))
+    actions.watcher.scan_once([folder])
+    actions.watcher.scan_once([folder])
+    watch = [d for _, e, d in seen if d.get("source") == "watch"]
+    assert watch and watch[0]["file"] == "w.pdf" and watch[0]["folder_id"] == "hook" and watch[0]["written"]

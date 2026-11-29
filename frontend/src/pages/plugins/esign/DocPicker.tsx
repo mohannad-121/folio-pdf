@@ -6,6 +6,7 @@ import { uploadFiles } from '../../../lib/api'
 import { listDocuments, type LibraryDoc } from '../../../lib/libraryClient'
 import { errorMessage, fmtDate } from './esignApi'
 import { ErrorNote, inputCls } from './ui'
+import { useT } from '../../../lib/i18n'
 
 export interface PickedDoc {
   file_id?: string
@@ -14,6 +15,7 @@ export interface PickedDoc {
 }
 
 export default function DocPicker({ onPick, busy }: { onPick: (d: PickedDoc) => void; busy?: boolean }) {
+  const tr = useT()
   const [mode, setMode] = useState<'upload' | 'library'>('upload')
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -23,7 +25,7 @@ export default function DocPicker({ onPick, busy }: { onPick: (d: PickedDoc) => 
   const upload = async (file: File | undefined) => {
     if (!file) return
     if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
-      setError('Choose a PDF file.')
+      setError(tr('esign.docPicker.chooseAPdfFile'))
       return
     }
     setError(null)
@@ -41,12 +43,12 @@ export default function DocPicker({ onPick, busy }: { onPick: (d: PickedDoc) => 
   return (
     <div className="space-y-4">
       <Segmented
-        aria-label="Document source"
+        aria-label={tr('esign.docPicker.documentSource')}
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'upload', label: 'Upload a PDF', icon: <Upload size={14} /> },
-          { value: 'library', label: 'From my library', icon: <Library size={14} /> },
+          { value: 'upload', label: tr('esign.docPicker.uploadAPdf'), icon: <Upload size={14} /> },
+          { value: 'library', label: tr('esign.docPicker.fromMyLibrary'), icon: <Library size={14} /> },
         ]}
       />
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -65,9 +67,9 @@ export default function DocPicker({ onPick, busy }: { onPick: (d: PickedDoc) => 
           className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-6 py-12 text-center transition ${drag ? 'border-brand-500 bg-brand-50/40 dark:bg-brand-500/10' : 'border-border'}`}
         >
           <Upload className="text-muted" aria-hidden="true" />
-          <p className="text-sm text-muted">Drop a PDF here, or</p>
+          <p className="text-sm text-muted">{tr('esign.docPicker.dropAPdfHereOr')}</p>
           <Button loading={progress !== null || busy} loadingLabel={progress !== null ? `${Math.round(progress * 100)}%` : undefined} onClick={() => input.current?.click()}>
-            Choose a file
+            {tr('esign.docPicker.chooseAFile')}
           </Button>
           <input ref={input} type="file" accept="application/pdf,.pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void upload(e.target.files?.[0])} />
         </div>
@@ -79,6 +81,7 @@ export default function DocPicker({ onPick, busy }: { onPick: (d: PickedDoc) => 
 }
 
 function LibraryList({ onPick, busy }: { onPick: (d: PickedDoc) => void; busy?: boolean }) {
+  const tr = useT()
   const [q, setQ] = useState('')
   const [docs, setDocs] = useState<LibraryDoc[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -97,7 +100,7 @@ function LibraryList({ onPick, busy }: { onPick: (d: PickedDoc) => void; busy?: 
   }, [q])
   return (
     <div className="space-y-3">
-      <input className={inputCls} placeholder="Search your library" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search your library" />
+      <input className={inputCls} placeholder={tr('esign.docPicker.searchYourLibrary')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr('esign.docPicker.searchYourLibrary')} />
       {error && <ErrorNote>{error}</ErrorNote>}
       {!docs ? (
         <div className="space-y-2">
@@ -106,7 +109,7 @@ function LibraryList({ onPick, busy }: { onPick: (d: PickedDoc) => void; busy?: 
           ))}
         </div>
       ) : docs.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">No PDFs found in your library.</p>
+        <p className="py-6 text-center text-sm text-muted">{tr('esign.docPicker.noPdfsFoundInYour')}</p>
       ) : (
         <ul className="max-h-80 divide-y divide-border overflow-auto rounded-xl border border-border">
           {docs.map((d) => (
@@ -120,7 +123,7 @@ function LibraryList({ onPick, busy }: { onPick: (d: PickedDoc) => void; busy?: 
                 <FileText size={16} className="text-muted" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{d.name}</span>
                 <span className="text-xs text-muted">
-                  {d.page_count ?? '?'} pages · {fmtDate(d.updated, false)}
+                  {tr('esign.docPicker.pageCountPagesDate', { page_count: d.page_count ?? '?', date: fmtDate(d.updated, false) })}
                 </span>
               </button>
             </li>

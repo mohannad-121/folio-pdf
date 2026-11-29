@@ -6,6 +6,7 @@
  */
 import { apiFetch } from '../../../lib/api'
 import type { LibraryDoc } from '../../../lib/libraryClient'
+import { translate } from '../../../lib/i18n'
 
 type DocKey = Pick<LibraryDoc, 'id' | 'current_version'>
 
@@ -27,7 +28,7 @@ export function thumbUrl(doc: DocKey, width = 240): Promise<string> {
   let p = memory.get(k)
   if (!p) {
     p = apiFetch(`/api/library/documents/${encodeURIComponent(doc.id)}/thumbnail?width=${width}`).then(async (res) => {
-      if (!res.ok) throw new Error(`Preview unavailable (${res.status})`)
+      if (!res.ok) throw new Error(translate('library.thumbs.previewUnavailableStatus', { status: res.status }))
       return URL.createObjectURL(await res.blob())
     })
     p.catch(() => memory.delete(k))

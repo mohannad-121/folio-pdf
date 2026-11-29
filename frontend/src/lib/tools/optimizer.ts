@@ -3,11 +3,14 @@ import type { ToolDef } from '../tools'
 /**
  * Advanced PDF Optimizer (Acrobat's "PDF Optimizer" and "Audit space usage").
  *
- * The generic form drives the main use case: pick a preset, then override the most important settings.
- * API clients can send whole settings groups (images, fonts, transparency, discard_objects,
- * discard_user_data, clean_up) to `POST /api/optimizer/optimize`; `GET /api/optimizer/presets`
- * returns every preset with its resolved settings. Toggles here only switch an action on; leaving one
- * off keeps the preset's choice.
+ * The PDF Optimizer card opens the full Acrobat-style page (pages/plugins/optimizer.tsx, also at
+ * /optimizer): Images, Fonts, Transparency, Discard objects, Discard user data and Clean up panels,
+ * saved custom settings and the space audit. The options below are the flat quick keys the backend
+ * also accepts, so the Action Wizard can run the optimizer as a step; `preset` may be a built-in id or
+ * `custom:<id>` of saved settings. API clients can send whole settings groups (images, fonts,
+ * transparency, discard_objects, discard_user_data, clean_up) to `POST /api/optimizer/optimize`;
+ * `GET /api/optimizer/presets` returns every preset with its resolved settings. Toggles here only
+ * switch an action on; leaving one off keeps the preset's choice.
  */
 export const TOOLS: ToolDef[] = [
   {
@@ -41,7 +44,7 @@ export const TOOLS: ToolDef[] = [
           { value: 'archive', label: 'Archive-safe (lossless, keeps tags)' },
           { value: 'minimum', label: 'Minimum size (72 ppi, strips extras)' },
         ],
-        help: 'The starting point. The fields below override it only when you set them.',
+        help: 'The starting point. The fields below override it only when you set them. Saved settings can be used as custom:<id>.',
       },
       {
         type: 'number',
@@ -76,6 +79,44 @@ export const TOOLS: ToolDef[] = [
       },
       {
         type: 'select',
+        key: 'gray_compression',
+        label: 'Greyscale image compression',
+        default: '',
+        options: [
+          { value: '', label: 'Same as colour images' },
+          { value: 'jpeg', label: 'JPEG' },
+          { value: 'jpeg2000', label: 'JPEG 2000' },
+          { value: 'flate', label: 'ZIP / Flate (lossless)' },
+          { value: 'keep', label: 'Keep current encoding' },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'mono_compression',
+        label: 'Monochrome image compression',
+        default: '',
+        options: [
+          { value: '', label: 'Use preset' },
+          { value: 'ccitt', label: 'CCITT Group 4' },
+          { value: 'jbig2', label: 'JBIG2 (CCITT when jbig2enc is not installed)' },
+          { value: 'flate', label: 'ZIP / Flate' },
+          { value: 'keep', label: 'Keep current encoding' },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'downsample_method',
+        label: 'Downsampling method',
+        default: '',
+        options: [
+          { value: '', label: 'Use preset' },
+          { value: 'bicubic', label: 'Bicubic (smoothest)' },
+          { value: 'average', label: 'Average' },
+          { value: 'subsample', label: 'Subsampling (fastest)' },
+        ],
+      },
+      {
+        type: 'select',
         key: 'pdf_version',
         label: 'PDF version',
         default: '',
@@ -89,6 +130,26 @@ export const TOOLS: ToolDef[] = [
           { value: '2.0', label: 'PDF 2.0 (ISO 32000-2)' },
         ],
       },
+      {
+        type: 'select',
+        key: 'flatten_preset',
+        label: 'Transparency flattener resolution',
+        default: '',
+        options: [
+          { value: '', label: 'Use preset (high)' },
+          { value: 'low', label: 'Low resolution' },
+          { value: 'medium', label: 'Medium resolution' },
+          { value: 'high', label: 'High resolution' },
+        ],
+        help: 'Only used when "Flatten transparency" is on.',
+      },
+      {
+        type: 'text',
+        key: 'unembed_fonts',
+        label: 'Unembed fonts',
+        placeholder: 'Arial, Helvetica',
+        help: 'Comma-separated font names. Composite, symbolic and custom-encoded fonts stay embedded.',
+      },
       { type: 'password', key: 'password', label: 'Password (if protected)' },
       { type: 'checkbox', key: 'no_downsampling', label: 'Never downsample images', default: false },
       { type: 'checkbox', key: 'discard_comments', label: 'Discard comments and markups', default: false },
@@ -98,8 +159,10 @@ export const TOOLS: ToolDef[] = [
         key: 'flatten_transparency',
         label: 'Flatten transparency',
         default: false,
-        help: 'Rasterises only pages that use transparency; their text stays searchable.',
+        help: 'Rasterises only the areas that use transparency; vector art and text elsewhere stay live.',
       },
+      { type: 'checkbox', key: 'jbig2_symbol_mode', label: 'JBIG2 symbol mode (smaller, lossy)', default: false },
+      { type: 'checkbox', key: 'unembed_standard14', label: 'Unembed standard fonts', default: false },
       { type: 'checkbox', key: 'linearize', label: 'Fast web view (linearize)', default: false },
     ],
   },

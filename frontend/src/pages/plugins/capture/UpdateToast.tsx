@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MonitorDown, RefreshCw, Smartphone, WifiOff, X } from 'lucide-react'
 import { Button } from '../../../components/ui'
 import { isElectron, isIos, isStandalone, promptInstall, useInstall } from './pwa'
+import { useT } from '../../../lib/i18n'
 
 const DISMISS_KEY = 'folio.pwa.install-dismissed'
 
@@ -108,16 +109,18 @@ const card =
 
 /** Compact install button for headers / menus; renders nothing when installation is not offered. */
 export function InstallButton({ className }: { className?: string }) {
+  const tr = useT()
   const prompt = useInstall((s) => s.prompt)
   if (!prompt || isStandalone()) return null
   return (
     <Button size="sm" variant="secondary" className={className} leftIcon={<MonitorDown aria-hidden="true" />} onClick={() => void promptInstall()}>
-      Install app
+      {tr('capture.updateToast.installApp')}
     </Button>
   )
 }
 
 export default function UpdateToast() {
+  const tr = useT()
   const { waiting, apply, dismiss } = useServiceWorkerUpdate()
   const online = useOnline()
   const prompt = useInstall((s) => s.prompt)
@@ -146,36 +149,36 @@ export default function UpdateToast() {
       {!online && (
         <div role="status" className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-sm text-fg shadow-lg">
           <WifiOff className="size-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-          You are offline. Tools need a connection to the server.
+          {tr('capture.updateToast.youAreOfflineToolsNeed')}
         </div>
       )}
       {waiting && (
         <div role="alert" className={card}>
           <RefreshCw className="mt-0.5 size-5 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">Update available</p>
-            <p className="text-sm text-muted">A new version of Folio is ready. Reload to use it; unsaved work in open tools will be lost.</p>
+            <p className="font-semibold">{tr('capture.updateToast.updateAvailable')}</p>
+            <p className="text-sm text-muted">{tr('capture.updateToast.aNewVersionOfFolio')}</p>
             <div className="mt-3 flex gap-2">
               <Button size="sm" onClick={apply}>
-                Reload
+                {tr('common.reload')}
               </Button>
               <Button size="sm" variant="ghost" onClick={dismiss}>
-                Later
+                {tr('capture.updateToast.later')}
               </Button>
             </div>
           </div>
         </div>
       )}
       {showInstall && (
-        <div role="dialog" aria-label="Install Folio" className={card}>
+        <div role="dialog" aria-label={tr('capture.updateToast.installFolio')} className={card}>
           <Smartphone className="mt-0.5 size-5 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">Install Folio</p>
+            <p className="font-semibold">{tr('capture.updateToast.installFolio')}</p>
             {prompt ? (
-              <p className="text-sm text-muted">Open PDFs and scan documents from your home screen or desktop, full-screen and with share support.</p>
+              <p className="text-sm text-muted">{tr('capture.updateToast.openPdfsAndScanDocuments')}</p>
             ) : (
               <p className="text-sm text-muted">
-                Tap the Share button in Safari, then <span className="font-medium text-fg">Add to Home Screen</span>.
+                {tr('capture.updateToast.tapTheShareButtonIn')} <span className="font-medium text-fg">{tr('capture.updateToast.addToHomeScreen')}</span>.
               </p>
             )}
             {prompt && (
@@ -187,10 +190,10 @@ export default function UpdateToast() {
                     void promptInstall().then((ok) => ok || closeInstall())
                   }}
                 >
-                  Install
+                  {tr('capture.updateToast.install')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={closeInstall}>
-                  Not now
+                  {tr('capture.updateToast.notNow')}
                 </Button>
               </div>
             )}
@@ -199,7 +202,7 @@ export default function UpdateToast() {
             type="button"
             onClick={closeInstall}
             className="-m-1 rounded-lg p-1 text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
-            aria-label="Dismiss"
+            aria-label={tr('common.dismiss')}
           >
             <X className="size-4" aria-hidden="true" />
           </button>

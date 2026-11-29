@@ -9,6 +9,7 @@ import { ArrowLeft, Check, Images, LoaderCircle, SwitchCamera, Timer, TimerOff, 
 import { detect } from './detector'
 import { quadDistance, type Quad } from './detect'
 import { useCompactLandscape } from './hooks'
+import { translate, useT } from '../../../lib/i18n'
 
 export type CaptureMode = 'doc' | 'card'
 
@@ -46,13 +47,14 @@ function cameraSupport(): string | null {
 
 function errorText(e: unknown): string {
   const name = e instanceof DOMException ? e.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Camera access was blocked. Allow the camera for this site in your browser settings, or take or choose photos below.'
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera was found on this device. Choose photos below instead.'
-  if (name === 'NotReadableError') return 'The camera is in use by another app. Close it and try again, or choose photos below.'
-  return 'The camera could not be started. Choose photos below instead.'
+  if (name === 'NotAllowedError' || name === 'SecurityError') return translate('capture.camera.cameraAccessWasBlockedAllow')
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return translate('capture.camera.noCameraWasFoundOn')
+  if (name === 'NotReadableError') return translate('capture.camera.theCameraIsInUse')
+  return translate('capture.camera.theCameraCouldNotBe')
 }
 
 export default function Camera(props: CameraProps) {
+  const tr = useT()
   const { mode, onModeChange, pageCount, lastThumb, onCapture, onImport, onDone, onClose, autoCapture, onAutoCaptureChange } = props
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -300,11 +302,11 @@ export default function Camera(props: CameraProps) {
           compact ? 'order-first flex-col py-[max(0.75rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-2' : 'px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2',
         )}
       >
-        <button type="button" className={ctrlBtn} onClick={onClose} aria-label="Close camera">
+        <button type="button" className={ctrlBtn} onClick={onClose} aria-label={tr('capture.camera.closeCamera')}>
           <ArrowLeft aria-hidden="true" />
         </button>
         {onModeChange && (
-          <div role="radiogroup" aria-label="What to scan" className={clsx('flex rounded-full bg-black/45 p-1 backdrop-blur', compact && 'flex-col')}>
+          <div role="radiogroup" aria-label={tr('capture.camera.whatToScan')} className={clsx('flex rounded-full bg-black/45 p-1 backdrop-blur', compact && 'flex-col')}>
             {(['doc', 'card'] as const).map((m) => (
               <button
                 key={m}
@@ -317,7 +319,7 @@ export default function Camera(props: CameraProps) {
                   mode === m ? 'bg-white text-black' : 'text-white/85 hover:text-white',
                 )}
               >
-                {m === 'doc' ? 'Document' : 'Business card'}
+                {m === 'doc' ? tr('common.document') : tr('capture.camera.businessCard')}
               </button>
             ))}
           </div>
@@ -329,19 +331,19 @@ export default function Camera(props: CameraProps) {
               className={ctrlBtn}
               onClick={() => onAutoCaptureChange(!autoCapture)}
               aria-pressed={autoCapture}
-              aria-label={autoCapture ? 'Auto-capture on' : 'Auto-capture off'}
-              title={autoCapture ? 'Auto-capture on' : 'Auto-capture off'}
+              aria-label={autoCapture ? tr('capture.camera.autoCaptureOn') : tr('capture.camera.autoCaptureOff')}
+              title={autoCapture ? tr('capture.camera.autoCaptureOn') : tr('capture.camera.autoCaptureOff')}
             >
               {autoCapture ? <Timer aria-hidden="true" /> : <TimerOff aria-hidden="true" />}
             </button>
           )}
           {hasTorch && (
-            <button type="button" className={ctrlBtn} onClick={() => void toggleTorch()} aria-pressed={torch} aria-label={torch ? 'Torch on' : 'Torch off'}>
+            <button type="button" className={ctrlBtn} onClick={() => void toggleTorch()} aria-pressed={torch} aria-label={torch ? tr('capture.camera.torchOn') : tr('capture.camera.torchOff')}>
               {torch ? <Zap aria-hidden="true" /> : <ZapOff aria-hidden="true" />}
             </button>
           )}
           {multiCam && (
-            <button type="button" className={ctrlBtn} onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} aria-label="Switch camera">
+            <button type="button" className={ctrlBtn} onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))} aria-label={tr('capture.camera.switchCamera')}>
               <SwitchCamera aria-hidden="true" />
             </button>
           )}
@@ -352,7 +354,7 @@ export default function Camera(props: CameraProps) {
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {state.kind !== 'unavailable' ? (
           <>
-            <video ref={videoRef} className="absolute inset-0 size-full object-cover" playsInline muted autoPlay aria-label="Camera preview" />
+            <video ref={videoRef} className="absolute inset-0 size-full object-cover" playsInline muted autoPlay aria-label={tr('capture.camera.cameraPreview')} />
             <svg className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${dims.w} ${dims.h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
               {quad && (
                 <polygon
@@ -367,18 +369,18 @@ export default function Camera(props: CameraProps) {
             </svg>
             {state.kind === 'starting' && (
               <div className="absolute inset-0 grid place-items-center">
-                <LoaderCircle className="size-10 animate-spin text-white/80" aria-label="Starting camera" />
+                <LoaderCircle className="size-10 animate-spin text-white/80" aria-label={tr('capture.camera.startingCamera')} />
               </div>
             )}
             <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm font-medium text-white drop-shadow" aria-live="polite">
               {state.kind === 'live' &&
                 (mode === 'card'
-                  ? 'Fill the frame with the card, then tap the shutter'
+                  ? tr('capture.camera.fillTheFrameWithThe')
                   : quad
                     ? autoCapture
-                      ? 'Hold steady…'
-                      : 'Page found. Tap the shutter'
-                    : 'Point the camera at a page on a contrasting surface')}
+                      ? tr('capture.camera.holdSteady')
+                      : tr('capture.camera.pageFoundTapTheShutter')
+                    : tr('capture.camera.pointTheCameraAtA'))}
             </p>
             {flash && <div className="pointer-events-none absolute inset-0 bg-white/70" />}
           </>
@@ -391,14 +393,14 @@ export default function Camera(props: CameraProps) {
                 className="min-h-12 rounded-xl bg-white px-5 font-semibold text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 onClick={() => cameraFileRef.current?.click()}
               >
-                Take a photo
+                {tr('capture.camera.takeAPhoto')}
               </button>
               <button
                 type="button"
                 className="min-h-12 rounded-xl border border-white/40 px-5 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 onClick={() => fileRef.current?.click()}
               >
-                Choose photos
+                {tr('capture.camera.choosePhotos')}
               </button>
             </div>
           </div>
@@ -414,7 +416,7 @@ export default function Camera(props: CameraProps) {
             : 'px-6 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))]',
         )}
       >
-        <button type="button" className={ctrlBtn} onClick={() => fileRef.current?.click()} aria-label="Import photos">
+        <button type="button" className={ctrlBtn} onClick={() => fileRef.current?.click()} aria-label={tr('capture.camera.importPhotos')}>
           <Images aria-hidden="true" />
         </button>
 
@@ -422,7 +424,7 @@ export default function Camera(props: CameraProps) {
           type="button"
           onClick={() => void capture()}
           disabled={state.kind !== 'live' || busy}
-          aria-label="Take photo"
+          aria-label={tr('capture.camera.takePhoto')}
           className="relative grid size-20 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:opacity-40"
         >
           <svg className="absolute inset-0 size-full -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
@@ -440,7 +442,7 @@ export default function Camera(props: CameraProps) {
             onClick={onDone}
             disabled={!pageCount}
             className="relative size-12 overflow-hidden rounded-xl border-2 border-white/80 bg-black/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-40"
-            aria-label={pageCount ? `Review ${pageCount} page${pageCount === 1 ? '' : 's'}` : 'No pages yet'}
+            aria-label={pageCount ? tr('capture.camera.reviewPagecountPageValue', { pageCount, value: pageCount === 1 ? '' : 's' }) : tr('capture.camera.noPagesYet')}
           >
             {lastThumb ? <img src={lastThumb} alt="" className="size-full object-cover" /> : <Check className="m-auto size-6" aria-hidden="true" />}
             {pageCount > 0 && (

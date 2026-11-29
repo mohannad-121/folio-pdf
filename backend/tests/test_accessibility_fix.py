@@ -894,3 +894,190 @@ def test_get_reports_are_plan_gated():
     assert plans.route_tool("GET", "/api/a11y/figures/{file_id}") == "a11y-figures"
     assert plans.route_tool("GET", "/api/a11y/reading-order/{file_id}/{page}") == "a11y-reading-order"
     assert plans.route_tool("POST", "/api/a11y/tables/spans") == "a11y-table-spans"
+
+
+# ---- tag region / associate ---------------------------------------------------------------------
+
+
+def _plain_pdf() -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((72, 90), "Big Title", fontsize=26)
+    page.insert_text((72, 150), "First body line of text.", fontsize=11)
+    page.insert_text((72, 166), "Second body line of text.", fontsize=11)
+    page.insert_text((72, 400), "Stray footnote text.", fontsize=9)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def _edit(client, file_id: str, ops: list[dict]):
+    return client.post("/api/a11y/tags/edit", json={"file_id": file_id, "ops": ops})
+
+
+def _edited(client, r) -> tuple[dict, dict]:
+    assert r.status_code == 200, r.text
+    out = download(client, r.json()["outputs"][0])
+    g = upload(client, out, "edited.pdf")
+    return g, client.get(f"/api/a11y/tags/{g['file_id']}").json()
+
+
+def test_tag_region_tags_untagged_page_and_associate(client):
+    src = _plain_pdf()
+    f = upload(client, src, "plain.pdf")
+    before = client.get(f"/api/a11y/tags/{f['file_id']}").json()
+    assert not before["tagged"] and before["untagged_total"] == 4
+    r = _edit(
+        client,
+        f["file_id"],
+        [
+            {"op": "tag-region", "page": 1, "rect": [60, 120, 400, 175], "type": "P", "key": "p"},
+            {"op": "tag-region", "page": 1, "rect": [60, 55, 400, 100], "type": "H1", "key": "h"},
+        ],
+    )
+    g, tags = _edited(client, r)
+    assert r.json()["data"]["region"]["wrapped"] == 3
+    doc = tags["tree"][0]
+    assert doc["type"] == "Document"
+    assert [c["type"] for c in doc["children"]] == ["H1", "P"]  # inserted by reading position
+    h1, p = doc["children"]
+    assert "Big Title" in h1["text"] and "Second body" in p["text"] and h1["mcids"] and p["mcids"]
+    assert tags["untagged_total"] == 1 and tags["marked"]
+    out = download(client, r.json()["outputs"][0])
+    assert _pix(out) == _pix(src)
+    with pikepdf.open(io.BytesIO(out)) as pdf:
+        pg = pdf.pages[0]
+        nums = pdf.Root.StructTreeRoot.ParentTree.Nums
+        arr = nums[1]
+        assert int(nums[0]) == int(pg.obj.StructParents)
+        for m in p["mcids"]:
+            assert str(arr[m["mcid"]].S) == "/P"
+        for m in h1["mcids"]:
+            assert str(arr[m["mcid"]].S) == "/H1"
+
+    # nothing left there -> 422; a bad page -> 404
+    op = {"op": "tag-region", "page": 1, "rect": [60, 55, 400, 100], "type": "P"}
+    assert _edit(client, g["file_id"], [op]).status_code == 422
+    assert _edit(client, g["file_id"], [{**op, "page": 3}]).status_code == 404
+
+    # associate: the stray footnote joins the paragraph, then the title's MCIDs move there too
+    assoc = {"op": "associate", "page": 1, "rect": [60, 380, 400, 410], "element_id": p["id"]}
+    r = _edit(client, g["file_id"], [assoc])
+    g2, t2 = _edited(client, r)
+    assert t2["untagged_total"] == 0
+    p_id = t2["tree"][0]["children"][1]["id"]
+    r = _edit(client, g2["file_id"], [{"op": "associate", "page": 1, "rect": [60, 55, 400, 100], "element_id": p_id}])
+    g3, t3 = _edited(client, r)
+    assert r.json()["data"]["region"]["moved"] >= 1
+    kids = t3["tree"][0]["children"]
+    assert [c["type"] for c in kids] == ["P"]  # the emptied H1 was pruned
+    assert "Big Title" in kids[0]["text"] and "Stray footnote" in kids[0]["text"]
+    assert t3["untagged_total"] == 0
+    audit = client.post("/api/a11y/tags", json={"file_id": g3["file_id"]}).json()["data"]
+    assert audit["untagged_total"] == 0
+
+
+def test_tag_region_include_tagged_artifact_list_and_table(client):
+    f = upload(client, _plain_pdf(), "plain.pdf")
+    r = _edit(client, f["file_id"], [{"op": "tag-region", "page": 1, "rect": [60, 380, 400, 410], "type": "Artifact"}])
+    g, tags = _edited(client, r)
+    assert tags["untagged"][0]["artifacts"] == 1 and tags["untagged_total"] == 3
+    # two lines become a list of two items; the artifact becomes a paragraph with include_tagged
+    r = _edit(client, g["file_id"], [
+        {"op": "tag-region", "page": 1, "rect": [60, 120, 400, 175], "type": "L"},
+        {"op": "tag-region", "page": 1, "rect": [60, 380, 400, 410], "type": "P", "include_tagged": True},
+    ])  # fmt: skip
+    g2, t2 = _edited(client, r)
+    lst = _find(t2["tree"], "L")[0]
+    assert [c["type"] for c in lst["children"]] == ["LI", "LI"]
+    assert lst["children"][0]["children"][0]["type"] == "LBody"
+    assert t2["untagged"][0]["artifacts"] == 0
+    # include_tagged retags tagged content: the paragraph becomes a heading
+    op = {"op": "tag-region", "page": 1, "rect": [60, 380, 400, 410], "type": "H2", "include_tagged": True}
+    _g3, t3 = _edited(client, _edit(client, g2["file_id"], [op]))
+    assert len(_find(t3["tree"], "H2")) == 1 and not any("Stray" in p.get("text", "") for p in _find(t3["tree"], "P"))
+
+    # a 2x2 grid of text becomes Table > TR > TD
+    doc = pymupdf.open()
+    page = doc.new_page(width=400, height=300)
+    for rr in range(2):
+        for cc in range(2):
+            page.insert_text((40 + cc * 150, 60 + rr * 30), f"R{rr}C{cc}", fontsize=10)
+    data = doc.tobytes()
+    doc.close()
+    t = upload(client, data, "grid.pdf")
+    r = _edit(client, t["file_id"], [{"op": "tag-region", "page": 1, "rect": [30, 40, 380, 100], "type": "Table"}])
+    _gt, tt = _edited(client, r)
+    table = _find(tt["tree"], "Table")[0]
+    assert [c["type"] for c in table["children"]] == ["TR", "TR"]
+    assert [c["type"] for c in table["children"][0]["children"]] == ["TD", "TD"]
+    assert "R1C1" in table["children"][1]["children"][1]["text"]
+
+
+def test_set_scope_and_table_attribute_forms(client):
+    f = upload(client, _manual_table_pdf(), "table.pdf")
+    r = client.post("/api/a11y/tables/headers", json={"file_id": f["file_id"], "header_rows": 1})
+    assert r.status_code == 200
+    raw = download(client, r.json()["outputs"][0])
+    # attribute forms: an array with revision numbers on one cell, a single dictionary on another
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        cells = [list(tr.K) for tr in pdf.Root.StructTreeRoot.K[0].K]
+        a = cells[1][1].A
+        cells[1][1].A = pikepdf.Array([a, 0, pikepdf.Dictionary(O=pikepdf.Name.Table, ColSpan=2), 1])
+        cells[2][0].A = pikepdf.Dictionary(O=pikepdf.Name.Table, RowSpan=1)
+        cells[2][0].ID = pikepdf.String("cell-20")
+        buf = io.BytesIO()
+        pdf.save(buf)
+    g = upload(client, buf.getvalue(), "forms.pdf")
+    tags = client.get(f"/api/a11y/tags/{g['file_id']}").json()
+    rows = tags["tree"][0]["children"]
+    th = rows[0]["children"][1]
+    assert th["type"] == "TH" and th["scope"] == "Column" and th["element_id"]
+    td = rows[1]["children"][1]
+    assert td["colspan"] == 2 and td["rowspan"] == 1 and th["element_id"] in td["headers"]
+    assert rows[2]["children"][0]["element_id"] == "cell-20"
+    # set-scope round trip
+    g2, t2 = _edited(client, _edit(client, g["file_id"], [{"op": "set-scope", "id": th["id"], "scope": "both"}]))
+    assert t2["tree"][0]["children"][0]["children"][1]["scope"] == "Both"
+    _g3, t3 = _edited(client, _edit(client, g2["file_id"], [{"op": "set-scope", "id": th["id"], "scope": "None"}]))
+    assert t3["tree"][0]["children"][0]["children"][1]["scope"] is None
+    assert _edit(client, g["file_id"], [{"op": "set-scope", "id": td["id"], "scope": "Row"}]).status_code == 422
+    assert _edit(client, g["file_id"], [{"op": "set-scope", "id": th["id"], "scope": "Diagonal"}]).status_code == 422
+
+
+def test_role_map_and_class_map_ops(client):
+    _res, out = _autotag(client, _report_pdf())
+    f = upload(client, out, "tagged.pdf")
+    tags = client.get(f"/api/a11y/tags/{f['file_id']}").json()
+    para = tags["tree"][0]["children"][1]
+    r = _edit(client, f["file_id"], [
+        {"op": "set-rolemap", "type": "Body", "role": "P"},
+        {"op": "retype", "id": para["id"], "type": "Body"},
+        {"op": "set-classmap", "name": "centred",
+         "attributes": {"O": "Layout", "TextAlign": "Center", "SpaceBefore": 6}},
+        {"op": "set-classmap", "name": "boxed", "attributes": [{"O": "Layout", "BorderThickness": [1, 1, 1, 1]}]},
+        {"op": "set-class", "element_id": para["id"], "classes": ["centred", "boxed"]},
+    ])  # fmt: skip
+    g, t = _edited(client, r)
+    assert t["role_map"] == {"Body": "P"}
+    assert t["class_map"]["centred"] == [{"O": "Layout", "TextAlign": "Center", "SpaceBefore": 6}]
+    assert t["class_map"]["boxed"][0]["BorderThickness"] == [1, 1, 1, 1]
+    p2 = t["tree"][0]["children"][1]
+    assert p2["type"] == "Body" and p2["role"] == "P" and p2["classes"] == ["centred", "boxed"]
+
+    # in use: deleting the mapping is refused (409) unless the elements are remapped
+    assert _edit(client, g["file_id"], [{"op": "delete-rolemap", "type": "Body"}]).status_code == 409
+    r = _edit(client, g["file_id"], [{"op": "delete-rolemap", "type": "Body", "remap_to": "P"},
+                                     {"op": "delete-classmap", "name": "boxed"}])  # fmt: skip
+    _g2, t2 = _edited(client, r)
+    assert t2["role_map"] == {} and list(t2["class_map"]) == ["centred"]
+    assert t2["tree"][0]["children"][1]["type"] == "P" and t2["tree"][0]["children"][1]["classes"] == ["centred"]
+
+    # validation
+    fid = g["file_id"]
+    assert _edit(client, fid, [{"op": "set-rolemap", "type": "P", "role": "H1"}]).status_code == 422
+    assert _edit(client, fid, [{"op": "set-rolemap", "type": "X", "role": "Bogus"}]).status_code == 422
+    assert _edit(client, fid, [{"op": "delete-rolemap", "type": "Nope"}]).status_code == 404
+    assert _edit(client, fid, [{"op": "set-class", "element_id": "0.0", "classes": ["ghost"]}]).status_code == 422
+    assert _edit(client, fid, [{"op": "set-classmap", "name": "x", "attributes": {"Bad Key": 1}}]).status_code == 422
+    assert _edit(client, fid, [{"op": "delete-classmap", "name": "ghost"}]).status_code == 404

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from .. import mailer
 from ..config import settings
 from ..db import iso, valid_uuid
-from ..models.esign import EsignAgreement, EsignField, EsignParticipant
+from ..models.esign import EsignAgreement, EsignBranding, EsignField, EsignParticipant, EsignWorkflowRun
 from . import core
 from . import pdf as epdf
 from .core import audit, err, esign_settings, sms_settings
@@ -205,22 +205,117 @@ def flush_mail(db: Session) -> list[dict]:
     return out
 
 
-def _wrap_html(paragraphs: list[str], button: tuple[str, str] | None = None, footer: str = "") -> str:
+# ---- branding ----------------------------------------------------------------------------------
+
+DEFAULT_ACCENT = "#2563eb"
+_BRAND_KEY = "folio_esign_brand"
+_LOGO_KEY_RE = re.compile(r"^[0-9a-f]{32}\.png$")
+
+
+def logo_url(key: str, absolute: bool = False) -> str:
+    if not key or not _LOGO_KEY_RE.match(key):
+        return ""
+    path = f"/api/esign/branding/logo/{key}"
+    return settings.public_url.rstrip("/") + path if absolute else path
+
+
+def branding_row(db: Session, owner: str) -> EsignBranding | None:
+    """The branding that applies to ``owner``'s agreements: their organization's when they belong to
+    one that set branding (owner first, then the oldest membership), else their own."""
+    try:
+        from ..models.teams import Membership, Organization
+
+        orgs = db.execute(
+            select(Membership.org_id, Organization.owner_user_id)
+            .join(Organization, Organization.id == Membership.org_id)
+            .where(Membership.user_id == owner)
+        ).all()
+        ordered = sorted(orgs, key=lambda r: 0 if r[1] == owner else 1)
+        for org_id, _o in ordered:
+            row = db.scalar(select(EsignBranding).where(EsignBranding.scope_key == f"org:{org_id}"))
+            if row is not None:
+                return row
+    except Exception as e:  # noqa: BLE001 - teams is optional
+        log.debug("org branding lookup skipped: %s", e)
+    return db.scalar(select(EsignBranding).where(EsignBranding.scope_key == f"owner:{owner}"))
+
+
+def branding_public(row: EsignBranding | None, *, absolute: bool = False) -> dict:
+    """What recipients see. Every value is validated on save; an empty dict means Folio defaults."""
+    if row is None:
+        return {}
+    return {
+        "company_name": row.company_name or "",
+        "accent_color": row.accent_color or "",
+        "logo_url": logo_url(row.logo_file_key or "", absolute=absolute),
+        "email_footer": row.email_footer or "",
+        "redirect_url": row.redirect_url or "",
+        "scope": "org" if row.org_id else "personal",
+    }
+
+
+def branding_for(db: Session, owner: str, *, absolute: bool = False) -> dict:
+    cache = db.info.setdefault(_BRAND_KEY, {})
+    key = (owner, absolute)
+    if key not in cache:
+        try:
+            cache[key] = branding_public(branding_row(db, owner), absolute=absolute)
+        except Exception as e:  # noqa: BLE001 - branding never blocks a mail
+            log.warning("e-sign branding lookup failed: %s", e)
+            cache[key] = {}
+    return cache[key]
+
+
+def _wrap_html(
+    paragraphs: list[str], button: tuple[str, str] | None = None, footer: str = "", brand: dict | None = None
+) -> str:
+    brand = brand or {}
+    accent = brand.get("accent_color") or DEFAULT_ACCENT
+    head = ""
+    if brand.get("logo_url") or brand.get("company_name"):
+        logo = (
+            f'<img src="{html.escape(brand["logo_url"], quote=True)}"'
+            f' alt="{html.escape(brand.get("company_name") or "")}"'
+            ' style="max-height:40px;max-width:200px;vertical-align:middle;margin-right:8px">'
+            if brand.get("logo_url")
+            else ""
+        )
+        name = (
+            f'<strong style="font-size:16px;vertical-align:middle">{html.escape(brand["company_name"])}</strong>'
+            if brand.get("company_name")
+            else ""
+        )
+        rule = f"padding-bottom:12px;margin-bottom:12px;border-bottom:3px solid {accent}"
+        head = f'<div style="{rule}">{logo}{name}</div>'
     body = "".join(f"<p>{p}</p>" for p in paragraphs)
     if button:
         label, url = button
         body += (
             f'<p><a href="{html.escape(url, quote=True)}" style="display:inline-block;padding:10px 18px;'
-            f'background:#2563eb;color:#fff;border-radius:8px;text-decoration:none">{html.escape(label)}</a></p>'
+            f'background:{accent};color:#fff;border-radius:8px;text-decoration:none">{html.escape(label)}</a></p>'
             f'<p style="color:#6b7280;font-size:12px">Or open this link: {html.escape(url)}</p>'
         )
     if footer:
         body += f'<p style="color:#6b7280;font-size:12px">{footer}</p>'
-    return f'<div style="font-family:system-ui,sans-serif;font-size:14px;color:#111827">{body}</div>'
+    if brand.get("email_footer"):
+        body += (
+            '<p style="color:#6b7280;font-size:12px;border-top:1px solid #e5e7eb;padding-top:8px">'
+            + html.escape(brand["email_footer"]).replace("\n", "<br>")
+            + "</p>"
+        )
+    return f'<div style="font-family:system-ui,sans-serif;font-size:14px;color:#111827">{head}{body}</div>'
 
 
-def _sender(ag: EsignAgreement) -> str:
-    return ag.sender_name or ag.sender_email or "Folio PDF"
+def _brand_text_footer(brand: dict) -> str:
+    return f"\n\n--\n{brand['email_footer']}" if brand.get("email_footer") else ""
+
+
+def _sender(ag: EsignAgreement, brand: dict | None = None) -> str:
+    who = ag.sender_name or ag.sender_email or ""
+    company = (brand or {}).get("company_name") or ""
+    if company and who and company.lower() not in who.lower():
+        return f"{who} ({company})"
+    return who or company or "Folio PDF"
 
 
 def _mail_invite(
@@ -228,7 +323,8 @@ def _mail_invite(
 ) -> None:
     link = sign_link(p)
     verb = ROLE_VERB.get(p.role, "sign")
-    who = _sender(ag)
+    brand = branding_for(db, ag.owner, absolute=True)
+    who = _sender(ag, brand)
     subject = f'{"Reminder: " if reminder else ""}{who} sent you "{ag.name}" to {verb}'
     lines = [f"Hello {p.name or p.email},", f'{who} has sent you "{ag.name}" to {verb}.']
     if ag.message:
@@ -241,11 +337,16 @@ def _mail_invite(
         lines.append(f"Please finish before {ag.expires_at.strftime('%Y-%m-%d %H:%M')} UTC.")
     if p.auth_method in ("access_code",):
         lines.append("You will need the access code the sender gave you.")
-    text = "\n\n".join(lines) + f"\n\nOpen the document: {link}\n\nDo not forward this email: the link is personal."
+    text = (
+        "\n\n".join(lines)
+        + f"\n\nOpen the document: {link}\n\nDo not forward this email: the link is personal."
+        + _brand_text_footer(brand)
+    )
     body = _wrap_html(
         [html.escape(x) for x in lines],
         (f"Review and {verb}", link),
         "This link is personal to you. Do not forward this email.",
+        brand,
     )
     queue_mail(
         db,
@@ -273,8 +374,9 @@ def _mail_simple(
     button: str = "",
     attachments: list[mailer.Attachment] | None = None,
 ) -> None:
-    text = "\n\n".join(lines) + (f"\n\n{button or 'Open'}: {link}" if link else "")
-    body = _wrap_html([html.escape(x) for x in lines], (button or "Open", link) if link else None)
+    brand = branding_for(db, ag.owner, absolute=True)
+    text = "\n\n".join(lines) + (f"\n\n{button or 'Open'}: {link}" if link else "") + _brand_text_footer(brand)
+    body = _wrap_html([html.escape(x) for x in lines], (button or "Open", link) if link else None, brand=brand)
     queue_mail(
         db,
         to,
@@ -283,7 +385,7 @@ def _mail_simple(
         body,
         kind=kind,
         link=link,
-        sender_name=_sender(ag),
+        sender_name=_sender(ag, brand),
         reply_to=ag.sender_email or None,
         attachments=attachments,
     )
@@ -316,7 +418,44 @@ def _spawn_webhook(url: str, body: bytes, secret: str | None) -> None:
     threading.Thread(target=_deliver_webhook, args=(url, body, secret), name="esign-webhook", daemon=True).start()
 
 
+# Per-agreement callback event -> owner-level webhook event (app.tools.webhooks.EVENTS).
+OWNER_EVENTS = {
+    "sent": "esign.envelope.sent",
+    "viewed": "esign.envelope.viewed",
+    "completed": "esign.envelope.completed",
+    "declined": "esign.envelope.declined",
+    "cancelled": "esign.envelope.voided",
+    "expired": "esign.envelope.expired",
+    **{f"participant.{ev}": "esign.recipient.signed" for _, ev in ROLE_RESULT.values()},
+}
+
+
+def owner_event(ag: EsignAgreement, event: str, data: dict | None = None) -> None:
+    """Send the owner-level webhook for an agreement status change (best effort; never raises)."""
+    name = OWNER_EVENTS.get(event)
+    if name is None or not ag.owner:
+        return
+    try:
+        from ..tools import webhooks
+
+        payload: dict[str, Any] = {"envelope_id": ag.id, "title": ag.name, "status": ag.status}
+        d = data or {}
+        if d.get("email"):
+            payload["recipient"] = {"email": d.get("email"), "name": d.get("name") or ""}
+            if d.get("role"):
+                payload["recipient"]["role"] = d["role"]
+        if d.get("reason"):
+            payload["reason"] = d["reason"]
+        if event == "completed":
+            payload["final_doc_id"] = d.get("final_doc_id")
+            payload["signed_sha256"] = d.get("signed_sha256")
+        webhooks.emit(ag.owner, name, payload)
+    except Exception as e:  # noqa: BLE001 - webhooks are optional
+        log.info("e-sign owner webhook not queued: %s", e)
+
+
 def webhook(ag: EsignAgreement, event: str, data: dict | None = None) -> None:
+    owner_event(ag, event, data)
     if not ag.callback_url:
         return
     from .. import jobs
@@ -722,11 +861,139 @@ def start_stage(db: Session, ag: EsignAgreement, stage: int) -> None:
 
 def advance(db: Session, ag: EsignAgreement, meta: dict) -> None:
     db.flush()
-    stage = current_stage(participants_of(db, ag))
-    if stage is None:
-        complete(db, ag, meta)
-    else:
+    while True:
+        parts = participants_of(db, ag)
+        stage = current_stage(parts)
+        if stage is None:
+            complete(db, ag, meta)
+            return
+        # Workflow steps with a condition are decided now, from the values earlier steps filled in.
+        if skip_conditional_steps(db, ag, parts, stage):
+            db.flush()
+            continue
         start_stage(db, ag, stage)
+        return
+
+
+# ---- workflow steps ----------------------------------------------------------------------------------
+
+
+def workflow_run(db: Session, ag: EsignAgreement) -> EsignWorkflowRun | None:
+    return db.scalar(select(EsignWorkflowRun).where(EsignWorkflowRun.agreement_id == ag.id))
+
+
+def condition_met(cond: dict, values: dict[str, str]) -> bool:
+    """``{field, op: eq|neq|contains, value}`` against filled-in values (case-insensitive)."""
+    have = (values.get(str(cond.get("field") or "")) or "").strip().lower()
+    want = str(cond.get("value") or "").strip().lower()
+    if have in ("true", "false") and want in ("yes", "on", "checked", "1", "no", "off", "unchecked", "0"):
+        want = "true" if want in ("yes", "on", "checked", "1") else "false"
+    op = cond.get("op") or "eq"
+    if op == "neq":
+        return have != want
+    if op == "contains":
+        return bool(want) and want in have
+    return have == want
+
+
+def field_values(db: Session, ag: EsignAgreement) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for f in fields_of(db, ag):
+        if f.type in epdf.IMAGE_TYPES + ("attachment",):
+            continue
+        out[f.name] = f.value or ""
+    return out
+
+
+def skip_conditional_steps(db: Session, ag: EsignAgreement, parts: list[EsignParticipant], stage: int) -> bool:
+    """Mark this stage's participants whose step condition is not met as skipped. True if any were."""
+    run = workflow_run(db, ag)
+    if run is None:
+        return False
+    conds = {s.get("participant_id"): s.get("condition") for s in run.steps or [] if s.get("condition")}
+    if not conds:
+        return False
+    values = field_values(db, ag)
+    skipped = False
+    for p in parts:
+        cond = conds.get(p.id)
+        if not cond or not active(p) or p.order != stage or p.status != "waiting":
+            continue
+        if condition_met(cond, values):
+            continue
+        p.status = "skipped"
+        skipped = True
+        audit(
+            db,
+            ag,
+            "step_skipped",
+            email=p.email,
+            data={
+                "participant_id": p.id,
+                "role": p.role,
+                "stage": stage,
+                "note": f"condition {cond.get('field')} {cond.get('op', 'eq')} {cond.get('value', '')!r} not met",
+            },
+        )
+        webhook(ag, "participant.skipped", {"email": p.email, "role": p.role})
+    return skipped
+
+
+def run_post_actions(db: Session, ag: EsignAgreement, attach: list[mailer.Attachment], base: str) -> None:
+    """Workflow post-completion actions: copies by email and a completion webhook."""
+    run = workflow_run(db, ag)
+    if run is None or run.post_actions_done:
+        return
+    actions = run.post_actions or {}
+    run.post_actions_done = True
+    for email in actions.get("email_copies") or []:
+        if not mailer.is_valid_email(email):
+            continue
+        _mail_simple(
+            db,
+            ag,
+            email,
+            f'Copy: "{ag.name}" was completed',
+            [f'"{ag.name}" has been completed by all parties. A copy is attached for your records.']
+            if attach
+            else [f'"{ag.name}" has been completed by all parties. The file is too large to attach.'],
+            kind="copy",
+            attachments=attach,
+        )
+    url = actions.get("webhook_url")
+    if url:
+        from .. import jobs
+
+        try:
+            jobs.validate_callback_url(url)
+        except HTTPException:
+            audit(db, ag, "post_action_failed", data={"note": "webhook URL is not allowed"})
+            url = None
+        if url:
+            body = json.dumps(
+                {
+                    "event": "agreement.workflow_completed",
+                    "agreement_id": ag.id,
+                    "workflow_id": run.workflow_id,
+                    "name": ag.name,
+                    "document": base,
+                    "signed_sha256": ag.signed_sha256,
+                    "final_doc_id": ag.final_doc_id,
+                    "at": iso(core.now()),
+                },
+                separators=(",", ":"),
+            ).encode()
+            secret = jobs.owner_webhook_secret(ag.owner) or jobs.server_webhook_secret() or None
+            try:
+                _spawn_webhook(url, body, secret)
+            except Exception as e:  # noqa: BLE001
+                log.warning("workflow webhook not queued: %s", e)
+    audit(
+        db,
+        ag,
+        "post_actions",
+        data={"note": f"{len(actions.get('email_copies') or [])} copies, webhook {'yes' if url else 'no'}"},
+    )
 
 
 # ---- values / conditions -------------------------------------------------------------------------
@@ -966,6 +1233,7 @@ def complete(db: Session, ag: EsignAgreement, meta: dict) -> None:
         db, ag, "esign.completed", f'"{ag.name}" is complete', "The signed PDF and audit report are in your library."
     )
     webhook(ag, "completed", {"signed_sha256": ag.signed_sha256, "final_doc_id": ag.final_doc_id})
+    run_post_actions(db, ag, attach, base)
 
 
 # ---- recipient actions ---------------------------------------------------------------------------
@@ -990,7 +1258,7 @@ def record_action(db: Session, ag: EsignAgreement, p: EsignParticipant, meta: di
         data={"participant_id": p.id, "role": p.role, "auth": p.auth_method, "fields": len(filled)},
     )
     _notify(db, ag, f"esign.{event}", f'{p.name or p.email} {event} "{ag.name}"')
-    webhook(ag, f"participant.{event}", {"email": p.email, "role": p.role})
+    webhook(ag, f"participant.{event}", {"email": p.email, "name": p.name, "role": p.role})
     ag.updated = now
     advance(db, ag, meta)
 
@@ -1041,7 +1309,7 @@ def decline(db: Session, ag: EsignAgreement, p: EsignParticipant, reason: str, m
             button="View agreement",
         )
     _notify(db, ag, "esign.declined", f'{p.name or p.email} declined "{ag.name}"', reason)
-    webhook(ag, "declined", {"email": p.email, "reason": reason})
+    webhook(ag, "declined", {"email": p.email, "name": p.name, "reason": reason})
 
 
 def cancel(db: Session, ag: EsignAgreement, reason: str, *, actor: str, meta: dict) -> None:

@@ -3,7 +3,7 @@ import type { ToolDef } from '../tools'
 /**
  * PDF layers (Optional Content). The generic form drives `POST /api/layers/run`; the viewer's layer
  * panel uses the finer-grained endpoints under /api/layers (list, visibility, rename, reorder, lock,
- * create, delete, import, move-page-content, merge, flatten).
+ * create, delete, import, move-page-content, merge, flatten, group, properties).
  */
 export const TOOLS: ToolDef[] = [
   {
@@ -63,6 +63,13 @@ export const TOOLS: ToolDef[] = [
       { type: 'number', key: 'x', label: 'X (pt from left)', min: 0, max: 14400, default: 0, help: 'Custom placement only, as the page is displayed.' },
       { type: 'number', key: 'y', label: 'Y (pt from top)', min: 0, max: 14400, default: 0, help: 'Custom placement only, as the page is displayed.' },
       { type: 'number', key: 'scale', label: 'Scale', min: 0.01, max: 10, step: 0.05, default: 1, help: 'Custom placement only: 1 = original size.' },
+      {
+        type: 'checkbox',
+        key: 'preserve_source_layers',
+        label: "Keep the imported PDF's own layers",
+        default: false,
+        help: 'Import only: the source PDF’s layers become child layers of the new layer, so each can still be shown or hidden.',
+      },
     ],
   },
 ]

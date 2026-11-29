@@ -10,6 +10,8 @@ import { Button, Card, Dialog, OtpInput, Skeleton, toast } from '../../../compon
 import { ApiError } from '../../../lib/api'
 import SignaturePad, { type SignatureValue } from './SignaturePad'
 import {
+  brandLogoSrc,
+  brandStyle,
   downloadFile,
   errorMessage,
   FIELD_LABEL,
@@ -26,13 +28,16 @@ import {
   signSubmit,
   signUploadAttachment,
   signVerify,
+  safeRedirect,
   useBlobUrl,
+  type Branding,
   type ImageValue,
   type RecipientField,
   type SignAuthRequired,
   type SignView,
 } from './esignApi'
 import { ErrorNote, FormRow, inputCls, textareaCls } from './ui'
+import { translate, useT } from '../../../lib/i18n'
 
 type Ended = { code: string; message: string; download: boolean; auth?: SignAuthRequired }
 
@@ -49,38 +54,56 @@ function downloadAuth(data: Record<string, unknown> | undefined): SignAuthRequir
 }
 
 const ACTION_LABEL: Record<string, string> = {
-  signer: 'Finish signing',
-  approver: 'Approve',
-  acceptor: 'Accept',
-  form_filler: 'Submit',
-  certified_recipient: 'Acknowledge receipt',
+  get signer() { return translate('esign.signPage.finishSigning') },
+  get approver() { return translate('esign.signPage.approve') },
+  get acceptor() { return translate('esign.signPage.accept') },
+  get form_filler() { return translate('esign.signPage.submit') },
+  get certified_recipient() { return translate('esign.signPage.acknowledgeReceipt') },
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+/** Page frame with the sender's branding (logo, company name, accent colour) when they set one. */
+export function BrandedShell({ children, branding, label = 'secure signing' }: { children: React.ReactNode; branding?: Branding | null; label?: string }) {
+  const tr = useT()
+  const logo = brandLogoSrc(branding?.logo_url)
+  const company = (branding?.company_name ?? '').trim()
+  const branded = !!(logo || company)
   return (
-    <div className="min-h-screen bg-surface-2 text-fg">
-      <header className="border-b border-border bg-surface">
+    <div className="min-h-screen bg-surface-2 text-fg" style={brandStyle(branding?.accent_color) as React.CSSProperties | undefined}>
+      <header className="border-b-2 border-b-brand-600 bg-surface">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 text-sm font-semibold">
-          <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" /> Folio PDF <span className="font-normal text-muted">secure signing</span>
+          {logo ? <img src={logo} alt={company || tr('esign.signPage.senderLogo')} className="h-8 max-w-[12rem] object-contain" /> : <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" />}
+          {company ? <span className="truncate">{company}</span> : !logo && <span>Folio PDF</span>}
+          <span className="font-normal text-muted">{label}</span>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      {branded && (
+        <footer className="pb-6 text-center text-[11px] text-muted">
+          <span className="inline-flex items-center gap-1">
+            <Lock size={11} aria-hidden="true" /> {tr('esign.signPage.securedByFolioPdf')}
+          </span>
+        </footer>
+      )}
     </div>
   )
 }
 
 export default function SignPage() {
+  const tr = useT()
   const { token = '' } = useParams()
   const [session, setSession] = useState<string | null>(() => loadSession(token))
   const [view, setView] = useState<SignView | SignAuthRequired | null>(null)
   const [ended, setEnded] = useState<Ended | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<{ agreement_status: string; download_available: boolean } | null>(null)
+  const [done, setDone] = useState<{ agreement_status: string; download_available: boolean; redirect_url?: string } | null>(null)
+  // Kept after the view is gone (done and "no longer active" screens stay branded).
+  const [branding, setBranding] = useState<Branding | null>(null)
 
   const load = useCallback(() => {
     signGet(token, session).then(
       (v) => {
         setView(v)
+        if (v.branding) setBranding(v.branding)
         setError(null)
       },
       (e: unknown) => {
@@ -99,7 +122,7 @@ export default function SignPage() {
   }, [load])
 
   useEffect(() => {
-    if (view && !view.auth_required) document.title = `${view.agreement.name} · Sign`
+    if (view && !view.auth_required) document.title = translate('esign.signPage.nameSign', { name: view.agreement.name })
   }, [view])
 
   const onSession = (s: string) => {
@@ -107,57 +130,58 @@ export default function SignPage() {
     setSession(s)
   }
 
-  if (done) return <Shell><DoneScreen token={token} done={done} session={session} onSession={onSession} /></Shell>
+  if (done) return <BrandedShell branding={branding}><DoneScreen token={token} done={done} session={session} onSession={onSession} /></BrandedShell>
   if (ended)
     return (
-      <Shell>
+      <BrandedShell branding={branding}>
         <Card padding="lg" className="mx-auto max-w-lg text-center">
           <FileText className="mx-auto mb-3 text-muted" aria-hidden="true" />
-          <h1 className="text-lg font-semibold">{ended.code === 'not_your_turn' ? 'Not your turn yet' : ended.code === 'completed' ? 'This document is complete' : 'This link is no longer active'}</h1>
+          <h1 className="text-lg font-semibold">{ended.code === 'not_your_turn' ? tr('esign.signPage.notYourTurnYet') : ended.code === 'completed' ? tr('esign.signPage.thisDocumentIsComplete') : tr('esign.signPage.thisLinkIsNoLonger')}</h1>
           <p className="mt-1 text-sm text-muted">{ended.message}</p>
           {ended.download && <SignedDownload token={token} session={session} auth={ended.auth} onSession={onSession} />}
         </Card>
-      </Shell>
+      </BrandedShell>
     )
   if (error)
     return (
-      <Shell>
+      <BrandedShell branding={branding}>
         <div className="mx-auto max-w-lg">
           <ErrorNote>{error}</ErrorNote>
         </div>
-      </Shell>
+      </BrandedShell>
     )
   if (!view)
     return (
-      <Shell>
+      <BrandedShell branding={branding}>
         <div className="space-y-3" aria-busy="true">
           <Skeleton className="h-10 w-1/2" />
           <Skeleton className="h-[60vh] w-full" />
         </div>
-      </Shell>
+      </BrandedShell>
     )
   if (view.auth_required)
     return (
-      <Shell>
+      <BrandedShell branding={branding}>
         <AuthStep token={token} view={view} onSession={onSession} />
-      </Shell>
+      </BrandedShell>
     )
   if (!view.participant.consented)
     return (
-      <Shell>
+      <BrandedShell branding={branding}>
         <Consent token={token} session={session} view={view} onDone={load} />
-      </Shell>
+      </BrandedShell>
     )
   return (
-    <Shell>
+    <BrandedShell branding={branding}>
       <Signing token={token} session={session} view={view} onDone={setDone} onEnded={setEnded} />
-    </Shell>
+    </BrandedShell>
   )
 }
 
 // ---- authentication -------------------------------------------------------------------------------
 
 function AuthStep({ token, view, onSession }: { token: string; view: SignAuthRequired; onSession: (s: string) => void }) {
+  const tr = useT()
   const method = view.auth_method
   const [code, setCode] = useState('')
   const [sent, setSent] = useState<{ to: string; delivered: boolean; channel: string } | null>(null)
@@ -200,9 +224,9 @@ function AuthStep({ token, view, onSession }: { token: string; view: SignAuthReq
           {method === 'access_code' ? <KeyRound size={18} /> : method === 'account' ? <Lock size={18} /> : <Mail size={18} />}
         </span>
         <div className="min-w-0">
-          <h1 className="font-semibold">Verify it's you</h1>
+          <h1 className="font-semibold">{tr('esign.signPage.verifyItsYou')}</h1>
           <p className="truncate text-sm text-muted">
-            {view.agreement.sender_name || view.agreement.sender_email} sent you "{view.agreement.name}"
+            {tr('esign.signPage.senderNameSentYouName', { sender_name: view.agreement.sender_name || view.agreement.sender_email, name: view.agreement.name })}
           </p>
         </div>
       </div>
@@ -215,11 +239,11 @@ function AuthStep({ token, view, onSession }: { token: string; view: SignAuthReq
             void verify()
           }}
         >
-          <FormRow label="Access code from the sender" htmlFor="esign-code">
+          <FormRow label={tr('esign.signPage.accessCodeFromTheSender')} htmlFor="esign-code">
             <input id="esign-code" className={inputCls} type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} data-autofocus />
           </FormRow>
           <Button type="submit" block loading={busy} disabled={!code}>
-            Continue
+            {tr('common.continue')}
           </Button>
         </form>
       )}
@@ -227,37 +251,37 @@ function AuthStep({ token, view, onSession }: { token: string; view: SignAuthReq
         (sent ? (
           <div className="space-y-4">
             <p className="text-sm text-muted">
-              Enter the 6-digit code we sent {sent.channel === 'sms' ? 'by text message' : 'by email'} to {sent.to}. It expires in 10 minutes.
+              {tr('esign.signPage.enterThe6DigitCode')} {sent.channel === 'sms' ? tr('esign.signPage.byTextMessage') : tr('esign.signPage.byEmail')} {tr('esign.signPage.toToItExpiresIn', { to: sent.to })}
             </p>
-            {!sent.delivered && <p className="text-xs text-amber-700 dark:text-amber-300">The server could not deliver the code right away. Ask the sender if it does not arrive.</p>}
+            {!sent.delivered && <p className="text-xs text-amber-700 dark:text-amber-300">{tr('esign.signPage.theServerCouldNotDeliver')}</p>}
             <OtpInput value={code} onChange={setCode} onComplete={(v) => void verify(v)} error={shake || undefined} autoFocus disabled={busy} />
             <div className="flex justify-between">
               <Button variant="ghost" size="sm" onClick={() => void send()} disabled={busy}>
-                Send a new code
+                {tr('esign.signPage.sendANewCode')}
               </Button>
               <Button size="sm" loading={busy} disabled={code.length !== 6} onClick={() => void verify()}>
-                Verify
+                {tr('common.verify')}
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-muted">
-              We'll send a one-time code {method === 'sms_otp' ? 'to your phone' : `to ${view.participant.email_hint}`}.
+              {tr('esign.signPage.wellSendAOneTime')} {method === 'sms_otp' ? tr('esign.signPage.toYourPhone') : tr('esign.signPage.toEmailHint', { email_hint: view.participant.email_hint })}.
             </p>
             <Button block loading={busy} onClick={() => void send()}>
-              Send code
+              {tr('esign.signPage.sendCode')}
             </Button>
           </div>
         ))}
       {method === 'account' && (
         <div className="space-y-3 text-sm">
           <p className="text-muted">
-            Sign in to Folio PDF with {view.participant.email_hint} to open this document.
-            {view.signed_in_as ? ` You are signed in as ${view.signed_in_as}.` : ''}
+            {tr('esign.signPage.signInToFolioPdf', { email_hint: view.participant.email_hint })}
+            {view.signed_in_as ? tr('esign.signPage.youAreSignedInAs', { signed_in_as: view.signed_in_as }) : ''}
           </p>
           <Link to={`/login?next=${encodeURIComponent(window.location.pathname)}`}>
-            <Button block>Sign in</Button>
+            <Button block>{tr('common.signIn')}</Button>
           </Link>
         </div>
       )}
@@ -266,6 +290,7 @@ function AuthStep({ token, view, onSession }: { token: string; view: SignAuthReq
 }
 
 function Consent({ token, session, view, onDone }: { token: string; session: string | null; view: SignView; onDone: () => void }) {
+  const tr = useT()
   const [agree, setAgree] = useState(false)
   const [busy, setBusy] = useState(false)
   const [declining, setDeclining] = useState(false)
@@ -274,21 +299,21 @@ function Consent({ token, session, view, onDone }: { token: string; session: str
       <div>
         <h1 className="text-lg font-semibold">{view.agreement.name}</h1>
         <p className="text-sm text-muted">
-          From {view.agreement.sender_name || view.agreement.sender_email}
-          {view.agreement.expires_at ? ` · please finish by ${new Date(view.agreement.expires_at).toLocaleDateString()}` : ''}
+          {tr('esign.signPage.fromSenderName', { sender_name: view.agreement.sender_name || view.agreement.sender_email })}
+          {view.agreement.expires_at ? tr('esign.signPage.pleaseFinishByLocaledatestring', { localeDateString: new Date(view.agreement.expires_at).toLocaleDateString() }) : ''}
         </p>
       </div>
       {view.agreement.message && <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm whitespace-pre-wrap">{view.agreement.message}</p>}
       {view.participant.private_message && <p className="rounded-lg border border-brand-200 bg-brand-50/50 px-3 py-2 text-sm whitespace-pre-wrap dark:border-brand-500/30 dark:bg-brand-500/10">{view.participant.private_message}</p>}
-      <div className="max-h-56 overflow-auto rounded-lg border border-border p-3 text-sm leading-relaxed text-muted" tabIndex={0} aria-label="Electronic record and signature disclosure">
+      <div className="max-h-56 overflow-auto rounded-lg border border-border p-3 text-sm leading-relaxed text-muted" tabIndex={0} aria-label={tr('esign.signPage.electronicRecordAndSignatureDisclosure')}>
         {view.consent_text}
       </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5" checked={agree} onChange={(e) => setAgree(e.target.checked)} />I agree to use electronic records and signatures.
+        <input type="checkbox" className="mt-0.5" checked={agree} onChange={(e) => setAgree(e.target.checked)} />{tr('esign.signPage.iAgreeToUseElectronic')}
       </label>
       <div className="flex flex-wrap justify-between gap-2">
         <Button variant="ghost" leftIcon={<Ban />} onClick={() => setDeclining(true)}>
-          Decline
+          {tr('esign.signPage.decline')}
         </Button>
         <Button
           disabled={!agree}
@@ -300,13 +325,13 @@ function Consent({ token, session, view, onDone }: { token: string; session: str
               await signConsent(token, session)
               onDone()
             } catch (e) {
-              toast.error('Could not continue', errorMessage(e))
+              toast.error(tr('esign.signPage.couldNotContinue'), errorMessage(e))
             } finally {
               setBusy(false)
             }
           }}
         >
-          Continue
+          {tr('common.continue')}
         </Button>
       </div>
       <DeclineDialog open={declining} onClose={() => setDeclining(false)} token={token} session={session} onDeclined={() => window.location.reload()} />
@@ -341,6 +366,7 @@ function filled(f: RecipientField, v: Values[string]): boolean {
 }
 
 function Signing({ token, session, view, onDone, onEnded }: { token: string; session: string | null; view: SignView; onDone: (d: { agreement_status: string; download_available: boolean }) => void; onEnded: (e: Ended) => void }) {
+  const tr = useT()
   const [values, setValues] = useState<Values>(() => Object.fromEntries(view.fields.map((f) => [f.id, f.type === 'checkbox' ? f.value === 'true' : f.value])))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [pad, setPad] = useState<RecipientField | null>(null)
@@ -372,7 +398,7 @@ function Signing({ token, session, view, onDone, onEnded }: { token: string; ses
     } catch (e) {
       if (e instanceof ApiError && e.data?.errors) setErrors((x) => ({ ...x, ...(e.data!.errors as Record<string, string>) }))
       else if (e instanceof ApiError && (e.status === 410 || e.status === 409)) onEnded({ code: e.code ?? 'gone', message: e.message, download: false })
-      else toast.error('Could not save', errorMessage(e))
+      else toast.error(tr('common.couldNotSave'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -394,7 +420,7 @@ function Signing({ token, session, view, onDone, onEnded }: { token: string; ses
       if (e instanceof ApiError && Array.isArray(e.data?.missing)) {
         toast.error(e.message)
         goNext()
-      } else toast.error('Could not finish', errorMessage(e))
+      } else toast.error(tr('esign.signPage.couldNotFinish'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -406,32 +432,32 @@ function Signing({ token, session, view, onDone, onEnded }: { token: string; ses
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-semibold">{view.agreement.name}</h1>
           <p className="truncate text-xs text-muted">
-            {view.participant.role_label} · from {view.agreement.sender_name || view.agreement.sender_email}
-            {role !== 'delegator' && ` · ${todo.length ? `${todo.length} required field${todo.length === 1 ? '' : 's'} left` : 'all required fields done'}`}
+            {tr('esign.signPage.roleLabelFromSenderName', { role_label: view.participant.role_label, sender_name: view.agreement.sender_name || view.agreement.sender_email })}
+            {role !== 'delegator' && ` · ${todo.length ? tr('esign.signPage.lengthRequiredFieldValueLeft', { length: todo.length, value: todo.length === 1 ? '' : 's' }) : tr('esign.signPage.allRequiredFieldsDone')}`}
           </p>
         </div>
-        {busy === 'save' && <LoaderCircle size={16} className="animate-spin text-muted" aria-label="Saving" />}
+        {busy === 'save' && <LoaderCircle size={16} className="animate-spin text-muted" aria-label={tr('esign.signPage.saving')} />}
         <Button variant="ghost" size="sm" leftIcon={<Ban />} onClick={() => setDeclining(true)}>
-          Decline
+          {tr('esign.signPage.decline')}
         </Button>
         {view.participant.can_delegate && (
           <Button variant="ghost" size="sm" leftIcon={<Forward />} onClick={() => setDelegating(true)}>
-            Delegate
+            {tr('esign.signPage.delegate')}
           </Button>
         )}
         {role !== 'delegator' &&
           (todo.length > 0 ? (
             <Button size="sm" rightIcon={<ArrowRight />} onClick={goNext}>
-              Next required field
+              {tr('esign.signPage.nextRequiredField')}
             </Button>
           ) : (
             <Button size="sm" loading={busy === 'submit'} disabled={needsSignature} onClick={() => void submit()} leftIcon={<CircleCheck />}>
-              {ACTION_LABEL[role] ?? 'Finish'}
+              {ACTION_LABEL[role] ?? tr('esign.signPage.finish')}
             </Button>
           ))}
       </div>
-      {role === 'delegator' && <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">You are asked to forward this document to the person who should act on it. Choose Delegate.</p>}
-      <ol className="flex flex-wrap gap-2 text-xs" aria-label="Signing progress">
+      {role === 'delegator' && <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">{tr('esign.signPage.youAreAskedToForward')}</p>}
+      <ol className="flex flex-wrap gap-2 text-xs" aria-label={tr('esign.signPage.signingProgress')}>
         {view.progress.map((p, i) => (
           <li key={i} className={clsx('rounded-full border px-2 py-1', p.me ? 'border-brand-500 text-fg' : 'border-border text-muted')}>
             {p.name} · {p.status === 'signed' || p.status === 'approved' ? 'done' : p.current ? 'now' : 'waiting'}
@@ -463,7 +489,7 @@ function Signing({ token, session, view, onDone, onEnded }: { token: string; ses
                 const r = await signUploadAttachment(token, session, f.id, file)
                 setValues((x) => ({ ...x, [f.id]: r.value }))
               } catch (e) {
-                toast.error('Upload failed', errorMessage(e))
+                toast.error(tr('common.uploadFailed'), errorMessage(e))
               } finally {
                 setBusy(null)
               }
@@ -483,8 +509,8 @@ function Signing({ token, session, view, onDone, onEnded }: { token: string; ses
           if (f) void save({ [f.id]: v })
         }}
       />
-      <DeclineDialog open={declining} onClose={() => setDeclining(false)} token={token} session={session} onDeclined={() => onEnded({ code: 'declined', message: 'You declined this document. The sender has been told.', download: false })} />
-      <DelegateDialog open={delegating} onClose={() => setDelegating(false)} token={token} session={session} onDone={(email) => onEnded({ code: 'delegated', message: `We sent the document to ${email}.`, download: false })} />
+      <DeclineDialog open={declining} onClose={() => setDeclining(false)} token={token} session={session} onDeclined={() => onEnded({ code: 'declined', message: tr('esign.signPage.youDeclinedThisDocumentThe'), download: false })} />
+      <DelegateDialog open={delegating} onClose={() => setDelegating(false)} token={token} session={session} onDone={(email) => onEnded({ code: 'delegated', message: tr('esign.signPage.weSentTheDocumentTo', { email }), download: false })} />
     </div>
   )
 }
@@ -518,6 +544,7 @@ function RecipientPage({
   onSign: (f: RecipientField) => void
   onAttach: (f: RecipientField, file: File) => void
 }) {
+  const tr = useT()
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [visible, setVisible] = useState(page <= 2)
@@ -541,7 +568,7 @@ function RecipientPage({
 
   return (
     <div ref={box} className="relative w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm" style={{ aspectRatio: `${pw} / ${ph}` }}>
-      {url ? <img src={url} alt={`Page ${page}`} className="absolute inset-0 h-full w-full select-none" draggable={false} /> : error ? <div className="absolute inset-0 grid place-items-center text-sm text-red-600">{error}</div> : <Skeleton className="absolute inset-0 rounded-none" />}
+      {url ? <img src={url} alt={tr('esign.signPage.pagePage', { page })} className="absolute inset-0 h-full w-full select-none" draggable={false} /> : error ? <div className="absolute inset-0 grid place-items-center text-sm text-red-600">{error}</div> : <Skeleton className="absolute inset-0 rounded-none" />}
       {others.map((f) => (
         <OtherValue key={f.id} f={f} style={pos(f)} fontSize={fs(f)} headers={headers} />
       ))}
@@ -561,7 +588,7 @@ function RecipientPage({
           const img = v && typeof v === 'object' && 'image_url' in v ? (v as ImageValue).image_url : null
           return (
             <button key={f.id} type="button" {...common} onClick={() => onSign(f)} className={clsx(ring, 'flex items-center justify-center overflow-hidden text-xs font-semibold text-amber-800')} style={pos(f)}>
-              {img ? <SignedImage path={img} headers={headers} /> : <span>{f.type === 'initials' ? 'Initial' : f.type === 'stamp' ? 'Stamp' : 'Sign here'}</span>}
+              {img ? <SignedImage path={img} headers={headers} /> : <span>{f.type === 'initials' ? tr('esign.signPage.initial') : f.type === 'stamp' ? tr('common.stamp') : tr('esign.signPage.signHere')}</span>}
             </button>
           )
         }
@@ -572,7 +599,7 @@ function RecipientPage({
         if (f.type === 'dropdown')
           return (
             <select key={f.id} {...common} ref={common.ref as React.Ref<HTMLSelectElement>} value={typeof v === 'string' ? v : ''} onChange={(e) => onValue(f.id, e.target.value)} className={clsx(ring, 'px-1 text-[#0f1752]')} style={{ ...pos(f), fontSize: fs(f) }}>
-              <option value="">Choose…</option>
+              <option value="">{tr('esign.signPage.choose')}</option>
               {f.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
@@ -592,14 +619,14 @@ function RecipientPage({
           const meta = v && typeof v === 'object' && 'name' in v ? (v as { name?: string }).name : null
           return (
             <label key={f.id} className={clsx(ring, 'flex cursor-pointer items-center gap-1 overflow-hidden px-1 text-xs text-[#0f1752] focus-within:outline-2 focus-within:outline-brand-500')} style={pos(f)} title={common.title}>
-              <Paperclip size={12} aria-hidden="true" /> <span className="truncate">{meta ?? 'Attach a file'}</span>
+              <Paperclip size={12} aria-hidden="true" /> <span className="truncate">{meta ?? tr('esign.signPage.attachAFile')}</span>
               <input type="file" className="sr-only" aria-label={common['aria-label']} ref={common.ref as React.Ref<HTMLInputElement>} onChange={(e) => e.target.files?.[0] && onAttach(f, e.target.files[0])} />
             </label>
           )
         }
         if (f.type === 'date_signed')
           return (
-            <div key={f.id} className="absolute flex items-center rounded-[3px] border border-dashed border-sky-400 px-1 text-[#0f1752]/70" style={{ ...pos(f), fontSize: fs(f) }} title="Filled in automatically when you finish">
+            <div key={f.id} className="absolute flex items-center rounded-[3px] border border-dashed border-sky-400 px-1 text-[#0f1752]/70" style={{ ...pos(f), fontSize: fs(f) }} title={tr('esign.signPage.filledInAutomaticallyWhenYou')}>
               {new Date().toLocaleDateString()}
             </div>
           )
@@ -624,33 +651,36 @@ function RecipientPage({
 }
 
 function SignedImage({ path, headers }: { path: string; headers?: Record<string, string> }) {
+  const tr = useT()
   const { url } = useBlobUrl(path, headers)
-  return url ? <img src={url} alt="Your signature" className="h-full w-full object-contain" /> : <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+  return url ? <img src={url} alt={tr('esign.signPage.yourSignature')} className="h-full w-full object-contain" /> : <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
 }
 
 function OtherValue({ f, style, fontSize, headers }: { f: RecipientField; style: React.CSSProperties; fontSize: number; headers?: Record<string, string> }) {
+  const tr = useT()
   const v = f.value
   const img = v && typeof v === 'object' && 'image_url' in v ? (v as ImageValue).image_url : null
   const { url } = useBlobUrl(img, headers)
   return (
-    <div className="pointer-events-none absolute flex items-center overflow-hidden text-[#0f1752]" style={{ ...style, fontSize }} aria-label={`${FIELD_LABEL[f.type]} completed by another participant`}>
+    <div className="pointer-events-none absolute flex items-center overflow-hidden text-[#0f1752]" style={{ ...style, fontSize }} aria-label={tr('esign.signPage.valueCompletedByAnotherParticipant', { value: FIELD_LABEL[f.type] })}>
       {img ? url && <img src={url} alt="" className="h-full w-full object-contain" /> : f.type === 'checkbox' ? (v === 'true' ? '✓' : '') : typeof v === 'string' ? v : ''}
     </div>
   )
 }
 
 function DeclineDialog({ open, onClose, token, session, onDeclined }: { open: boolean; onClose: () => void; token: string; session: string | null; onDeclined: () => void }) {
+  const tr = useT()
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   return (
-    <Dialog open={open} onClose={onClose} title="Decline to sign?" description="The agreement stops for everyone and the sender is told. This cannot be undone.">
+    <Dialog open={open} onClose={onClose} title={tr('esign.signPage.declineToSign')} description={tr('esign.signPage.theAgreementStopsForEveryone')}>
       <div className="space-y-3 p-5">
-        <FormRow label="Reason (shared with the sender)" htmlFor="esign-decline">
+        <FormRow label={tr('esign.signPage.reasonSharedWithTheSender')} htmlFor="esign-decline">
           <textarea id="esign-decline" rows={3} className={textareaCls} value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} data-autofocus />
         </FormRow>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Go back
+            {tr('esign.signPage.goBack')}
           </Button>
           <Button
             variant="danger"
@@ -662,13 +692,13 @@ function DeclineDialog({ open, onClose, token, session, onDeclined }: { open: bo
                 onClose()
                 onDeclined()
               } catch (e) {
-                toast.error('Could not decline', errorMessage(e))
+                toast.error(tr('esign.signPage.couldNotDecline'), errorMessage(e))
               } finally {
                 setBusy(false)
               }
             }}
           >
-            Decline
+            {tr('esign.signPage.decline')}
           </Button>
         </div>
       </div>
@@ -677,12 +707,13 @@ function DeclineDialog({ open, onClose, token, session, onDeclined }: { open: bo
 }
 
 function DelegateDialog({ open, onClose, token, session, onDone }: { open: boolean; onClose: () => void; token: string; session: string | null; onDone: (email: string) => void }) {
+  const tr = useT()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   return (
-    <Dialog open={open} onClose={onClose} title="Delegate to someone else" description="They get their own link and take over your part. Your link stops working.">
+    <Dialog open={open} onClose={onClose} title={tr('esign.signPage.delegateToSomeoneElse')} description={tr('esign.signPage.theyGetTheirOwnLink')}>
       <form
         className="space-y-3 p-5"
         onSubmit={async (e) => {
@@ -693,27 +724,27 @@ function DelegateDialog({ open, onClose, token, session, onDone }: { open: boole
             onClose()
             onDone(email.trim())
           } catch (err) {
-            toast.error('Could not delegate', errorMessage(err))
+            toast.error(tr('esign.signPage.couldNotDelegate'), errorMessage(err))
           } finally {
             setBusy(false)
           }
         }}
       >
-        <FormRow label="Email" htmlFor="esign-del-email">
+        <FormRow label={tr('common.email')} htmlFor="esign-del-email">
           <input id="esign-del-email" type="email" required className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} data-autofocus />
         </FormRow>
-        <FormRow label="Name" htmlFor="esign-del-name">
+        <FormRow label={tr('common.name')} htmlFor="esign-del-name">
           <input id="esign-del-name" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
         </FormRow>
-        <FormRow label="Reason" htmlFor="esign-del-reason">
+        <FormRow label={tr('esign.signPage.reason')} htmlFor="esign-del-reason">
           <input id="esign-del-reason" className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} />
         </FormRow>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {tr('common.cancel')}
           </Button>
           <Button type="submit" loading={busy} leftIcon={<Forward />}>
-            Delegate
+            {tr('esign.signPage.delegate')}
           </Button>
         </div>
       </form>
@@ -726,6 +757,7 @@ function DelegateDialog({ open, onClose, token, session, onDone }: { open: boole
  * need a verified session; when it has lapsed the recipient verifies again right here.
  */
 function SignedDownload({ token, session, auth, onSession }: { token: string; session: string | null; auth?: SignAuthRequired; onSession: (s: string) => void }) {
+  const tr = useT()
   const [busy, setBusy] = useState(false)
   const [verify, setVerify] = useState<SignAuthRequired | null>(null)
 
@@ -736,7 +768,7 @@ function SignedDownload({ token, session, auth, onSession }: { token: string; se
     } catch (e) {
       const needs = e instanceof ApiError && e.status === 401 ? downloadAuth(e.data) ?? auth : undefined
       if (needs) setVerify(needs)
-      else toast.error('Download failed', errorMessage(e))
+      else toast.error(tr('common.downloadFailed'), errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -745,7 +777,7 @@ function SignedDownload({ token, session, auth, onSession }: { token: string; se
   if (verify)
     return (
       <div className="mt-5 text-left">
-        <p className="mb-3 text-sm text-muted">For your security, verify your identity again to download the signed document.</p>
+        <p className="mb-3 text-sm text-muted">{tr('esign.signPage.forYourSecurityVerifyYour')}</p>
         <AuthStep
           token={token}
           view={verify}
@@ -759,23 +791,49 @@ function SignedDownload({ token, session, auth, onSession }: { token: string; se
     )
   return (
     <Button className="mt-5" leftIcon={<Download />} loading={busy} onClick={() => void run(session)}>
-      Download the signed document
+      {tr('esign.signPage.downloadTheSignedDocument')}
     </Button>
   )
 }
 
-function DoneScreen({ token, done, session, onSession }: { token: string; done: { agreement_status: string; download_available: boolean }; session: string | null; onSession: (s: string) => void }) {
+function DoneScreen({ token, done, session, onSession }: { token: string; done: { agreement_status: string; download_available: boolean; redirect_url?: string }; session: string | null; onSession: (s: string) => void }) {
+  const tr = useT()
   const complete = done.agreement_status === 'completed'
+  const redirect = safeRedirect(done.redirect_url)
+  const [seconds, setSeconds] = useState(8)
+  const [stay, setStay] = useState(false)
+  useEffect(() => {
+    if (!redirect || stay) return
+    if (seconds <= 0) {
+      window.location.assign(redirect)
+      return
+    }
+    const t = setTimeout(() => setSeconds((n) => n - 1), 1000)
+    return () => clearTimeout(t)
+  }, [redirect, seconds, stay])
   return (
     <Card padding="lg" className="mx-auto max-w-lg text-center">
       <div className="mx-auto mb-3 grid size-12 place-items-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
         <CircleCheck aria-hidden="true" />
       </div>
-      <h1 className="text-xl font-semibold">You're done</h1>
+      <h1 className="text-xl font-semibold">{tr('esign.signPage.youreDone')}</h1>
       <p className="mt-1 text-sm text-muted">
-        {complete ? 'Everyone has finished. We emailed you the signed document.' : 'Thanks. We will email you the signed document when everyone has finished.'}
+        {complete ? tr('esign.signPage.everyoneHasFinishedWeEmailed') : tr('esign.signPage.thanksWeWillEmailYou')}
       </p>
       {done.download_available && <SignedDownload token={token} session={session} onSession={onSession} />}
+      {redirect && (
+        <p className="mt-4 text-xs text-muted" aria-live="polite">
+          {stay ? '' : seconds > 0 ? tr('esign.signPage.takingYouToHostIn', { host: new URL(redirect).host, seconds }) : tr('esign.signPage.redirecting')}
+          <a href={redirect} rel="noopener noreferrer" className="font-medium text-brand-700 underline dark:text-brand-300">
+            {tr('esign.signPage.continueNow')}
+          </a>{' '}
+          {!stay && seconds > 0 && (
+            <button type="button" className="underline" onClick={() => setStay(true)}>
+              {tr('esign.signPage.stayHere')}
+            </button>
+          )}
+        </p>
+      )}
     </Card>
   )
 }

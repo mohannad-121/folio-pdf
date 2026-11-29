@@ -1,3 +1,4 @@
+import { translate } from '../../../lib/i18n'
 export { formatBytes } from '../../../lib/api'
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -25,15 +26,15 @@ export function relativeTime(iso: string | null | undefined): string {
 }
 
 export const SOURCE_LABELS: Record<string, string> = {
-  upload: 'Uploaded',
-  save: 'Saved from the editor',
-  restore: 'Restored',
-  copy: 'Copied',
-  share: 'Received via share',
-  esign: 'Signed',
+  get upload() { return translate('library.format.uploaded') },
+  get save() { return translate('library.format.savedFromTheEditor') },
+  get restore() { return translate('library.format.restored') },
+  get copy() { return translate('common.copied') },
+  get share() { return translate('library.format.receivedViaShare') },
+  get esign() { return translate('library.format.signed') },
 }
 
 export function sourceLabel(source: string): string {
-  if (source.startsWith('tool:')) return `Created by ${source.slice(5).replace(/[-_]/g, ' ')}`
+  if (source.startsWith('tool:')) return translate('library.format.createdByReplace', { replace: source.slice(5).replace(/[-_]/g, ' ') })
   return SOURCE_LABELS[source] ?? source
 }

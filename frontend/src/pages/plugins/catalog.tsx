@@ -5,6 +5,7 @@
  */
 import { lazy } from 'react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
+import { translate } from '../../lib/i18n'
 
 const page = { Component: lazy(() => import('./catalog/CatalogPage')) }
 
@@ -13,4 +14,4 @@ export const routes: PluginRoute[] = [
   { path: 'tools/catalog-search', ...page },
 ]
 
-export const nav: PluginNav[] = [{ to: '/catalog', label: 'Search library', requiresAuth: false }]
+export const nav: PluginNav[] = [{ to: '/catalog', get label() { return translate('catalog.plugin.searchLibrary') }, requiresAuth: false }]

@@ -6,9 +6,11 @@ import { formatPrice, getPlanTier, tierRank, TIER_META, tierStyle } from '../lib
 import { changePlan, openBillingPortal, useCheckout } from '../lib/paddle'
 import { Button, Dialog, toast } from './ui'
 import { TierIcon } from './TierBadge'
+import { useT } from '../lib/i18n'
 
 /** Existing subscriber picked another plan: explain proration and switch. */
 export default function ChangePlanDialog() {
+  const t = useT()
   const change = useCheckout((s) => s.change)
   const setChange = useCheckout((s) => s.setChange)
   const me = useAuth((s) => s.me)
@@ -25,17 +27,17 @@ export default function ChangePlanDialog() {
     setBusy(true)
     try {
       const m = await changePlan(change)
-      toast.success(`You are now on ${getPlanTier(m.plan).name}`, up ? 'New features are unlocked right away.' : undefined)
+      toast.success(t('cmp.changePlanDialog.youAreNowOnName', { name: getPlanTier(m.plan).name }), up ? t('cmp.changePlanDialog.newFeaturesAreUnlockedRight') : undefined)
       setChange(null)
     } catch (e) {
-      toast.error('Could not change your plan', e instanceof Error ? e.message : String(e))
+      toast.error(t('cmp.changePlanDialog.couldNotChangeYourPlan'), e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Dialog open={!!change} onClose={close} size="sm" title={target ? `Switch to ${target.name}?` : 'Change plan'} description={current ? `You are currently on ${current.name}${me?.plan_interval ? ` (${me.plan_interval})` : ''}.` : undefined}>
+    <Dialog open={!!change} onClose={close} size="sm" title={target ? t('cmp.changePlanDialog.switchToName', { name: target.name }) : t('common.changePlan')} description={current ? t('cmp.changePlanDialog.youAreCurrentlyOnName', { name: current.name, value: me?.plan_interval ? ` (${me.plan_interval})` : '' }) : undefined}>
       {target && change && (
         <div className="space-y-4 p-5" style={tierStyle(target.id)}>
           <div className="card-wash flex items-center gap-3 rounded-xl border border-border p-3">
@@ -45,23 +47,23 @@ export default function ChangePlanDialog() {
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{target.name}</div>
               <div className="text-sm text-muted tabular">
-                {price} · billed {change.interval}
+                {t('cmp.changePlanDialog.priceBilledInterval', { price, interval: change.interval })}
               </div>
             </div>
           </div>
           <p className="text-sm leading-relaxed text-muted">
             {trialing
-              ? 'You are still in your free trial, so nothing is charged now. The new plan applies for the rest of your trial.'
+              ? t('cmp.changePlanDialog.youAreStillInYour')
               : up
-                ? 'The change applies immediately. Paddle charges only the prorated difference for the rest of this billing period.'
-                : 'The change applies immediately. The unused part of your current plan is credited to your next invoice.'}
+                ? t('cmp.changePlanDialog.theChangeAppliesImmediatelyPaddle')
+                : t('cmp.changePlanDialog.theChangeAppliesImmediatelyThe')}
           </p>
           <div className="flex flex-col gap-2">
             <Button variant="accent" size="lg" className={clsx(TIER_META[target.id].fill, TIER_META[target.id].fgOnFill)} loading={busy} onClick={confirm} rightIcon={<ArrowRight />}>
-              Switch to {target.name}
+              {t('cmp.changePlanDialog.switchToName2', { name: target.name })}
             </Button>
             <Button variant="ghost" onClick={() => void openBillingPortal()} rightIcon={<ExternalLink />}>
-              Manage in billing portal
+              {t('cmp.changePlanDialog.manageInBillingPortal')}
             </Button>
           </div>
         </div>

@@ -9,6 +9,7 @@ import { useShell } from '../shell'
 import { formatUnit, gridStepPt } from '../snap'
 import { useViewer } from '../store'
 import type { Guide } from '../types'
+import { useT } from '../../lib/i18n'
 
 export const GridLayer = memo(function GridLayer({ w, h, scale }: { w: number; h: number; scale: number }) {
   const view = useShell((s) => s.view)
@@ -50,6 +51,7 @@ export function GuidesLayer({ w, h, scale }: { w: number; h: number; scale: numb
 }
 
 function GuideLine({ guide, w, h, scale, locked, unit }: { guide: Guide; w: number; h: number; scale: number; locked: boolean; unit: ReturnType<typeof useShell.getState>['view']['unit'] }) {
+  const t = useT()
   const [drag, setDrag] = useState<number | null>(null)
   const start = useRef<{ client: number; pos: number } | null>(null)
   const pos = drag ?? guide.pos
@@ -96,7 +98,7 @@ function GuideLine({ guide, w, h, scale, locked, unit }: { guide: Guide; w: numb
     <div
       role={locked ? undefined : 'slider'}
       tabIndex={locked ? -1 : 0}
-      aria-label={`${vertical ? 'Vertical' : 'Horizontal'} guide at ${formatUnit(guide.pos, unit)}. Arrow keys move it, Delete removes it.`}
+      aria-label={t('viewer.pageGuides.valueGuideAtUnitArrow', { value: vertical ? t('viewer.pageGuides.vertical') : t('viewer.pageGuides.horizontal'), unit: formatUnit(guide.pos, unit) })}
       aria-orientation={vertical ? 'horizontal' : 'vertical'}
       aria-valuenow={Math.round(guide.pos)}
       className={vertical ? 'v-guide v-guide-x' : 'v-guide v-guide-y'}
@@ -117,7 +119,7 @@ function GuideLine({ guide, w, h, scale, locked, unit }: { guide: Guide; w: numb
       }}
       onKeyDown={onKey}
     >
-      {drag != null && <span className="v-guide-label">{outside ? 'Release to remove' : formatUnit(drag, unit)}</span>}
+      {drag != null && <span className="v-guide-label">{outside ? t('viewer.pageGuides.releaseToRemove') : formatUnit(drag, unit)}</span>}
     </div>
   )
 }

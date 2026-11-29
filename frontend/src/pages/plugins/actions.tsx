@@ -4,6 +4,7 @@
  */
 import { lazy } from 'react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
+import { translate } from '../../lib/i18n'
 
 const page = () => import('./actions/ActionsPage')
 
@@ -12,4 +13,4 @@ export const routes: PluginRoute[] = [
   { path: 'tools/run-action', Component: lazy(page) },
 ]
 
-export const nav: PluginNav[] = [{ to: '/actions', label: 'Actions' }]
+export const nav: PluginNav[] = [{ to: '/actions', get label() { return translate('common.actions') } }]

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 
+import pikepdf
 import pymupdf
 
 from .conftest import download, make_pdf, upload
@@ -708,3 +709,153 @@ def test_page_labels_numeric_prefix_whitespace_and_all_roman(client):
     )
     assert r.status_code == 200, r.text
     assert [x["label"] for x in r.json()["data"]["labels"]] == ["i", "ii", "iii", "iv"]
+
+
+# ---- articles ---------------------------------------------------------------------------------------
+
+
+def _pike(data: bytes):
+    return pikepdf.open(io.BytesIO(data))
+
+
+def _beads_in_order(thread) -> list:
+    first = thread.F
+    out, bead = [first], first.N
+    while bead.objgen != first.objgen and len(out) < 100:
+        out.append(bead)
+        bead = bead.N
+    return out
+
+
+def test_articles_create_list_update_delete(client):
+    f = upload(client, make_pdf(3), "articles.pdf")
+    fid = f["file_id"]
+    r = client.get(f"/api/navigation/articles/{fid}")
+    assert r.status_code == 200 and r.json() == {"count": 0, "articles": []}
+
+    beads = [
+        {"page": 1, "rect": [72, 72, 300, 400]},
+        {"page": 1, "rect": [310, 72, 520, 400]},
+        {"page": 3, "rect": [72, 100, 520, 700]},
+    ]
+    r = client.post("/api/navigation/articles", json={"file_id": fid, "title": "Lead story", "beads": beads})
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["index"] == 0 and data["articles"][0]["title"] == "Lead story"
+    got = data["articles"][0]["beads"]
+    assert [b["page"] for b in got] == [1, 1, 3]
+    assert got[0]["rect"] == [72.0, 72.0, 300.0, 400.0] and got[2]["rect"] == [72.0, 100.0, 520.0, 700.0]
+    out1 = r.json()["outputs"][0]
+    listed = client.get(f"/api/navigation/articles/{out1['file_id']}").json()
+    assert listed["count"] == 1 and listed["articles"][0]["beads"] == got
+
+    with _pike(download(client, out1)) as pdf:
+        (thread,) = list(pdf.Root.Threads)
+        assert thread.Type == "/Thread" and str(thread.I.Title) == "Lead story"
+        chain = _beads_in_order(thread)
+        assert len(chain) == 3
+        # circular: /N forward, /V backward, every bead knows its thread, page and rect
+        for i, bead in enumerate(chain):
+            assert bead.Type == "/Bead"
+            assert bead.N.objgen == chain[(i + 1) % 3].objgen
+            assert bead.V.objgen == chain[(i - 1) % 3].objgen
+            assert bead.T.objgen == thread.objgen
+        assert chain[0].P.objgen == pdf.pages[0].obj.objgen and chain[2].P.objgen == pdf.pages[2].obj.objgen
+        # PDF user space (bottom-left origin): displayed top 72 on an 842 pt page is y = 770
+        assert [float(v) for v in chain[0].R] == [72.0, 442.0, 300.0, 770.0]
+        # each page's /B lists its beads in order
+        assert [b.objgen for b in pdf.pages[0].obj.B] == [chain[0].objgen, chain[1].objgen]
+        assert "/B" not in pdf.pages[1].obj
+        assert [b.objgen for b in pdf.pages[2].obj.B] == [chain[2].objgen]
+
+    # a second article, then retitle and replace the first one's beads
+    r = client.post(
+        "/api/navigation/articles",
+        json={"file_id": out1["file_id"], "beads": [{"page": 2, "rect": [50, 50, 200, 200]}]},
+    )
+    out2 = r.json()["outputs"][0]
+    assert r.json()["data"]["title"] == "Article 2" and r.json()["data"]["index"] == 1
+    r = client.put(
+        "/api/navigation/articles/0",
+        json={"file_id": out2["file_id"], "title": "Renamed", "beads": [{"page": 2, "rect": [300, 300, 500, 500]}]},
+    )
+    assert r.status_code == 200, r.text
+    arts = r.json()["data"]["articles"]
+    assert arts[0]["title"] == "Renamed" and arts[0]["beads"] == [{"page": 2, "rect": [300.0, 300.0, 500.0, 500.0]}]
+    assert arts[1]["title"] == "Article 2"
+    out3 = r.json()["outputs"][0]
+    with _pike(download(client, out3)) as pdf:
+        assert "/B" not in pdf.pages[0].obj and "/B" not in pdf.pages[2].obj  # stale beads are gone
+        assert len(pdf.pages[1].obj.B) == 2
+        t0 = pdf.Root.Threads[0]
+        assert t0.F.N.objgen == t0.F.objgen and t0.F.V.objgen == t0.F.objgen  # one bead links to itself
+        assert not [o for o in pdf.objects if isinstance(o, pikepdf.Dictionary) and o.get("/Type") == "/Bead"][2:]
+
+    # retitle only keeps the beads
+    r = client.put("/api/navigation/articles/1", json={"file_id": out3["file_id"], "title": "Sidebar"})
+    out4 = r.json()["outputs"][0]
+    assert r.json()["data"]["articles"][1]["beads"] == arts[1]["beads"]
+
+    # delete the first article: its bead leaves page 2's /B, the other stays
+    r = client.request("DELETE", "/api/navigation/articles/0", json={"file_id": out4["file_id"]})
+    assert r.status_code == 200, r.text
+    arts = r.json()["data"]["articles"]
+    assert [a["title"] for a in arts] == ["Sidebar"]
+    with _pike(download(client, r.json()["outputs"][0])) as pdf:
+        assert len(pdf.Root.Threads) == 1 and len(pdf.pages[1].obj.B) == 1
+        assert pdf.pages[1].obj.B[0].objgen == pdf.Root.Threads[0].F.objgen
+        out5 = r.json()["outputs"][0]
+    r = client.request("DELETE", "/api/navigation/articles/0", json={"file_id": out5["file_id"]})
+    with _pike(download(client, r.json()["outputs"][0])) as pdf:
+        assert "/Threads" not in pdf.Root and "/B" not in pdf.pages[1].obj
+
+
+def test_articles_validation_and_gating(client):
+    from app import plans
+
+    f = upload(client, make_pdf(2), "a.pdf")
+    fid = f["file_id"]
+    bad_page = {"file_id": fid, "beads": [{"page": 5, "rect": [0, 0, 100, 100]}]}
+    assert client.post("/api/navigation/articles", json=bad_page).status_code == 400
+    off_page = {"file_id": fid, "beads": [{"page": 1, "rect": [900, 900, 1000, 1000]}]}
+    assert client.post("/api/navigation/articles", json=off_page).status_code == 400
+    assert client.post("/api/navigation/articles", json={"file_id": fid, "beads": []}).status_code == 422
+    assert client.put("/api/navigation/articles/0", json={"file_id": fid, "title": "x"}).status_code == 404
+    assert client.put("/api/navigation/articles/0", json={"file_id": fid}).status_code == 400
+    assert client.request("DELETE", "/api/navigation/articles/3", json={"file_id": fid}).status_code == 404
+    assert plans.ROUTE_TOOLS[("PUT", "/api/navigation/articles/{index}")] == "articles"
+    assert plans.ROUTE_TOOLS[("DELETE", "/api/navigation/articles/{index}")] == "articles"
+    assert plans.TOOL_TIERS["articles"] == "plus"
+
+
+def test_articles_on_rotated_page_round_trip(client):
+    import pymupdf as fitz
+
+    doc = fitz.open()
+    doc.new_page(width=595, height=842).set_rotation(90)
+    data = doc.tobytes()
+    f = upload(client, data, "rot.pdf")
+    bead = {"page": 1, "rect": [100, 50, 400, 300]}
+    r = client.post("/api/navigation/articles", json={"file_id": f["file_id"], "beads": [bead]})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["articles"][0]["beads"][0]["rect"] == [100.0, 50.0, 400.0, 300.0]
+
+
+def test_list_articles_by_post_keeps_password_out_of_url(client):
+    doc = pymupdf.open(stream=make_pdf(2), filetype="pdf")
+    f = upload(client, doc.tobytes(), "a.pdf")
+    doc.close()
+    r = client.post(
+        "/api/navigation/articles",
+        json={"file_id": f["file_id"], "title": "Story", "beads": [{"page": 1, "rect": [50, 50, 200, 200]}]},
+    )
+    assert r.status_code == 200, r.text
+    data = download(client, r.json()["outputs"][0])
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        buf = io.BytesIO()
+        pdf.save(buf, encryption=pikepdf.Encryption(owner="o", user="u"))
+    locked = upload(client, buf.getvalue(), "locked.pdf")
+    assert client.post("/api/navigation/articles/list", json={"file_id": locked["file_id"]}).status_code == 401
+    ok = client.post("/api/navigation/articles/list", json={"file_id": locked["file_id"], "password": "u"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["count"] == 1 and ok.json()["articles"][0]["title"] == "Story"

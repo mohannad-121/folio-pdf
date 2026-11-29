@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, CircleExclamationPoint, FileUp, Stamp, Trash2, X } from 'lucide-react'
+import { Building2, ChevronLeft, ChevronRight, CircleExclamationPoint, Copy, FileUp, Stamp, Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { CATEGORY_LABELS, TOOLS_BY_ID } from '../../../lib/tools'
 import { CATEGORY_META, categoryAccent } from '../../../lib/theme'
@@ -19,7 +19,8 @@ import ResultsStep from '../../../tools/ResultsStep'
 import { Button, ProgressBar, Segmented, Skeleton, Switch, toast } from '../../../components/ui'
 import StampThumb from './StampThumb'
 import ManagePanel from './ManagePanel'
-import { errorText, getLibrary, previewPath, useBlobUrl, type Library, type StampItem } from './stampApi'
+import { duplicateCustom, errorText, getLibrary, previewPath, useBlobUrl, type Library, type StampItem } from './stampApi'
+import { useT } from '../../../lib/i18n'
 
 const TOOL_ID = 'stamp-library'
 const RENDER_SCALE = 1.5
@@ -92,6 +93,7 @@ function PlacedStamp({
   onMove: (x: number, y: number) => void
   onRemove: () => void
 }) {
+  const t = useT()
   const { url } = useBlobUrl(previewPath(p.stamp, 360, name))
   const drag = useRef<{ sx: number; sy: number; x: number; y: number; scale: number } | null>(null)
   const h = p.width * p.aspect
@@ -119,7 +121,7 @@ function PlacedStamp({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${p.stamp.label} stamp, drag to move`}
+      aria-label={t('stamps.stampLibraryPage.labelStampDragToMove', { label: p.stamp.label })}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -147,7 +149,7 @@ function PlacedStamp({
       {selected && (
         <button
           type="button"
-          aria-label="Remove stamp"
+          aria-label={t('stamps.stampLibraryPage.removeStamp')}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
@@ -163,6 +165,7 @@ function PlacedStamp({
 }
 
 export default function StampLibraryPage() {
+  const t = useT()
   const tool = TOOLS_BY_ID[TOOL_ID]
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -232,7 +235,7 @@ export default function StampLibraryPage() {
       setPage(1)
       setPlacements([])
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Upload failed', errorText(e))
+      if (!handleGatingError(e)) toast.error(t('common.uploadFailed'), errorText(e))
     } finally {
       setUploading(null)
     }
@@ -240,7 +243,7 @@ export default function StampLibraryPage() {
 
   const placeAt = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (!selectedStamp || !pageSize) {
-      if (!selectedStamp) toast.info('Pick a stamp first', 'Choose a stamp from the library on the left, then click the page.')
+      if (!selectedStamp) toast.info(t('stamps.stampLibraryPage.pickAStampFirst'), t('stamps.stampLibraryPage.chooseAStampFromThe'))
       return
     }
     const r = e.currentTarget.getBoundingClientRect()
@@ -271,7 +274,7 @@ export default function StampLibraryPage() {
     if (!file || placements.length === 0) return
     setRunError(null)
     setPhase('running')
-    setProgress({ frac: null, message: 'Stamping…' })
+    setProgress({ frac: null, message: t('stamps.stampLibraryPage.stamping') })
     const started = performance.now()
     try {
       const res = await runTool(
@@ -304,7 +307,7 @@ export default function StampLibraryPage() {
       setPhase('input')
       if (handleGatingError(e)) return
       setRunError(errorText(e))
-      toast.error('Stamping failed', errorText(e))
+      toast.error(t('stamps.stampLibraryPage.stampingFailed'), errorText(e))
     }
   }
 
@@ -320,9 +323,9 @@ export default function StampLibraryPage() {
   return (
     <div className="mx-auto max-w-[90rem] px-4 py-8" style={acc.style as CSSProperties}>
       <header className="card-wash-strong relative mb-8 overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
-        <nav aria-label="Breadcrumb" className="relative mb-4 flex items-center gap-1 text-xs text-muted">
+        <nav aria-label={t('common.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
           <Link to="/" className="rounded transition hover:text-fg">
-            All tools
+            {t('common.allTools')}
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
           <Link to={`/#cat-${tool.category}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>
@@ -340,12 +343,12 @@ export default function StampLibraryPage() {
           </div>
           {phase !== 'done' && (
             <Segmented
-              aria-label="Mode"
+              aria-label={t('stamps.stampLibraryPage.mode')}
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'stamp', label: 'Stamp a PDF' },
-                { value: 'manage', label: 'Manage library' },
+                { value: 'stamp', label: t('stamps.stampLibraryPage.stampAPdf') },
+                { value: 'manage', label: t('stamps.stampLibraryPage.manageLibrary') },
               ]}
             />
           )}
@@ -353,7 +356,7 @@ export default function StampLibraryPage() {
       </header>
 
       {!entitlement.allowed && phase !== 'done' && <UpgradeCard tier={entitlement.requiredPlan} toolName={tool.name} className="mb-6" />}
-      {libError && <ErrorNote message={`Could not load the stamp library: ${libError}`} />}
+      {libError && <ErrorNote message={t('stamps.stampLibraryPage.couldNotLoadTheStamp', { libError })} />}
 
       {phase === 'done' && result ? (
         <ResultsStep
@@ -369,7 +372,7 @@ export default function StampLibraryPage() {
         />
       ) : phase === 'running' ? (
         <div className="rounded-2xl border border-border bg-surface p-6 shadow-card" role="status" aria-live="polite">
-          <p className="mb-3 text-sm font-medium">{progress.message || 'Working…'}</p>
+          <p className="mb-3 text-sm font-medium">{progress.message || t('common.working')}</p>
           <ProgressBar value={progress.frac} size="md" />
         </div>
       ) : tab === 'manage' ? (
@@ -377,17 +380,48 @@ export default function StampLibraryPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-[22rem_minmax(0,1fr)_18rem]">
           {/* Library */}
-          <section className="rounded-2xl border border-border bg-surface p-4 shadow-card" aria-label="Stamp library">
+          <section className="rounded-2xl border border-border bg-surface p-4 shadow-card" aria-label={t('stamps.stampLibraryPage.stampLibrary')}>
             <label className="mb-3 block text-sm">
-              <span className="mb-1 block font-medium">Category</span>
+              <span className="mb-1 block font-medium">{t('common.category')}</span>
               <select className="field h-9 w-full" value={category} onChange={(e) => setCategory(e.target.value)}>
-                {library?.categories.map((c) => (
-                  <option key={c.id} value={c.name}>
-                    {c.name} ({c.stamps.length})
-                  </option>
-                ))}
+                {library && (
+                  <>
+                    <optgroup label={t('common.builtIn')}>
+                      {library.categories
+                        .filter((c) => c.builtin)
+                        .map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name} ({c.stamps.length})
+                          </option>
+                        ))}
+                    </optgroup>
+                    {library.categories.some((c) => !c.builtin && !c.shared) && (
+                      <optgroup label={t('stamps.stampLibraryPage.yourStamps')}>
+                        {library.categories
+                          .filter((c) => !c.builtin && !c.shared)
+                          .map((c) => (
+                            <option key={c.id} value={c.name}>
+                              {c.name} ({c.stamps.length})
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                    {library.categories.some((c) => c.shared) && (
+                      <optgroup label={t('common.organization')}>
+                        {library.categories
+                          .filter((c) => c.shared)
+                          .map((c) => (
+                            <option key={c.id} value={c.name}>
+                              {t('stamps.stampLibraryPage.nameSharedLength', { name: c.name, length: c.stamps.length })}
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                  </>
+                )}
               </select>
             </label>
+            {current?.shared && <OrganizationNote stamp={selectedStamp && current.stamps.some((x) => x.id === selectedStamp.id) ? selectedStamp : null} onCopied={reload} />}
             {!library ? (
               <Skeleton className="h-80 w-full rounded-xl" />
             ) : current && current.stamps.length > 0 ? (
@@ -405,17 +439,17 @@ export default function StampLibraryPage() {
               </div>
             ) : (
               <p className="text-sm text-muted">
-                No stamps here yet.{' '}
+                {t('stamps.stampLibraryPage.noStampsHereYet')}
                 <button type="button" className="text-brand-600 underline dark:text-brand-300" onClick={() => setTab('manage')}>
-                  Create a custom stamp
+                  {t('stamps.stampLibraryPage.createACustomStamp')}
                 </button>
               </p>
             )}
-            <p className="mt-3 text-xs text-muted">{selectedStamp ? `Selected: ${selectedStamp.label}. Click the page to place it.` : 'Pick a stamp, then click the page.'}</p>
+            <p className="mt-3 text-xs text-muted">{selectedStamp ? t('stamps.stampLibraryPage.selectedLabelClickThePage', { label: selectedStamp.label }) : t('stamps.stampLibraryPage.pickAStampThenClick')}</p>
           </section>
 
           {/* Page */}
-          <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-card" aria-label="Page">
+          <section className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-card" aria-label={t('common.page')}>
             {runError && <ErrorNote message={runError} />}
             {!file ? (
               <UploadDropzone
@@ -423,29 +457,29 @@ export default function StampLibraryPage() {
                 accept={{ 'application/pdf': ['.pdf'] }}
                 onFiles={onFiles}
                 disabled={uploading !== null}
-                title={uploading !== null ? `Uploading… ${Math.round(uploading * 100)}%` : 'Drop the PDF to stamp'}
+                title={uploading !== null ? t('stamps.stampLibraryPage.uploadingRound', { round: Math.round(uploading * 100) }) : t('stamps.stampLibraryPage.dropThePdfToStamp')}
               />
             ) : (
               <>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{file.name}</span>
-                  <Button size="sm" variant="ghost" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                  <Button size="sm" variant="ghost" aria-label={t('common.previousPage')} disabled={page <= 1} onClick={() => setPage(page - 1)}>
                     <ChevronLeft />
                   </Button>
                   <span className="text-sm tabular-nums">
                     {page} / {pageCount}
                   </span>
-                  <Button size="sm" variant="ghost" aria-label="Next page" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
+                  <Button size="sm" variant="ghost" aria-label={t('common.nextPage')} disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
                     <ChevronRight />
                   </Button>
                   <Button size="sm" variant="secondary" leftIcon={<FileUp />} onClick={() => setFile(null)}>
-                    Other PDF
+                    {t('stamps.stampLibraryPage.otherPdf')}
                   </Button>
                 </div>
                 <div className="flex justify-center rounded-xl bg-surface-2 p-3">
                   {pageUrl && pageSize ? (
                     <div className="relative w-full max-w-3xl cursor-crosshair select-none" onClick={placeAt} role="presentation">
-                      <img src={pageUrl} alt={`Page ${page}`} className="block h-auto w-full rounded bg-white shadow" draggable={false} />
+                      <img src={pageUrl} alt={t('stamps.stampLibraryPage.pagePage', { page })} className="block h-auto w-full rounded bg-white shadow" draggable={false} />
                       {pagePlacements.map((p) => (
                         <PlacedStamp
                           key={p.key}
@@ -463,7 +497,7 @@ export default function StampLibraryPage() {
                     <div className="w-full max-w-3xl space-y-3">
                       <Skeleton className="aspect-[3/4] w-full rounded" />
                       <label className="block text-sm">
-                        <span className="mb-1 block font-medium">PDF password (if protected)</span>
+                        <span className="mb-1 block font-medium">{t('stamps.stampLibraryPage.pdfPasswordIfProtected')}</span>
                         <input type="password" className="field h-9 w-64" value={password} onChange={(e) => setPassword(e.target.value)} />
                       </label>
                     </div>
@@ -474,39 +508,39 @@ export default function StampLibraryPage() {
           </section>
 
           {/* Settings */}
-          <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-card" aria-label="Stamp settings">
-            <h2 className="text-sm font-semibold">{selected ? `Selected: ${selected.stamp.label}` : 'New stamps'}</h2>
-            {numberField('Width (pt)', selected ? Math.round(selected.width) : width, (v) => (selected ? patch(selected.key, { width: v }) : setWidth(v)), 10, 2000)}
-            {numberField('Rotation (°, counter-clockwise)', selected ? selected.rotation : rotation, (v) => (selected ? patch(selected.key, { rotation: v }) : setRotation(v)), -360, 360, 5)}
-            {numberField('Opacity', selected ? selected.opacity : opacity, (v) => (selected ? patch(selected.key, { opacity: v }) : setOpacity(v)), 0.05, 1, 0.05)}
+          <section className="space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-card" aria-label={t('stamps.stampLibraryPage.stampSettings')}>
+            <h2 className="text-sm font-semibold">{selected ? t('stamps.stampLibraryPage.selectedLabel', { label: selected.stamp.label }) : t('stamps.stampLibraryPage.newStamps')}</h2>
+            {numberField(t('stamps.stampLibraryPage.widthPt'), selected ? Math.round(selected.width) : width, (v) => (selected ? patch(selected.key, { width: v }) : setWidth(v)), 10, 2000)}
+            {numberField(t('stamps.stampLibraryPage.rotationCounterClockwise'), selected ? selected.rotation : rotation, (v) => (selected ? patch(selected.key, { rotation: v }) : setRotation(v)), -360, 360, 5)}
+            {numberField(t('stamps.stampLibraryPage.opacity'), selected ? selected.opacity : opacity, (v) => (selected ? patch(selected.key, { opacity: v }) : setOpacity(v)), 0.05, 1, 0.05)}
             <Switch
               checked={selected ? selected.asAnnotation : asAnnotation}
               onChange={(v) => (selected ? patch(selected.key, { asAnnotation: v }) : setAsAnnotation(v))}
-              label="Keep as a comment"
-              description="Untick to burn the stamp into the page."
+              label={t('stamps.stampLibraryPage.keepAsAComment')}
+              description={t('stamps.stampLibraryPage.untickToBurnTheStamp')}
             />
             {selected && (
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" onClick={() => setSelectedKey(null)}>
-                  Done
+                  {t('common.done')}
                 </Button>
                 <Button size="sm" variant="ghost" leftIcon={<Trash2 />} onClick={() => remove(selected.key)}>
-                  Remove
+                  {t('common.remove')}
                 </Button>
               </div>
             )}
             <hr className="border-border" />
             <label className="block text-sm">
-              <span className="mb-1 block font-medium">Repeat on pages</span>
-              <input className="field h-9 w-full" placeholder="Only the page clicked; e.g. all, 1-3" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+              <span className="mb-1 block font-medium">{t('stamps.stampLibraryPage.repeatOnPages')}</span>
+              <input className="field h-9 w-full" placeholder={t('stamps.stampLibraryPage.onlyThePageClickedE')} value={repeat} onChange={(e) => setRepeat(e.target.value)} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium">Name on dynamic stamps</span>
-              <input className="field h-9 w-full" placeholder={library?.identity.name || 'Your saved identity'} value={nameOverride} onChange={(e) => setNameOverride(e.target.value)} maxLength={200} />
+              <span className="mb-1 block font-medium">{t('stamps.stampLibraryPage.nameOnDynamicStamps')}</span>
+              <input className="field h-9 w-full" placeholder={library?.identity.name || t('stamps.stampLibraryPage.yourSavedIdentity')} value={nameOverride} onChange={(e) => setNameOverride(e.target.value)} maxLength={200} />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-sm">
-                <span className="mb-1 block font-medium">Date</span>
+                <span className="mb-1 block font-medium">{t('common.date')}</span>
                 <select className="field h-9 w-full" value={dateFormat} onChange={(e) => setDateFormat(e.target.value)}>
                   {DATE_FORMATS.map(([v, l]) => (
                     <option key={v} value={v}>
@@ -516,7 +550,7 @@ export default function StampLibraryPage() {
                 </select>
               </label>
               <label className="block text-sm">
-                <span className="mb-1 block font-medium">Time</span>
+                <span className="mb-1 block font-medium">{t('stamps.stampLibraryPage.time')}</span>
                 <select className="field h-9 w-full" value={timeFormat} onChange={(e) => setTimeFormat(e.target.value)}>
                   {TIME_FORMATS.map(([v, l]) => (
                     <option key={v} value={v}>
@@ -527,15 +561,15 @@ export default function StampLibraryPage() {
               </label>
             </div>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium">Time zone</span>
+              <span className="mb-1 block font-medium">{t('stamps.stampLibraryPage.timeZone')}</span>
               <input className="field h-9 w-full" value={timezone} onChange={(e) => setTimezone(e.target.value)} maxLength={64} />
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block font-medium">Comment author</span>
-              <input className="field h-9 w-full" placeholder="Defaults to your name" value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={200} />
+              <span className="mb-1 block font-medium">{t('stamps.stampLibraryPage.commentAuthor')}</span>
+              <input className="field h-9 w-full" placeholder={t('stamps.stampLibraryPage.defaultsToYourName')} value={author} onChange={(e) => setAuthor(e.target.value)} maxLength={200} />
             </label>
             <Button block leftIcon={<Stamp />} disabled={!file || placements.length === 0 || !entitlement.allowed} onClick={apply}>
-              Apply {placements.length || ''} stamp{placements.length === 1 ? '' : 's'}
+              {t('stamps.stampLibraryPage.applyLengthStampValue', { length: placements.length || '', value: placements.length === 1 ? '' : 's' })}
             </Button>
           </section>
         </div>
@@ -553,3 +587,35 @@ function ErrorNote({ message }: { message: string }) {
   )
 }
 
+
+/** The Organization section: shared stamps are read-only; "Duplicate to mine" makes an editable copy. */
+function OrganizationNote({ stamp, onCopied }: { stamp: StampItem | null; onCopied: () => void }) {
+  const t = useT()
+  const [busy, setBusy] = useState(false)
+  const copy = async () => {
+    if (!stamp) return
+    setBusy(true)
+    try {
+      const r = await duplicateCustom(stamp.id)
+      toast.success(t('stamps.stampLibraryPage.copiedToYourStamps'), t('stamps.stampLibraryPage.labelIsNowInCategory', { label: r.stamp.label, category: r.stamp.category }))
+      onCopied()
+    } catch (e) {
+      if (!handleGatingError(e)) toast.error(t('stamps.stampLibraryPage.couldNotDuplicateTheStamp'), errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mb-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100">
+      <p className="flex items-center gap-1.5 font-medium">
+        <Building2 size={13} aria-hidden="true" /> {t('stamps.stampLibraryPage.sharedByYourOrganization')}
+      </p>
+      <p className="mt-1 opacity-80">{stamp ? t('stamps.stampLibraryPage.labelValueReadOnlyPlace', { label: stamp.label, value: stamp.org_name ? ` · ${stamp.org_name}` : '' }) : t('stamps.stampLibraryPage.theseStampsAreReadOnly')}</p>
+      {stamp && (
+        <Button className="mt-2" size="xs" variant="secondary" leftIcon={<Copy />} loading={busy} onClick={() => void copy()}>
+          {t('common.duplicateToMine')}
+        </Button>
+      )}
+    </div>
+  )
+}

@@ -8,6 +8,7 @@
 import type { CSSProperties } from 'react'
 import { create } from 'zustand'
 import { getJson } from './api'
+import { translate } from './i18n'
 
 export type Tier = 'free' | 'plus' | 'pro' | 'max'
 export type PaidTier = Exclude<Tier, 'free'>
@@ -65,7 +66,7 @@ export const FALLBACK_TIERS: PlanTier[] = [
   {
     id: 'free',
     name: 'Free',
-    tagline: 'The essentials, free forever.',
+    get tagline() { return translate('lib.plans.theEssentialsFreeForever') },
     price_monthly: 0,
     price_yearly: 0,
     trial_days: 0,
@@ -76,7 +77,7 @@ export const FALLBACK_TIERS: PlanTier[] = [
   {
     id: 'plus',
     name: 'Plus',
-    tagline: 'For everyday documents.',
+    get tagline() { return translate('lib.plans.forEverydayDocuments') },
     price_monthly: 5,
     price_yearly: 48,
     trial_days: 7,
@@ -87,7 +88,7 @@ export const FALLBACK_TIERS: PlanTier[] = [
   {
     id: 'pro',
     name: 'Pro',
-    tagline: 'Every power tool, for professionals.',
+    get tagline() { return translate('lib.plans.everyPowerToolForProfessionals') },
     price_monthly: 12,
     price_yearly: 108,
     trial_days: 7,
@@ -98,7 +99,7 @@ export const FALLBACK_TIERS: PlanTier[] = [
   {
     id: 'max',
     name: 'Max',
-    tagline: 'No ceilings. Built for teams and automation.',
+    get tagline() { return translate('lib.plans.noCeilingsBuiltForTeams') },
     price_monthly: 24,
     price_yearly: 216,
     trial_days: 7,

@@ -4,6 +4,7 @@
  */
 import { lazy } from 'react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
+import { translate } from '../../lib/i18n'
 
 const console_ = { Component: lazy(() => import('./teams/TeamsPage')) }
 
@@ -14,4 +15,4 @@ export const routes: PluginRoute[] = [
   { path: 'sso', Component: lazy(() => import('./teams/SsoPage')) },
 ]
 
-export const nav: PluginNav[] = [{ to: '/teams', label: 'Team', requiresAuth: true }]
+export const nav: PluginNav[] = [{ to: '/teams', get label() { return translate('teams.plugin.team') }, requiresAuth: true }]

@@ -19,6 +19,7 @@ import {
   FileUp,
   Group,
   Highlighter,
+  Link2,
   ListFilter,
   MailOpen,
   MessageSquare,
@@ -73,6 +74,7 @@ import {
 } from '../comments'
 import { blockedByPendingEdits, errorText, openOutput, runServerChange } from '../docSwap'
 import { opBounds, opColor, opLabel, opSummary } from '../ops'
+import { openExternal } from '../openExternal'
 import { docStore, useViewer, type CommentsState } from '../store'
 import type { CommentItem, ReviewState } from '../types'
 import { PopoverButton } from './Popover'
@@ -589,6 +591,7 @@ function CommentCard({
         </div>
       </div>
 
+      {editing !== c.xref && <CommentLinks text={c.contents} />}
       {editing === c.xref && <EditBox value={c.contents} onCancel={() => setEditing(null)} onSave={(v) => (setEditing(null), void onEdit(c, v))} />}
 
       {members.length > 0 && active && (
@@ -624,7 +627,7 @@ function CommentCard({
                   </span>
                 )}
               </div>
-              {editing === r.xref ? <EditBox value={r.contents} onCancel={() => setEditing(null)} onSave={(v) => (setEditing(null), void onEdit(r, v))} /> : <p className="whitespace-pre-wrap break-words text-neutral-600 dark:text-neutral-300">{r.contents}</p>}
+              {editing === r.xref ? <EditBox value={r.contents} onCancel={() => setEditing(null)} onSave={(v) => (setEditing(null), void onEdit(r, v))} /> : <p className="whitespace-pre-wrap break-words text-neutral-600 dark:text-neutral-300"><LinkifiedText text={r.contents} /></p>}
             </li>
           ))}
           {!active && c.replies.length > 1 && (
@@ -782,5 +785,58 @@ function PendingEdits() {
         )
       })}
     </Section>
+  )
+}
+
+// ---- links in comment text ---------------------------------------------------------------------------
+
+const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"')\]]+[^\s<>"')\].,;:!?]/gi
+
+function linksIn(text: string | null | undefined): string[] {
+  if (!text) return []
+  return Array.from(new Set(Array.from(text.matchAll(URL_RE), (m) => m[0]))).slice(0, 5)
+}
+
+const hrefOf = (u: string) => (/^www\./i.test(u) ? `https://${u}` : u)
+
+/** Web addresses mentioned in a comment, as buttons that go through the Trust Manager. */
+function CommentLinks({ text }: { text: string | null | undefined }) {
+  const links = linksIn(text)
+  if (!links.length) return null
+  return (
+    <div className="ms-6 mt-1 flex flex-wrap gap-1">
+      {links.map((u) => (
+        <button key={u} type="button" onClick={() => void openExternal(hrefOf(u), { source: 'comment' })} className="inline-flex max-w-full items-center gap-1 truncate rounded border border-neutral-200 px-1.5 py-0.5 text-[10px] text-brand-700 hover:bg-brand-50 dark:border-neutral-700 dark:text-brand-300 dark:hover:bg-brand-900/30" title={u}>
+          <Link2 size={10} className="shrink-0" />
+          <span className="truncate">{u.replace(/^https?:\/\//i, '')}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Comment text with web addresses turned into links that ask before opening. */
+function LinkifiedText({ text }: { text: string }) {
+  const parts: (string | { url: string })[] = []
+  let last = 0
+  for (const m of text.matchAll(URL_RE)) {
+    const at = m.index ?? 0
+    if (at > last) parts.push(text.slice(last, at))
+    parts.push({ url: m[0] })
+    last = at + m[0].length
+  }
+  if (last < text.length) parts.push(text.slice(last))
+  return (
+    <>
+      {parts.map((p, i) =>
+        typeof p === 'string' ? (
+          p
+        ) : (
+          <button key={i} type="button" onClick={() => void openExternal(hrefOf(p.url), { source: 'comment' })} className="break-all text-brand-700 underline decoration-dotted underline-offset-2 hover:decoration-solid dark:text-brand-300">
+            {p.url}
+          </button>
+        ),
+      )}
+    </>
   )
 }

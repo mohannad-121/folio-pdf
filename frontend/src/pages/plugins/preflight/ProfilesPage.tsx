@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'r
 import { Link } from 'react-router-dom'
 import { ChevronRight, Copy, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
-import { ApiError, getJson, sendJson } from '../../../lib/api'
+import { ApiError, downloadUrl, getJson, getPdfInfo, renderUrl, sendJson, type PdfPageInfo, type ToolResult } from '../../../lib/api'
+import { handleGatingError } from '../../../lib/upgrade'
+import { usePdfInput } from '../production/usePdfInput'
 import { useEntitlement } from '../../../lib/auth'
 import { CATEGORY_LABELS, TOOLS_BY_ID } from '../../../lib/tools'
 import { categoryAccent } from '../../../lib/theme'
 import ToolIcon from '../../../components/ToolIcon'
 import UpgradeCard from '../../../components/UpgradeCard'
 import { Badge, Button, Card, CardHeader, Dialog, EmptyState, Skeleton, toast } from '../../../components/ui'
+import { translate, useT } from '../../../lib/i18n'
 
 type Severity = 'error' | 'warning' | 'info'
 
@@ -30,12 +33,20 @@ interface CheckInfo {
   default_severity: Severity
   scope: 'page' | 'document'
   params: CheckParam[]
+  default_fixups?: string[]
+}
+
+interface FixupInfo {
+  id: string
+  label: string
+  description: string
 }
 
 interface ProfileCheck {
   check: string
   severity: Severity
   params: Record<string, unknown>
+  fixups?: string[]
   label?: string
 }
 
@@ -51,6 +62,7 @@ interface Profile {
 interface Listing {
   profiles: Profile[]
   checks: CheckInfo[]
+  fixups?: FixupInfo[]
 }
 
 /** One row in the editor; `uid` keeps React keys stable when a check appears twice. */
@@ -59,6 +71,7 @@ interface DraftCheck {
   check: string
   severity: Severity
   params: Record<string, unknown>
+  fixups: string[]
 }
 
 interface Draft {
@@ -71,14 +84,15 @@ interface Draft {
 const SEVERITIES: Severity[] = ['error', 'warning', 'info']
 const SEVERITY_TONE = { error: 'danger', warning: 'warning', info: 'info' } as const
 const GROUP_LABELS: Record<string, string> = {
-  fonts: 'Fonts',
-  text: 'Text',
-  accessibility: 'Accessibility',
-  images: 'Images',
-  color: 'Colour',
-  graphics: 'Graphics',
-  pages: 'Pages and boxes',
-  document: 'Document',
+  get fonts() { return translate('common.fonts') },
+  get text() { return translate('common.text') },
+  get accessibility() { return translate('preflight.profilesPage.accessibility') },
+  get images() { return translate('common.images') },
+  get color() { return translate('common.colour') },
+  get graphics() { return translate('preflight.profilesPage.graphics') },
+  get pages() { return translate('preflight.profilesPage.pagesAndBoxes') },
+  get document() { return translate('common.document') },
+  pdfa: 'PDF/A',
 }
 
 let uidSeq = 0
@@ -94,7 +108,7 @@ function toDraft(p: Profile | null, copyName?: string): Draft {
     id: p && !p.builtin && !copyName ? p.id : null,
     name: copyName ?? p?.name ?? '',
     description: p?.description ?? '',
-    checks: (p?.checks ?? []).map((c) => ({ uid: nextUid(), check: c.check, severity: c.severity, params: { ...c.params } })),
+    checks: (p?.checks ?? []).map((c) => ({ uid: nextUid(), check: c.check, severity: c.severity, params: { ...c.params }, fixups: [...(c.fixups ?? [])] })),
   }
 }
 
@@ -117,6 +131,7 @@ function cleanParams(info: CheckInfo | undefined, params: Record<string, unknown
 }
 
 export default function ProfilesPage() {
+  const t = useT()
   const tool = TOOLS_BY_ID['preflight-profiles']
   const entitlement = useEntitlement('preflight-profiles')
   const acc = categoryAccent(tool?.category ?? 'production')
@@ -150,26 +165,26 @@ export default function ProfilesPage() {
     if (!draft) return
     const name = draft.name.trim()
     if (!name) {
-      toast.error('Name the profile first')
+      toast.error(t('preflight.profilesPage.nameTheProfileFirst'))
       return
     }
     if (draft.checks.length === 0) {
-      toast.error('Add at least one check')
+      toast.error(t('preflight.profilesPage.addAtLeastOneCheck'))
       return
     }
     const body = {
       name,
       description: draft.description.trim() || null,
-      checks: draft.checks.map((c) => ({ check: c.check, severity: c.severity, params: cleanParams(catalog[c.check], c.params) })),
+      checks: draft.checks.map((c) => ({ check: c.check, severity: c.severity, params: cleanParams(catalog[c.check], c.params), fixups: c.fixups })),
     }
     setSaving(true)
     try {
       const prof = await sendJson<Profile>(draft.id ? 'PUT' : 'POST', draft.id ? `/api/preflight/profiles/${draft.id}` : '/api/preflight/profiles', body)
-      toast.success('Profile saved', prof.name)
+      toast.success(t('preflight.profilesPage.profileSaved'), prof.name)
       setDraft(null)
       await reload()
     } catch (e) {
-      toast.error('Could not save the profile', message(e))
+      toast.error(t('preflight.profilesPage.couldNotSaveTheProfile'), message(e))
     } finally {
       setSaving(false)
     }
@@ -178,11 +193,11 @@ export default function ProfilesPage() {
   const remove = async (p: Profile) => {
     try {
       await sendJson('DELETE', `/api/preflight/profiles/${p.id}`)
-      toast.success('Profile deleted', p.name)
+      toast.success(t('preflight.profilesPage.profileDeleted'), p.name)
       if (draft?.id === p.id) setDraft(null)
       await reload()
     } catch (e) {
-      toast.error('Could not delete the profile', message(e))
+      toast.error(t('preflight.profilesPage.couldNotDeleteTheProfile'), message(e))
     } finally {
       setConfirmDelete(null)
     }
@@ -191,9 +206,9 @@ export default function ProfilesPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8" style={acc.style as CSSProperties}>
       <header className="card-wash-strong relative mb-8 overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
-        <nav aria-label="Breadcrumb" className="relative mb-4 flex items-center gap-1 text-xs text-muted">
+        <nav aria-label={t('common.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
           <Link to="/" className="rounded transition hover:text-fg">
-            All tools
+            {t('common.allTools')}
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
           <Link to={`/#cat-${tool?.category ?? 'production'}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>
@@ -205,13 +220,12 @@ export default function ProfilesPage() {
             <ToolIcon name={tool?.icon ?? 'ListChecks'} size={30} />
           </span>
           <div className="min-w-0">
-            <h1 className="text-title text-[1.75rem] sm:text-4xl">{tool?.name ?? 'Preflight profiles'}</h1>
+            <h1 className="text-title text-[1.75rem] sm:text-4xl">{tool?.name ?? t('preflight.profilesPage.preflightProfiles')}</h1>
             <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-pretty text-muted">
-              {tool?.description ?? 'Build your own preflight profiles.'} Saved profiles appear by name in{' '}
+              {tool?.description ?? t('preflight.profilesPage.buildYourOwnPreflightProfiles')} {t('preflight.profilesPage.savedProfilesAppearByName')}
               <Link to="/tools/preflight" className={clsx('font-medium hover:underline', acc.text)}>
-                Preflight
-              </Link>{' '}
-              and the preflight report.
+                {t('preflight.profilesPage.preflight')}
+              </Link> {t('preflight.profilesPage.andThePreflightReport')}
             </p>
           </div>
         </div>
@@ -220,7 +234,7 @@ export default function ProfilesPage() {
       {!entitlement.allowed && <UpgradeCard tier={entitlement.requiredPlan} toolName={tool?.name ?? 'Preflight profiles'} className="mb-6" />}
 
       {loadError ? (
-        <EmptyState title="Could not load profiles" description={loadError} action={<Button onClick={() => void reload()}>Try again</Button>} />
+        <EmptyState title={t('preflight.profilesPage.couldNotLoadProfiles')} description={loadError} action={<Button onClick={() => void reload()}>{t('common.tryAgain')}</Button>} />
       ) : !listing ? (
         <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
           <Skeleton className="h-96" />
@@ -231,31 +245,31 @@ export default function ProfilesPage() {
           <div className="space-y-6">
             <Card>
               <CardHeader
-                title="Your profiles"
-                description={saved.length ? `${saved.length} saved` : 'Nothing saved yet'}
+                title={t('preflight.profilesPage.yourProfiles')}
+                description={saved.length ? t('preflight.profilesPage.lengthSaved', { length: saved.length }) : t('preflight.profilesPage.nothingSavedYet')}
                 action={
                   <Button size="sm" variant="secondary" leftIcon={<Plus />} onClick={() => setDraft(toDraft(null))}>
-                    New
+                    {t('common.new')}
                   </Button>
                 }
               />
               {saved.length === 0 ? (
-                <p className="text-sm text-muted">Start from an empty profile or copy a built-in one below.</p>
+                <p className="text-sm text-muted">{t('preflight.profilesPage.startFromAnEmptyProfile')}</p>
               ) : (
                 <ul className="divide-y divide-border">
                   {saved.map((p) => (
                     <li key={p.id} className={clsx('flex items-center gap-2 py-2', draft?.id === p.id && 'font-semibold')}>
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm">{p.name}</div>
-                        <div className="text-xs text-muted">{p.checks.length} checks</div>
+                        <div className="text-xs text-muted">{t('preflight.profilesPage.lengthChecks', { length: p.checks.length })}</div>
                       </div>
-                      <Button size="xs" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => setDraft(toDraft(p))}>
+                      <Button size="xs" variant="ghost" aria-label={t('preflight.profilesPage.editName', { name: p.name })} onClick={() => setDraft(toDraft(p))}>
                         <Pencil />
                       </Button>
-                      <Button size="xs" variant="ghost" aria-label={`Copy ${p.name}`} onClick={() => setDraft(toDraft(p, `${p.name} copy`))}>
+                      <Button size="xs" variant="ghost" aria-label={t('preflight.profilesPage.copyName', { name: p.name })} onClick={() => setDraft(toDraft(p, `${p.name} copy`))}>
                         <Copy />
                       </Button>
-                      <Button size="xs" variant="ghost" aria-label={`Delete ${p.name}`} onClick={() => setConfirmDelete(p)}>
+                      <Button size="xs" variant="ghost" aria-label={t('preflight.profilesPage.deleteName', { name: p.name })} onClick={() => setConfirmDelete(p)}>
                         <Trash2 />
                       </Button>
                     </li>
@@ -264,18 +278,18 @@ export default function ProfilesPage() {
               )}
             </Card>
             <Card>
-              <CardHeader title="Built-in profiles" description="Copy one to adjust its limits and severities." />
+              <CardHeader title={t('preflight.profilesPage.builtInProfiles')} description={t('preflight.profilesPage.copyOneToAdjustIts')} />
               <ul className="divide-y divide-border">
                 {builtins.map((p) => (
                   <li key={p.id} className="flex items-center gap-2 py-2">
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm">{p.name}</div>
                       <div className="truncate text-xs text-muted" title={p.description}>
-                        {p.checks.length} checks{p.description ? ` · ${p.description}` : ''}
+                        {t('preflight.profilesPage.lengthChecksValue', { length: p.checks.length, value: p.description ? ` · ${p.description}` : '' })}
                       </div>
                     </div>
                     <Button size="xs" variant="ghost" leftIcon={<Copy />} onClick={() => setDraft(toDraft(p, `${p.name} (custom)`))}>
-                      Copy
+                      {t('common.copy')}
                     </Button>
                   </li>
                 ))}
@@ -283,29 +297,36 @@ export default function ProfilesPage() {
             </Card>
           </div>
 
-          {draft ? (
-            <Editor draft={draft} catalog={catalog} checks={listing.checks} onChange={setDraft} onCancel={() => setDraft(null)} onSave={() => void save()} saving={saving} />
-          ) : (
-            <EmptyState
-              title="Pick a profile to edit"
-              description="Create a new profile, edit one of yours, or copy a built-in profile to change its checks, limits and severities."
-              action={
-                <Button leftIcon={<Plus />} onClick={() => setDraft(toDraft(null))}>
-                  New profile
-                </Button>
-              }
+          <div className="min-w-0 space-y-6">
+            {draft ? (
+              <Editor draft={draft} catalog={catalog} checks={listing.checks} fixups={listing.fixups ?? []} onChange={setDraft} onCancel={() => setDraft(null)} onSave={() => void save()} saving={saving} />
+            ) : (
+              <EmptyState
+                title={t('preflight.profilesPage.pickAProfileToEdit')}
+                description={t('preflight.profilesPage.createANewProfileEdit')}
+                action={
+                  <Button leftIcon={<Plus />} onClick={() => setDraft(toDraft(null))}>
+                    {t('preflight.profilesPage.newProfile')}
+                  </Button>
+                }
+              />
+            )}
+            <TestPanel
+              profiles={listing.profiles.map((p) => ({ id: p.id, name: p.name, builtin: p.builtin }))}
+              draftChecks={draft && draft.checks.length ? draft.checks.map((c) => ({ check: c.check, severity: c.severity, params: cleanParams(catalog[c.check], c.params), fixups: c.fixups })) : null}
+              draftName={draft?.name || 'Unsaved profile'}
             />
-          )}
+          </div>
         </div>
       )}
 
-      <Dialog open={confirmDelete !== null} onClose={() => setConfirmDelete(null)} title="Delete profile?" description={confirmDelete ? `"${confirmDelete.name}" will be removed. This cannot be undone.` : undefined} size="sm">
+      <Dialog open={confirmDelete !== null} onClose={() => setConfirmDelete(null)} title={t('preflight.profilesPage.deleteProfile')} description={confirmDelete ? t('preflight.profilesPage.nameWillBeRemovedThis', { name: confirmDelete.name }) : undefined} size="sm">
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setConfirmDelete(null)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant="danger" onClick={() => confirmDelete && void remove(confirmDelete)}>
-            Delete
+            {t('common.delete')}
           </Button>
         </div>
       </Dialog>
@@ -317,20 +338,22 @@ interface EditorProps {
   draft: Draft
   catalog: Record<string, CheckInfo>
   checks: CheckInfo[]
+  fixups: FixupInfo[]
   onChange: (d: Draft) => void
   onCancel: () => void
   onSave: () => void
   saving: boolean
 }
 
-function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: EditorProps) {
+function Editor({ draft, catalog, checks, fixups, onChange, onCancel, onSave, saving }: EditorProps) {
+  const t = useT()
   const [adding, setAdding] = useState('')
   const setCheck = (uid: number, patch: Partial<DraftCheck>) => onChange({ ...draft, checks: draft.checks.map((c) => (c.uid === uid ? { ...c, ...patch } : c)) })
   const add = (id: string) => {
     const info = catalog[id]
     if (!info) return
     const params = Object.fromEntries(info.params.map((p) => [p.key, p.default]))
-    onChange({ ...draft, checks: [...draft.checks, { uid: nextUid(), check: id, severity: info.default_severity, params }] })
+    onChange({ ...draft, checks: [...draft.checks, { uid: nextUid(), check: id, severity: info.default_severity, params, fixups: [...(info.default_fixups ?? [])] }] })
     setAdding('')
   }
   const used = new Set(draft.checks.map((c) => c.check))
@@ -339,32 +362,32 @@ function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: 
   return (
     <Card>
       <CardHeader
-        title={draft.id ? 'Edit profile' : 'New profile'}
-        description={`${draft.checks.length} check${draft.checks.length === 1 ? '' : 's'}`}
+        title={draft.id ? t('preflight.profilesPage.editProfile') : t('preflight.profilesPage.newProfile')}
+        description={t('preflight.profilesPage.lengthCheckValue', { length: draft.checks.length, value: draft.checks.length === 1 ? '' : 's' })}
         action={
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" leftIcon={<X />} onClick={onCancel}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button size="sm" leftIcon={<Save />} loading={saving} onClick={onSave}>
-              Save
+              {t('common.save')}
             </Button>
           </div>
         }
       />
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">Name</span>
-          <input className={inputCls} value={draft.name} maxLength={120} onChange={(e) => onChange({ ...draft, name: e.target.value })} placeholder="e.g. House press, coated" />
+          <span className="mb-1 block font-medium">{t('common.name')}</span>
+          <input className={inputCls} value={draft.name} maxLength={120} onChange={(e) => onChange({ ...draft, name: e.target.value })} placeholder={t('preflight.profilesPage.eGHousePressCoated')} />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">Description</span>
-          <input className={inputCls} value={draft.description} maxLength={400} onChange={(e) => onChange({ ...draft, description: e.target.value })} placeholder="Optional" />
+          <span className="mb-1 block font-medium">{t('common.description')}</span>
+          <input className={inputCls} value={draft.description} maxLength={400} onChange={(e) => onChange({ ...draft, description: e.target.value })} placeholder={t('common.optional')} />
         </label>
       </div>
 
       {draft.checks.length === 0 ? (
-        <p className="mb-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted">No checks yet. Add the first one below.</p>
+        <p className="mb-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted">{t('preflight.profilesPage.noChecksYetAddThe')}</p>
       ) : (
         <ul className="mb-4 space-y-2">
           {draft.checks.map((c) => {
@@ -379,14 +402,14 @@ function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: 
                     </div>
                     {info && <p className="text-xs text-muted">{info.description}</p>}
                   </div>
-                  <select aria-label="Severity" className={clsx(inputCls, 'w-auto py-1')} value={c.severity} onChange={(e) => setCheck(c.uid, { severity: e.target.value as Severity })}>
+                  <select aria-label={t('preflight.profilesPage.severity')} className={clsx(inputCls, 'w-auto py-1')} value={c.severity} onChange={(e) => setCheck(c.uid, { severity: e.target.value as Severity })}>
                     {SEVERITIES.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
                     ))}
                   </select>
-                  <Button size="xs" variant="ghost" aria-label={`Remove ${info?.label ?? c.check}`} onClick={() => onChange({ ...draft, checks: draft.checks.filter((x) => x.uid !== c.uid) })}>
+                  <Button size="xs" variant="ghost" aria-label={t('preflight.profilesPage.removeLabel', { label: info?.label ?? c.check })} onClick={() => onChange({ ...draft, checks: draft.checks.filter((x) => x.uid !== c.uid) })}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -397,6 +420,29 @@ function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: 
                     ))}
                   </div>
                 )}
+                {fixups.length > 0 && (
+                  <details className="mt-3 rounded-lg border border-border bg-surface px-3 py-2" open={c.fixups.length > 0}>
+                    <summary className="cursor-pointer text-xs font-medium text-muted">
+                      {t('preflight.profilesPage.fixupsWhenThisCheckFails')}{c.fixups.length ? `: ${c.fixups.map((f) => fixups.find((x) => x.id === f)?.label ?? f).join(', ')}` : ' (none)'}
+                    </summary>
+                    <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                      {fixups.map((f) => (
+                        <label key={f.id} className="flex items-start gap-2 text-xs" title={f.description}>
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 size-3.5 accent-brand-600"
+                            checked={c.fixups.includes(f.id)}
+                            onChange={(e) => setCheck(c.uid, { fixups: e.target.checked ? [...c.fixups, f.id] : c.fixups.filter((x) => x !== f.id) })}
+                          />
+                          <span>
+                            {f.label}
+                            <span className="block text-muted">{f.description}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                )}
               </li>
             )
           })}
@@ -404,9 +450,9 @@ function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: 
       )}
 
       <label className="block text-sm">
-        <span className="mb-1 block font-medium">Add a check</span>
+        <span className="mb-1 block font-medium">{t('preflight.profilesPage.addACheck')}</span>
         <select className={inputCls} value={adding} onChange={(e) => add(e.target.value)}>
-          <option value="">Choose a check…</option>
+          <option value="">{t('preflight.profilesPage.chooseACheck')}</option>
           {groups.map((g) => (
             <optgroup key={g} label={GROUP_LABELS[g] ?? g}>
               {checks
@@ -414,7 +460,7 @@ function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: 
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.label}
-                    {used.has(c.id) ? ' (already added)' : ''}
+                    {used.has(c.id) ? t('preflight.profilesPage.alreadyAdded') : ''}
                   </option>
                 ))}
             </optgroup>
@@ -426,6 +472,7 @@ function Editor({ draft, catalog, checks, onChange, onCancel, onSave, saving }: 
 }
 
 function ParamInput({ param, value, onChange }: { param: CheckParam; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useT()
   if (param.type === 'bool') {
     return (
       <label className="flex items-center gap-2 text-sm">
@@ -463,11 +510,229 @@ function ParamInput({ param, value, onChange }: { param: CheckParam; value: unkn
         <input
           className={clsx(inputCls, 'py-1.5')}
           value={Array.isArray(value) ? value.join(', ') : String(value ?? '')}
-          placeholder={param.type === 'list' ? (param.choices ? param.choices.join(', ') : 'Comma-separated values') : undefined}
+          placeholder={param.type === 'list' ? (param.choices ? param.choices.join(', ') : t('preflight.profilesPage.commaSeparatedValues')) : undefined}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-      {param.type === 'list' && param.choices && <span className="mt-1 block text-muted">Any of: {param.choices.join(', ')}</span>}
+      {param.type === 'list' && param.choices && <span className="mt-1 block text-muted">{t('preflight.profilesPage.anyOfChoices', { choices: param.choices.join(', ') })}</span>}
     </label>
+  )
+}
+
+interface RunHit {
+  page: number | null
+  detail: string
+  bbox?: [number, number, number, number]
+}
+
+interface RunResult {
+  check: string
+  name: string
+  severity: Severity
+  status: 'fail' | 'warn' | 'info' | 'pass'
+  message: string
+  count: number
+  hits: RunHit[]
+}
+
+interface RunData {
+  verdict: 'pass' | 'warn' | 'fail'
+  summary: { errors: number; warnings: number; infos: number; passed: number }
+  results: RunResult[]
+}
+
+interface FixData {
+  before?: RunData
+  preflight?: RunData | null
+  linked?: { check: string; fixup: string; label: string }[]
+  fixes?: { fixup: string; changed: number; detail: string }[]
+}
+
+const STATUS_TONE = { fail: 'danger', warn: 'warning', info: 'info', pass: 'success' } as const
+
+/** Run a profile on a PDF, show each finding on its page, and run the fixups linked to failing checks. */
+function TestPanel({ profiles, draftChecks, draftName }: { profiles: { id: string; name: string; builtin: boolean }[]; draftChecks: Record<string, unknown>[] | null; draftName: string }) {
+  const t = useT()
+  const input = usePdfInput()
+  const [target, setTarget] = useState<string>('draft')
+  const [running, setRunning] = useState(false)
+  const [fixing, setFixing] = useState(false)
+  const [run, setRun] = useState<RunData | null>(null)
+  const [fix, setFix] = useState<ToolResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [shown, setShown] = useState<{ hit: RunHit; check: string } | null>(null)
+  const [pages, setPages] = useState<PdfPageInfo[] | null>(null)
+  const fileId = input.file?.file_id
+  const useDraft = target === 'draft' && !!draftChecks
+  const effective = useDraft ? 'draft' : target === 'draft' ? (profiles[0]?.id ?? '') : target
+
+  const [seenFile, setSeenFile] = useState(fileId)
+  if (seenFile !== fileId) {
+    setSeenFile(fileId)
+    setRun(null)
+    setFix(null)
+    setShown(null)
+    setPages(null)
+  }
+  useEffect(() => {
+    if (fileId) getPdfInfo(fileId).then((i) => setPages(i.pages), () => setPages(null))
+  }, [fileId])
+
+  const body = () => (useDraft ? { checks: draftChecks } : { profile_id: effective })
+
+  const doRun = async () => {
+    if (!fileId) return
+    setRunning(true)
+    setError(null)
+    setFix(null)
+    try {
+      const res = await sendJson<ToolResult>('POST', '/api/preflight/run', { file_id: fileId, ...body() })
+      setRun(res.data as unknown as RunData)
+    } catch (e) {
+      if (!handleGatingError(e)) setError(message(e))
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const doFix = async () => {
+    if (!fileId) return
+    setFixing(true)
+    setError(null)
+    try {
+      const res = await sendJson<ToolResult>('POST', '/api/preflight/fix-profile', { file_id: fileId, ...body() })
+      setFix(res)
+      const d = res.data as unknown as FixData
+      if (d.preflight) setRun(d.preflight)
+    } catch (e) {
+      if (!handleGatingError(e)) setError(message(e))
+    } finally {
+      setFixing(false)
+    }
+  }
+
+  const fixData = (fix?.data ?? null) as unknown as FixData | null
+  const pageInfo = shown?.hit.page && pages ? pages[shown.hit.page - 1] : null
+
+  return (
+    <Card>
+      <CardHeader title={t('preflight.profilesPage.testOnAPdf')} description={t('preflight.profilesPage.runAProfileSeeEach')} />
+      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
+        <div>{input.view}</div>
+        <div className="space-y-2">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">{t('preflight.profilesPage.profile')}</span>
+            <select className={inputCls} value={target} onChange={(e) => setTarget(e.target.value)}>
+              {draftChecks && <option value="draft">{t('preflight.profilesPage.draftnameBeingEdited', { draftName })}</option>}
+              {!draftChecks && <option value="draft" disabled>{t('preflight.profilesPage.editAProfileToTest')}</option>}
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.builtin ? '' : ' (saved)'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <Button size="sm" block loading={running} disabled={!fileId || !effective} onClick={() => void doRun()}>
+              {t('common.run')}
+            </Button>
+            <Button size="sm" variant="secondary" block loading={fixing} disabled={!fileId || !effective || !run || run.verdict === 'pass'} onClick={() => void doFix()} title={t('preflight.profilesPage.runsOnlyTheFixupsLinked')}>
+              {t('preflight.profilesPage.fix')}
+            </Button>
+          </div>
+        </div>
+      </div>
+      {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-200" role="alert">{error}</p>}
+      {fix && fixData && (
+        <div className="mt-4 rounded-xl border border-border p-3 text-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <span className="font-medium">{t('preflight.profilesPage.fixups')}</span>
+            {fix.outputs[0] && (
+              <a className="ml-auto text-sm font-medium text-brand-600 hover:underline dark:text-brand-400" href={downloadUrl(fix.outputs[0])}>
+                {t('preflight.profilesPage.downloadFixedPdf')}
+              </a>
+            )}
+          </div>
+          {(fixData.fixes ?? []).length === 0 ? (
+            <p className="text-muted">{fix.warnings[0] ?? t('preflight.profilesPage.nothingWasFixed')}</p>
+          ) : (
+            <ul className="space-y-1">
+              {(fixData.fixes ?? []).map((f) => (
+                <li key={f.fixup} className="text-xs">
+                  <span className="font-medium">{f.fixup.replaceAll('_', ' ')}</span>: <span className="text-muted">{f.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {fix.warnings.length > 0 && (fixData.fixes ?? []).length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs text-amber-700 dark:text-amber-300">
+              {fix.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {run && (
+        <div className="mt-4 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Badge tone={run.verdict === 'pass' ? 'success' : run.verdict === 'warn' ? 'warning' : 'danger'}>{run.verdict === 'pass' ? t('preflight.profilesPage.passed') : run.verdict === 'warn' ? t('preflight.profilesPage.warnings') : t('preflight.profilesPage.errors')}</Badge>
+            <span className="text-muted">
+              {t('preflight.profilesPage.errorsErrorsWarningsWarningsInfos', { errors: run.summary.errors, warnings: run.summary.warnings, infos: run.summary.infos, passed: run.summary.passed })}
+              {fixData?.before ? t('preflight.profilesPage.afterFixing') : ''}
+            </span>
+          </div>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {run.results
+              .filter((r) => r.status !== 'pass')
+              .map((r) => (
+                <li key={r.check} className="px-3 py-2">
+                  <details>
+                    <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
+                      <Badge tone={STATUS_TONE[r.status]}>{r.status}</Badge>
+                      <span className="font-medium">{r.name}</span>
+                      <span className="text-xs text-muted">{r.message}</span>
+                    </summary>
+                    <ul className="mt-2 space-y-1">
+                      {r.hits.slice(0, 50).map((h, i) => (
+                        <li key={i} className="flex items-start gap-2 text-xs">
+                          <span className="w-12 shrink-0 text-muted tabular-nums">{h.page ? `p. ${h.page}` : 'doc'}</span>
+                          <span className="min-w-0 flex-1 break-words">{h.detail}</span>
+                          {h.page && h.bbox && (
+                            <button type="button" className="shrink-0 rounded px-1.5 py-0.5 font-medium text-brand-600 hover:bg-surface-2 dark:text-brand-400" onClick={() => setShown({ hit: h, check: r.name })}>
+                              {t('preflight.profilesPage.showInPage')}
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              ))}
+            {run.results.every((r) => r.status === 'pass') && <li className="px-3 py-2 text-sm text-muted">{t('preflight.profilesPage.everyCheckPassed')}</li>}
+          </ul>
+        </div>
+      )}
+      <Dialog open={shown !== null} onClose={() => setShown(null)} title={shown ? t('preflight.profilesPage.checkPagePage', { check: String(shown.check), page: String(shown.hit.page) }) : ''} description={shown?.hit.detail} size="lg">
+        {shown && fileId && shown.hit.page && shown.hit.bbox && (
+          <div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg border border-border bg-white">
+            <img src={renderUrl(fileId, shown.hit.page, 1.25)} alt={t('preflight.profilesPage.pagePage', { page: shown.hit.page })} className="block h-auto max-h-[70vh] w-auto max-w-full" />
+            {pageInfo && (
+              <span
+                className="pointer-events-none absolute rounded-sm border-2 border-red-600 bg-red-500/20 ring-4 ring-red-500/20"
+                aria-hidden="true"
+                style={{
+                  left: `${(shown.hit.bbox[0] / pageInfo.width) * 100}%`,
+                  top: `${(shown.hit.bbox[1] / pageInfo.height) * 100}%`,
+                  width: `${Math.max(0.5, ((shown.hit.bbox[2] - shown.hit.bbox[0]) / pageInfo.width) * 100)}%`,
+                  height: `${Math.max(0.5, ((shown.hit.bbox[3] - shown.hit.bbox[1]) / pageInfo.height) * 100)}%`,
+                }}
+              />
+            )}
+          </div>
+        )}
+      </Dialog>
+    </Card>
   )
 }

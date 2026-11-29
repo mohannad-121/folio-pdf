@@ -1,14 +1,20 @@
-/** Share a space: invite people with roles, share links (role / expiry / password), access requests. */
+/**
+ * Share a space: invite people with roles, share links (role / expiry / password), "Everyone in my
+ * organization" (a role for every member of one of your teams), access requests, and making a
+ * private copy of the space (sources, overview and notes; no members or links).
+ */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Copy, Link as LinkIcon, Mail, Trash, UserPlus } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Building, Copy, CopyPlus, Link as LinkIcon, Mail, Trash, UserPlus } from 'lucide-react'
 import { Badge, Button, Dialog, Segmented, toast } from '../../../components/ui'
-import { errorText, spacesApi, type AccessRequest, type Member, type Role, type ShareLink } from './aiClient'
+import { errorText, spacesApi, type AccessRequest, type Member, type OrgShare, type Role, type ShareLink } from './aiClient'
 import { ErrorNote, inputCls, labelCls } from './ui'
+import { translate, useT } from '../../../lib/i18n'
 
 const ROLES: { value: Role; label: string; hint: string }[] = [
-  { value: 'viewer', label: 'Viewer', hint: 'Read and ask questions' },
-  { value: 'reviewer', label: 'Reviewer', hint: 'Viewer + comment' },
-  { value: 'contributor', label: 'Contributor', hint: 'Reviewer + add sources, notes, overview' },
+  { value: 'viewer', get label() { return translate('ai.shareDialog.viewer') }, get hint() { return translate('ai.shareDialog.readAndAskQuestions') } },
+  { value: 'reviewer', get label() { return translate('ai.shareDialog.reviewer') }, get hint() { return translate('ai.shareDialog.viewerComment') } },
+  { value: 'contributor', get label() { return translate('ai.shareDialog.contributor') }, get hint() { return translate('ai.shareDialog.reviewerAddSourcesNotesOverview') } },
 ]
 
 function RoleSelect({ value, onChange, label }: { value: Role; onChange: (r: Role) => void; label: string }) {
@@ -26,14 +32,21 @@ function RoleSelect({ value, onChange, label }: { value: Role; onChange: (r: Rol
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
-    toast.success('Link copied')
+    toast.success(translate('common.linkCopied'))
   } catch {
-    toast.error('Copy failed', text)
+    toast.error(translate('common.copyFailed'), text)
   }
 }
 
 export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spaceId: string; open: boolean; onClose: () => void; onChanged?: () => void }) {
-  const [tab, setTab] = useState<'people' | 'links' | 'requests'>('people')
+  const t = useT()
+  const navigate = useNavigate()
+  const [tab, setTab] = useState<'people' | 'org' | 'links' | 'requests'>('people')
+  const [orgShares, setOrgShares] = useState<OrgShare[]>([])
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[] | null>(null)
+  const [orgId, setOrgId] = useState('')
+  const [orgRole, setOrgRole] = useState<Role>('viewer')
+  const [copying, setCopying] = useState(false)
   const [members, setMembers] = useState<Member[]>([])
   const [links, setLinks] = useState<ShareLink[]>([])
   const [requests, setRequests] = useState<AccessRequest[]>([])
@@ -50,10 +63,18 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
 
   const load = useCallback(async () => {
     try {
-      const [m, l, r] = await Promise.all([spacesApi.members(spaceId), spacesApi.links(spaceId), spacesApi.accessRequests(spaceId)])
+      const [m, l, r, o] = await Promise.all([
+        spacesApi.members(spaceId),
+        spacesApi.links(spaceId),
+        spacesApi.accessRequests(spaceId),
+        spacesApi.orgShares(spaceId).catch(() => ({ shares: [] as OrgShare[], organizations: [] })),
+      ])
       setMembers(m.members)
       setLinks(l.links)
       setRequests(r.requests)
+      setOrgShares(o.shares)
+      setOrgs(o.organizations)
+      setOrgId((cur) => cur || o.organizations.find((x) => !o.shares.some((sh) => sh.org_id === x.id))?.id || o.organizations[0]?.id || '')
       setError(null)
     } catch (e) {
       setError(errorText(e))
@@ -71,7 +92,7 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
       await load()
       onChanged?.()
     } catch (e) {
-      toast.error('Something went wrong', errorText(e))
+      toast.error(t('common.somethingWentWrong'), errorText(e))
     }
   }
 
@@ -86,7 +107,7 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
       await load()
       onChanged?.()
     } catch (err) {
-      toast.error('Could not invite', errorText(err))
+      toast.error(t('ai.shareDialog.couldNotInvite'), errorText(err))
     } finally {
       setBusy(false)
     }
@@ -100,7 +121,7 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
       setPassword('')
       await load()
     } catch (e) {
-      toast.error('Could not create the link', errorText(e))
+      toast.error(t('ai.shareDialog.couldNotCreateTheLink'), errorText(e))
     } finally {
       setBusy(false)
     }
@@ -108,18 +129,33 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
 
   const pending = requests.filter((r) => r.status === 'pending')
 
+  const duplicate = async () => {
+    setCopying(true)
+    try {
+      const copy = await spacesApi.duplicate(spaceId)
+      toast.success(t('common.copyCreated'), copy.name)
+      onClose()
+      navigate(`/spaces/${copy.id}`)
+    } catch (e) {
+      toast.error(t('ai.shareDialog.couldNotCopyTheSpace'), errorText(e))
+    } finally {
+      setCopying(false)
+    }
+  }
+
   return (
-    <Dialog open={open} onClose={onClose} title="Share this space" size="lg">
+    <Dialog open={open} onClose={onClose} title={t('ai.shareDialog.shareThisSpace')} size="lg">
       <Segmented
         value={tab}
         onChange={setTab}
-        aria-label="Sharing"
+        aria-label={t('ai.shareDialog.sharing')}
         size="sm"
         className="mb-4"
         options={[
-          { value: 'people', label: 'People' },
-          { value: 'links', label: 'Links' },
-          { value: 'requests', label: pending.length ? `Requests (${pending.length})` : 'Requests' },
+          { value: 'people', label: t('ai.shareDialog.people') },
+          { value: 'org', label: orgShares.length ? t('ai.shareDialog.organizationLength', { length: orgShares.length }) : t('common.organization') },
+          { value: 'links', label: t('ai.shareDialog.links') },
+          { value: 'requests', label: pending.length ? t('ai.shareDialog.requestsLength', { length: pending.length }) : t('ai.shareDialog.requests') },
         ]}
       />
       {error && <ErrorNote className="mb-3">{error}</ErrorNote>}
@@ -128,37 +164,37 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
         <div className="space-y-4">
           <form onSubmit={(e) => void invite(e)} className="space-y-2">
             <div className="flex flex-wrap gap-2">
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" aria-label="E-mail address" className={`${inputCls} min-w-0 flex-1`} />
-              <RoleSelect value={role} onChange={setRole} label="Role for the invitation" />
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" aria-label={t('ai.shareDialog.eMailAddress')} className={`${inputCls} min-w-0 flex-1`} />
+              <RoleSelect value={role} onChange={setRole} label={t('ai.shareDialog.roleForTheInvitation')} />
               <Button type="submit" leftIcon={<UserPlus />} loading={busy}>
-                Invite
+                {t('ai.shareDialog.invite')}
               </Button>
             </div>
-            <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder="Add a message (optional)" aria-label="Message" className={inputCls} />
+            <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder={t('ai.shareDialog.addAMessageOptional')} aria-label={t('common.message')} className={inputCls} />
           </form>
           {lastInvite && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 p-2 text-xs">
               <Mail size={14} aria-hidden="true" />
-              <span className="min-w-0 flex-1">{lastInvite.delivered ? `Invitation e-mailed to ${lastInvite.email}.` : `E-mail is not set up on this server. Send ${lastInvite.email} this link:`}</span>
+              <span className="min-w-0 flex-1">{lastInvite.delivered ? t('ai.shareDialog.invitationEMailedToEmail', { email: lastInvite.email }) : t('ai.shareDialog.eMailIsNotSet', { email: lastInvite.email })}</span>
               {!lastInvite.delivered && (
                 <Button size="xs" variant="secondary" leftIcon={<Copy />} onClick={() => void copyText(lastInvite.link)}>
-                  Copy link
+                  {t('common.copyLink')}
                 </Button>
               )}
             </div>
           )}
           <ul className="divide-y divide-border rounded-xl border border-border">
-            {members.length === 0 && <li className="p-3 text-sm text-muted">Only you have access.</li>}
+            {members.length === 0 && <li className="p-3 text-sm text-muted">{t('ai.shareDialog.onlyYouHaveAccess')}</li>}
             {members.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center gap-2 p-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{m.name || m.email}</p>
                   <p className="truncate text-xs text-muted">
-                    {m.name ? m.email : ''} {m.accepted ? '' : '· invited'} {m.via !== 'invite' ? `· via ${m.via}` : ''}
+                    {m.name ? m.email : ''} {m.accepted ? '' : t('ai.shareDialog.invited')} {m.via !== 'invite' ? t('ai.shareDialog.viaVia', { via: m.via }) : ''}
                   </p>
                 </div>
-                <RoleSelect value={m.role} onChange={(r) => void act(() => spacesApi.changeRole(spaceId, m.id, r), 'Role updated')} label={`Role of ${m.email}`} />
-                <Button size="sm" variant="ghost" aria-label={`Remove ${m.email}`} onClick={() => void act(() => spacesApi.removeMember(spaceId, m.id), 'Removed')}>
+                <RoleSelect value={m.role} onChange={(r) => void act(() => spacesApi.changeRole(spaceId, m.id, r), 'Role updated')} label={t('ai.shareDialog.roleOfEmail', { email: String(m.email) })} />
+                <Button size="sm" variant="ghost" aria-label={t('ai.shareDialog.removeEmail', { email: String(m.email) })} onClick={() => void act(() => spacesApi.removeMember(spaceId, m.id), 'Removed')}>
                   <Trash size={14} />
                 </Button>
               </li>
@@ -169,12 +205,69 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
               size="sm"
               variant="danger"
               onClick={() => {
-                if (window.confirm('Remove everyone and revoke all links?')) void act(() => spacesApi.unshare(spaceId), 'The space is private again')
+                if (window.confirm(t('ai.shareDialog.removeEveryoneAndRevokeAll'))) void act(() => spacesApi.unshare(spaceId), 'The space is private again')
               }}
             >
-              Stop sharing
+              {t('common.stopSharing')}
             </Button>
           )}
+        </div>
+      )}
+
+      {tab === 'org' && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{t('ai.shareDialog.giveEveryoneInOneOf')}</p>
+          {orgs === null ? (
+            <p className="text-sm text-muted" aria-live="polite">
+              {t('ai.shareDialog.loadingYourOrganizations')}
+            </p>
+          ) : orgs.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-3 text-sm text-muted">
+              {t('ai.shareDialog.youAreNotInAn')}
+              <a href="/teams" className="text-brand-700 underline dark:text-brand-300">
+                {t('ai.shareDialog.createOrJoinATeam')}
+              </a> {t('ai.shareDialog.toShareWithEveryoneIn')}
+            </p>
+          ) : (
+            <form
+              className="flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (orgId) void act(() => spacesApi.addOrgShare(spaceId, orgId, orgRole), 'Shared with the organization')
+              }}
+            >
+              <label className="min-w-0 flex-1">
+                <span className={labelCls}>{t('ai.shareDialog.everyoneIn')}</span>
+                <select value={orgId} onChange={(e) => setOrgId(e.target.value)} className="h-9 w-full rounded-lg border border-border-strong bg-surface px-2 text-sm">
+                  {orgs.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className={labelCls}>{t('common.role')}</span>
+                <RoleSelect value={orgRole} onChange={setOrgRole} label={t('ai.shareDialog.roleForTheOrganization')} />
+              </label>
+              <Button type="submit" leftIcon={<Building />} disabled={!orgId}>
+                {orgShares.some((sh) => sh.org_id === orgId) ? t('ai.shareDialog.update') : t('common.share')}
+              </Button>
+            </form>
+          )}
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {orgShares.length === 0 && <li className="p-3 text-sm text-muted">{t('ai.shareDialog.notSharedWithAnOrganization')}</li>}
+            {orgShares.map((sh) => (
+              <li key={sh.id} className="flex flex-wrap items-center gap-2 p-2.5">
+                <Building size={15} className="shrink-0 text-muted" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{t('ai.shareDialog.everyoneInOrgName', { org_name: sh.org_name })}</span>
+                <RoleSelect value={sh.role} onChange={(r) => void act(() => spacesApi.addOrgShare(spaceId, sh.org_id, r), 'Role updated')} label={t('ai.shareDialog.roleForOrgName', { org_name: sh.org_name })} />
+                <Button size="sm" variant="ghost" aria-label={t('ai.shareDialog.stopSharingWithOrgName', { org_name: sh.org_name })} onClick={() => void act(() => spacesApi.removeOrgShare(spaceId, sh.id), 'No longer shared with the organization')}>
+                  <Trash size={14} />
+                </Button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -182,44 +275,44 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
         <div className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-[auto_1fr_1fr_auto] sm:items-end">
             <label>
-              <span className={labelCls}>Role</span>
-              <RoleSelect value={linkRole} onChange={setLinkRole} label="Role for link" />
+              <span className={labelCls}>{t('common.role')}</span>
+              <RoleSelect value={linkRole} onChange={setLinkRole} label={t('ai.shareDialog.roleForLink')} />
             </label>
             <label>
-              <span className={labelCls}>Expires after (days)</span>
-              <input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} placeholder="Never" className={inputCls} />
+              <span className={labelCls}>{t('common.expiresAfterDays')}</span>
+              <input type="number" min={1} max={365} value={days} onChange={(e) => setDays(e.target.value)} placeholder={t('common.never')} className={inputCls} />
             </label>
             <label>
-              <span className={labelCls}>Password (optional)</span>
+              <span className={labelCls}>{t('ai.shareDialog.passwordOptional')}</span>
               <input type="password" autoComplete="new-password" minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} className={inputCls} />
             </label>
             <Button leftIcon={<LinkIcon />} onClick={() => void createLink()} loading={busy} disabled={password.length > 0 && password.length < 4}>
-              Create link
+              {t('ai.shareDialog.createLink')}
             </Button>
           </div>
           {newLink?.url && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-50 p-2 text-xs dark:bg-emerald-500/10">
               <code className="min-w-0 flex-1 truncate">{newLink.url}</code>
               <Button size="xs" variant="secondary" leftIcon={<Copy />} onClick={() => void copyText(newLink.url!)}>
-                Copy
+                {t('common.copy')}
               </Button>
-              <span className="w-full text-muted">Copy it now: for security the full link is shown only once.</span>
+              <span className="w-full text-muted">{t('ai.shareDialog.copyItNowForSecurity')}</span>
             </div>
           )}
           <ul className="divide-y divide-border rounded-xl border border-border">
-            {links.length === 0 && <li className="p-3 text-sm text-muted">No share links.</li>}
+            {links.length === 0 && <li className="p-3 text-sm text-muted">{t('ai.shareDialog.noShareLinks')}</li>}
             {links.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center gap-2 p-2.5 text-sm">
                 <code className="text-xs text-muted">{l.hint}…</code>
                 <Badge tone={l.state === 'active' ? 'success' : 'neutral'}>{l.state}</Badge>
                 <span className="text-xs text-muted">
-                  {l.role} · {l.uses} join{l.uses === 1 ? '' : 's'}
-                  {l.expires_at ? ` · expires ${new Date(l.expires_at).toLocaleDateString()}` : ''}
-                  {l.has_password ? ' · password' : ''}
+                  {t('ai.shareDialog.roleUsesJoinValue', { role: l.role, uses: l.uses, value: l.uses === 1 ? '' : 's' })}
+                  {l.expires_at ? t('ai.shareDialog.expiresLocaledatestring', { localeDateString: new Date(l.expires_at).toLocaleDateString() }) : ''}
+                  {l.has_password ? t('ai.shareDialog.password') : ''}
                 </span>
                 {l.state === 'active' && (
                   <Button size="xs" variant="ghost" className="ms-auto" onClick={() => void act(() => spacesApi.revokeLink(spaceId, l.id), 'Link revoked')}>
-                    Revoke
+                    {t('common.revoke')}
                   </Button>
                 )}
               </li>
@@ -230,23 +323,22 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
 
       {tab === 'requests' && (
         <ul className="divide-y divide-border rounded-xl border border-border">
-          {requests.length === 0 && <li className="p-3 text-sm text-muted">No access requests.</li>}
+          {requests.length === 0 && <li className="p-3 text-sm text-muted">{t('ai.shareDialog.noAccessRequests')}</li>}
           {requests.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-2 p-2.5">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{r.name || r.email}</p>
                 <p className="text-xs text-muted">
-                  {r.email} · wants {r.role}
-                  {r.message ? ` · “${r.message}”` : ''}
+                  {t('ai.shareDialog.emailWantsRoleValue', { email: r.email, role: r.role, value: r.message ? ` · “${r.message}”` : '' })}
                 </p>
               </div>
               {r.status === 'pending' ? (
                 <>
                   <Button size="xs" onClick={() => void act(() => spacesApi.approve(spaceId, r.id), 'Approved')}>
-                    Approve
+                    {t('ai.shareDialog.approve')}
                   </Button>
                   <Button size="xs" variant="ghost" onClick={() => void act(() => spacesApi.decline(spaceId, r.id), 'Declined')}>
-                    Decline
+                    {t('ai.shareDialog.decline')}
                   </Button>
                 </>
               ) : (
@@ -256,6 +348,13 @@ export default function ShareDialog({ spaceId, open, onClose, onChanged }: { spa
           ))}
         </ul>
       )}
+
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+        <p className="min-w-0 flex-1 text-xs text-muted">{t('ai.shareDialog.makeAPrivateCopyWith')}</p>
+        <Button size="sm" variant="secondary" leftIcon={<CopyPlus />} onClick={() => void duplicate()} loading={copying}>
+          {t('ai.shareDialog.duplicateSpace')}
+        </Button>
+      </div>
     </Dialog>
   )
 }

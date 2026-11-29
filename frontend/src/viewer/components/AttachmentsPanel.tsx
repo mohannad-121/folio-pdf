@@ -4,12 +4,15 @@
  * edit descriptions, remove, and jump to an attachment comment.
  */
 import clsx from 'clsx'
-import { Download, Ellipsis, ExternalLink, FileUp, MapPin, Paperclip, Pencil, Trash2 } from 'lucide-react'
+import { Download, Ellipsis, ExternalLink, FileUp, MapPin, Paperclip, Pencil, ShieldAlert, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
+import { useNavigate } from 'react-router-dom'
 import { downloadUrl, formatBytes, getJson, runTool, uploadFiles } from '../../lib/api'
 import { useT } from '../../lib/i18n'
 import { blockedByPendingEdits, errorText, openOutput, runServerChange } from '../docSwap'
+import { attachmentTrustFor, extensionOf } from '../prefs'
+import { useShell } from '../shell'
 import { useViewer } from '../store'
 import type { RectT } from '../types'
 import { PopoverButton } from './Popover'
@@ -23,6 +26,8 @@ interface Embedded {
   size: number | null
   mime: string
   modified: string | null
+  /** The server thinks opening it could run code (executables, scripts, HTML, SVG...). */
+  risky?: boolean
 }
 interface AnnotAttachment {
   xref: number
@@ -33,6 +38,7 @@ interface AnnotAttachment {
   size: number | null
   author: string
   contents: string
+  risky?: boolean
 }
 interface Listing {
   embedded: Embedded[]
@@ -79,14 +85,64 @@ export default function AttachmentsPanel() {
   }, [t])
   const { getRootProps, isDragActive } = useDropzone({ onDrop: (f) => void addFiles(f), noClick: true, noKeyboard: true, multiple: true })
 
-  const extract = async (body: Record<string, unknown>, download: boolean) => {
+  const navigate = useNavigate()
+  /**
+   * Trust check before an attachment leaves the document: "never" refuses, "ask" confirms (with
+   * "Remember my choice for .ext files"), "allow" goes ahead.
+   */
+  const trusted = async (name: string, risky: boolean | undefined, download: boolean): Promise<boolean> => {
+    const shell = useShell.getState()
+    const ext = extensionOf(name)
+    const rule = attachmentTrustFor(shell.security, name, !!risky)
+    if (rule === 'allow') return true
+    if (rule === 'never') {
+      useViewer.getState().notify('warning', `${name} was blocked: ${ext || 'these'} attachments are set to "Never" in Trust Manager.`)
+      return false
+    }
+    let remember = false
+    const ok = await ask({
+      title: download ? t('viewer.attachmentsPanel.saveThisAttachment') : t('viewer.attachmentsPanel.openThisAttachment'),
+      body: (
+        <div className="flex flex-col gap-3">
+          <p className="flex items-start gap-2">
+            <ShieldAlert size={16} className="mt-0.5 shrink-0 text-amber-500" />
+            <span>
+              <strong className="break-all">{name}</strong> {t('viewer.attachmentsPanel.canContainProgramsOrScripts')}
+            </span>
+          </p>
+          {ext && (
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" onChange={(e) => (remember = e.target.checked)} />
+              {t('viewer.attachmentsPanel.rememberMyChoiceForExt', { ext })}
+            </label>
+          )}
+        </div>
+      ),
+      confirm: download ? t('at.download') : t('at.open'),
+      danger: true,
+    })
+    if (remember && ext) shell.setSecurity({ attachmentTrust: { ...shell.security.attachmentTrust, [ext]: ok ? 'allow' : 'never' } })
+    return ok
+  }
+
+  const extract = async (body: Record<string, unknown>, download: boolean, meta: { name: string; risky?: boolean }) => {
     const s = useViewer.getState()
     if (!s.fileId) return
+    if (!(await trusted(meta.name, meta.risky, download))) return
     s.setServerBusy(t('at.busy.extract'))
     try {
       const r = await runTool('/api/attachments/extract-one', { file_id: s.fileId, password: s.password, ...body })
       const out = r.outputs[0]
-      if (out) openOutput(downloadUrl(out, !download), download, out.name)
+      if (!out) return
+      if (!download && out.content_type === 'application/pdf') {
+        // A PDF attachment opens in its own viewer tab, under Protected View.
+        const shell = useShell.getState()
+        shell.setProvenance(out.file_id, { source: 'attachment' })
+        shell.openTab(out.file_id, { title: out.name.replace(/\.pdf$/i, '') })
+        navigate(`/view/${out.file_id}`)
+        return
+      }
+      openOutput(downloadUrl(out, !download), download, out.name)
     } catch (e) {
       s.notify('error', errorText(e))
     } finally {
@@ -140,9 +196,9 @@ export default function AttachmentsPanel() {
               <ul>
                 {data.embedded.map((a) => (
                   <li key={a.name} className="group flex items-start gap-2 px-3 py-1.5 hover:bg-neutral-50 dark:hover:bg-neutral-900">
-                    <Paperclip size={14} className="mt-0.5 shrink-0 text-neutral-400" />
+                    {a.risky ? <ShieldAlert size={14} className="mt-0.5 shrink-0 text-amber-500" aria-label={t('viewer.attachmentsPanel.canRunCode')} /> : <Paperclip size={14} className="mt-0.5 shrink-0 text-neutral-400" />}
                     <div className="min-w-0 flex-1">
-                      <button type="button" className="block w-full truncate text-start text-xs font-medium hover:underline" onClick={() => void extract({ name: a.name }, false)} title={t('at.open')}>
+                      <button type="button" className="block w-full truncate text-start text-xs font-medium hover:underline" onClick={() => void extract({ name: a.name }, false, { name: a.filename || a.name, risky: a.risky })} title={t('at.open')}>
                         {a.filename || a.name}
                       </button>
                       {editing === a.name ? (
@@ -156,10 +212,10 @@ export default function AttachmentsPanel() {
                     <PopoverButton label={t('at.options')} icon={<Ellipsis size={14} />} align="right" panelClassName="w-48 p-1.5">
                       {(close) => (
                         <div role="menu" className="flex flex-col">
-                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ name: a.name }, false))}>
+                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ name: a.name }, false, { name: a.filename || a.name, risky: a.risky }))}>
                             <ExternalLink size={14} /> {t('at.open')}
                           </button>
-                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ name: a.name }, true))}>
+                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ name: a.name }, true, { name: a.filename || a.name, risky: a.risky }))}>
                             <Download size={14} /> {t('at.download')}
                           </button>
                           <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), setEditing(a.name))}>
@@ -195,10 +251,10 @@ export default function AttachmentsPanel() {
                           <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), useViewer.getState().focusRect(a.page, a.rect))}>
                             <MapPin size={14} /> {t('at.goTo')}
                           </button>
-                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ xref: a.xref }, false))}>
+                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ xref: a.xref }, false, { name: a.name, risky: a.risky }))}>
                             <ExternalLink size={14} /> {t('at.open')}
                           </button>
-                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ xref: a.xref }, true))}>
+                          <button type="button" role="menuitem" className={menuRow} onClick={() => (close(), void extract({ xref: a.xref }, true, { name: a.name, risky: a.risky }))}>
                             <Download size={14} /> {t('at.download')}
                           </button>
                           <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />

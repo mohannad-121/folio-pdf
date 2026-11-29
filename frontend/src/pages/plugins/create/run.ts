@@ -3,11 +3,13 @@ import { runTool, type ToolResult } from '../../../lib/api'
 import type { ToolDef } from '../../../lib/tools'
 import { handleGatingError } from '../../../lib/upgrade'
 import { toast } from '../../../components/ui'
+import { translate, useT } from '../../../lib/i18n'
 
 export type Phase = 'input' | 'running' | 'done'
 
 /** Run state for a create page: posts a body to an endpoint (sync or job) and keeps the result. */
 export function useCreateRun(tool: ToolDef) {
+  const t = useT()
   const [phase, setPhase] = useState<Phase>('input')
   const [result, setResult] = useState<ToolResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -17,7 +19,7 @@ export function useCreateRun(tool: ToolDef) {
   const run = async (endpoint: string, body: Record<string, unknown>) => {
     setError(null)
     setPhase('running')
-    setProgress({ frac: null, message: 'Starting…' })
+    setProgress({ frac: null, message: t('common.starting2') })
     const started = performance.now()
     try {
       const res = await runTool(endpoint, body, (frac, message) => setProgress({ frac, message }))
@@ -30,7 +32,7 @@ export function useCreateRun(tool: ToolDef) {
       if (handleGatingError(e)) return
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
-      toast.error(`${tool.name} failed`, msg)
+      toast.error(t('create.run.nameFailed', { name: tool.name }), msg)
     }
   }
 
@@ -45,11 +47,11 @@ export function useCreateRun(tool: ToolDef) {
 
 export const PAPER_OPTIONS = [
   { value: 'A4', label: 'A4' },
-  { value: 'Letter', label: 'US Letter' },
-  { value: 'Legal', label: 'US Legal' },
+  { value: 'Letter', get label() { return translate('create.run.usLetter') } },
+  { value: 'Legal', get label() { return translate('create.run.usLegal') } },
   { value: 'A3', label: 'A3' },
   { value: 'A5', label: 'A5' },
-  { value: 'Tabloid', label: 'Tabloid' },
+  { value: 'Tabloid', get label() { return translate('create.run.tabloid') } },
 ]
 
 /** Paper size in mm (portrait), for previews. */

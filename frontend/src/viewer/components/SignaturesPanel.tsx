@@ -127,7 +127,7 @@ function SignatureCard({ sig, total, onDetails }: { sig: VerifiedSignature; tota
     try {
       const r = await runTool('/api/certs/revisions/extract', { file_id: s.fileId, index: sig.revision, password: s.password ?? null })
       const out = r.outputs[0]
-      if (!out) throw new Error('no output')
+      if (!out) throw new Error(t('viewer.signaturesPanel.noOutput'))
       useShell.getState().openTab(out.file_id, { title: t('sg.signedVersionTitle', { name: sig.signer ?? sig.field_name, rev: sig.revision }) })
       navigate(`/view/${out.file_id}`)
     } catch (e) {

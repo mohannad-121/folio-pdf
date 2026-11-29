@@ -23,7 +23,7 @@ import { optionTier, TIER_META, tierCovers, type Tier } from '../lib/plans'
 import { handleGatingError, openUpgrade } from '../lib/upgrade'
 import { useRecentFiles, type RecentFile } from './store'
 import { inputFromFileOut, isPdfType, nextLocalId, type InputFile, type OptionValues } from './types'
-import { useT } from '../lib/i18n'
+import { useT, translate } from '../lib/i18n'
 import type { LibraryDoc } from '../lib/libraryClient'
 
 const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
@@ -65,6 +65,7 @@ function adjustForTier(tool: ToolDef, values: OptionValues, tier: Tier, touched:
 }
 
 function ToolPageInner({ tool }: { tool: ToolDef }) {
+  const tr = useT()
   const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
@@ -150,7 +151,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
       setNotice(null)
       const current = filesRef.current
       let room = isPair ? 1 : multiple ? Math.max(0, limit - current.length) : 1
-      if (!isPair && multiple && picked.length > room) setNotice(`Only ${room} more file${room === 1 ? '' : 's'} can be added.`)
+      if (!isPair && multiple && picked.length > room) setNotice(tr('tools.toolPage.onlyRoomMoreFileValue', { room, value: room === 1 ? '' : 's' }))
       const entries: InputFile[] = []
       for (const f of picked) {
         if (room <= 0) break
@@ -194,13 +195,13 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
             if (tool.opensViewer) goToViewer(out.file_id)
           })
           .catch((e: unknown) => {
-            const msg = e instanceof Error ? e.message : 'Upload failed'
+            const msg = e instanceof Error ? e.message : tr('common.uploadFailed')
             patch(entry.localId, { status: 'error', error: msg })
             if (!handleGatingError(e)) toast.error(t('tool.uploadFailed'), `${entry.name}: ${msg}`)
           })
       })
     },
-    [addRecent, goToViewer, isPair, limit, multiple, patch, t, tool.opensViewer],
+    [addRecent, goToViewer, isPair, limit, multiple, patch, t, tool.opensViewer, tr],
   )
 
   const removeFile = useCallback((localId: string) => {
@@ -233,7 +234,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
           }
           outs.push(f)
         } catch (e) {
-          setNotice(e instanceof ApiError && e.status === 404 ? 'That file has expired or does not exist on the server.' : 'Could not load the handed-over file.')
+          setNotice(e instanceof ApiError && e.status === 404 ? translate('tools.toolPage.thatFileHasExpiredOr') : translate('tools.toolPage.couldNotLoadTheHanded'))
         }
       }
       if (outs.length) addStored(outs)
@@ -311,7 +312,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
     if (!canRun) return
     setError(null)
     setPhase('running')
-    setProgress({ frac: null, message: 'Starting…' })
+    setProgress({ frac: null, message: tr('common.starting2') })
     const started = performance.now()
     try {
       const res = await runTool(tool.endpoint, buildBody(), (frac, message) => setProgress({ frac, message }))
@@ -327,7 +328,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
       if (handleGatingError(e)) return
       const err = e instanceof Error ? e : new Error(String(e))
       setError(err)
-      toast.error(`${tool.name} failed`, err.message)
+      toast.error(tr('tools.toolPage.nameFailed', { name: tool.name }), err.message)
     }
   }
 
@@ -379,14 +380,14 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
             <p className="mt-2 max-w-[60ch] text-[15px] leading-relaxed text-muted text-pretty">{tool.description}</p>
             {tool.opensViewer && (
               <Badge tone="accent" size="md" className="mt-3">
-                <Sparkles size={12} /> Opens in the editor after upload
+                <Sparkles size={12} /> {tr('tools.toolPage.opensInTheEditorAfter')}
               </Badge>
             )}
           </div>
         </div>
         {related.length > 0 && (
           <div className="relative mt-5 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-xs text-muted">Related:</span>
+            <span className="text-xs text-muted">{tr('tools.toolPage.related')}</span>
             {related.slice(0, 8).map((t) => (
               <Link key={t.id} to={`/tools/${t.id}`} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs transition hover:-translate-y-px hover:border-[color-mix(in_oklab,var(--accent)_45%,var(--color-border))] hover:shadow-glow">
                 <ToolIcon name={t.icon} size={12} className={acc.text} />
@@ -568,6 +569,7 @@ function Stepper({ phase, hasFiles, hasOptions, viewer }: { phase: Phase; hasFil
 }
 
 function Processing({ tool, frac, message }: { tool: ToolDef; frac: number | null; message: string }) {
+  const tr = useT()
   const pct = frac === null ? null : Math.round(frac * 100)
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border bg-surface p-8 text-center shadow-soft sm:p-12" role="status" aria-live="polite">
@@ -579,17 +581,17 @@ function Processing({ tool, frac, message }: { tool: ToolDef; frac: number | nul
         </span>
       </div>
       <h2 className="relative mt-5 text-lg font-semibold tracking-tight">
-        Running {tool.name}
+        {tr('tools.toolPage.runningName', { name: tool.name })}
         <span className="inline-block w-4 text-left" aria-hidden="true">
           <Dots />
         </span>
       </h2>
-      <p className="relative mt-1 text-sm text-muted">{message || 'This may take a moment for large files.'}</p>
+      <p className="relative mt-1 text-sm text-muted">{message || tr('tools.toolPage.thisMayTakeAMoment')}</p>
       <div className="relative mx-auto mt-6 max-w-md">
-        <ProgressBar value={frac} size="md" label={`${tool.name} progress`} />
+        <ProgressBar value={frac} size="md" label={tr('tools.toolPage.nameProgress', { name: tool.name })} />
         <div className="mt-2 flex justify-between text-xs text-muted-2 tabular">
-          <span>{pct === null ? 'Working…' : `${pct}%`}</span>
-          <span>Keep this tab open</span>
+          <span>{pct === null ? tr('common.working') : `${pct}%`}</span>
+          <span>{tr('tools.toolPage.keepThisTabOpen')}</span>
         </div>
       </div>
     </div>
@@ -607,15 +609,16 @@ function Dots() {
 }
 
 function ErrorPanel({ error, reduce }: { error: Error; reduce: boolean }) {
+  const tr = useT()
   const status = error instanceof ApiError ? error.status : 0
   const msg = error.message
   const missingBinary = status === 501 || /libreoffice|tesseract|not installed|not available/i.test(msg)
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${status ? `HTTP ${status}: ` : ''}${msg}`)
-      toast.success('Copied error details')
+      toast.success(tr('tools.toolPage.copiedErrorDetails'))
     } catch {
-      toast.error('Could not copy')
+      toast.error(tr('common.couldNotCopy'))
     }
   }
   return (
@@ -633,31 +636,31 @@ function ErrorPanel({ error, reduce }: { error: Error; reduce: boolean }) {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="font-semibold">{missingBinary ? 'This tool needs an extra program on the server' : 'Something went wrong'}</div>
+            <div className="font-semibold">{missingBinary ? tr('tools.toolPage.thisToolNeedsAnExtra') : tr('common.somethingWentWrong')}</div>
             {status > 0 && (
               <Badge tone="danger" className="tabular">
-                HTTP {status}
+                {tr('tools.toolPage.httpStatus', { status })}
               </Badge>
             )}
           </div>
           <p className="mt-1 wrap-break-word text-red-800 dark:text-red-200">{msg}</p>
           {missingBinary && (
             <div className="mt-3 rounded-xl border border-red-200/70 bg-surface/70 p-3 text-xs text-fg dark:border-red-500/20">
-              <p className="text-muted">Conversions use LibreOffice and OCR uses Tesseract. The easiest fix is running Folio with Docker — both are included:</p>
+              <p className="text-muted">{tr('tools.toolPage.conversionsUseLibreofficeAndOcr')}</p>
               <pre className="mt-2 overflow-x-auto rounded-lg bg-neutral-900 px-3 py-2 font-mono text-[11px] text-neutral-100">docker compose up -d</pre>
               <p className="mt-2 text-muted">
-                Or install the missing binary on the server and restart the backend.{' '}
+                {tr('tools.toolPage.orInstallTheMissingBinary')}
                 <a href={README_URL} target="_blank" rel="noreferrer" className="font-medium text-fg underline underline-offset-2">
-                  See the README
+                  {tr('tools.toolPage.seeTheReadme')}
                 </a>
                 .
               </p>
             </div>
           )}
-          {status === 0 && !missingBinary && <p className="mt-1 text-red-700 dark:text-red-300">Is the backend running? Check that the API is reachable at /api.</p>}
+          {status === 0 && !missingBinary && <p className="mt-1 text-red-700 dark:text-red-300">{tr('tools.toolPage.isTheBackendRunningCheck')}</p>}
         </div>
-        <Button variant="ghost" size="xs" onClick={copy} aria-label="Copy error details" className="shrink-0 text-red-700 hover:bg-red-500/10 dark:text-red-300">
-          <Copy /> Copy
+        <Button variant="ghost" size="xs" onClick={copy} aria-label={tr('tools.toolPage.copyErrorDetails')} className="shrink-0 text-red-700 hover:bg-red-500/10 dark:text-red-300">
+          <Copy /> {tr('common.copy')}
         </Button>
       </div>
     </motion.div>

@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Globe, ShieldCheck } from 'lucide-react'
 import { Button, Card, OtpInput, Skeleton } from '../../../components/ui'
-import { errorMessage, formGet, formStart, formVerify, saveSession } from './esignApi'
+import { brandLogoSrc, brandStyle, errorMessage, formGet, formStart, formVerify, saveSession } from './esignApi'
 import { ErrorNote, FormRow, inputCls } from './ui'
+import { useT } from '../../../lib/i18n'
 
 type Info = Awaited<ReturnType<typeof formGet>>
 
 export default function FormPage() {
+  const t = useT()
   const { token = '' } = useParams()
   const navigate = useNavigate()
   const [info, setInfo] = useState<Info | null>(null)
@@ -55,11 +57,16 @@ export default function FormPage() {
     }
   }
 
+  const branding = info?.branding
+  const logo = brandLogoSrc(branding?.logo_url)
+  const company = (branding?.company_name ?? '').trim()
   return (
-    <div className="min-h-screen bg-surface-2 px-4 py-10 text-fg">
+    <div className="min-h-screen bg-surface-2 px-4 py-10 text-fg" style={brandStyle(branding?.accent_color) as React.CSSProperties | undefined}>
       <div className="mx-auto max-w-md">
-        <div className="mb-4 flex items-center gap-2 text-sm font-semibold">
-          <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" /> Folio PDF <span className="font-normal text-muted">secure signing</span>
+        <div className="mb-4 flex items-center gap-2 border-b-2 border-b-brand-600 pb-3 text-sm font-semibold">
+          {logo ? <img src={logo} alt={company || t('esign.formPage.senderLogo')} className="h-8 max-w-[12rem] object-contain" /> : <ShieldCheck size={18} className="text-brand-600" aria-hidden="true" />}
+          {company ? <span className="truncate">{company}</span> : !logo && <span>Folio PDF</span>}
+          <span className="font-normal text-muted">{t('esign.formPage.secureSigning')}</span>
         </div>
         {fatal ? (
           <ErrorNote>{fatal}</ErrorNote>
@@ -74,8 +81,8 @@ export default function FormPage() {
               <div>
                 <h1 className="font-semibold">{info.name}</h1>
                 <p className="text-sm text-muted">
-                  From {info.sender_name}
-                  {info.counter_signers ? ` · ${info.counter_signers} counter-signer${info.counter_signers === 1 ? '' : 's'} will sign after you` : ''}
+                  {t('esign.formPage.fromSenderName', { sender_name: info.sender_name })}
+                  {info.counter_signers ? t('esign.formPage.counterSignersCounterSignerValue', { counter_signers: info.counter_signers, value: info.counter_signers === 1 ? '' : 's' }) : ''}
                 </p>
               </div>
             </div>
@@ -89,32 +96,32 @@ export default function FormPage() {
                   void start()
                 }}
               >
-                <FormRow label="Your full name" htmlFor="wf-name">
+                <FormRow label={t('esign.formPage.yourFullName')} htmlFor="wf-name">
                   <input id="wf-name" required className={inputCls} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} autoComplete="name" />
                 </FormRow>
-                <FormRow label="Your email" htmlFor="wf-email" hint="We send a code to confirm it, and the signed copy when everyone has finished.">
+                <FormRow label={t('esign.formPage.yourEmail')} htmlFor="wf-email" hint={t('esign.formPage.weSendACodeTo')}>
                   <input id="wf-email" type="email" required className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                 </FormRow>
                 {info.needs_password && (
-                  <FormRow label="Form password" htmlFor="wf-pass">
+                  <FormRow label={t('esign.formPage.formPassword')} htmlFor="wf-pass">
                     <input id="wf-pass" type="password" required className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} />
                   </FormRow>
                 )}
                 <Button type="submit" block loading={busy}>
-                  Continue
+                  {t('common.continue')}
                 </Button>
               </form>
             ) : (
               <div className="space-y-4">
-                <p className="text-sm text-muted">Enter the 6-digit code we emailed to {verification.to}.</p>
-                {!verification.delivered && <p className="text-xs text-amber-700 dark:text-amber-300">The code could not be emailed right away. Contact the form owner if it does not arrive.</p>}
+                <p className="text-sm text-muted">{t('esign.formPage.enterThe6DigitCode', { to: verification.to })}</p>
+                {!verification.delivered && <p className="text-xs text-amber-700 dark:text-amber-300">{t('esign.formPage.theCodeCouldNotBe')}</p>}
                 <OtpInput value={code} onChange={setCode} onComplete={(v) => void verify(v)} error={shake || undefined} autoFocus disabled={busy} />
                 <div className="flex justify-between">
                   <Button variant="ghost" size="sm" onClick={() => setVerification(null)}>
-                    Change email
+                    {t('esign.formPage.changeEmail')}
                   </Button>
                   <Button size="sm" loading={busy} disabled={code.length !== 6} onClick={() => void verify()}>
-                    Verify and open
+                    {t('esign.formPage.verifyAndOpen')}
                   </Button>
                 </div>
               </div>

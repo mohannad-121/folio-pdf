@@ -71,6 +71,7 @@ TOOL_TIERS: dict[str, str] = {
     "catalog-build": "pro",
     "catalog-embed": "pro",
     "catalog-search-embedded": "pro",
+    "catalog-embed-remove": "free",
 }
 TOOL_LABELS: dict[str, str] = {
     "catalog-search": "Searching your PDF library",
@@ -78,6 +79,7 @@ TOOL_LABELS: dict[str, str] = {
     "catalog-build": "Indexing PDFs for search",
     "catalog-embed": "Embedding a search index in a PDF",
     "catalog-search-embedded": "Searching an embedded index",
+    "catalog-embed-remove": "Removing an embedded search index",
 }
 _IDX = "/api/catalog/indexes/{index_id}"
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
@@ -93,13 +95,14 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/catalog/search/export"): "catalog-search",
     ("POST", "/api/catalog/embed"): "catalog-embed",
     ("POST", "/api/catalog/search-embedded"): "catalog-search-embedded",
+    ("POST", "/api/catalog/embed/remove"): "catalog-embed-remove",
 }
 MULTI_INPUT_TOOLS: set[str] = {"catalog-build"}
 NON_TASK_TOOLS: set[str] = {"catalog-index", "catalog-search", "catalog-search-embedded"}
 FEATURES: dict[str, list[str]] = {
     "pro": [
         "Catalog: full-text search across your whole PDF library, including comments, bookmarks, "
-        "form fields, metadata and attachment names",
+        "form fields, metadata, attachment names, accessibility tags, signatures and XMP/EXIF metadata",
     ],
 }
 
@@ -118,8 +121,21 @@ class CatalogSettings(BaseSettings):
 
 catalog_settings = CatalogSettings()
 
-Scope = Literal["text", "comments", "bookmarks", "fields", "metadata", "attachments"]
-ALL_SCOPES: tuple[str, ...] = ("text", "comments", "bookmarks", "fields", "metadata", "attachments")
+Scope = Literal[
+    "text", "comments", "bookmarks", "fields", "metadata", "attachments", "tags", "signatures", "custom", "xmp"
+]
+ALL_SCOPES: tuple[str, ...] = (
+    "text",
+    "comments",
+    "bookmarks",
+    "fields",
+    "metadata",
+    "attachments",
+    "tags",
+    "signatures",
+    "custom",
+    "xmp",
+)
 _SCOPE_ORDER = {s: i for i, s in enumerate(ALL_SCOPES)}
 
 EMBED_NAME = "FolioIndex.json.gz"
@@ -276,6 +292,14 @@ class IndexOptions(BaseModel):
     include_form_fields: bool = True
     include_metadata: bool = True
     include_attachments_names: bool = True
+    # Alternate text and /ActualText of structure elements (tagged PDFs).
+    include_tags: bool = True
+    # Signer name, reason, location and signing date of every signature field.
+    include_signatures: bool = True
+    # Non-standard Info dictionary keys plus EXIF metadata of embedded JPEG images.
+    include_custom_metadata: bool = True
+    # Fields of the XMP metadata packet.
+    include_xmp: bool = True
     stemming: Literal["porter", "none"] = "porter"
     # Ignore common English words (the, and, of ...) in queries.
     stop_words: bool = False
@@ -290,6 +314,10 @@ _BUILD_OPTIONS = (
     "include_form_fields",
     "include_metadata",
     "include_attachments_names",
+    "include_tags",
+    "include_signatures",
+    "include_custom_metadata",
+    "include_xmp",
     "stemming",
     "ocr_missing_text",
 )
@@ -378,6 +406,13 @@ class EmbeddedSearchRequest(BaseModel):
     password: str | None = None
     match_case: bool = False
     max_hits: int = Field(default=200, ge=1, le=5000)
+    # Only report the candidate pages from the word lists (the viewer confirms hits itself).
+    candidates_only: bool = False
+
+
+class EmbedRemoveRequest(BaseModel):
+    file_id: str
+    password: str | None = None
 
 
 # =============================================================================================
@@ -526,6 +561,239 @@ class _Ocr:
             return ""
 
 
+# ---- tags, signatures, custom metadata, XMP ---------------------------------------------------
+
+_REF = re.compile(r"(\d+)\s+0\s+R")
+_MAX_STRUCT_NODES = 200_000
+_MAX_EXIF_IMAGES = 200
+_MAX_EXIF_BYTES = 40 * 1024 * 1024
+_STANDARD_INFO = frozenset(
+    {"Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "Trapped"}
+)
+_EXIF_TAGS = {
+    0x010E: "Description",
+    0x010F: "Camera make",
+    0x0110: "Camera model",
+    0x0131: "Software",
+    0x0132: "Date taken",
+    0x013B: "Artist",
+    0x8298: "Copyright",
+    0x9C9B: "Title",
+    0x9C9C: "Comment",
+    0x9C9D: "Author",
+    0x9C9E: "Keywords",
+    0x9C9F: "Subject",
+}
+_XMP_SKIP = re.compile(r"(ID|Instance|History|Derived|Ingredients|Manifest|Pantry|Thumbnail)$", re.IGNORECASE)
+
+
+def _key_text(doc: pymupdf.Document, xref: int, key: str) -> str:
+    kind, value = doc.xref_get_key(xref, key)
+    return _clean(value) if kind in ("string", "name") else ""
+
+
+def _key_ref(doc: pymupdf.Document, xref: int, key: str) -> int:
+    if not xref:
+        return 0
+    kind, value = doc.xref_get_key(xref, key)
+    if kind == "xref":
+        m = _REF.match(value)
+        return int(m.group(1)) if m else 0
+    return 0
+
+
+def extract_tags(doc: pymupdf.Document) -> list[tuple[str, int]]:
+    """``(text, page)`` for every structure element with ``/Alt``, ``/ActualText`` or ``/E``.
+
+    The structure tree is walked through the object table: children are the indirect references
+    in ``/K`` that are themselves structure elements (have ``/S``), so marked-content and object
+    references are skipped. Pages come from ``/Pg``, inherited from the parent element.
+    """
+    try:
+        root = _key_ref(doc, doc.pdf_catalog(), "StructTreeRoot")
+    except Exception:  # noqa: BLE001
+        return []
+    if not root:
+        return []
+    page_of = {doc[i].xref: i + 1 for i in range(doc.page_count)}
+    out: list[tuple[str, int]] = []
+    seen: set[int] = {root}
+    stack: list[tuple[int, int]] = [(root, 0)]
+    xref_len = doc.xref_length()
+    while stack and len(seen) < _MAX_STRUCT_NODES:
+        xref, page = stack.pop()
+        pg = _key_ref(doc, xref, "Pg")
+        if pg in page_of:
+            page = page_of[pg]
+        texts: list[str] = []
+        for key in ("Alt", "ActualText", "E"):
+            t = _key_text(doc, xref, key)
+            if t and t not in texts:
+                texts.append(t)
+        if texts:
+            role = _key_text(doc, xref, "S").lstrip("/")
+            body = " - ".join(texts)
+            out.append((f"{role}: {body}" if role else body, page))
+        kind, value = doc.xref_get_key(xref, "K")
+        if kind not in ("xref", "array"):
+            continue
+        kids: list[int] = []
+        for m in _REF.finditer(value):
+            child = int(m.group(1))
+            if 0 < child < xref_len and child not in seen and child not in page_of:
+                kids.append(child)
+        for child in reversed(kids):
+            seen.add(child)
+            try:
+                if doc.xref_get_key(child, "S")[0] == "name":
+                    stack.append((child, page))
+            except Exception:  # noqa: BLE001
+                continue
+    out.sort(key=lambda t: t[1])
+    return out
+
+
+def extract_signatures(doc: pymupdf.Document) -> list[tuple[str, int, str | None]]:
+    """``(text, page, signer)`` for every signed signature field (from its ``/V`` signature dict)."""
+    out: list[tuple[str, int, str | None]] = []
+    done: set[int] = set()
+    for pno, page in enumerate(doc):
+        for w in page.widgets(types=[pymupdf.PDF_WIDGET_TYPE_SIGNATURE]) or []:
+            sig = _key_ref(doc, w.xref, "V") or _key_ref(doc, _key_ref(doc, w.xref, "Parent"), "V")
+            if not sig or sig in done:
+                continue
+            done.add(sig)
+            name = _key_text(doc, sig, "Name")
+            when = pdf_date_iso(_key_text(doc, sig, "M"))
+            parts = [f"Field: {_clean(w.field_name)}" if w.field_name else ""]
+            for label, value in (
+                ("Signed by", name),
+                ("Reason", _key_text(doc, sig, "Reason")),
+                ("Location", _key_text(doc, sig, "Location")),
+                ("Contact", _key_text(doc, sig, "ContactInfo")),
+                ("Date", when.replace("T", " ") if when else ""),
+            ):
+                if value:
+                    parts.append(f"{label}: {value}")
+            body = " | ".join(p for p in parts if p)
+            if body:
+                out.append((body, pno + 1, name or None))
+    return out
+
+
+def extract_custom_info(doc: pymupdf.Document) -> list[str]:
+    """``Key: value`` for every non-standard key of the document Info dictionary."""
+    try:
+        info = _key_ref(doc, -1, "Info")
+        if not info:
+            return []
+        keys = doc.xref_get_keys(info)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for key in keys:
+        if key in _STANDARD_INFO:
+            continue
+        value = _key_text(doc, info, key)
+        if value:
+            out.append(f"{key}: {value}")
+    return out
+
+
+def _exif_value(v: Any) -> str:
+    if isinstance(v, bytes):
+        try:
+            v = v.decode("utf-16-le") if v[1:2] == b"\x00" else v.decode("utf-8")
+        except UnicodeDecodeError:
+            return ""
+    return _clean(str(v).replace("\x00", ""))
+
+
+def extract_image_exif(doc: pymupdf.Document) -> list[tuple[str, int]]:
+    """``(text, page)`` with the EXIF fields (camera, date, author, copyright...) of embedded JPEGs."""
+    try:
+        from PIL import Image  # noqa: PLC0415 - Pillow is only needed for this scope
+    except ImportError:
+        return []
+    out: list[tuple[str, int]] = []
+    seen: set[int] = set()
+    read = 0
+    for pno, page in enumerate(doc):
+        for img in page.get_images(full=True):
+            xref = img[0]
+            if xref in seen or len(seen) >= _MAX_EXIF_IMAGES or read > _MAX_EXIF_BYTES:
+                continue
+            seen.add(xref)
+            if "DCT" not in str(img[8] if len(img) > 8 else "") and "DCT" not in doc.xref_get_key(xref, "Filter")[1]:
+                continue
+            try:
+                raw = doc.xref_stream_raw(xref) or b""
+                read += len(raw)
+                with Image.open(io.BytesIO(raw)) as im:
+                    exif = im.getexif()
+            except Exception:  # noqa: BLE001
+                continue
+            parts = []
+            for tag, label in _EXIF_TAGS.items():
+                value = _exif_value(exif.get(tag)) if tag in exif else ""
+                if value:
+                    parts.append(f"{label}: {value}")
+            if parts:
+                out.append(("Image " + " | ".join(parts), pno + 1))
+    return out
+
+
+def extract_xmp(doc: pymupdf.Document) -> list[str]:
+    """``field: value`` for the leaf values of the XMP packet (ids and history are skipped)."""
+    try:
+        packet = doc.get_xml_metadata() or ""
+    except Exception:  # noqa: BLE001
+        return []
+    if not packet.strip() or len(packet) > 4_000_000 or "<!DOCTYPE" in packet or "<!ENTITY" in packet:
+        return []  # no packet, oversized, or entity declarations (never expanded)
+    import xml.etree.ElementTree as ElementTree  # noqa: PLC0415
+
+    body = packet.strip().strip("\x00")
+    body = re.sub(r"<\?xpacket[^>]*\?>", "", body).strip()
+    try:
+        tree = ElementTree.fromstring(body)
+    except ElementTree.ParseError:
+        return []
+
+    def local(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1].split(":")[-1]
+
+    rdf_structure = {"RDF", "Description", "Alt", "Bag", "Seq", "li", "xmpmeta"}
+    values: dict[str, list[str]] = {}
+
+    def walk(el, owner: str | None, depth: int) -> None:
+        if depth > 40:
+            return
+        name = local(el.tag)
+        if name == "Description":
+            for attr, val in el.attrib.items():
+                key = local(attr)
+                if key != "about" and _clean(val):
+                    values.setdefault(key, []).append(_clean(val))
+        key = owner if name in rdf_structure else name
+        children = list(el)
+        if not children:
+            text = _clean(el.text)
+            if text and key and key not in rdf_structure:
+                values.setdefault(key, []).append(text)
+            return
+        for c in children:
+            walk(c, key, depth + 1)
+
+    walk(tree, None, 0)
+    out = []
+    for key, vals in values.items():
+        if _XMP_SKIP.search(key):
+            continue
+        out.append(f"{key}: {', '.join(dict.fromkeys(vals))}")
+    return out
+
+
 def extract(doc: pymupdf.Document, opts: IndexOptions, ocr: _Ocr | None = None) -> Extracted:
     """Collect every searchable segment of a PDF according to the index options.
 
@@ -533,7 +801,9 @@ def extract(doc: pymupdf.Document, opts: IndexOptions, ocr: _Ocr | None = None) 
     are the ``/Contents`` (plus ``/Subj``) of markup annotations with their ``/T`` author; bookmark
     titles are attributed to their target page; form fields are indexed as ``name: value``; the
     Info dictionary becomes one metadata segment; attachment names come from the EmbeddedFiles name
-    tree and from file-attachment annotations.
+    tree and from file-attachment annotations. Tagged PDFs add the alternate / actual text of
+    their structure elements, signed fields add the signer, reason, location and date, and the
+    ``custom`` and ``xmp`` scopes hold non-standard Info keys, JPEG EXIF fields and XMP values.
     """
     out = Extracted()
     md = doc.metadata or {}
@@ -638,6 +908,19 @@ def extract(doc: pymupdf.Document, opts: IndexOptions, ocr: _Ocr | None = None) 
             body = _clean(" ".join(x for x in (fname, info.get("description") or info.get("desc")) if x))
             if body:
                 out.segments.append((body, 0, "attachments", None))
+    if opts.include_tags:
+        out.segments.extend((text, pn, "tags", None) for text, pn in extract_tags(doc))
+    if opts.include_signatures:
+        out.segments.extend((text, pn, "signatures", signer) for text, pn, signer in extract_signatures(doc))
+    if opts.include_custom_metadata:
+        custom = extract_custom_info(doc)
+        if custom:
+            out.segments.append((" | ".join(custom), 0, "custom", None))
+        out.segments.extend((text, pn, "custom", None) for text, pn in extract_image_exif(doc))
+    if opts.include_xmp:
+        xmp = extract_xmp(doc)
+        if xmp:
+            out.segments.append((" | ".join(xmp), 0, "xmp", None))
     return out
 
 
@@ -1690,6 +1973,45 @@ def _page_words(text: str, min_len: int, numbers: bool) -> set[str]:
     return {w for w in (m.lower() for m in _WORD.findall(text)) if len(w) >= min_len and (numbers or not w.isdigit())}
 
 
+def _text_digest(doc: pymupdf.Document) -> str:
+    """SHA-256 of every page's extracted text: the digest a stale-index check compares."""
+    digest = hashlib.sha256()
+    for page in doc:
+        digest.update(page.get_text("text", flags=_TEXT_FLAGS).encode("utf-8", "replace"))
+    return digest.hexdigest()
+
+
+def _read_embedded(doc: pymupdf.Document) -> dict:
+    if EMBED_NAME not in doc.embfile_names():
+        raise HTTPException(
+            status_code=422, detail="This PDF has no embedded Folio index. Run 'Embed search index' first."
+        )
+    try:
+        payload = json.loads(gzip.decompress(doc.embfile_get(EMBED_NAME)))
+        if not isinstance(payload.get("words"), dict):
+            raise TypeError("words")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise HTTPException(status_code=422, detail="The embedded Folio index is damaged; embed it again") from e
+    return payload
+
+
+def embedded_staleness(doc: pymupdf.Document, payload: dict) -> bool:
+    """True when the PDF's text no longer matches the text the embedded index was built from.
+
+    The page count and the cheap content-stream fingerprint answer most cases; only when the
+    content streams changed is the text re-extracted and compared with the stored text digest
+    (so re-saving a PDF without touching its text does not raise a false alarm).
+    """
+    if payload.get("page_count") != doc.page_count:
+        return True
+    if payload.get("content_fingerprint") and payload["content_fingerprint"] == _content_fingerprint(doc):
+        return False
+    stored = payload.get("text_digest") or payload.get("fingerprint")
+    if not stored:
+        return True
+    return stored != _text_digest(doc)
+
+
 def _content_fingerprint(doc: pymupdf.Document) -> str:
     """Cheap fingerprint of every page's content streams (xref numbers and /Length values).
 
@@ -1735,13 +2057,14 @@ def embed_index(req: EmbedRequest):
                 postings.setdefault(w, []).append(pno + 1)
         payload = {
             "format": EMBED_FORMAT,
-            "version": 1,
+            "version": 2,
             "generator": "Folio PDF",
             "created": iso(utcnow()),
             "page_count": doc.page_count,
             "min_word_length": req.min_word_length,
             "include_numbers": req.include_numbers,
             "fingerprint": digest.hexdigest(),
+            "text_digest": digest.hexdigest(),
             "content_fingerprint": "",  # filled in after saving (saving renumbers objects)
             "words": dict(sorted(postings.items())),
         }
@@ -1853,15 +2176,8 @@ def search_embedded(req: EmbeddedSearchRequest):
     t0 = time.perf_counter()
     doc = open_pdf(req.file_id, req.password)
     try:
-        if EMBED_NAME not in doc.embfile_names():
-            raise HTTPException(
-                status_code=422, detail="This PDF has no embedded Folio index. Run 'Embed search index' first."
-            )
-        try:
-            payload = json.loads(gzip.decompress(doc.embfile_get(EMBED_NAME)))
-            postings: dict[str, list[int]] = payload["words"]
-        except (OSError, ValueError, KeyError, TypeError) as e:
-            raise HTTPException(status_code=422, detail="The embedded Folio index is damaged; embed it again") from e
+        payload = _read_embedded(doc)
+        postings: dict[str, list[int]] = payload["words"]
         keys = sorted(postings)
         all_pages = set(range(1, doc.page_count + 1))
         min_len = int(payload.get("min_word_length") or 1)
@@ -1906,9 +2222,10 @@ def search_embedded(req: EmbeddedSearchRequest):
                     if excl is not None:
                         pages -= excl
             candidates |= pages
+        candidates = {p for p in candidates if isinstance(p, int) and 1 <= p <= doc.page_count}
         hits: list[dict] = []
-        for pn in sorted(p for p in candidates if 1 <= p <= doc.page_count):
-            if len(hits) >= req.max_hits:
+        for pn in sorted(candidates):
+            if req.candidates_only or len(hits) >= req.max_hits:
                 break
             text = _clean(doc[pn - 1].get_text("text", flags=_TEXT_FLAGS))
             match = None
@@ -1924,9 +2241,8 @@ def search_embedded(req: EmbeddedSearchRequest):
             start, end = max(0, a - 80), min(len(text), b + 80)
             snippet = ("…" if start else "") + text[start:end] + ("…" if end < len(text) else "")
             hits.append({"page": pn, "match": match.group(0), "snippet": snippet})
-        stale = payload.get("page_count") != doc.page_count
-        if not stale and payload.get("content_fingerprint"):
-            stale = payload["content_fingerprint"] != _content_fingerprint(doc)
+        stale = embedded_staleness(doc, payload)
+        page_count = doc.page_count
     finally:
         doc.close()
     warnings = ["The embedded index was built for a different version of this PDF; embed it again."] if stale else []
@@ -1943,9 +2259,32 @@ def search_embedded(req: EmbeddedSearchRequest):
             "query": req.q,
             "pages_with_hits": len(hits),
             "candidate_pages": len(candidates),
+            "candidates": sorted(candidates),
+            "page_count": page_count,
+            "stale": stale,
+            "text_digest": payload.get("text_digest") or payload.get("fingerprint"),
+            "created": payload.get("created"),
             "hits": hits,
             "indexed_words": len(keys),
             "took_ms": round((time.perf_counter() - t0) * 1000, 1),
         },
         warnings=warnings,
     )
+
+
+@router.post("/embed/remove", response_model=ToolResult)
+def remove_embedded_index(req: EmbedRemoveRequest):
+    """Delete the ``FolioIndex.json.gz`` attachment (other attachments and page content are kept)."""
+    doc = open_pdf(req.file_id, req.password)
+    try:
+        if EMBED_NAME not in doc.embfile_names():
+            raise HTTPException(status_code=422, detail="This PDF has no embedded Folio index to remove")
+        doc.embfile_del(EMBED_NAME)
+        name = require_pdf(req.file_id).name
+        fid, target = store.output_path(with_suffix(name, "-noindex"))
+        doc.save(target, garbage=3, deflate=True, encryption=pymupdf.PDF_ENCRYPT_KEEP)
+        pages = doc.page_count
+    finally:
+        doc.close()
+    sf = store.register_output(fid, target, "application/pdf")
+    return ToolResult(outputs=[file_out(sf, pages)], data={"removed": EMBED_NAME, "pages": pages})

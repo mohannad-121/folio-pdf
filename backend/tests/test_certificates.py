@@ -720,3 +720,191 @@ def test_revision_list_post_and_store_messages(client, monkeypatch):
     with pytest.raises(certs.HTTPException) as e:
         certs.vault.decrypt(b"x", "not-the-key")
     assert "FOLIO_CERT_STORE_KEY has changed" in e.value.detail
+
+
+# ---- LDAP certificate directories --------------------------------------------------------------
+
+
+def _x509(cn: str, email: str):
+    import datetime as dt
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn), x509.NameAttribute(NameOID.EMAIL_ADDRESS, email)])
+    now = dt.datetime.now(dt.UTC)
+    return (
+        x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+        .serial_number(x509.random_serial_number()).not_valid_before(now - dt.timedelta(days=1))
+        .not_valid_after(now + dt.timedelta(days=365)).sign(key, hashes.SHA256())
+    )  # fmt: skip
+
+
+class FakeLdap:
+    """Stands in for ldap3.Connection: records binds and searches, answers with canned entries."""
+
+    entries: list = []
+    calls: list = []
+
+    def __init__(self, server, user=None, password=None, **kw):
+        FakeLdap.calls.append({"server": server, "user": user, "password": password, **kw})
+
+    def search(self, base, flt, **kw):
+        FakeLdap.calls.append({"base": base, "filter": flt, **kw})
+        self.response = list(FakeLdap.entries)
+        return True
+
+    def unbind(self):
+        FakeLdap.calls.append({"unbind": True})
+
+
+@pytest.fixture
+def fake_ldap(monkeypatch):
+    import ldap3
+
+    from app.tools import certificates as certs
+
+    monkeypatch.setattr(ldap3, "Connection", FakeLdap)
+    monkeypatch.setattr("app.netsafety.resolve_host", lambda host: ["93.184.216.34"])
+    certs.directory_limiter.reset()
+    FakeLdap.calls = []
+    FakeLdap.entries = []
+    return FakeLdap
+
+
+def test_directory_crud_and_password_encryption(client, fake_ldap):
+    from sqlalchemy import select
+
+    from app.db import session_scope
+    from app.models.certificates import CertDirectory
+
+    body = {"name": "Corp directory", "host": "ldap.example.com", "base_dn": "dc=example,dc=com",
+            "bind_dn": "cn=reader,dc=example,dc=com", "bind_password": "pa55word"}  # fmt: skip
+    r = client.post("/api/certs/directories", json=body)
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["port"] == 389 and d["has_password"] and "bind_password" not in d
+    assert any("LDAPS" in w for w in r.json()["warnings"])
+    with session_scope() as s:
+        row = s.scalars(select(CertDirectory).where(CertDirectory.id == d["id"])).one()
+        assert row.bind_password_enc and b"pa55word" not in row.bind_password_enc
+    listed = client.get("/api/certs/directories").json()
+    assert [x["id"] for x in listed["directories"]] == [d["id"]]
+    # update: keep the password when it is not sent, switch to LDAPS
+    upd = {**body, "id": d["id"], "bind_password": None, "use_ssl": True, "name": "Corp LDAPS"}
+    r = client.post("/api/certs/directories", json=upd)
+    assert r.status_code == 200 and r.json()["data"]["port"] == 636 and r.json()["data"]["has_password"]
+    assert r.json()["data"]["name"] == "Corp LDAPS"
+    # validation
+    for bad in ({"host": "ldap://x"}, {"host": "a b"}, {"name": ""}, {"port": 70000}):
+        assert client.post("/api/certs/directories", json={**body, **bad}).status_code == 422, bad
+    assert client.post("/api/certs/directories", json={**body, "id": "f" * 36}).status_code == 404
+    # delete
+    assert client.delete(f"/api/certs/directories/{d['id']}").status_code == 200
+    assert client.get("/api/certs/directories").json()["count"] == 0
+    assert client.delete(f"/api/certs/directories/{d['id']}").status_code == 404
+    assert client.delete("/api/certs/directories/not-an-id").status_code == 404
+
+
+def test_directory_search_parses_certificates_and_imports(client, fake_ldap):
+    from cryptography.hazmat.primitives import serialization
+
+    cert = _x509("Grace Hopper", "grace@example.com")
+    der = cert.public_bytes(serialization.Encoding.DER)
+    fake_ldap.entries = [
+        {"type": "searchResEntry", "dn": "cn=Grace Hopper,dc=example,dc=com",
+         "attributes": {"cn": ["Grace Hopper"], "mail": ["grace@example.com"]},
+         "raw_attributes": {"cn": [b"Grace Hopper"], "userCertificate;binary": [der, b"garbage"]}},
+        {"type": "searchResEntry", "dn": "cn=No Cert,dc=example,dc=com",
+         "attributes": {"cn": ["No Cert"], "mail": []}, "raw_attributes": {}},
+        {"type": "searchResRef", "uri": ["ldap://elsewhere"]},
+    ]  # fmt: skip
+    body = {"name": "Corp", "host": "ldap.example.com", "base_dn": "dc=example,dc=com", "bind_dn": "cn=r",
+            "bind_password": "s3"}  # fmt: skip
+    d = client.post("/api/certs/directories", json=body).json()["data"]
+    r = client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "grace"})
+    assert r.status_code == 200, r.text
+    res = r.json()["data"]["results"]
+    assert len(res) == 2
+    c = res[0]["certificate"]
+    assert c["email"] == "grace@example.com" and "Grace Hopper" in c["subject"] and c["trusted"] is False
+    assert c["fingerprint"].count(":") == 31 and c["not_after"] and c["issuer"]
+    assert res[1]["certificate"] is None
+    assert c["pem"].startswith("-----BEGIN CERTIFICATE-----")  # usable as an encryption recipient
+    connect = next(x for x in fake_ldap.calls if "server" in x)
+    assert connect["user"] == "cn=r" and connect["password"] == "s3"  # decrypted only for the bind
+    assert connect["receive_timeout"] and connect["read_only"] is True
+    assert connect["server"].host == "93.184.216.34"  # the vetted address, not a fresh lookup
+    search = next(x for x in fake_ldap.calls if "filter" in x)
+    assert search["filter"] == "(|(mail=*grace*)(cn=*grace*))" and search["base"] == "dc=example,dc=com"
+    assert search["size_limit"] == 20 and search["time_limit"]
+    assert any(x.get("unbind") for x in fake_ldap.calls)
+
+    # import by fingerprint into trusted identities
+    r = client.post(f"/api/certs/directories/{d['id']}/import", json={"fingerprint": c["fingerprint"]})
+    assert r.status_code == 200, r.text
+    added = r.json()["data"]["added"]
+    assert added["source"] == "LDAP: Corp" and added["fingerprint"] == c["fingerprint"]
+    assert c["fingerprint"] in {t["fingerprint"] for t in client.get("/api/certs/trust").json()["certificates"]}
+    again = client.post(f"/api/certs/directories/{d['id']}/import", json={"fingerprint": c["fingerprint"]})
+    assert again.status_code == 200 and again.json()["data"]["added"] is None
+    res2 = client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "grace"}).json()["data"]["results"]
+    assert res2[0]["certificate"]["trusted"] is True
+    unknown = client.post(f"/api/certs/directories/{d['id']}/import", json={"fingerprint": "AB:" * 31 + "CD"})
+    assert unknown.status_code == 404
+
+
+def test_directory_search_escapes_filter_injection(client, fake_ldap):
+    from app.tools import certificates as certs
+
+    d = client.post("/api/certs/directories", json={"name": "Corp", "host": "ldap.example.com"}).json()["data"]
+    r = client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "*)(uid=*))(|(cn=*"})
+    assert r.status_code == 200, r.text
+    flt = next(x for x in fake_ldap.calls if "filter" in x)["filter"]
+    esc = r"\2a\29\28uid=\2a\29\29\28|\28cn=\2a"
+    assert flt == f"(|(mail=*{esc}*)(cn=*{esc}*))"
+    assert flt.count("(") == 3 and flt.count(")") == 3  # only the filter's own parentheses remain
+    assert certs.ldap_filter("a\\b\x00") == r"(|(mail=*a\5cb\00*)(cn=*a\5cb\00*))"
+    assert client.post(f"/api/certs/directories/{d['id']}/search", json={"query": ""}).status_code == 422
+    assert client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "x" * 101}).status_code == 422
+
+
+def test_directory_refuses_private_hosts_and_rate_limits(client, fake_ldap, monkeypatch):
+    from app.tools import certificates as certs
+
+    for host in ("127.0.0.1", "10.1.2.3", "localhost", "ldap.corp.internal"):
+        d = client.post("/api/certs/directories", json={"name": "Internal", "host": host}).json()["data"]
+        r = client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "ada"})
+        assert r.status_code == 400 and "private" in r.json()["detail"], host
+    monkeypatch.setattr("app.netsafety.resolve_host", lambda host: ["192.168.1.10"])  # DNS points inside
+    d = client.post("/api/certs/directories", json={"name": "Sneaky", "host": "ldap.example.org"}).json()["data"]
+    assert client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "ada"}).status_code == 400
+    assert not any("server" in x for x in fake_ldap.calls)  # never connected
+    # an administrator may allow internal directories
+    monkeypatch.setattr(certs.cert_settings, "cert_allow_private_urls", True)
+    assert client.post(f"/api/certs/directories/{d['id']}/search", json={"query": "ada"}).status_code == 200
+    # rate limit per owner
+    monkeypatch.setattr(certs, "directory_limiter", certs._Limiter(2, 60))
+    url = f"/api/certs/directories/{d['id']}/search"
+    assert [client.post(url, json={"query": "a"}).status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_directory_owner_scoping(bclient, monkeypatch):
+    from .conftest import set_plan, signup
+
+    monkeypatch.setattr("app.netsafety.resolve_host", lambda host: ["93.184.216.34"])
+    me = signup(bclient)
+    assert bclient.post("/api/certs/directories", json={"name": "X", "host": "ldap.example.com"}).status_code == 402
+    set_plan(me["user"]["id"], "pro")
+    d = bclient.post("/api/certs/directories", json={"name": "X", "host": "ldap.example.com"}).json()["data"]
+    eve = signup(bclient, email="eve@example.com", name="Eve")
+    set_plan(eve["user"]["id"], "pro")
+    assert bclient.get("/api/certs/directories").json()["count"] == 0
+    assert bclient.post(f"/api/certs/directories/{d['id']}/search", json={"query": "a"}).status_code == 404
+    assert bclient.post(f"/api/certs/directories/{d['id']}/import", json={"fingerprint": "AB" * 8}).status_code == 404
+    assert bclient.delete(f"/api/certs/directories/{d['id']}").status_code == 404
+    upd = {"id": d["id"], "name": "Mine now", "host": "ldap.example.com"}
+    assert bclient.post("/api/certs/directories", json=upd).status_code == 404

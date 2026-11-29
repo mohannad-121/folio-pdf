@@ -20,7 +20,7 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'ai-summary',
     name: 'AI Summary',
-    description: 'Generative summaries with section summaries, outline and key insights, contract obligations or meeting action items.',
+    description: 'Generative summaries with section summaries, outline and key insights, contract obligations, or meeting action items from PDFs and transcripts (.vtt, .srt, .docx).',
     category: 'automate',
     icon: 'ListChecks',
     input: { kind: 'pdf' },
@@ -52,10 +52,10 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'ai-actions',
     name: 'Ask Folio to do it',
-    description: 'Describe edits in plain words (rotate, compress, replace text, redact, convert…); review the plan, then run it.',
+    description: 'Describe edits in plain words (restyle or replace text, watermark, page numbers, bookmarks, OCR, redact, convert…) for one or several PDFs; review the plan, then run it.',
     category: 'automate',
     icon: 'Wand',
-    input: { kind: 'pdf' },
+    input: { kind: 'pdf', multiple: true },
     endpoint: '/api/ai/actions/plan',
   },
   {

@@ -4,6 +4,7 @@ import { Upload } from 'lucide-react'
 import { uploadFiles } from '../../../lib/api'
 import { Switch } from '../../../components/ui'
 import type { CatalogField } from './api'
+import { useT } from '../../../lib/i18n'
 
 interface Props {
   fields: CatalogField[]
@@ -12,7 +13,8 @@ interface Props {
 }
 
 export default function StepOptions({ fields, values, onChange }: Props) {
-  if (!fields.length) return <p className="text-sm text-muted">This step has no options.</p>
+  const t = useT()
+  if (!fields.length) return <p className="text-sm text-muted">{t('actions.stepOptions.thisStepHasNoOptions')}</p>
   const set = (name: string, v: unknown) => {
     const next = { ...values }
     if (v === undefined) delete next[name]
@@ -61,6 +63,7 @@ function Help({ field, error }: { field: CatalogField; error?: string | null }) 
 }
 
 function FieldInput({ field, value, onChange }: { field: CatalogField; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useT()
   const id = useId()
   switch (field.kind) {
     case 'enum': {
@@ -79,7 +82,7 @@ function FieldInput({ field, value, onChange }: { field: CatalogField; value: un
               onChange(match === undefined ? e.target.value : match)
             }}
           >
-            <option value="">{field.default !== undefined ? `Default (${String(field.default)})` : '— not set —'}</option>
+            <option value="">{field.default !== undefined ? t('actions.stepOptions.defaultString', { string: String(field.default) }) : t('actions.stepOptions.notSet')}</option>
             {opts.map((o) => (
               <option key={String(o)} value={String(o)}>
                 {String(o)}
@@ -119,15 +122,16 @@ function FieldInput({ field, value, onChange }: { field: CatalogField; value: un
 }
 
 function NumberInput({ id, field, value, onChange }: { id: string; field: CatalogField; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useT()
   const [text, setText] = useState(typeof value === 'number' ? String(value) : '')
   const n = Number(text)
   let error: string | null = null
   if (text !== '') {
-    if (!Number.isFinite(n)) error = 'Enter a number'
-    else if (field.kind === 'integer' && !Number.isInteger(n)) error = 'Enter a whole number'
-    else if (field.minimum !== undefined && n < field.minimum) error = `At least ${field.minimum}`
-    else if (field.maximum !== undefined && n > field.maximum) error = `At most ${field.maximum}`
-    else if (field.exclusiveMinimum !== undefined && n <= field.exclusiveMinimum) error = `Greater than ${field.exclusiveMinimum}`
+    if (!Number.isFinite(n)) error = t('actions.stepOptions.enterANumber')
+    else if (field.kind === 'integer' && !Number.isInteger(n)) error = t('actions.stepOptions.enterAWholeNumber')
+    else if (field.minimum !== undefined && n < field.minimum) error = t('actions.stepOptions.atLeastMinimum', { minimum: field.minimum })
+    else if (field.maximum !== undefined && n > field.maximum) error = t('actions.stepOptions.atMostMaximum', { maximum: field.maximum })
+    else if (field.exclusiveMinimum !== undefined && n <= field.exclusiveMinimum) error = t('actions.stepOptions.greaterThanExclusiveminimum', { exclusiveMinimum: field.exclusiveMinimum })
   }
   return (
     <div>
@@ -153,6 +157,7 @@ function NumberInput({ id, field, value, onChange }: { id: string; field: Catalo
 }
 
 function FileInput({ id, field, value, onChange }: { id: string; field: CatalogField; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -162,7 +167,7 @@ function FileInput({ id, field, value, onChange }: { id: string; field: CatalogF
       <div className="flex items-center gap-2">
         <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 text-sm hover:bg-surface-2">
           <Upload size={14} aria-hidden="true" />
-          {busy ? 'Uploading…' : value ? 'Replace file' : 'Choose file'}
+          {busy ? t('common.uploading') : value ? t('actions.stepOptions.replaceFile') : t('actions.stepOptions.chooseFile')}
           <input
             id={id}
             type="file"
@@ -177,7 +182,7 @@ function FileInput({ id, field, value, onChange }: { id: string; field: CatalogF
                 setName(out.name)
                 onChange(out.file_id)
               } catch (err) {
-                setError(err instanceof Error ? err.message : 'Upload failed')
+                setError(err instanceof Error ? err.message : t('common.uploadFailed'))
               } finally {
                 setBusy(false)
               }
@@ -191,7 +196,7 @@ function FileInput({ id, field, value, onChange }: { id: string; field: CatalogF
         )}
         {typeof value === 'string' && (
           <button type="button" className="text-xs text-muted hover:text-fg" onClick={() => onChange(undefined)}>
-            Clear
+            {t('common.clear')}
           </button>
         )}
       </div>
@@ -201,6 +206,7 @@ function FileInput({ id, field, value, onChange }: { id: string; field: CatalogF
 }
 
 function JsonInput({ id, field, value, onChange }: { id: string; field: CatalogField; value: unknown; onChange: (v: unknown) => void }) {
+  const t = useT()
   const [text, setText] = useState(value === undefined ? '' : JSON.stringify(value, null, 2))
   const [error, setError] = useState<string | null>(null)
   return (
@@ -210,7 +216,7 @@ function JsonInput({ id, field, value, onChange }: { id: string; field: CatalogF
         id={id}
         rows={4}
         className="field font-mono text-xs leading-relaxed"
-        placeholder={field.default !== undefined ? JSON.stringify(field.default) : 'JSON value'}
+        placeholder={field.default !== undefined ? JSON.stringify(field.default) : t('actions.stepOptions.jsonValue')}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => {
@@ -223,7 +229,7 @@ function JsonInput({ id, field, value, onChange }: { id: string; field: CatalogF
             onChange(JSON.parse(text))
             setError(null)
           } catch {
-            setError('Not valid JSON')
+            setError(t('actions.stepOptions.notValidJson'))
           }
         }}
       />

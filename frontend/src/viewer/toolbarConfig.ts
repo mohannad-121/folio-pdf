@@ -5,6 +5,7 @@
 import { create } from 'zustand'
 import type { MessageKey } from '../lib/i18n'
 import { loadPref, savePref } from './prefs'
+import { translate } from '../lib/i18n'
 
 export type ToolbarItemId =
   | 'sidebar'
@@ -104,8 +105,14 @@ export const DEFAULT_ORDER: ToolbarItemId[] = TOOLBAR_ITEMS.map((m) => m.id)
 export type PresetId = 'default' | 'reading' | 'review' | 'edit' | 'forms' | 'minimal'
 
 /** Each preset lists what stays on the toolbar; everything else goes to "More". */
+/**
+ * What a fresh toolbar shows: the everyday tools. The rest waits in the labelled "More tools"
+ * menu (and in the left tools panel), so the bar is not a wall of unlabelled icons.
+ */
+export const DEFAULT_VISIBLE: ToolbarItemId[] = ['select', 'hand', 'markup', 'draw', 'shapes', 'text', 'edit-text', 'comment', 'sign', 'spacer', 'view', 'undo', 'redo', 'search', 'print', 'download', 'ai', 'share']
+
 export const PRESETS: { id: PresetId; label: MessageKey; visible: ToolbarItemId[] }[] = [
-  { id: 'default', label: 'cust.preset.default', visible: DEFAULT_ORDER },
+  { id: 'default', label: 'cust.preset.default', visible: DEFAULT_VISIBLE },
   { id: 'reading', label: 'cust.preset.reading', visible: ['sidebar', 'select', 'hand', 'spacer', 'present', 'reflow', 'bookmark', 'view', 'search', 'readaloud', 'print', 'props', 'ai'] },
   { id: 'review', label: 'cust.preset.review', visible: ['sidebar', 'select', 'hand', 'markup', 'draw', 'shapes', 'text', 'note', 'comment', 'measure', 'stamp', 'spacer', 'bookmark', 'view', 'undo', 'redo', 'search', 'print', 'download', 'props', 'ai', 'share'] },
   { id: 'edit', label: 'cust.preset.edit', visible: ['sidebar', 'select', 'hand', 'text', 'edit-text', 'image', 'link', 'redact', 'organize', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'props', 'ai', 'library'] },
@@ -118,11 +125,47 @@ export interface ToolbarConfig {
   hidden: ToolbarItemId[]
 }
 
+/** Group names shown on hover (tooltip eyebrow and the group's accessible name). */
+export const GROUP_LABELS: Record<ToolbarGroup, string> = {
+  get panels() { return translate('viewer.toolbarConfig.panels') },
+  get navigate() { return translate('viewer.toolbarConfig.navigate') },
+  get annotate() { return translate('viewer.toolbarConfig.commentEdit') },
+  get protect() { return translate('viewer.toolbarConfig.signProtectForms') },
+  get layout() { return translate('common.layout') },
+  get view() { return translate('common.view') },
+  get history() { return translate('viewer.toolbarConfig.history') },
+  get document() { return translate('common.document') },
+  get services() { return translate('viewer.toolbarConfig.shareServices') },
+}
+
+/**
+ * The header's mode tabs show a focused tool set on the bar (everything else stays one click away
+ * in More tools). 'all' uses the user's own toolbar configuration.
+ */
+export const GROUP_TOOLBAR: Record<'edit' | 'convert' | 'esign' | 'review' | 'protect', ToolbarItemId[]> = {
+  edit: ['select', 'hand', 'edit-text', 'text', 'image', 'link', 'organize', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'print'],
+  convert: ['select', 'hand', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'print', 'share', 'library'],
+  esign: ['select', 'hand', 'sign', 'forms', 'prepare', 'stamp', 'certify', 'spacer', 'view', 'undo', 'redo', 'download', 'print', 'share'],
+  review: ['select', 'hand', 'markup', 'draw', 'shapes', 'note', 'comment', 'measure', 'stamp', 'spacer', 'view', 'undo', 'redo', 'search', 'print', 'share'],
+  protect: ['select', 'hand', 'redact', 'sign', 'certify', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'print'],
+}
+
+/** Items on the bar and in More tools for a config, optionally narrowed by a mode tab's set. */
+export function splitToolbar(c: ToolbarConfig, focus?: ToolbarItemId[] | null): { visible: ToolbarItemId[]; overflow: ToolbarItemId[] } {
+  const show = focus ? new Set(focus) : null
+  const hidden = new Set(c.hidden)
+  const isVisible = (id: ToolbarItemId) => (show ? show.has(id) : !hidden.has(id))
+  return { visible: c.order.filter(isVisible), overflow: c.order.filter((id) => !isVisible(id) && id !== 'spacer') }
+}
+
 const STORAGE_KEY = 'folio.viewer.toolbar'
+const LABELS_KEY = 'folio.viewer.toolbar.labels'
 
 /** Keep known ids only; add items introduced after the config was saved at their default spot. */
 export function normaliseConfig(raw: unknown): ToolbarConfig {
-  const r = (raw && typeof raw === 'object' ? raw : {}) as { order?: unknown; hidden?: unknown }
+  // Nothing saved yet: the default preset (everyday tools on the bar, the rest under More tools).
+  if (!raw || typeof raw !== 'object') return presetConfig('default')
+  const r = raw as { order?: unknown; hidden?: unknown }
   const known = new Set<string>(DEFAULT_ORDER)
   const order = (Array.isArray(r.order) ? r.order : []).filter((x, i, a): x is ToolbarItemId => typeof x === 'string' && known.has(x) && a.indexOf(x) === i)
   for (const id of DEFAULT_ORDER) {
@@ -152,6 +195,9 @@ export function matchingPreset(c: ToolbarConfig): PresetId | null {
 }
 
 interface ToolbarState extends ToolbarConfig {
+  /** Small text labels under the toolbar icons. */
+  showLabels: boolean
+  setShowLabels: (b: boolean) => void
   setOrder: (order: ToolbarItemId[]) => void
   setVisible: (id: ToolbarItemId, visible: boolean) => void
   applyPreset: (id: PresetId) => void
@@ -165,6 +211,11 @@ export const useToolbarConfig = create<ToolbarState>()((set, get) => {
   }
   return {
     ...normaliseConfig(loadPref<unknown>(STORAGE_KEY, null)),
+    showLabels: loadPref<unknown>(LABELS_KEY, false) === true,
+    setShowLabels: (showLabels) => {
+      set({ showLabels })
+      savePref(LABELS_KEY, showLabels)
+    },
     setOrder: (order) => persist(normaliseConfig({ order, hidden: get().hidden })),
     setVisible: (id, visible) => {
       const hidden = get().hidden.filter((x) => x !== id)

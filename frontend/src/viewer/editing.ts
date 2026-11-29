@@ -7,8 +7,9 @@ import { ApiError, postJson, type ToolResult } from '../lib/api'
 import { getTextSpans } from './api'
 import { newId } from './ops'
 import { useViewer, type Misspelling, type ViewerState } from './store'
-import { allLines, buildMatcher, lineAt, lineText, matchCasing, matchRanges, rangeCenterX, replaceOpForLine, replaceRanges, replacementFor, unrotatedToDisplayed, type MatchOptions } from './textedit'
-import type { PageTextSpans, PendingOp, RectT, TextLine } from './types'
+import { allLines, buildMatcher, lineAt, lineText, matchCasing, matchRanges, rangeCenterX, rectKey, replaceOpForBlock, replaceOpForLine, replaceRanges, replacementFor, unrotatedToDisplayed, type MatchOptions } from './textedit'
+import type { Align, PageTextSpans, PendingOp, RectT, TextBlock, TextLine } from './types'
+import { translate } from '../lib/i18n'
 
 // ---- panels ------------------------------------------------------------------------------------
 
@@ -162,7 +163,7 @@ export async function replaceAll(replacement: string, scope: 'page' | 'all', onP
   }
   st.commitOps(ops)
   pruneHits(useViewer.getState())
-  st.notify('success', `Replaced ${count} match${count === 1 ? '' : 'es'} in ${lines} line${lines === 1 ? '' : 's'} — save to apply`, { label: 'Undo', onClick: () => useViewer.getState().undo() })
+  st.notify('success', `Replaced ${count} match${count === 1 ? '' : 'es'} in ${lines} line${lines === 1 ? '' : 's'} — save to apply`, { label: translate('common.undo'), onClick: () => useViewer.getState().undo() })
   return count
 }
 
@@ -195,8 +196,8 @@ export async function runSpellcheck(): Promise<void> {
   } catch (e) {
     const st = useViewer.getState()
     if (st.fileId !== fileId) return
-    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) st.setSpelling({ status: 'unavailable', items: [], message: 'Spell check is not available on this server.' })
-    else if (e instanceof ApiError && (e.status === 402 || e.status === 403 || e.code === 'upgrade_required')) st.setSpelling({ status: 'error', items: [], message: 'Spell check needs a higher plan.' })
+    if (e instanceof ApiError && (e.status === 404 || e.status === 405)) st.setSpelling({ status: 'unavailable', items: [], message: translate('viewer.editing.spellCheckIsNotAvailable') })
+    else if (e instanceof ApiError && (e.status === 402 || e.status === 403 || e.code === 'upgrade_required')) st.setSpelling({ status: 'error', items: [], message: translate('viewer.editing.spellCheckNeedsAHigher') })
     else st.setSpelling({ status: 'error', items: [], message: (e as Error).message })
   }
 }
@@ -249,4 +250,33 @@ export async function fixSpelling(item: Misspelling, replacement: string, occurr
 export function ignoreSpelling(item: Misspelling): void {
   const st = useViewer.getState()
   st.setSpelling({ items: st.spelling.items.filter((m) => m !== item) })
+}
+
+// ---- rewrite in place (AI) -----------------------------------------------------------------------
+
+export type RewriteTarget = { kind: 'line'; page: number; line: TextLine } | { kind: 'block'; page: number; block: TextBlock; align: Align }
+
+/**
+ * Replace a line or paragraph with `text` (e.g. an AI rewrite) as one undoable `replace_text` op in
+ * the original font (`font_xref` of the span when it is embedded). A pending replacement of the same
+ * text is updated instead of stacking a second one. Returns the op id.
+ */
+export function applyRewrite(target: RewriteTarget, text: string): string | null {
+  const s = useViewer.getState()
+  const clean = text.replace(/\r\n?/g, '\n').replace(/\s+$/, '')
+  if (!clean) return null
+  const size = s.info?.pages[target.page - 1]
+  const page = size ? { width: size.width, height: size.height } : undefined
+  const op = target.kind === 'line' ? replaceOpForLine(target.page, target.line, clean.replace(/\n+/g, ' '), page) : replaceOpForBlock(target.page, target.block, clean, target.align, page)
+  const rect = op.rect
+  const existing = s.ops.find((p) => p.op.type === 'replace_text' && p.op.page === target.page && rectKey(p.op.rect) === rectKey(rect))
+  if (existing && existing.op.type === 'replace_text') {
+    s.updateOp(existing.id, { ...existing.op, text: op.text, box: op.box })
+    s.select({ kind: 'op', id: existing.id })
+    return existing.id
+  }
+  const id = s.addOp(op, false)
+  s.select({ kind: 'op', id })
+  s.notify('success', 'Rewritten text added — save to apply', { label: translate('common.undo'), onClick: () => useViewer.getState().undo() })
+  return id
 }

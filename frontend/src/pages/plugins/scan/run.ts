@@ -3,11 +3,13 @@ import type { ToolDef } from '../../../lib/tools'
 import { runTool, type ToolResult } from '../../../lib/api'
 import { handleGatingError } from '../../../lib/upgrade'
 import { toast } from '../../../components/ui'
+import { useT } from '../../../lib/i18n'
 
 export type Phase = 'input' | 'running' | 'done'
 
 /** Run state for a scan page: posts a body (sync or job), tracks progress and keeps the result. */
 export function useScanRun(tool: ToolDef) {
+  const t = useT()
   const [phase, setPhase] = useState<Phase>('input')
   const [result, setResult] = useState<ToolResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -17,7 +19,7 @@ export function useScanRun(tool: ToolDef) {
   const run = async (endpoint: string, body: Record<string, unknown>) => {
     setError(null)
     setPhase('running')
-    setProgress({ frac: null, message: 'Starting…' })
+    setProgress({ frac: null, message: t('common.starting2') })
     const started = performance.now()
     try {
       const res = await runTool(endpoint, body, (frac, message) => setProgress({ frac, message }))
@@ -30,7 +32,7 @@ export function useScanRun(tool: ToolDef) {
       if (handleGatingError(e)) return
       const msg = e instanceof Error ? e.message : String(e)
       setError(msg)
-      toast.error(`${tool.name} failed`, msg)
+      toast.error(t('scan.run.nameFailed', { name: tool.name }), msg)
     }
   }
 

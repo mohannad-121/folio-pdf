@@ -2,23 +2,25 @@ import type { ReactNode } from 'react'
 import { ListTree, LoaderCircle } from 'lucide-react'
 import { Button, EmptyState } from '../../../components/ui'
 import { useWorkspace } from './context'
+import { useT } from '../../../lib/i18n'
 
 /** Empty state for panels that work on the tag tree of an untagged PDF. */
 export function NeedsTags({ what }: { what: string }) {
+  const t = useT()
   const ws = useWorkspace()
   return (
     <EmptyState
       compact
       icon={<ListTree />}
-      title="This PDF has no tags yet"
-      description={`Auto-tag it first; ${what} works on the tag tree.`}
+      title={t('accessibility.common.thisPdfHasNoTags')}
+      description={t('accessibility.common.autoTagItFirstWhat', { what })}
       action={
         <Button
           size="sm"
           loading={ws.busy}
           onClick={() => void ws.apply('/api/a11y/autotag', { reading_order: 'column' }, 'Auto-tag')}
         >
-          Auto-tag now
+          {t('accessibility.common.autoTagNow')}
         </Button>
       }
     />

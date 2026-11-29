@@ -1,7 +1,10 @@
 /** pdf.js loader and small render helpers. */
+import './jsPolyfills'
 import * as pdfjsLib from 'pdfjs-dist'
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { useEffect, useState } from 'react'
+// The worker runs through a wrapper that installs the polyfills pdf.js 6 needs (older browsers).
+import workerUrl from './pdfWorker?worker&url'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -96,8 +99,7 @@ export function renderPage(
   }
   canvas.width = Math.floor(vp.width)
   canvas.height = Math.floor(vp.height)
-  const overrides = layerVisibility && Object.keys(layerVisibility).length ? layerVisibility : null
-  const optionalContentConfigPromise = overrides ? optionalContentFor(page, overrides) : undefined
+  const optionalContentConfigPromise = optionalContentConfigFor(page, layerVisibility)
   const task = page.render({ canvas, viewport: vp, annotationMode, ...(optionalContentConfigPromise ? { optionalContentConfigPromise } : {}) })
   const done = task.promise.then(
     () => true,
@@ -106,15 +108,31 @@ export function renderPage(
   return { task, done }
 }
 
-type OptionalContentConfig = Awaited<ReturnType<PDFDocumentProxy['getOptionalContentConfig']>>
+export type OptionalContentConfig = Awaited<ReturnType<PDFDocumentProxy['getOptionalContentConfig']>>
+export type ContentIntent = 'display' | 'print' | 'any'
 
-/** The document's optional content configuration with the given groups switched on / off. */
-async function optionalContentFor(page: PDFPageProxy, overrides: Record<string, boolean>): Promise<OptionalContentConfig> {
+/**
+ * The render option for the viewer's session-only layer visibility (pdf.js group id "12R" -> on),
+ * or undefined when there is nothing to override (pdf.js then uses the document's own config).
+ * Every renderer (pages, thumbnails, presentation, organize, print) goes through this.
+ */
+export function optionalContentConfigFor(page: PDFPageProxy, layerVisibility?: Record<string, boolean> | null, intent: ContentIntent = 'display'): Promise<OptionalContentConfig> | undefined {
+  const overrides = layerVisibility && Object.keys(layerVisibility).length ? layerVisibility : null
+  if (!overrides) return undefined
   // Pages loaded through getPage() remember their document (PDFPageProxy has no public link back).
   const doc = docOfPage.get(page)
-  if (!doc) throw new Error('document unknown')
-  const cfg = await doc.getOptionalContentConfig()
-  for (const [id, on] of Object.entries(overrides)) {
+  if (!doc) return undefined
+  return optionalContentConfig(doc, overrides, intent)
+}
+
+/**
+ * The document's optional content configuration for `intent` with the given groups switched
+ * on / off. 'print' starts from the print state (each layer's /Usage /Print), 'display' from the
+ * default view.
+ */
+export async function optionalContentConfig(doc: PDFDocumentProxy, overrides: Record<string, boolean> | null | undefined, intent: ContentIntent = 'display'): Promise<OptionalContentConfig> {
+  const cfg = await doc.getOptionalContentConfig({ intent })
+  for (const [id, on] of Object.entries(overrides ?? {})) {
     try {
       cfg.setVisibility(id, on)
     } catch {
@@ -125,3 +143,58 @@ async function optionalContentFor(page: PDFPageProxy, overrides: Record<string, 
 }
 
 const docOfPage = new WeakMap<PDFPageProxy, PDFDocumentProxy>()
+
+/**
+ * A client-side thumbnail (object URL) of `page` honouring the session-only layer visibility, or
+ * null while there are no overrides: callers then keep using the server-rendered image, which shows
+ * the document's own default visibility. Re-renders when the overrides change.
+ */
+export function useLayerThumbnail(doc: PDFDocumentProxy | null | undefined, page: number | null, scale: number, layerVisibility: Record<string, boolean> | null | undefined): string | null {
+  const active = !!doc && page != null && !!layerVisibility && Object.keys(layerVisibility).length > 0
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!active || !doc || page == null) return
+    let cancelled = false
+    let made: string | null = null
+    let task: RenderTask | null = null
+    void (async () => {
+      try {
+        const p = await getPage(doc, page)
+        if (cancelled) return
+        const canvas = document.createElement('canvas')
+        const r = renderPage(p, canvas, scale, p.rotate, AnnotationMode.ENABLE, layerVisibility)
+        task = r.task
+        if (!(await r.done) || cancelled) return
+        const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
+        canvas.width = canvas.height = 0
+        if (!blob || cancelled) return
+        made = URL.createObjectURL(blob)
+        setUrl(made)
+      } catch {
+        // keep the server thumbnail
+      }
+    })()
+    return () => {
+      cancelled = true
+      task?.cancel()
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [active, doc, page, scale, layerVisibility])
+  return active ? url : null
+}
+
+/** True while the element is within (or near) its scroll viewport. */
+export function useInView(ref: React.RefObject<HTMLElement | null>, margin = '200px'): boolean {
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true)
+      return
+    }
+    const io = new IntersectionObserver((entries) => setInView(entries.some((e) => e.isIntersecting)), { rootMargin: margin })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [ref, margin])
+  return inView
+}

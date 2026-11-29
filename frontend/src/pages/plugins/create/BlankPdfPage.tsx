@@ -6,16 +6,17 @@ import { categoryAccent } from '../../../lib/theme'
 import Shell, { Field, Section } from './Shell'
 import { PAPER_MM, PAPER_OPTIONS, useCreateRun } from './run'
 import { TOOLS_BY_ID } from '../../../lib/tools'
+import { translate, useT } from '../../../lib/i18n'
 
 type Background = 'white' | 'grid' | 'lined' | 'dotted' | 'color'
 type Orientation = 'portrait' | 'landscape'
 
 const BACKGROUNDS: { value: Background; label: string }[] = [
-  { value: 'white', label: 'Plain' },
-  { value: 'grid', label: 'Grid' },
-  { value: 'lined', label: 'Lined' },
-  { value: 'dotted', label: 'Dots' },
-  { value: 'color', label: 'Colour' },
+  { value: 'white', get label() { return translate('create.blankPdfPage.plain') } },
+  { value: 'grid', get label() { return translate('common.grid') } },
+  { value: 'lined', get label() { return translate('create.blankPdfPage.lined') } },
+  { value: 'dotted', get label() { return translate('create.blankPdfPage.dots') } },
+  { value: 'color', get label() { return translate('common.colour') } },
 ]
 
 function previewStyle(bg: Background, color: string, spacingPx: number): CSSProperties {
@@ -38,6 +39,7 @@ function previewStyle(bg: Background, color: string, spacingPx: number): CSSProp
 }
 
 export default function BlankPdfPage() {
+  const t = useT()
   const tool = TOOLS_BY_ID['blank-pdf']
   const state = useCreateRun(tool)
   const id = useId()
@@ -87,12 +89,12 @@ export default function BlankPdfPage() {
       state={state}
       aside={
         <div className="rounded-2xl border border-border bg-surface p-5 shadow-card">
-          <h2 className="mb-4 text-sm font-semibold">Preview</h2>
+          <h2 className="mb-4 text-sm font-semibold">{t('common.preview')}</h2>
           <div className="grid min-h-60 place-items-center rounded-xl bg-surface-2 p-4">
             <div
               className="relative border border-border-strong bg-white shadow-soft"
               style={{ width: vw * scale, height: vh * scale, ...previewStyle(background, color, Math.max(spacing * scale, 3)) }}
-              aria-label={`${size} ${orientation} page preview`}
+              aria-label={t('create.blankPdfPage.sizeOrientationPagePreview', { size, orientation })}
               role="img"
             >
               <div className="absolute border border-dashed border-sky-400/50" style={{ inset: margins * scale }} />
@@ -100,79 +102,79 @@ export default function BlankPdfPage() {
             </div>
           </div>
           <p className="mt-3 text-xs text-muted tabular">
-            {Math.round(vw)} × {Math.round(vh)} mm · {pages} page{pages === 1 ? '' : 's'}
+            {t('create.blankPdfPage.roundRound2MmPagesPage', { round: Math.round(vw), round2: Math.round(vh), pages, value: pages === 1 ? '' : 's' })}
           </p>
         </div>
       }
     >
       <form onSubmit={submit} className="space-y-6">
-        <Section title="Page">
+        <Section title={t('common.page')}>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Size" htmlFor={`${id}-size`}>
+            <Field label={t('common.size')} htmlFor={`${id}-size`}>
               <select id={`${id}-size`} className="field" value={size} onChange={(e) => setSize(e.target.value)}>
                 {PAPER_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
                 ))}
-                <option value="custom">Custom size</option>
+                <option value="custom">{t('create.blankPdfPage.customSize')}</option>
               </select>
             </Field>
             {size !== 'custom' && (
-              <Field label="Orientation">
+              <Field label={t('create.blankPdfPage.orientation')}>
                 <Segmented<Orientation>
                   value={orientation}
                   onChange={setOrientation}
                   block
-                  aria-label="Orientation"
+                  aria-label={t('create.blankPdfPage.orientation')}
                   options={[
-                    { value: 'portrait', label: 'Portrait' },
-                    { value: 'landscape', label: 'Landscape' },
+                    { value: 'portrait', label: t('create.blankPdfPage.portrait') },
+                    { value: 'landscape', label: t('create.blankPdfPage.landscape') },
                   ]}
                 />
               </Field>
             )}
             {size === 'custom' && (
               <>
-                <Field label="Width (mm)" htmlFor={`${id}-w`}>
+                <Field label={t('create.blankPdfPage.widthMm')} htmlFor={`${id}-w`}>
                   <input id={`${id}-w`} type="number" className="field" min={10} max={5080} value={width} onChange={(e) => setWidth(e.target.valueAsNumber)} />
                 </Field>
-                <Field label="Height (mm)" htmlFor={`${id}-h`}>
+                <Field label={t('create.blankPdfPage.heightMm')} htmlFor={`${id}-h`}>
                   <input id={`${id}-h`} type="number" className="field" min={10} max={5080} value={height} onChange={(e) => setHeight(e.target.valueAsNumber)} />
                 </Field>
               </>
             )}
-            <Field label="Number of pages" htmlFor={`${id}-pages`}>
+            <Field label={t('create.blankPdfPage.numberOfPages')} htmlFor={`${id}-pages`}>
               <input id={`${id}-pages`} type="number" className="field" min={1} max={2000} value={pages} onChange={(e) => setPages(e.target.valueAsNumber)} />
             </Field>
-            <Field label="Margins (mm)" htmlFor={`${id}-margins`} help="Rulings and page numbers stay inside the margins.">
+            <Field label={t('create.blankPdfPage.marginsMm')} htmlFor={`${id}-margins`} help={t('create.blankPdfPage.rulingsAndPageNumbersStay')}>
               <input id={`${id}-margins`} type="number" className="field" min={0} max={200} value={margins} onChange={(e) => setMargins(e.target.valueAsNumber)} />
             </Field>
           </div>
         </Section>
 
-        <Section title="Paper">
+        <Section title={t('create.blankPdfPage.paper')}>
           <div className="space-y-5">
-            <Segmented<Background> value={background} onChange={setBackground} block aria-label="Paper style" options={BACKGROUNDS} />
+            <Segmented<Background> value={background} onChange={setBackground} block aria-label={t('create.blankPdfPage.paperStyle')} options={BACKGROUNDS} />
             <div className="grid gap-5 sm:grid-cols-2">
               {background === 'color' && (
-                <Field label="Background colour" htmlFor={`${id}-color`}>
+                <Field label={t('create.blankPdfPage.backgroundColour')} htmlFor={`${id}-color`}>
                   <input id={`${id}-color`} type="color" className="h-10 w-full cursor-pointer rounded-lg border border-border bg-surface" value={color} onChange={(e) => setColor(e.target.value)} />
                 </Field>
               )}
               {(background === 'grid' || background === 'lined' || background === 'dotted') && (
-                <Field label="Spacing (mm)" htmlFor={`${id}-spacing`}>
+                <Field label={t('create.blankPdfPage.spacingMm')} htmlFor={`${id}-spacing`}>
                   <input id={`${id}-spacing`} type="number" className="field" min={2} max={50} step={0.5} value={spacing} onChange={(e) => setSpacing(e.target.valueAsNumber)} />
                 </Field>
               )}
-              <Field label="Document title" htmlFor={`${id}-title`} help="Saved in the PDF properties and used as the file name.">
-                <input id={`${id}-title`} type="text" className="field" placeholder="Untitled" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
+              <Field label={t('common.documentTitle')} htmlFor={`${id}-title`} help={t('create.blankPdfPage.savedInThePdfProperties')}>
+                <input id={`${id}-title`} type="text" className="field" placeholder={t('common.untitled')} value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} />
               </Field>
             </div>
             <div className="grid gap-3 rounded-xl bg-surface-2/60 p-4 ring-1 ring-inset ring-border">
-              <Switch checked={numbers} onChange={setNumbers} label="Number the pages" description="Centred in the bottom margin." />
+              <Switch checked={numbers} onChange={setNumbers} label={t('create.blankPdfPage.numberThePages')} description={t('create.blankPdfPage.centredInTheBottomMargin')} />
               {numbers && (
-                <Field label="Number format" htmlFor={`${id}-fmt`} help="Use {n} for the page number and {total} for the page count.">
+                <Field label={t('create.blankPdfPage.numberFormat')} htmlFor={`${id}-fmt`} help={t('create.blankPdfPage.useNForThePage')}>
                   <input id={`${id}-fmt`} type="text" className="field" value={numberFormat} maxLength={60} onChange={(e) => setNumberFormat(e.target.value)} />
                 </Field>
               )}
@@ -182,7 +184,7 @@ export default function BlankPdfPage() {
 
         <div className="flex justify-end">
           <Button type="submit" variant="accent" size="lg" disabled={invalid} className={clsx('min-w-48', acc.gradient)} rightIcon={<ArrowRight />}>
-            Create PDF
+            {t('common.createPdf')}
           </Button>
         </div>
       </form>

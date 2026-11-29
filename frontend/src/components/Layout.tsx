@@ -24,6 +24,8 @@ import ServiceBoundary from './services/ServiceBoundary'
 import { LazyNotificationsBell, LazyUpdateToast } from './services/lazy'
 import { DesktopLibraryBridge, InstallAppButton, InstallAppMenuItem } from './services/HeaderServices'
 import { useLibraryAccess } from './services/access'
+import DraftsHost from './drafts/DraftsHost'
+import DraftsMenu from './drafts/DraftsMenu'
 
 export { BrandMark }
 
@@ -90,6 +92,7 @@ export default function Layout() {
           </LayoutGroup>
 
           <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
+            <DraftsMenu />
             <button
               type="button"
               onClick={() => openPalette(true)}
@@ -221,7 +224,7 @@ export default function Layout() {
                 {t('layout.docs')}
               </a>
               <Link to="/developers" className="transition hover:text-fg">
-                API &amp; developers
+                {t('cmp.layout.apiDevelopers')}
               </Link>
               {billing && (
                 <Link to="/pricing" className="transition hover:text-fg">
@@ -240,6 +243,7 @@ export default function Layout() {
       <MfaChallengeDialog />
       <Toaster />
       <DesktopLibraryBridge />
+      <DraftsHost />
       <ServiceBoundary failed={null}>
         <LazyUpdateToast />
       </ServiceBoundary>

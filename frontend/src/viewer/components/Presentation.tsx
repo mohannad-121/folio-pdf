@@ -13,6 +13,7 @@ import { exitPresentation, presentationPages, stepPosition } from '../presentati
 import { useShell, type PresentationPrefs } from '../shell'
 import { pageOrderOf, useViewer } from '../store'
 import { acquireWakeLock } from '../wakeLock'
+import { useT } from '../../lib/i18n'
 
 interface Slide {
   key: number
@@ -21,6 +22,7 @@ interface Slide {
 }
 
 export default function Presentation() {
+  const tr = useT()
   const doc = useViewer((s) => s.doc)
   const ops = useViewer((s) => s.ops)
   const pageCount = useViewer((s) => s.info?.page_count ?? 0)
@@ -196,7 +198,7 @@ export default function Presentation() {
       ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Presentation"
+      aria-label={tr('viewer.presentation.presentation')}
       tabIndex={-1}
       className={clsx('v-presentation fixed inset-0 z-[100] select-none overflow-hidden bg-black outline-none', !chrome && 'cursor-none')}
       onPointerDown={onPointerDown}
@@ -225,23 +227,23 @@ export default function Presentation() {
             onShown={() => setSlides((cur) => (cur[cur.length - 1]?.key === sl.key ? cur.slice(-1) : cur))}
           />
         ))}
-      {blank && <div className={clsx('absolute inset-0 z-10', blank === 'black' ? 'bg-black' : 'bg-white')} aria-label={`Screen blanked (${blank}); press ${blank === 'black' ? 'B' : 'W'} to resume`} />}
+      {blank && <div className={clsx('absolute inset-0 z-10', blank === 'black' ? 'bg-black' : 'bg-white')} aria-label={tr('viewer.presentation.screenBlankedBlankPressValue', { blank, value: blank === 'black' ? 'B' : 'W' })} />}
       <div aria-live="polite" className={clsx('pointer-events-none absolute bottom-5 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-medium tabular-nums text-white/90 transition-opacity duration-500 motion-reduce:transition-none', chrome ? 'opacity-100' : 'opacity-0')}>
         {pos + 1} / {pages.length}
       </div>
       <div data-pres-controls className={clsx('absolute right-4 top-4 z-20 flex items-center gap-1 rounded-lg bg-black/60 p-1 text-white transition-opacity duration-300 motion-reduce:transition-none', chrome ? 'opacity-100' : 'pointer-events-none opacity-0')}>
-        <PresButton label="Previous page" onClick={() => step(-1)}>
+        <PresButton label={tr('common.previousPage')} onClick={() => step(-1)}>
           <ChevronLeft size={18} />
         </PresButton>
-        <PresButton label="Next page" onClick={() => step(1)}>
+        <PresButton label={tr('common.nextPage')} onClick={() => step(1)}>
           <ChevronRight size={18} />
         </PresButton>
         {prefs.autoAdvance > 0 && (
-          <PresButton label={paused ? `Resume auto-advance (every ${prefs.autoAdvance}s)` : 'Pause auto-advance'} onClick={() => setPaused((p) => !p)}>
+          <PresButton label={paused ? tr('viewer.presentation.resumeAutoAdvanceEveryAutoadvance', { autoAdvance: prefs.autoAdvance }) : tr('viewer.presentation.pauseAutoAdvance')} onClick={() => setPaused((p) => !p)}>
             {paused ? <Play size={16} /> : <Pause size={16} />}
           </PresButton>
         )}
-        <PresButton label="Exit presentation (Esc)" onClick={exit}>
+        <PresButton label={tr('viewer.presentation.exitPresentationEsc')} onClick={exit}>
           <X size={18} />
         </PresButton>
       </div>
@@ -278,9 +280,12 @@ function SlideCanvas({
   front: boolean
   onShown: () => void
 }) {
+  const tr = useT()
   const ref = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
   const [box, setBox] = useState<{ w: number; h: number } | null>(null)
+  // The eye toggles of the layers panel apply to the slides too.
+  const layerVisibility = useViewer((s) => s.layerVisibility)
   const shownRef = useRef(onShown)
   useEffect(() => {
     shownRef.current = onShown
@@ -299,7 +304,7 @@ function SlideCanvas({
         const vp = p.getViewport({ scale: 1, rotation: rot })
         const scale = Math.min(width / vp.width, height / vp.height)
         const off = document.createElement('canvas')
-        const r = renderPage(p, off, scale, rot, AnnotationMode.ENABLE)
+        const r = renderPage(p, off, scale, rot, AnnotationMode.ENABLE, layerVisibility)
         task = r.task
         if (!(await r.done) || cancelled) return
         canvas.width = off.width
@@ -316,12 +321,12 @@ function SlideCanvas({
       cancelled = true
       task?.cancel()
     }
-  }, [doc, page, rotation, width, height, transition])
+  }, [doc, page, rotation, width, height, transition, layerVisibility])
 
   return (
     <canvas
       ref={ref}
-      aria-label={`Page ${page}`}
+      aria-label={tr('viewer.presentation.pagePage', { page })}
       onAnimationEnd={() => shownRef.current()}
       className={clsx('absolute left-1/2 top-1/2 bg-white', ready ? (transition === 'none' ? '' : `v-pres-${transition}-${dir > 0 ? 'next' : 'prev'}`) : 'invisible', front ? 'z-[2]' : 'z-[1]')}
       style={box ? { width: box.w, height: box.h, transform: 'translate(-50%, -50%)' } : { transform: 'translate(-50%, -50%)' }}

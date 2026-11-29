@@ -62,7 +62,8 @@ page's CropBox, y grows downwards. Rotated pages are analysed with ``/Rotate`` r
 Other endpoints: ``/tables`` (tables only, CSV/XLSX/JSON), ``/figures`` (PNGs + JSON),
 ``/text-blocks`` (blocks/lines/words/chars with boxes, for the viewer and AI features) and
 ``GET /info/{file_id}`` (a lightweight API-oriented file summary; review.py's ``/inspect`` is the
-human-oriented deep dive).
+human-oriented deep dive) and ``GET /structure-blocks/{file_id}`` (the tagged structure as reading
+blocks for the viewer's Liquid Mode: headings, paragraphs, lists, tables with cells and figures).
 """
 
 from __future__ import annotations
@@ -96,6 +97,7 @@ TOOL_TIERS: dict[str, str] = {
     "extract-figures": "pro",
     "extract-text-blocks": "pro",
     "pdf-info": "pro",
+    "structure-blocks": "free",
 }
 TOOL_LABELS: dict[str, str] = {
     "extract-structure": "Structured extraction (headings, lists, tables, figures)",
@@ -103,6 +105,7 @@ TOOL_LABELS: dict[str, str] = {
     "extract-figures": "Extracting figures",
     "extract-text-blocks": "Extracting text with positions",
     "pdf-info": "File information API",
+    "structure-blocks": "Liquid Mode reading view (tagged structure)",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/extract/structure"): "extract-structure",
@@ -111,9 +114,11 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/extract/text-blocks"): "extract-text-blocks",
     ("POST", "/api/extract/info"): "pdf-info",
     ("GET", "/api/extract/info/{file_id}"): "pdf-info",  # read-only, but the same pro data as POST /info
+    # the viewer's Liquid Mode: reading a document's own tags is free and never a daily task
+    ("GET", "/api/extract/structure-blocks/{file_id}"): "structure-blocks",
 }
 MULTI_INPUT_TOOLS: set[str] = set()
-NON_TASK_TOOLS: set[str] = {"pdf-info"}
+NON_TASK_TOOLS: set[str] = {"pdf-info", "structure-blocks"}
 FEATURES: dict[str, list[str]] = {
     "pro": ["Structured extraction API: headings, lists, tables (CSV/XLSX) and figures (PNG) as JSON"],
 }
@@ -2079,3 +2084,138 @@ def info_get(
 @router.post("/info", response_model=ToolResult)
 def info_post(req: InfoRequest):
     return ToolResult(data=_info(req.file_id, req.password))
+
+
+# ---- structure blocks (viewer Liquid Mode) -------------------------------------------------
+
+STRUCTURE_BLOCKS_MAX_PAGES = 500
+_BLOCK_KIND = {
+    "Title": "heading",
+    "P": "paragraph",
+    "Caption": "caption",
+    "Footnote": "note",
+    "Quote": "quote",
+    "Code": "code",
+    "Header": "paragraph",
+    "Footer": "paragraph",
+}
+
+
+def _table_rows(table: dict) -> list[list[dict]]:
+    rows: list[list[dict]] = [[] for _ in range(int(table.get("rows") or 0))]
+    for cell in sorted(table.get("cells") or [], key=lambda c: (c.get("r", 0), c.get("c", 0))):
+        r = int(cell.get("r", 0))
+        while r >= len(rows):
+            rows.append([])
+        rows[r].append(
+            {
+                "text": cell.get("text") or "",
+                "header": bool(cell.get("header")),
+                "rowspan": int(cell.get("rowspan") or 1),
+                "colspan": int(cell.get("colspan") or 1),
+            }
+        )
+    return [r for r in rows if r]
+
+
+def structure_blocks(doc: pymupdf.Document, path: Path, password: str | None, pages: list[int]) -> dict[str, Any]:
+    """Reading blocks from the structure tree of a tagged PDF (``tagged: False`` otherwise).
+
+    Blocks are in structure-tree (reading) order. ``bbox`` uses the same unrotated top-left space
+    as ``/structure``; ``pages[].rotation`` tells the viewer how the page is displayed.
+    """
+    cat = doc.pdf_catalog()
+    tagged = _is_tagged(doc, cat)
+    lang = _catalog_lang(doc, cat)
+    rotated = _unrotate(doc, pages)
+    info: dict[str, Any] = {
+        "tagged": tagged,
+        "mode": "untagged",
+        "language": lang,
+        "rtl": bool(lang and lang.lower().startswith(_RTL_LANGS)),
+        "page_count": doc.page_count,
+        "pages": [
+            {
+                "page": p + 1,
+                "width": round(doc[p].rect.width, 2),
+                "height": round(doc[p].rect.height, 2),
+                "rotation": rotated.get(p, (0, None))[0],
+            }
+            for p in pages
+        ],
+        "blocks": [],
+        "warnings": [],
+    }
+    if not tagged:
+        return info
+    opts = StructureRequest(file_id="-", include_styling=False, table_format=["csv"])
+    try:
+        tg = _Tagged(path, password, doc, pages, opts, {p: m for p, (_, m) in rotated.items()})
+        try:
+            els = tg.walk()
+        finally:
+            tg.close()
+    except Exception as exc:  # noqa: BLE001 - broken tags: the viewer falls back to its own layout
+        info["warnings"].append(f"The structure tree could not be read ({type(exc).__name__}).")
+        return info
+    coverage = _tag_coverage(els, [doc[p] for p in pages])
+    if coverage < 0.5 or not any(e.text or e.type in ("Figure", "Table") for e in els):
+        info["warnings"].append(f"The tags cover only {round(coverage * 100)}% of the text.")
+        return info
+    blocks: list[dict[str, Any]] = []
+    wanted = set(pages)
+    for e in els:
+        if e.page not in wanted:
+            continue
+        b: dict[str, Any] = {"id": f"b{len(blocks) + 1}", "type": e.type, "page": e.page + 1, "bbox": _r(e.bbox)}
+        if re.fullmatch(r"H[1-6]", e.type) or e.type == "Title":
+            b.update(kind="heading", level=int(e.extra.get("level") or 1), text=e.text)
+        elif e.type == "Figure":
+            fig = e.figure or {}
+            b.update(kind="figure", alt=fig.get("alt_text") or "", text=e.text or "")
+        elif e.type == "Table" and e.table is not None:
+            b.update(kind="table", rows=_table_rows(e.table), header_rows=int(e.table.get("header_rows") or 0))
+        elif e.type == "L":
+            b.update(
+                kind="list",
+                ordered=bool((e.list_info or {}).get("ordered")),
+                items=[c.text for c in e.children],
+                labels=[c.label for c in e.children],
+            )
+        elif e.type in ("TR", "TD", "TH", "LI"):
+            continue  # already part of their table / list
+        else:
+            if not e.text:
+                continue
+            b.update(kind=_BLOCK_KIND.get(e.type, "paragraph"), text=e.text)
+        blocks.append(b)
+    info["mode"] = "tagged"
+    info["blocks"] = blocks
+    return info
+
+
+@router.get("/structure-blocks/{file_id}")
+def structure_blocks_get(
+    file_id: str,
+    pages: str = Query(default="all", max_length=200),
+    x_pdf_password: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Headings, paragraphs, lists, tables (with cells) and figures (with bbox) of a tagged PDF.
+
+    Used by the viewer's Liquid Mode; ``tagged`` is false (and ``blocks`` empty) for untagged PDFs,
+    which the viewer reflows with its own font-size heuristics. Send the password in
+    ``X-PDF-Password``. At most ``STRUCTURE_BLOCKS_MAX_PAGES`` pages are read per request.
+    """
+    sf = store.get(file_id)
+    doc = _open(file_id, x_pdf_password)
+    try:
+        sel = _pages(pages, doc.page_count)
+        truncated = len(sel) > STRUCTURE_BLOCKS_MAX_PAGES
+        sel = sel[:STRUCTURE_BLOCKS_MAX_PAGES]
+        out = structure_blocks(doc, sf.fs_path, x_pdf_password, sel)
+    finally:
+        doc.close()
+    out["truncated"] = truncated
+    if truncated:
+        out["warnings"].append(f"Only the first {STRUCTURE_BLOCKS_MAX_PAGES} selected pages were read.")
+    return out

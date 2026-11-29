@@ -1,0 +1,994 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Folio PDF",
+    "description": "Folio PDF actions: convert, merge, OCR, compress, extract and generate PDFs. Slow tools return a job; poll GetJob until state is done, then download the output.",
+    "version": "0.1.0",
+    "contact": {
+      "name": "Folio PDF",
+      "url": "https://github.com/mohannad-121/folio-pdf"
+    }
+  },
+  "host": "folio.example.com",
+  "basePath": "/",
+  "schemes": [
+    "https"
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "securityDefinitions": {
+    "apiKey": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "Authorization",
+      "description": "Bearer followed by a Folio API key, e.g. 'Bearer folio_xxx'."
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "paths": {
+    "/api/files": {
+      "post": {
+        "operationId": "UploadFile",
+        "summary": "Upload a file",
+        "description": "Upload",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "files",
+            "in": "formData",
+            "type": "file",
+            "required": true,
+            "description": "The file to upload (repeat the field to send several)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/FileOut"
+              },
+              "type": "array",
+              "title": "Response Upload Api Files Post"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "multipart/form-data"
+        ]
+      }
+    },
+    "/api/files/{file_id}/download": {
+      "get": {
+        "operationId": "DownloadFile",
+        "summary": "Download a file",
+        "description": "Download",
+        "produces": [
+          "application/octet-stream"
+        ],
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "required": false,
+            "type": "boolean",
+            "default": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file",
+            "schema": {
+              "type": "file"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important"
+      }
+    },
+    "/api/convert/any-to-pdf": {
+      "post": {
+        "operationId": "ConvertToPdf",
+        "summary": "Convert a document or image to PDF",
+        "description": "Any To Pdf",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AnyToPdfRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/convert/pdf-to-docx": {
+      "post": {
+        "operationId": "ConvertPdfToWord",
+        "summary": "Convert a PDF to Word",
+        "description": "Pdf To Docx",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PdfRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/organize/merge": {
+      "post": {
+        "operationId": "MergePdfs",
+        "summary": "Merge PDFs",
+        "description": "Merge",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/app__tools__organize___Base"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/ToolResult"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/ocr/pdf": {
+      "post": {
+        "operationId": "OcrPdf",
+        "summary": "Make a scanned PDF searchable (OCR)",
+        "description": "Ocr Pdf",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OcrRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/optimize/compress": {
+      "post": {
+        "operationId": "CompressPdf",
+        "summary": "Compress a PDF",
+        "description": "Compress",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CompressRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/extract/structure": {
+      "post": {
+        "operationId": "ExtractStructure",
+        "summary": "Extract the document structure as JSON",
+        "description": "Structure",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/StructureRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/create/generate": {
+      "post": {
+        "operationId": "GenerateDocument",
+        "summary": "Generate a document from a template and data",
+        "description": "Generate Document",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/GenerateRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "type": "file"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/actions/{action_id}/run": {
+      "post": {
+        "operationId": "RunSavedAction",
+        "summary": "Run a saved action (workflow)",
+        "description": "Run a saved (or organization-shared) action over ``file_ids``. Returns a job; poll ``GET /api/jobs/{id}``.\n\n``overrides`` replaces options of single steps for this run (the answers to prompt steps);\n``pause_at_instructions`` stops at instruction steps (continue with ``POST /runs/resume``).",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/app__tools__actions__RunRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important",
+        "consumes": [
+          "application/json"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}": {
+      "get": {
+        "operationId": "GetJob",
+        "summary": "Get the status and result of a job",
+        "description": "Job",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "schema": {
+              "$ref": "#/definitions/JobOut"
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "schema": {
+              "$ref": "#/definitions/HTTPValidationError"
+            }
+          }
+        },
+        "x-ms-visibility": "important"
+      }
+    }
+  },
+  "definitions": {
+    "AnyToPdfRequest": {
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "title": "File Id"
+        }
+      },
+      "type": "object",
+      "required": [
+        "file_id"
+      ],
+      "title": "AnyToPdfRequest"
+    },
+    "CompressRequest": {
+      "properties": {
+        "file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "File Id"
+        },
+        "file_ids": {
+          "x-nullable": true,
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "File Ids"
+        },
+        "password": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Password"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "extreme"
+          ],
+          "title": "Level",
+          "default": "medium"
+        },
+        "remove_metadata": {
+          "type": "boolean",
+          "title": "Remove Metadata",
+          "default": false
+        }
+      },
+      "type": "object",
+      "title": "CompressRequest"
+    },
+    "FileOut": {
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "title": "File Id"
+        },
+        "name": {
+          "type": "string",
+          "title": "Name"
+        },
+        "size": {
+          "type": "integer",
+          "title": "Size"
+        },
+        "content_type": {
+          "type": "string",
+          "title": "Content Type"
+        },
+        "download_url": {
+          "type": "string",
+          "title": "Download Url"
+        },
+        "page_count": {
+          "x-nullable": true,
+          "type": "integer",
+          "title": "Page Count"
+        }
+      },
+      "type": "object",
+      "required": [
+        "file_id",
+        "name",
+        "size",
+        "content_type",
+        "download_url"
+      ],
+      "title": "FileOut",
+      "description": "A stored file the client can download or pass to another tool."
+    },
+    "GenerateRequest": {
+      "properties": {
+        "template_docx_file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Template Docx File Id"
+        },
+        "file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "File Id"
+        },
+        "template_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Template Id"
+        },
+        "data": {
+          "x-nullable": true,
+          "type": "object",
+          "title": "Data"
+        },
+        "batch": {
+          "x-nullable": true,
+          "items": {
+            "type": "object"
+          },
+          "type": "array",
+          "title": "Batch"
+        },
+        "output": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "docx",
+            "both"
+          ],
+          "title": "Output",
+          "default": "pdf"
+        },
+        "filename_pattern": {
+          "x-nullable": true,
+          "type": "string",
+          "maxLength": 200,
+          "title": "Filename Pattern"
+        }
+      },
+      "type": "object",
+      "title": "GenerateRequest"
+    },
+    "HTTPValidationError": {
+      "properties": {
+        "detail": {
+          "items": {
+            "$ref": "#/definitions/ValidationError"
+          },
+          "type": "array",
+          "title": "Detail"
+        }
+      },
+      "type": "object",
+      "title": "HTTPValidationError"
+    },
+    "JobOut": {
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "title": "Job Id"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "running",
+            "done",
+            "error"
+          ],
+          "title": "State"
+        },
+        "progress": {
+          "type": "number",
+          "title": "Progress",
+          "default": 0.0
+        },
+        "message": {
+          "type": "string",
+          "title": "Message",
+          "default": ""
+        },
+        "result": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ToolResult"
+            }
+          ],
+          "x-nullable": true
+        },
+        "error": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Error"
+        }
+      },
+      "type": "object",
+      "required": [
+        "job_id",
+        "state"
+      ],
+      "title": "JobOut"
+    },
+    "OcrRequest": {
+      "properties": {
+        "file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "File Id"
+        },
+        "file_ids": {
+          "x-nullable": true,
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "File Ids"
+        },
+        "password": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Password"
+        },
+        "pages": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Pages",
+          "default": "all"
+        },
+        "language": {
+          "type": "string",
+          "title": "Language",
+          "default": "eng"
+        },
+        "deskew": {
+          "type": "boolean",
+          "title": "Deskew",
+          "default": true
+        },
+        "rotate": {
+          "type": "boolean",
+          "title": "Rotate",
+          "default": true
+        },
+        "force": {
+          "type": "boolean",
+          "title": "Force",
+          "default": false
+        },
+        "clean": {
+          "type": "boolean",
+          "title": "Clean",
+          "default": false
+        },
+        "optimize": {
+          "type": "integer",
+          "maximum": 3.0,
+          "minimum": 0.0,
+          "title": "Optimize",
+          "default": 1
+        }
+      },
+      "type": "object",
+      "title": "OcrRequest"
+    },
+    "PdfRequest": {
+      "properties": {
+        "file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "File Id"
+        },
+        "file_ids": {
+          "x-nullable": true,
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "File Ids"
+        },
+        "password": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Password"
+        },
+        "pages": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Pages",
+          "default": "all"
+        }
+      },
+      "type": "object",
+      "title": "PdfRequest",
+      "description": "Base for PDF-input tools: ``file_id`` or ``file_ids`` (at least one), optional password + page spec."
+    },
+    "StructureRequest": {
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "title": "File Id"
+        },
+        "password": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Password"
+        },
+        "pages": {
+          "type": "string",
+          "title": "Pages",
+          "default": "all"
+        },
+        "elements": {
+          "items": {
+            "type": "string",
+            "enum": [
+              "text",
+              "tables",
+              "figures"
+            ]
+          },
+          "type": "array",
+          "title": "Elements"
+        },
+        "include_char_bounds": {
+          "type": "boolean",
+          "title": "Include Char Bounds",
+          "default": false
+        },
+        "include_styling": {
+          "type": "boolean",
+          "title": "Include Styling",
+          "default": true
+        },
+        "table_format": {
+          "items": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "xlsx"
+            ]
+          },
+          "type": "array",
+          "title": "Table Format"
+        },
+        "figure_format": {
+          "enum": [
+            "png"
+          ],
+          "type": "string",
+          "title": "Figure Format",
+          "default": "png"
+        },
+        "figure_dpi": {
+          "type": "integer",
+          "maximum": 600.0,
+          "minimum": 36.0,
+          "title": "Figure Dpi",
+          "default": 150
+        },
+        "reading_order": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "xy-cut",
+            "raw"
+          ],
+          "title": "Reading Order",
+          "default": "auto"
+        },
+        "detect_headings": {
+          "type": "boolean",
+          "title": "Detect Headings",
+          "default": true
+        },
+        "detect_lists": {
+          "type": "boolean",
+          "title": "Detect Lists",
+          "default": true
+        },
+        "merge_hyphenation": {
+          "type": "boolean",
+          "title": "Merge Hyphenation",
+          "default": true
+        },
+        "language": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Language"
+        },
+        "use_tags": {
+          "type": "boolean",
+          "title": "Use Tags",
+          "default": true
+        },
+        "table_strategy": {
+          "type": "string",
+          "enum": [
+            "lines",
+            "text"
+          ],
+          "title": "Table Strategy",
+          "default": "lines"
+        },
+        "min_figure_size": {
+          "type": "number",
+          "maximum": 5000.0,
+          "minimum": 1.0,
+          "title": "Min Figure Size",
+          "default": 24
+        }
+      },
+      "type": "object",
+      "required": [
+        "file_id"
+      ],
+      "title": "StructureRequest"
+    },
+    "ToolResult": {
+      "properties": {
+        "outputs": {
+          "items": {
+            "$ref": "#/definitions/FileOut"
+          },
+          "type": "array",
+          "title": "Outputs"
+        },
+        "data": {
+          "type": "object",
+          "title": "Data"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Warnings"
+        }
+      },
+      "type": "object",
+      "title": "ToolResult",
+      "description": "Standard synchronous tool response: one or more output files plus optional data."
+    },
+    "ValidationError": {
+      "properties": {
+        "loc": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Location"
+        },
+        "msg": {
+          "type": "string",
+          "title": "Message"
+        },
+        "type": {
+          "type": "string",
+          "title": "Error Type"
+        },
+        "input": {
+          "title": "Input"
+        },
+        "ctx": {
+          "type": "object",
+          "title": "Context"
+        }
+      },
+      "type": "object",
+      "required": [
+        "loc",
+        "msg",
+        "type"
+      ],
+      "title": "ValidationError"
+    },
+    "app__tools__actions__RunRequest": {
+      "properties": {
+        "file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "File Id"
+        },
+        "file_ids": {
+          "x-nullable": true,
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "File Ids"
+        },
+        "overrides": {
+          "additionalProperties": {
+            "type": "object"
+          },
+          "type": "object",
+          "title": "Overrides"
+        },
+        "pause_at_instructions": {
+          "type": "boolean",
+          "title": "Pause At Instructions",
+          "default": false
+        }
+      },
+      "type": "object",
+      "title": "RunRequest"
+    },
+    "app__tools__organize___Base": {
+      "properties": {
+        "file_id": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "File Id"
+        },
+        "file_ids": {
+          "x-nullable": true,
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "File Ids"
+        },
+        "password": {
+          "x-nullable": true,
+          "type": "string",
+          "title": "Password"
+        }
+      },
+      "type": "object",
+      "title": "_Base"
+    }
+  }
+}

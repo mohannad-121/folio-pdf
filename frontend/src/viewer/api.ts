@@ -1,6 +1,6 @@
 /** Viewer-specific API helpers (edit / forms / sign / organize / security). */
 import { API_BASE, ApiError, downloadUrl, getJson, postJson, runTool, type FileOut, type ToolResult } from '../lib/api'
-import type { Annotation, EditOp, FormField, NewFormField, PageImage, PageTextSpans, PdfLink, RectT } from './types'
+import type { Annotation, BundledFont, ContentNode, EditOp, FormField, NewFormField, PageImage, PagePath, PageTextSpans, PdfLink, RectT } from './types'
 
 export async function fetchPdfBytes(fileId: string): Promise<ArrayBuffer> {
   const res = await fetch(downloadUrl(fileId, true), { credentials: 'include' })
@@ -154,6 +154,82 @@ export function normaliseUrlInput(raw: string): string | null {
   } catch {
     return null
   }
+}
+
+// ---- content editing (content panel, Edit Object, fonts, metadata, AI rewrite) ---------------------
+
+function pw(password?: string): string {
+  return password ? `?password=${encodeURIComponent(password)}` : ''
+}
+
+/** Painted vector paths of a page for Edit Object (`seqno` addresses `edit_path`). */
+export function getPaths(fileId: string, page: number, password?: string) {
+  return getJson<{ width: number; height: number; paths: PagePath[]; truncated: boolean }>(`/api/edit/paths/${fileId}/${page}${pw(password)}`)
+}
+
+/** The page's content objects as a tree (content panel). */
+export function getContentTree(fileId: string, page: number, password?: string) {
+  return getJson<{ page: number; operators: number; nodes: ContentNode[]; truncated: boolean }>(`/api/edit/content-tree/${fileId}/${page}${pw(password)}`)
+}
+
+export type ContentOpKind = 'move-up' | 'move-down' | 'delete' | 'mark-artifact' | 'copy-to-page'
+export interface ContentOp {
+  op: ContentOpKind
+  path: number[]
+  target_page?: number
+}
+
+/** Reorder / delete / tag / copy content objects; returns a new version of the document. */
+export function contentOps(fileId: string, page: number, ops: ContentOp[], password?: string): Promise<ToolResult> {
+  return postJson<ToolResult>('/api/edit/content-ops', { file_id: fileId, page, ops, password })
+}
+
+let bundledFonts: Promise<BundledFont[]> | null = null
+/** Bundled fonts every document can use (cached per session). */
+export function getBundledFonts(): Promise<BundledFont[]> {
+  bundledFonts ??= getJson<{ fonts: BundledFont[] }>('/api/edit/bundled-fonts')
+    .then((r) => r.fonts ?? [])
+    .catch(() => {
+      bundledFonts = null
+      return []
+    })
+  return bundledFonts
+}
+
+export interface MetadataInfo {
+  metadata: Record<string, string | null>
+  custom: Record<string, string>
+  dates: { created: string | null; modified: string | null }
+  xml_metadata: boolean
+  xmp: Record<string, string | string[]>
+  page_count: number
+}
+
+export function getMetadata(fileId: string, password?: string) {
+  return getJson<MetadataInfo>(`/api/edit/metadata/${fileId}${pw(password)}`)
+}
+
+export interface NamedDestination {
+  name: string
+  page: number | null
+}
+
+/** Named destinations of the document (navigation tools). */
+export async function getDestinations(fileId: string, password?: string): Promise<NamedDestination[]> {
+  const r = await getJson<{ destinations?: NamedDestination[] }>(`/api/navigation/destinations/${fileId}${pw(password)}`)
+  return (r.destinations ?? []).filter((d) => typeof d.name === 'string')
+}
+
+export type RewriteMode = 'rewrite' | 'simplify' | 'professional' | 'formal' | 'casual' | 'shorten' | 'expand' | 'clarify' | 'fix-grammar' | 'translate'
+export interface RewriteResult {
+  mode: RewriteMode
+  alternatives: { text: string; note: string }[]
+  detected_language?: string | null
+}
+
+/** Alternatives for a piece of text from the AI assistant (POST /api/ai/rewrite). */
+export function aiRewrite(text: string, mode: RewriteMode, opts: { target_language?: string; n_alternatives?: number; instructions?: string } = {}) {
+  return postJson<RewriteResult>('/api/ai/rewrite', { text, mode, n_alternatives: opts.n_alternatives ?? 3, ...(opts.target_language ? { target_language: opts.target_language } : {}), ...(opts.instructions ? { instructions: opts.instructions } : {}) })
 }
 
 export { postJson }

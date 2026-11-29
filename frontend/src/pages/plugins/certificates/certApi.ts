@@ -94,3 +94,68 @@ export const flagsOf = (c: TrustedCert): TrustFlags => ({
   dynamic_content: c.trust_dynamic_content,
   javascript: c.trust_javascript,
 })
+
+// ---- LDAP directory servers ---------------------------------------------------------------------
+
+export interface CertDirectory {
+  id: string
+  name: string
+  host: string
+  port: number
+  base_dn: string
+  bind_dn: string | null
+  has_password: boolean
+  use_ssl: boolean
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface DirectoryBody {
+  id?: string
+  name: string
+  host: string
+  port?: number | null
+  base_dn: string
+  bind_dn?: string | null
+  /** Omit (undefined/null) to keep the stored password, '' to clear it. */
+  bind_password?: string | null
+  use_ssl: boolean
+}
+
+export interface DirectoryCert {
+  subject: string
+  common_name: string | null
+  email: string | null
+  issuer: string
+  serial: string
+  not_before: string | null
+  not_after: string | null
+  expired: boolean
+  fingerprint: string
+  key_usage: string[]
+  trusted: boolean
+  pem: string
+}
+
+export interface DirectoryResult {
+  dn: string | null
+  cn: string | null
+  mail: string | null
+  certificate: DirectoryCert | null
+}
+
+const dirPath = (id: string) => `/api/certs/directories/${encodeURIComponent(id)}`
+
+export const listDirectories = () => getJson<{ directories: CertDirectory[]; count: number; allow_private: boolean }>('/api/certs/directories')
+export const saveDirectory = (body: DirectoryBody) => sendJson<ToolResult>('POST', '/api/certs/directories', body)
+export const deleteDirectory = (id: string) => sendJson<{ deleted: string }>('DELETE', dirPath(id))
+export const searchDirectory = (id: string, query: string, limit = 20) => sendJson<ToolResult>('POST', `${dirPath(id)}/search`, { query, limit })
+export const importFromDirectory = (id: string, fingerprint: string, trust?: TrustFlags) =>
+  sendJson<ToolResult>('POST', `${dirPath(id)}/import`, { fingerprint, ...(trust ? { trust } : {}) })
+
+/** The results array of a search response. */
+export const directoryResults = (res: ToolResult): DirectoryResult[] => (Array.isArray(res.data.results) ? (res.data.results as DirectoryResult[]) : [])
+
+/** A directory certificate as a .pem File (e.g. an encryption recipient). */
+export const certFile = (c: DirectoryCert, fallback = 'certificate'): File =>
+  new File([c.pem], `${(c.common_name || c.email || fallback).replace(/[^\w.@-]+/g, '_').slice(0, 80)}.pem`, { type: 'application/x-pem-file' })

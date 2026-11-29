@@ -9,6 +9,7 @@ import UploadDropzone from '../../../components/UploadDropzone'
 import { Badge, Button, ProgressBar, Skeleton, Switch, toast } from '../../../components/ui'
 import ScanShell, { ErrorNote, Section } from './ScanShell'
 import { useScanRun } from './run'
+import { translate, useT } from '../../../lib/i18n'
 
 const TOOL_ID = 'fix-ocr-text'
 
@@ -91,6 +92,7 @@ const STATUS_CHIP = {
 } as const
 
 export default function OcrFixPage() {
+  const t = useT()
   const tool = TOOLS_BY_ID[TOOL_ID]
   const state = useScanRun(tool)
   const [params, setParams] = useSearchParams()
@@ -119,7 +121,7 @@ export default function OcrFixPage() {
     if (!id) return
     getFile(id)
       .then((f) => setFile(f))
-      .catch(() => toast.error('Could not open the handed-over file'))
+      .catch(() => toast.error(translate('scan.ocrFixPage.couldNotOpenTheHanded')))
     params.delete('file')
     setParams(params, { replace: true })
   }, [params, setParams])
@@ -172,7 +174,7 @@ export default function OcrFixPage() {
       setPwDraft('')
       setRegion(null)
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Upload failed', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(t('common.uploadFailed'), e instanceof Error ? e.message : String(e))
     } finally {
       setUploading(null)
     }
@@ -260,10 +262,10 @@ export default function OcrFixPage() {
         setRegionMode(false)
         setPassword('')
         setFile(out)
-        toast.success(r ? `Region on page ${page} recognised again` : `Page ${page} recognised again`)
+        toast.success(r ? t('scan.ocrFixPage.regionOnPagePageRecognised', { page }) : t('scan.ocrFixPage.pagePageRecognisedAgain', { page }))
       }
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Re-recognition failed', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(t('scan.ocrFixPage.reRecognitionFailed'), e instanceof Error ? e.message : String(e))
     } finally {
       setRerunning(false)
     }
@@ -301,8 +303,8 @@ export default function OcrFixPage() {
   if (!file) {
     return (
       <ScanShell toolId={TOOL_ID} state={state}>
-        <Section title="Open a scanned PDF">
-          <UploadDropzone onFiles={onFiles} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} title="Drop an OCR'd PDF" hint="A scanned PDF with a searchable (OCR) text layer." label="Choose a PDF" />
+        <Section title={t('scan.ocrFixPage.openAScannedPdf')}>
+          <UploadDropzone onFiles={onFiles} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} title={t('scan.ocrFixPage.dropAnOcrdPdf')} hint={t('scan.ocrFixPage.aScannedPdfWithA')} label={t('common.chooseAPdf')} />
           {uploading !== null && <ProgressBar value={uploading} size="sm" className="mt-3" />}
         </Section>
       </ScanShell>
@@ -314,7 +316,7 @@ export default function OcrFixPage() {
   if (locked) {
     return (
       <ScanShell toolId={TOOL_ID} state={state}>
-        <Section title="This PDF is password protected">
+        <Section title={t('scan.ocrFixPage.thisPdfIsPasswordProtected')}>
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
@@ -323,17 +325,17 @@ export default function OcrFixPage() {
             }}
           >
             <label className="min-w-0 flex-1 text-sm">
-              <span className="mb-1 block font-medium">Password for {file.name}</span>
+              <span className="mb-1 block font-medium">{t('scan.ocrFixPage.passwordForName', { name: file.name })}</span>
               <input type="password" value={pwDraft} onChange={(e) => setPwDraft(e.target.value)} className="field" autoComplete="off" autoFocus />
             </label>
             <Button type="submit" variant="accent" leftIcon={<KeyRound />} disabled={!pwDraft}>
-              Unlock
+              {t('scan.ocrFixPage.unlock')}
             </Button>
             <Button variant="ghost" onClick={() => setFile(null)}>
-              Choose another file
+              {t('scan.ocrFixPage.chooseAnotherFile')}
             </Button>
           </form>
-          {password && <p className="mt-3 text-sm text-red-600 dark:text-red-400">That password did not open the PDF.</p>}
+          {password && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{t('scan.ocrFixPage.thatPasswordDidNotOpen')}</p>}
         </Section>
       </ScanShell>
     )
@@ -344,22 +346,22 @@ export default function OcrFixPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-card">
         <span className="min-w-0 truncate text-sm font-semibold">{file.name}</span>
         <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" onClick={() => goTo(Math.max(1, page - 1))} disabled={page <= 1} aria-label="Previous page">
+          <Button size="sm" variant="ghost" onClick={() => goTo(Math.max(1, page - 1))} disabled={page <= 1} aria-label={t('common.previousPage')}>
             <ChevronLeft />
           </Button>
           <span className="text-sm tabular-nums">
-            Page {page} of {pageCount}
+            {t('scan.ocrFixPage.pagePageOfPagecount', { page, pageCount })}
           </span>
-          <Button size="sm" variant="ghost" onClick={() => goTo(Math.min(pageCount, page + 1))} disabled={page >= pageCount} aria-label="Next page">
+          <Button size="sm" variant="ghost" onClick={() => goTo(Math.min(pageCount, page + 1))} disabled={page >= pageCount} aria-label={t('common.nextPage')}>
             <ChevronRight />
           </Button>
         </div>
         {data && (
           <Badge tone={STATUS_TONE[data.status]}>
-            Quality {data.score} · {data.suspicious} suspicious
+            {t('scan.ocrFixPage.qualityScoreSuspiciousSuspicious', { score: data.score, suspicious: data.suspicious })}
           </Badge>
         )}
-        <Switch size="sm" checked={showAll} onChange={setShowAll} label="Show all word boxes" />
+        <Switch size="sm" checked={showAll} onChange={setShowAll} label={t('scan.ocrFixPage.showAllWordBoxes')} />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button
             size="sm"
@@ -370,18 +372,18 @@ export default function OcrFixPage() {
             }}
             leftIcon={<SquareDashed />}
             aria-pressed={regionMode}
-            title="Drag a box on the page to re-recognise only that region"
+            title={t('scan.ocrFixPage.dragABoxOnThe')}
           >
-            Select region
+            {t('common.selectRegion')}
           </Button>
           <label className="flex items-center gap-1.5 text-xs text-muted">
-            Language
+            {t('common.language')}
             <input
               list="scan-ocr-langs"
               value={lang}
               onChange={(e) => setLang(e.target.value)}
               className="field h-8 w-24 font-mono text-xs"
-              title="Tesseract language code, e.g. eng or eng+deu"
+              title={t('scan.ocrFixPage.tesseractLanguageCodeEG')}
             />
             <datalist id="scan-ocr-langs">
               {OCR_LANGS.map((l) => (
@@ -395,25 +397,25 @@ export default function OcrFixPage() {
             onClick={() => void rerun()}
             loading={rerunning}
             leftIcon={<ScanText />}
-            title={region ? 'Recognise the selected region again with Tesseract' : 'Recognise this page again with Tesseract'}
+            title={region ? t('scan.ocrFixPage.recogniseTheSelectedRegionAgain') : t('scan.ocrFixPage.recogniseThisPageAgainWith')}
           >
-            {region ? 'Re-run OCR on region' : 'Re-run OCR'}
+            {region ? t('scan.ocrFixPage.reRunOcrOnRegion') : t('scan.ocrFixPage.reRunOcr')}
           </Button>
           <Button size="sm" variant="accent" onClick={apply} disabled={!pending.length} rightIcon={<ArrowRight />}>
-            Apply {pending.length || ''} change{pending.length === 1 ? '' : 's'}
+            {t('scan.ocrFixPage.applyLengthChangeValue', { length: pending.length || '', value: pending.length === 1 ? '' : 's' })}
           </Button>
         </div>
       </div>
 
       {quality.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1" aria-label="OCR quality by page">
-          <span className="mr-2 text-xs text-muted">Quality by page</span>
+        <div className="flex flex-wrap items-center gap-1" aria-label={t('scan.ocrFixPage.ocrQualityByPage')}>
+          <span className="mr-2 text-xs text-muted">{t('scan.ocrFixPage.qualityByPage')}</span>
           {quality.map((q) => (
             <button
               key={q.page}
               type="button"
               onClick={() => goTo(q.page)}
-              title={`Page ${q.page}: score ${q.score}, ${q.suspicious} suspicious of ${q.words}${q.note ? ` (${q.note})` : ''}`}
+              title={t('scan.ocrFixPage.pagePageScoreScoreSuspicious', { page: q.page, score: q.score, suspicious: q.suspicious, words: q.words, value: q.note ? ` (${q.note})` : '' })}
               className={clsx('h-5 min-w-5 rounded px-1 text-[10px] font-semibold text-white tabular-nums transition', STATUS_CHIP[q.status], q.page === page && 'ring-2 ring-fg')}
             >
               {q.page}
@@ -436,7 +438,7 @@ export default function OcrFixPage() {
               onPointerUp={onUp}
               onPointerCancel={onUp}
             >
-              <img src={data.image} alt={`Page ${page}`} className="absolute inset-0 size-full rounded-md bg-white shadow" draggable={false} />
+              <img src={data.image} alt={t('scan.ocrFixPage.pagePage', { page })} className="absolute inset-0 size-full rounded-md bg-white shadow" draggable={false} />
               {words.map((w) => {
                 const c = changes[key(page, w.index)]
                 const isSel = selected === w.index
@@ -468,7 +470,7 @@ export default function OcrFixPage() {
                       width: `${((x1 - x0) / iw) * 100}%`,
                       height: `${((y1 - y0) / ih) * 100}%`,
                     }}
-                    aria-label={`Word ${w.text}`}
+                    aria-label={t('scan.ocrFixPage.wordText', { text: w.text })}
                   />
                 )
               })}
@@ -491,23 +493,23 @@ export default function OcrFixPage() {
           {regionMode && (
             <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
               <SquareDashed size={16} />
-              {region ? 'Region selected. Re-run OCR replaces only the hidden words inside it.' : 'Drag a box around the text to recognise again.'}
+              {region ? t('scan.ocrFixPage.regionSelectedReRunOcr') : t('scan.ocrFixPage.dragABoxAroundThe')}
               {region && (
                 <Button size="xs" variant="ghost" onClick={() => setRegion(null)} leftIcon={<X />}>
-                  Clear region
+                  {t('scan.ocrFixPage.clearRegion')}
                 </Button>
               )}
             </p>
           )}
           {data && !data.has_text_layer && !loading && (
             <p className="mt-3 flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300">
-              <TriangleAlert size={16} /> This page has no hidden OCR text. Run OCR first (or Re-run OCR here when Tesseract is installed).
+              <TriangleAlert size={16} /> {t('scan.ocrFixPage.thisPageHasNoHidden')}
             </p>
           )}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Section title={word ? 'Edit word' : 'Select a word'}>
+          <Section title={word ? t('scan.ocrFixPage.editWord') : t('scan.ocrFixPage.selectAWord')}>
             {word ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -523,7 +525,7 @@ export default function OcrFixPage() {
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={onKey}
                       className="field font-mono"
-                      aria-label="Corrected text"
+                      aria-label={t('scan.ocrFixPage.correctedText')}
                       autoFocus
                     />
                     <div className="flex flex-wrap gap-2">
@@ -535,37 +537,37 @@ export default function OcrFixPage() {
                           nextSuspicious(word.index)
                         }}
                       >
-                        Save &amp; next
+                        {t('scan.ocrFixPage.saveNext')}
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => stage(null)} leftIcon={<Eraser />}>
-                        Delete word
+                        {t('scan.ocrFixPage.deleteWord')}
                       </Button>
                       {changes[key(page, word.index)] && (
                         <Button size="sm" variant="ghost" onClick={() => revert(key(page, word.index))} leftIcon={<Undo2 />}>
-                          Revert
+                          {t('scan.ocrFixPage.revert')}
                         </Button>
                       )}
                     </div>
-                    <p className="text-xs text-muted">Enter saves and jumps to the next suspicious word. Only the hidden text changes; the scan image stays as it is.</p>
+                    <p className="text-xs text-muted">{t('scan.ocrFixPage.enterSavesAndJumpsTo')}</p>
                   </>
                 ) : (
-                  <p className="text-sm text-muted">This is visible text, not OCR. Use Find &amp; Replace or Edit PDF to change it.</p>
+                  <p className="text-sm text-muted">{t('scan.ocrFixPage.thisIsVisibleTextNot')}</p>
                 )}
               </div>
             ) : (
               <p className="text-sm text-muted">
-                Click a highlighted word on the page. Amber boxes are words that look like recognition mistakes
-                {data?.dictionary ? ' (dictionary and character checks)' : ' (character checks)'}.
+                {t('scan.ocrFixPage.clickAHighlightedWordOn')}
+                {data?.dictionary ? t('scan.ocrFixPage.dictionaryAndCharacterChecks') : t('scan.ocrFixPage.characterChecks')}.
               </p>
             )}
           </Section>
 
           <Section
-            title={`Suspicious on this page (${suspicious.length})`}
+            title={t('scan.ocrFixPage.suspiciousOnThisPageLength', { length: suspicious.length })}
             actions={
               suspicious.length > 0 && (
                 <Button size="xs" variant="ghost" onClick={() => nextSuspicious(selected)}>
-                  Next
+                  {t('common.next')}
                 </Button>
               )
             }
@@ -590,16 +592,16 @@ export default function OcrFixPage() {
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-muted">{loading ? 'Loading…' : 'Nothing suspicious here.'}</p>
+              <p className="text-sm text-muted">{loading ? t('common.loading2') : t('scan.ocrFixPage.nothingSuspiciousHere')}</p>
             )}
           </Section>
 
           {pending.length > 0 && (
             <Section
-              title={`Changes (${pending.length})`}
+              title={t('scan.ocrFixPage.changesLength', { length: pending.length })}
               actions={
                 <Button size="xs" variant="ghost" onClick={() => setChanges({})} leftIcon={<RotateCcw />}>
-                  Clear
+                  {t('common.clear')}
                 </Button>
               }
             >
@@ -614,7 +616,7 @@ export default function OcrFixPage() {
                       </button>
                       <span className="font-mono text-muted line-through">{c.old}</span>
                       <span className="font-mono">{c.next ?? '(deleted)'}</span>
-                      <button type="button" className="ml-auto rounded p-0.5 text-muted hover:text-fg" onClick={() => revert(key(c.page, c.index))} aria-label="Revert change">
+                      <button type="button" className="ml-auto rounded p-0.5 text-muted hover:text-fg" onClick={() => revert(key(c.page, c.index))} aria-label={t('scan.ocrFixPage.revertChange')}>
                         <Undo2 size={14} />
                       </button>
                     </li>

@@ -22,10 +22,12 @@ import {
   type Org,
   type Role,
 } from './teamsApi'
+import { useT } from '../../../lib/i18n'
 
 const ROLES: Role[] = ['owner', 'admin', 'billing', 'member']
 
 export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: () => void; onLeft: () => void }) {
+  const t = useT()
   const myId = useAuth((s) => s.me?.user?.id)
   const [data, setData] = useState<MembersResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -64,10 +66,10 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
     try {
       const updated = await setMemberRole(org.id, m.user_id, role)
       setData((d) => (d ? { ...d, members: d.members.map((x) => (x.user_id === m.user_id ? { ...x, role: updated.role } : x)) } : d))
-      toast.success('Role updated', `${m.email ?? 'Member'} is now ${ROLE_LABELS[role].toLowerCase()}.`)
+      toast.success(t('teams.membersPanel.roleUpdated'), t('teams.membersPanel.emailIsNowValue', { email: m.email ?? t('teams.membersPanel.member'), value: ROLE_LABELS[role].toLowerCase() }))
       onChanged()
     } catch (e) {
-      toast.error('Could not change the role', errorMessage(e))
+      toast.error(t('teams.membersPanel.couldNotChangeTheRole'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -80,8 +82,8 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
       setData((d) => (d ? { ...d, seats: r.seats, members: d.members.map((x) => (x.user_id === m.user_id ? { ...x, seat_assigned: r.seat_assigned } : x)) } : d))
       onChanged()
     } catch (e) {
-      if (errorCode(e) === 'upgrade_required') toast.error('No seats left', errorMessage(e))
-      else toast.error('Could not change the seat', errorMessage(e))
+      if (errorCode(e) === 'upgrade_required') toast.error(t('teams.membersPanel.noSeatsLeft'), errorMessage(e))
+      else toast.error(t('teams.membersPanel.couldNotChangeTheSeat'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -93,15 +95,15 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
       await removeMember(org.id, m.user_id)
       setConfirm(null)
       if (m.user_id === myId) {
-        toast.success('You left the organization', org.name)
+        toast.success(t('teams.membersPanel.youLeftTheOrganization'), org.name)
         onLeft()
         return
       }
-      toast.success('Member removed', m.email ?? undefined)
+      toast.success(t('teams.membersPanel.memberRemoved'), m.email ?? undefined)
       await load()
       onChanged()
     } catch (e) {
-      toast.error('Could not remove', errorMessage(e))
+      toast.error(t('common.couldNotRemove'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -130,18 +132,18 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
             </span>
             <div>
               <div className="text-sm font-medium text-fg">
-                Seats: <span className="tabular">{seats.used}</span> used of <span className="tabular">{seats.total}</span>
+                {t('teams.membersPanel.seats')} <span className="tabular">{seats.used}</span> {t('teams.membersPanel.usedOf')} <span className="tabular">{seats.total}</span>
               </div>
               <p className="text-xs text-muted">
-                Members with a seat use the owner's plan; others keep their own. The owner always holds one seat, and seats are shared across every organization the owner pays for.
+                {t('teams.membersPanel.membersWithASeatUse')}
               </p>
             </div>
           </div>
           <div className="flex min-w-48 flex-1 items-center gap-3 sm:max-w-xs">
-            <ProgressBar value={seats.total ? seats.used / seats.total : 0} size="sm" label="Seats used" barClassName={full ? 'bg-amber-500' : undefined} />
+            <ProgressBar value={seats.total ? seats.used / seats.total : 0} size="sm" label={t('teams.membersPanel.seatsUsed')} barClassName={full ? 'bg-amber-500' : undefined} />
             {full && (
               <Link to="/pricing" className="whitespace-nowrap text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
-                Get more
+                {t('teams.membersPanel.getMore')}
               </Link>
             )}
           </div>
@@ -151,35 +153,35 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
       <Card padding="none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
           <h2 className="text-base font-semibold text-fg">
-            Members <span className="text-muted tabular">({data.members.length})</span>
+            {t('teams.membersPanel.members')} <span className="text-muted tabular">({data.members.length})</span>
           </h2>
           <label className="relative w-full sm:w-64">
-            <span className="sr-only">Search members</span>
+            <span className="sr-only">{t('teams.membersPanel.searchMembers')}</span>
             <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input className="field h-9 pl-9" type="search" placeholder="Search by name or email" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="field h-9 pl-9" type="search" placeholder={t('teams.membersPanel.searchByNameOrEmail')} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
         </div>
         {members.length === 0 ? (
-          <EmptyState compact icon={<Users />} title="No members match" description="Try another name or email." />
+          <EmptyState compact icon={<Users />} title={t('teams.membersPanel.noMembersMatch')} description={t('teams.membersPanel.tryAnotherNameOrEmail')} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs tracking-wide text-muted uppercase">
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    Person
+                    {t('common.person')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    Role
+                    {t('common.role')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    Seat
+                    {t('teams.membersPanel.seat')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-medium">
-                    Joined
+                    {t('teams.membersPanel.joined')}
                   </th>
                   <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t('common.actions')}</span>
                   </th>
                 </tr>
               </thead>
@@ -192,11 +194,11 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
                     <tr key={m.user_id} className={clsx('border-b border-border last:border-0', busy === m.user_id && 'opacity-60')}>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2 font-medium text-fg">
-                          {m.name || m.email || 'Deleted user'}
-                          {self && <Badge size="sm">You</Badge>}
+                          {m.name || m.email || t('teams.membersPanel.deletedUser')}
+                          {self && <Badge size="sm">{t('teams.membersPanel.you')}</Badge>}
                           {m.user_id === data.owner_user_id && (
-                            <span title="Billing owner: their plan sets the seat count" className="text-amber-600 dark:text-amber-400">
-                              <Crown size={14} aria-label="Billing owner" />
+                            <span title={t('teams.membersPanel.billingOwnerTheirPlanSets')} className="text-amber-600 dark:text-amber-400">
+                              <Crown size={14} aria-label={t('teams.membersPanel.billingOwner')} />
                             </span>
                           )}
                         </div>
@@ -212,7 +214,7 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
                             className="field h-8 w-auto py-0 text-sm"
                             value={m.role}
                             disabled={busy === m.user_id}
-                            aria-label={`Role for ${m.email ?? m.user_id}`}
+                            aria-label={t('teams.membersPanel.roleForEmail', { email: m.email ?? m.user_id })}
                             onChange={(e) => void changeRole(m, e.target.value as Role)}
                           >
                             {ROLES.filter((r) => r !== 'owner' || myRole === 'owner').map((r) => (
@@ -229,14 +231,14 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
                           checked={m.seat_assigned}
                           disabled={!seatsEditable || busy === m.user_id || (!m.seat_assigned && full) || (m.user_id === data.owner_user_id && m.seat_assigned)}
                           onChange={(v) => void toggleSeat(m, v)}
-                          label={<span className="sr-only">Seat for {m.email ?? m.user_id}</span>}
+                          label={<span className="sr-only">{t('teams.membersPanel.seatForEmail', { email: m.email ?? m.user_id })}</span>}
                         />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-muted">{fmtDate(m.joined_at)}</td>
                       <td className="px-4 py-3 text-right">
                         {canRemove && (
-                          <Button size="xs" variant="ghost" leftIcon={<UserMinus />} onClick={() => setConfirm(m)} aria-label={self ? 'Leave organization' : `Remove ${m.email ?? 'member'}`}>
-                            {self ? 'Leave' : 'Remove'}
+                          <Button size="xs" variant="ghost" leftIcon={<UserMinus />} onClick={() => setConfirm(m)} aria-label={self ? t('teams.membersPanel.leaveOrganization') : t('teams.membersPanel.removeEmail', { email: m.email ?? 'member' })}>
+                            {self ? t('common.leave') : t('common.remove')}
                           </Button>
                         )}
                       </td>
@@ -252,20 +254,20 @@ export function MembersPanel({ org, onChanged, onLeft }: { org: Org; onChanged: 
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm?.user_id === myId ? 'Leave organization?' : 'Remove member?'}
+        title={confirm?.user_id === myId ? t('teams.membersPanel.leaveOrganization2') : t('teams.membersPanel.removeMember')}
         description={
           confirm?.user_id === myId
-            ? `You'll lose access to ${org.name} and anything shared with it.`
-            : `${confirm?.email ?? 'This member'} will lose access to ${org.name}${confirm?.seat_assigned ? ' and their seat will be freed' : ''}.`
+            ? t('teams.membersPanel.youllLoseAccessToName', { name: org.name })
+            : t('teams.membersPanel.emailWillLoseAccessTo', { email: confirm?.email ?? t('teams.membersPanel.thisMember'), name: org.name, value: confirm?.seat_assigned ? t('teams.membersPanel.andTheirSeatWillBe') : '' })
         }
         size="sm"
       >
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => setConfirm(null)}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant="danger" loading={!!confirm && busy === confirm.user_id} onClick={() => confirm && void doRemove(confirm)}>
-            {confirm?.user_id === myId ? 'Leave' : 'Remove'}
+            {confirm?.user_id === myId ? t('common.leave') : t('common.remove')}
           </Button>
         </div>
       </Dialog>

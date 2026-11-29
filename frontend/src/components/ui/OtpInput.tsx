@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { motion, useAnimationControls, useReducedMotion } from 'motion/react'
 import clsx from 'clsx'
+import { useT } from '../../lib/i18n'
 
 export interface OtpInputProps {
   value: string
@@ -23,6 +24,7 @@ export interface OtpInputProps {
  * iOS/Android can fill codes from SMS or email.
  */
 export default function OtpInput({ value, onChange, onComplete, length = 6, disabled, error, autoFocus, className, ...aria }: OtpInputProps) {
+  const t = useT()
   const refs = useRef<(HTMLInputElement | null)[]>([])
   const reduce = useReducedMotion()
   const controls = useAnimationControls()
@@ -103,7 +105,7 @@ export default function OtpInput({ value, onChange, onComplete, length = 6, disa
   }
 
   return (
-    <motion.div animate={controls} role="group" aria-label={aria['aria-label'] ?? 'Verification code'} className={clsx('flex justify-center gap-2 sm:gap-2.5', className)}>
+    <motion.div animate={controls} role="group" aria-label={aria['aria-label'] ?? t('cmp.ui.otpInput.verificationCode')} className={clsx('flex justify-center gap-2 sm:gap-2.5', className)}>
       {digits.map((d, i) => (
         <input
           key={i}
@@ -120,7 +122,7 @@ export default function OtpInput({ value, onChange, onComplete, length = 6, disa
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
           maxLength={i === 0 ? length : 1}
           disabled={disabled}
-          aria-label={`Digit ${i + 1} of ${length}`}
+          aria-label={t('cmp.ui.otpInput.digitCountOfLength', { count: i + 1, length })}
           aria-invalid={error ? true : undefined}
           aria-describedby={aria['aria-describedby']}
           data-autofocus={i === 0 && autoFocus ? true : undefined}

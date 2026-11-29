@@ -9,6 +9,7 @@ import { useCheckout } from '../lib/paddle'
 import { pop } from '../lib/motion'
 import { Skeleton, toast } from './ui'
 import TierBadge from './TierBadge'
+import { useT } from '../lib/i18n'
 
 /** Gradient initials avatar. */
 export function Avatar({ name, email, size = 'md', className }: { name?: string | null; email: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {
@@ -28,6 +29,7 @@ export function Avatar({ name, email, size = 'md', className }: { name?: string 
 
 /** Header right side: Upgrade / trial pill / Sign in / avatar menu. */
 export default function UserMenu() {
+  const t = useT()
   const me = useAuth((s) => s.me)
   const loading = useAuth((s) => s.loading)
   const openAuth = useCheckout((s) => s.openAuth)
@@ -52,7 +54,7 @@ export default function UserMenu() {
           className="hidden items-center gap-1.5 rounded-full border border-[color-mix(in_oklab,var(--color-brand-500)_35%,var(--color-border))] bg-[color-mix(in_oklab,var(--color-brand-500)_8%,var(--color-surface))] px-2.5 py-1 text-xs font-medium text-brand-700 transition hover:shadow-glow lg:inline-flex dark:text-brand-200"
         >
           <Timer size={13} aria-hidden="true" />
-          {plan.name} trial · <span className="tabular">{trialDays}</span> day{trialDays === 1 ? '' : 's'} left
+          {t('cmp.userMenu.nameTrial', { name: plan.name })} <span className="tabular">{trialDays}</span> {t('cmp.userMenu.dayValueLeft', { value: trialDays === 1 ? '' : 's' })}
         </Link>
       )}
       {billing && me.plan === 'free' && (
@@ -61,7 +63,7 @@ export default function UserMenu() {
           className="group relative hidden h-8 items-center gap-1.5 overflow-hidden rounded-lg bg-linear-to-r from-brand-600 via-cat-organize-600 to-cat-review-600 px-3 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_6px_16px_-8px_var(--color-brand-500)] transition hover:brightness-110 sm:inline-flex"
         >
           <Sparkles size={14} aria-hidden="true" className="transition-transform duration-300 group-hover:rotate-12" />
-          Upgrade
+          {t('cmp.userMenu.upgrade')}
           <span className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 skew-x-[-20deg] bg-white/25 opacity-0 transition-[left,opacity] duration-700 group-hover:left-[120%] group-hover:opacity-100" aria-hidden="true" />
         </Link>
       )}
@@ -69,7 +71,7 @@ export default function UserMenu() {
         <AccountMenu />
       ) : (
         <button type="button" onClick={() => openAuth('signin')} className="h-8 rounded-lg px-3 text-sm font-medium text-fg transition hover:bg-surface-2">
-          Sign in
+          {t('common.signIn')}
         </button>
       )}
     </div>
@@ -77,6 +79,7 @@ export default function UserMenu() {
 }
 
 function AccountMenu() {
+  const t = useT()
   const me = useAuth((s) => s.me)!
   const signOut = useAuth((s) => s.signOut)
   const navigate = useNavigate()
@@ -123,14 +126,14 @@ function AccountMenu() {
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" className="flex items-center rounded-full transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={t('cmp.userMenu.accountMenu')} className="flex items-center rounded-full transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2">
         <Avatar name={user.name} email={user.email} />
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
             role="menu"
-            aria-label="Account"
+            aria-label={t('common.account')}
             onKeyDown={onMenuKey}
             variants={reduce ? undefined : pop}
             initial="initial"
@@ -147,28 +150,28 @@ function AccountMenu() {
             </div>
             {me.billing_enabled && (
               <div className="mx-1 mb-1.5 flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-2 text-xs">
-                <span className="text-muted">Plan</span>
+                <span className="text-muted">{t('cmp.userMenu.plan')}</span>
                 <span className="flex items-center gap-1.5">
                   <TierBadge tier={me.plan} size="xs" />
-                  {me.plan_status === 'trialing' && <span className="text-muted">trial</span>}
+                  {me.plan_status === 'trialing' && <span className="text-muted">{t('cmp.userMenu.trial')}</span>}
                 </span>
               </div>
             )}
             <div className="border-t border-border pt-1.5">
               <button type="button" role="menuitem" className={itemCls} onClick={() => go('/account')}>
-                <UserIcon size={16} className="text-muted" aria-hidden="true" /> Account
+                <UserIcon size={16} className="text-muted" aria-hidden="true" /> {t('common.account')}
               </button>
               <button type="button" role="menuitem" className={itemCls} onClick={() => go('/account?tab=security')}>
-                <ShieldCheck size={16} className="text-muted" aria-hidden="true" /> Security
+                <ShieldCheck size={16} className="text-muted" aria-hidden="true" /> {t('cmp.userMenu.security')}
               </button>
               {me.billing_enabled && (
                 <button type="button" role="menuitem" className={itemCls} onClick={() => go('/account?tab=billing')}>
-                  <CreditCard size={16} className="text-muted" aria-hidden="true" /> Billing
+                  <CreditCard size={16} className="text-muted" aria-hidden="true" /> {t('cmp.userMenu.billing')}
                 </button>
               )}
               {me.billing_enabled && me.plan !== 'max' && (
                 <button type="button" role="menuitem" className={clsx(itemCls, TIER_META.pro.text, 'font-medium')} onClick={() => go('/pricing')}>
-                  <Sparkles size={16} aria-hidden="true" /> {me.plan === 'free' ? 'Upgrade' : 'Change plan'}
+                  <Sparkles size={16} aria-hidden="true" /> {me.plan === 'free' ? t('cmp.userMenu.upgrade') : t('common.changePlan')}
                 </button>
               )}
               <button
@@ -178,11 +181,11 @@ function AccountMenu() {
                 onClick={async () => {
                   setOpen(false)
                   await signOut()
-                  toast.info('Signed out')
+                  toast.info(t('cmp.userMenu.signedOut'))
                   navigate('/')
                 }}
               >
-                <LogOut size={16} className="text-muted" aria-hidden="true" /> Sign out
+                <LogOut size={16} className="text-muted" aria-hidden="true" /> {t('cmp.userMenu.signOut')}
               </button>
             </div>
           </motion.div>

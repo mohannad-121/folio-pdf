@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { BBox, PageDims, ReadingOrder, TagsReport } from './a11yApi'
+import { useT } from '../../../lib/i18n'
 
 export type PanelTab = 'checker' | 'tags' | 'order' | 'figures' | 'tables' | 'artifacts'
 
@@ -46,7 +47,8 @@ export interface WorkspaceApi {
 export const WorkspaceContext = createContext<WorkspaceApi | null>(null)
 
 export function useWorkspace(): WorkspaceApi {
+  const t = useT()
   const ws = useContext(WorkspaceContext)
-  if (!ws) throw new Error('useWorkspace outside the accessibility workspace')
+  if (!ws) throw new Error(t('accessibility.context.useworkspaceOutsideTheAccessibilityWorkspace'))
   return ws
 }

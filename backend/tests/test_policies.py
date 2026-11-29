@@ -945,3 +945,264 @@ def test_encryption_report_names_recipients(client, alice, bob):
 def test_frontend_tool_ids_have_tiers():
     for tool_id in ("find-redaction-occurrences", "mark-for-redaction", "apply-redaction-marks"):
         assert plans.TOOL_TIERS[tool_id] == "pro"
+
+
+# ---- Folio-managed policies: document registry and revocation ------------------------------------
+
+
+@pytest.fixture
+def _fresh_status_limit():
+    from app.tools import policies as mod
+
+    mod.status_limiter.reset()
+    yield
+    mod.status_limiter.reset()
+
+
+def _apply_folio(client, file_id: str, policy_id: str, **extra) -> tuple[dict, str]:
+    r = client.post("/api/policies/apply", json={"file_id": file_id, "custom_policy_id": policy_id, **extra})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    return body["outputs"][0], body["data"]["documents"][0]["doc_id"]
+
+
+def test_folio_policy_registers_document_and_embeds_ids(client, uploaded, _fresh_status_limit):
+    import pikepdf
+
+    from app.db import session_scope
+    from app.models.policies import PolicyDocument
+    from app.tools import policies as mod
+
+    p = _create_policy(client, name=_uniq("Registry"), kind="folio", settings={"permissions": {"modify": "none"}})
+    out, doc_id = _apply_folio(client, uploaded["file_id"], p["id"], document_recipients="Reader@Example.com")
+    assert len(doc_id) == 32
+    with session_scope() as s:
+        row = s.get(PolicyDocument, doc_id)
+        assert row is not None and row.policy_id == p["id"] and row.recipients == ["reader@example.com"]
+    data = download(client, out)
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        assert pdf.is_encrypted
+        assert str(pdf.Root.FolioPolicy.DocId) == "/" + doc_id
+        meta = pdf.open_metadata()
+        assert meta["{" + mod.FOLIO_POLICY_NS + "}docId"] == doc_id
+        assert meta["{" + mod.FOLIO_POLICY_NS + "}policyId"] == p["id"]
+    assert mod.read_policy_marker(mod.store.path(out["file_id"])) == {"doc_id": doc_id, "policy_id": p["id"]}
+
+    # Named readers only: an anonymous caller is refused, the owner's listing shows the row.
+    st = client.get(f"/api/policies/documents/{doc_id}/status").json()
+    assert st["state"] == "forbidden" and st["read_only"] is True and st["message"]
+    docs = client.get(f"/api/policies/{p['id']}/documents").json()["documents"]
+    assert [d["doc_id"] for d in docs] == [doc_id] and docs[0]["state"] == "ok"
+    assert client.get("/api/policies/documents/" + "0" * 32 + "/status").status_code == 404
+    assert client.get("/api/policies/documents/not-hex/status").status_code == 404
+
+
+def test_folio_marker_readable_when_open_password_set(client, uploaded):
+    from app.tools import policies as mod
+
+    p = _create_policy(client, name=_uniq("Open pw"), kind="folio", settings={"user_password": "open-sesame"})
+    out, doc_id = _apply_folio(client, uploaded["file_id"], p["id"])
+    assert mod.read_policy_marker(mod.store.path(out["file_id"]))["doc_id"] == doc_id
+
+
+def test_folio_status_follows_policy_expiry_and_revocation(client, uploaded, _fresh_status_limit):
+    p = _create_policy(client, name=_uniq("Expiring"), kind="folio", settings={"permissions": {"modify": "all"}})
+    _out, doc_id = _apply_folio(client, uploaded["file_id"], p["id"])
+    st = client.get(f"/api/policies/documents/{doc_id}/status").json()
+    assert st["state"] == "ok" and st["read_only"] is False
+
+    past = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)).isoformat()
+    r = client.patch(f"/api/policies/{p['id']}/access", json={"expires_at": past, "expiry_action": "read_only"})
+    assert r.status_code == 200, r.text
+    assert r.json()["policy"]["settings"]["expiry_action"] == "read_only"
+    st = client.get(f"/api/policies/documents/{doc_id}/status").json()
+    assert st["state"] == "expired" and st["read_only"] is True
+
+    future = (dt.datetime.now(dt.UTC) + dt.timedelta(days=3)).isoformat()
+    client.patch(f"/api/policies/{p['id']}/access", json={"expires_at": future})
+    assert client.get(f"/api/policies/documents/{doc_id}/status").json()["state"] == "ok"
+
+    r = client.post(f"/api/policies/documents/{doc_id}/revoke", json={"reason": "Sent to the wrong client"})
+    assert r.status_code == 200 and r.json()["document"]["state"] == "revoked"
+    st = client.get(f"/api/policies/documents/{doc_id}/status").json()
+    assert st["state"] == "revoked" and st["read_only"] is True
+    assert client.post(f"/api/policies/documents/{doc_id}/unrevoke").json()["document"]["state"] == "ok"
+    assert client.get(f"/api/policies/documents/{doc_id}/status").json()["state"] == "ok"
+
+    audit = client.get(f"/api/policies/{p['id']}/audit").json()
+    actions = [e["action"] for e in audit["events"]]
+    assert {"issued", "revoked", "unrevoked"} <= set(actions)
+
+    # Only the owner may revoke: another caller gets the same 404 as an unknown id.
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app, client=("203.0.113.9", 5000)) as other:
+        assert other.post(f"/api/policies/documents/{doc_id}/revoke").status_code == 404
+        assert other.get(f"/api/policies/{p['id']}/documents").status_code == 404
+
+    # Access settings belong to Folio-managed policies only.
+    pw = _create_policy(client, name=_uniq("Plain"), kind="password")
+    assert client.patch(f"/api/policies/{pw['id']}/access", json={"expires_at": future}).status_code == 400
+    r = client.post(
+        "/api/policies", json={"name": _uniq("Bad"), "kind": "password", "settings": {"expires_at": future}}
+    )
+    assert r.status_code == 400
+
+
+def test_status_endpoint_is_rate_limited(client, uploaded, _fresh_status_limit, monkeypatch):
+    from app.tools import policies as mod
+
+    monkeypatch.setattr(mod.status_limiter, "limit", 3)
+    p = _create_policy(client, name=_uniq("Limited"), kind="folio")
+    _out, doc_id = _apply_folio(client, uploaded["file_id"], p["id"])
+    codes = [client.get(f"/api/policies/documents/{doc_id}/status").status_code for _ in range(5)]
+    assert codes[:3] == [200, 200, 200] and codes[3] == 429
+
+
+def test_share_link_refuses_revoked_or_expired_document(client, uploaded, monkeypatch, _fresh_status_limit):
+    from fastapi.testclient import TestClient
+
+    from app.config import settings
+    from app.main import app
+    from app.tools import share as sh
+
+    monkeypatch.setattr(settings, "supabase_url", "")
+    sh.limiter.reset()
+    p = _create_policy(client, name=_uniq("Shared doc"), kind="folio")
+    out, doc_id = _apply_folio(client, uploaded["file_id"], p["id"])
+    r = client.post("/api/share/links", json={"file_id": out["file_id"]})
+    assert r.status_code == 200, r.text
+    token = r.json()["token"]
+    guest = TestClient(app)
+    assert guest.get(f"/api/share/public/{token}").status_code == 200
+    assert client.post(f"/api/policies/documents/{doc_id}/revoke").status_code == 200
+    r = guest.get(f"/api/share/public/{token}")
+    assert r.status_code == 410 and r.json()["detail"]["code"] == "policy_revoked"
+    assert guest.get(f"/api/share/public/{token}/file").status_code == 410
+    client.post(f"/api/policies/documents/{doc_id}/unrevoke")
+    assert guest.get(f"/api/share/public/{token}").status_code == 200
+    past = (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5)).isoformat()
+    client.patch(f"/api/policies/{p['id']}/access", json={"expires_at": past})
+    r = guest.get(f"/api/share/public/{token}")
+    assert r.status_code == 410 and r.json()["detail"]["code"] == "policy_expired"
+
+
+def test_org_shared_policy_and_code_set_visible_read_only(aclient):
+    from .test_teams import create_org, join, login
+
+    _owner_id, owner = login(aclient, "sec-owner@acme.com")
+    org = create_org(aclient, owner, "Sec Org")
+    _member_id, member = join(aclient, org["id"], owner, "sec-member@acme.com")
+    r = aclient.post("/api/policies", json={"name": "Org NDA policy", "kind": "folio"}, headers=owner)
+    assert r.status_code == 200, r.text
+    pol = r.json()["policy"]
+    r = aclient.post(
+        "/api/policies/redaction-codes",
+        json={"name": "Org codes", "codes": [{"code": "X1", "description": "Internal"}]},
+        headers=owner,
+    )
+    assert r.status_code == 200, r.text
+    cs = r.json()["set"]
+    # Not shared yet: invisible to the member.
+    listed = aclient.get("/api/policies", headers=member).json()["policies"]
+    assert pol["id"] not in [x["id"] for x in listed]
+    for kind, ref in (("policy", pol["id"]), ("redaction-codes", cs["id"])):
+        r = aclient.post(f"/api/teams/orgs/{org['id']}/shared", json={"kind": kind, "ref_id": ref}, headers=owner)
+        assert r.status_code == 201, r.text
+
+    listed = aclient.get("/api/policies", headers=member).json()["policies"]
+    shared = next(x for x in listed if x["id"] == pol["id"])
+    assert shared["readonly"] is True and shared["shared"]["org_name"] == "Sec Org"
+    sets = aclient.get("/api/policies/redaction-codes", headers=member).json()["sets"]
+    shared_set = next(x for x in sets if x["id"] == cs["id"])
+    assert shared_set["readonly"] is True and shared_set["codes"][0]["code"] == "X1"
+    # Read-only: the member cannot change or delete it, but can duplicate it.
+    body = {"name": "Hijack", "kind": "folio"}
+    assert aclient.put(f"/api/policies/{pol['id']}", json=body, headers=member).status_code == 404
+    assert aclient.delete(f"/api/policies/{pol['id']}", headers=member).status_code == 404
+    r = aclient.post(f"/api/policies/{pol['id']}/duplicate", json={}, headers=member)
+    assert r.status_code == 200, r.text
+    copy = r.json()["policy"]
+    assert copy["id"] != pol["id"] and copy["name"].startswith("Org NDA policy") and "readonly" not in copy
+    r = aclient.post(f"/api/policies/redaction-codes/{cs['id']}/duplicate", json={}, headers=member)
+    assert r.status_code == 200 and r.json()["set"]["codes"][0]["code"] == "X1"
+    # An outsider sees none of it.
+    _, outsider = login(aclient, "nobody@else.com")
+    assert pol["id"] not in [x["id"] for x in aclient.get("/api/policies", headers=outsider).json()["policies"]]
+    assert aclient.post(f"/api/policies/{pol['id']}/duplicate", json={}, headers=outsider).status_code == 404
+
+
+def test_duplicating_shared_password_policy_does_not_copy_passwords(aclient):
+    from .test_teams import create_org, join, login
+
+    _oid, owner = login(aclient, "pw-owner@acme.com")
+    org = create_org(aclient, owner, "Pw Org")
+    _mid, member = join(aclient, org["id"], owner, "pw-member@acme.com")
+    r = aclient.post(
+        "/api/policies",
+        json={
+            "name": "Board pack",
+            "kind": "password",
+            "settings": {"user_password": "SecretOpen1", "owner_password": "SecretOwner1"},
+        },
+        headers=owner,
+    )
+    assert r.status_code == 200, r.text
+    pol = r.json()["policy"]
+    r = aclient.post(f"/api/teams/orgs/{org['id']}/shared", json={"kind": "policy", "ref_id": pol["id"]}, headers=owner)
+    assert r.status_code == 201, r.text
+
+    # The member cannot export the shared policy itself...
+    r = aclient.post("/api/policies/export", json={"policy_id": pol["id"], "include_passwords": True}, headers=member)
+    assert r.status_code == 404
+    # ...and a duplicate of it carries no stored passwords.
+    r = aclient.post(f"/api/policies/{pol['id']}/duplicate", json={}, headers=member)
+    assert r.status_code == 200, r.text
+    copy = r.json()["policy"]
+    assert copy["settings"]["has_user_password"] is False and copy["settings"]["has_owner_password"] is False
+    assert any("passwords were not copied" in w for w in r.json()["warnings"])
+    r = aclient.post("/api/policies/export", json={"policy_id": copy["id"], "include_passwords": True}, headers=member)
+    assert r.status_code == 200, r.text
+    data = aclient.get(r.json()["outputs"][0]["download_url"], headers=member).content
+    assert b"SecretOpen1" not in data and b"SecretOwner1" not in data
+
+    # The owner's own duplicate still keeps the passwords (it is their secret).
+    r = aclient.post(f"/api/policies/{pol['id']}/duplicate", json={}, headers=owner)
+    assert r.status_code == 200 and r.json()["policy"]["settings"]["has_user_password"] is True
+
+
+def test_member_can_revoke_documents_they_issued_under_shared_policy(aclient, sample_pdf):
+    from app.tools import policies as mod
+
+    from .test_teams import create_org, join, login
+
+    mod.status_limiter.reset()
+    _oid, owner = login(aclient, "fs-owner@acme.com")
+    org = create_org(aclient, owner, "Fs Org")
+    _mid, member = join(aclient, org["id"], owner, "fs-member@acme.com")
+    pol = aclient.post("/api/policies", json={"name": "Org managed", "kind": "folio"}, headers=owner).json()["policy"]
+    r = aclient.post(f"/api/teams/orgs/{org['id']}/shared", json={"kind": "policy", "ref_id": pol["id"]}, headers=owner)
+    assert r.status_code == 201, r.text
+
+    pdf_part = [("files", ("m.pdf", io.BytesIO(sample_pdf), "application/pdf"))]
+    r = aclient.post("/api/files", files=pdf_part, headers=member)
+    assert r.status_code == 200, r.text
+    fid = r.json()[0]["file_id"]
+    r = aclient.post("/api/policies/apply", json={"file_id": fid, "custom_policy_id": pol["id"]}, headers=member)
+    assert r.status_code == 200, r.text
+    doc_id = r.json()["data"]["documents"][0]["doc_id"]
+
+    issued = aclient.get("/api/policies/documents/issued", headers=member).json()["documents"]
+    assert [d["doc_id"] for d in issued] == [doc_id] and issued[0]["policy"] == "Org managed"
+    r = aclient.post(f"/api/policies/documents/{doc_id}/revoke", json={"reason": "wrong client"}, headers=member)
+    assert r.status_code == 200, r.text
+    assert r.json()["document"]["state"] == "revoked"
+    # The policy owner keeps control too.
+    assert aclient.post(f"/api/policies/documents/{doc_id}/unrevoke", headers=owner).json()["document"]["state"] == "ok"
+    # Someone who neither owns the policy nor issued the document cannot.
+    _, outsider = login(aclient, "fs-outsider@else.com")
+    assert aclient.post(f"/api/policies/documents/{doc_id}/revoke", headers=outsider).status_code == 404
+    assert aclient.get("/api/policies/documents/issued", headers=outsider).json()["documents"] == []
+    mod.status_limiter.reset()

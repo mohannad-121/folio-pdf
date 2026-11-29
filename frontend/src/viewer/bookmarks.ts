@@ -5,6 +5,7 @@
  * Fingerprint = SHA-1 of the first 64 KB of the file + the page count.
  */
 import type { Bookmark, EditOp, Guide } from './types'
+import { translate } from '../lib/i18n'
 
 const PREFIX = 'folio.viewer.bookmarks.'
 const HEAD_BYTES = 64 * 1024
@@ -92,12 +93,12 @@ export function parseBookmarksImport(text: string, pageCount: number): Bookmark[
   try {
     parsed = JSON.parse(text)
   } catch {
-    throw new Error('Not a JSON file')
+    throw new Error(translate('viewer.bookmarks.notAJsonFile'))
   }
   const list = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? (parsed as { bookmarks?: unknown }).bookmarks : undefined
-  if (!Array.isArray(list)) throw new Error('No bookmarks found in this file')
+  if (!Array.isArray(list)) throw new Error(translate('viewer.bookmarks.noBookmarksFoundInThis'))
   const out = normaliseBookmarks(list, pageCount)
-  if (!out.length) throw new Error('No bookmarks match this document (page numbers out of range)')
+  if (!out.length) throw new Error(translate('viewer.bookmarks.noBookmarksMatchThisDocument'))
   return out
 }
 
@@ -228,4 +229,59 @@ export function rememberFullScreenAsked(fingerprint: string): void {
   } catch {
     // storage unavailable: the question may be asked again next time
   }
+}
+
+// ---- filtering (Bookmarks panel search box) ---------------------------------------------------
+
+/** Case-insensitive match of a bookmark's title (and note) against a filter string. */
+export function bookmarkMatches(b: Pick<Bookmark, 'title' | 'note'>, q: string): boolean {
+  const needle = q.trim().toLocaleLowerCase()
+  if (!needle) return true
+  return b.title.toLocaleLowerCase().includes(needle) || (b.note ?? '').toLocaleLowerCase().includes(needle)
+}
+
+export interface OutlineNode {
+  /** Position in the flat outline list (stable key). */
+  index: number
+  level: number
+  title: string
+  page: number
+  /** Depth in the filtered tree (0 = top level). */
+  depth: number
+  /** Whether the title itself matches (false = shown as the ancestor of a match). */
+  match: boolean
+  hasChildren: boolean
+}
+
+/**
+ * The flat outline (`{level, title, page}` in document order) filtered to titles containing `q`
+ * (case-insensitive), with every ancestor of a match kept so the tree opens down to it.
+ */
+export function filterOutline(outline: { level: number; title: string; page: number }[], q: string): OutlineNode[] {
+  const needle = q.trim().toLocaleLowerCase()
+  if (!needle) return []
+  const keep = new Set<number>()
+  const stack: number[] = [] // indexes of the current ancestors
+  outline.forEach((o, i) => {
+    while (stack.length && outline[stack[stack.length - 1]].level >= o.level) stack.pop()
+    if (o.title.toLocaleLowerCase().includes(needle)) {
+      keep.add(i)
+      for (const a of stack) keep.add(a)
+    }
+    stack.push(i)
+  })
+  const out: OutlineNode[] = []
+  const depthStack: number[] = []
+  outline.forEach((o, i) => {
+    if (!keep.has(i)) return
+    while (depthStack.length && outline[depthStack[depthStack.length - 1]].level >= o.level) depthStack.pop()
+    out.push({ index: i, level: o.level, title: o.title, page: o.page, depth: depthStack.length, match: o.title.toLocaleLowerCase().includes(needle), hasChildren: false })
+    if (out.length > 1) {
+      const parent = depthStack.length ? depthStack[depthStack.length - 1] : -1
+      const p = out.find((n) => n.index === parent)
+      if (p) p.hasChildren = true
+    }
+    depthStack.push(i)
+  })
+  return out
 }

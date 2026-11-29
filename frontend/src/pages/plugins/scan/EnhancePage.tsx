@@ -11,6 +11,7 @@ import type { OptionValues } from '../../../tools/types'
 import { Badge, Button, ProgressBar, Skeleton, Switch, toast } from '../../../components/ui'
 import ScanShell, { ErrorNote, Section } from './ScanShell'
 import { SCAN_ACCEPT, useScanRun } from './run'
+import { translate, useT } from '../../../lib/i18n'
 
 const TOOL_ID = 'enhance-scan'
 
@@ -50,6 +51,7 @@ function clean(values: OptionValues, keys?: string[]): Record<string, unknown> {
 }
 
 export default function EnhancePage() {
+  const tr = useT()
   const tool = TOOLS_BY_ID[TOOL_ID]
   const state = useScanRun(tool)
   const [files, setFiles] = useState<FileOut[]>([])
@@ -76,7 +78,7 @@ export default function EnhancePage() {
     if (!id) return
     getFile(id)
       .then((f) => setFiles((cur) => (cur.some((x) => x.file_id === f.file_id) ? cur : [...cur, f])))
-      .catch(() => toast.error('Could not open the handed-over file'))
+      .catch(() => toast.error(translate('scan.enhancePage.couldNotOpenTheHanded')))
     params.delete('file')
     setParams(params, { replace: true })
   }, [params, setParams])
@@ -92,7 +94,7 @@ export default function EnhancePage() {
       const outs = await uploadFiles(picked, (frac) => setUploading(frac))
       setFiles((cur) => [...cur, ...outs])
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Upload failed', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(tr('common.uploadFailed'), e instanceof Error ? e.message : String(e))
     } finally {
       setUploading(null)
     }
@@ -144,14 +146,14 @@ export default function EnhancePage() {
     <ScanShell toolId={TOOL_ID} state={state} wide>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="min-w-0 space-y-6">
-          <Section title="Scans" actions={files.length > 0 && <Badge tone="neutral">{files.length} file{files.length === 1 ? '' : 's'}</Badge>}>
+          <Section title={tr('scan.enhancePage.scans')} actions={files.length > 0 && <Badge tone="neutral">{tr('scan.enhancePage.lengthFileValue', { length: files.length, value: files.length === 1 ? '' : 's' })}</Badge>}>
             <UploadDropzone
               onFiles={onFiles}
               accept={SCAN_ACCEPT}
               size={files.length ? 'sm' : 'lg'}
-              title={files.length ? 'Add more scans' : 'Drop scanned PDFs or photos'}
-              hint="PDFs of scanned pages, JPG, PNG, TIFF. Several files become one PDF."
-              label="Choose scans"
+              title={files.length ? tr('scan.enhancePage.addMoreScans') : tr('scan.enhancePage.dropScannedPdfsOrPhotos')}
+              hint={tr('scan.enhancePage.pdfsOfScannedPagesJpg')}
+              label={tr('scan.enhancePage.chooseScans')}
             />
             {uploading !== null && <ProgressBar value={uploading} size="sm" className="mt-3" />}
             {files.length > 0 && (
@@ -168,7 +170,7 @@ export default function EnhancePage() {
                           setPreviewPage(1)
                         }}
                         className={clsx('min-w-0 flex-1 truncate text-left hover:underline', f.file_id === previewFile && 'font-semibold')}
-                        title="Preview this file"
+                        title={tr('scan.enhancePage.previewThisFile')}
                       >
                         {f.name}
                       </button>
@@ -180,7 +182,7 @@ export default function EnhancePage() {
                         type="button"
                         onClick={() => setFiles((cur) => cur.filter((x) => x.file_id !== f.file_id))}
                         className="rounded p-1 text-muted hover:bg-surface-2 hover:text-fg"
-                        aria-label={`Remove ${f.name}`}
+                        aria-label={tr('scan.enhancePage.removeName', { name: f.name })}
                       >
                         <X size={14} />
                       </button>
@@ -191,7 +193,7 @@ export default function EnhancePage() {
             )}
           </Section>
 
-          <Section title="Enhancements">
+          <Section title={tr('scan.enhancePage.enhancements')}>
             <OptionsForm
               tool={tool}
               values={values}
@@ -203,33 +205,33 @@ export default function EnhancePage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Button size="lg" variant="accent" onClick={start} disabled={!files.length || blocked || uploading !== null} rightIcon={<ArrowRight />}>
-              Enhance {files.length > 1 ? `${files.length} files` : 'scan'}
+              {tr('scan.enhancePage.enhance')} {files.length > 1 ? tr('scan.enhancePage.lengthFiles', { length: files.length }) : 'scan'}
             </Button>
-            <span className="text-xs text-muted">Pages with real text or vector art are left untouched unless you allow it.</span>
+            <span className="text-xs text-muted">{tr('scan.enhancePage.pagesWithRealTextOr')}</span>
           </div>
         </div>
 
         <Section
-          title="Preview"
+          title={tr('common.preview')}
           className="lg:sticky lg:top-20 lg:self-start"
           actions={
             <div className="flex items-center gap-3">
-              <Switch size="sm" checked={live} onChange={setLive} label="Live" />
+              <Switch size="sm" checked={live} onChange={setLive} label={tr('scan.enhancePage.live')} />
               <Button size="sm" variant="secondary" onClick={() => void runPreview()} disabled={!previewFile} loading={previewing} leftIcon={preview ? <RefreshCw /> : <Eye />}>
-                {preview ? 'Refresh' : 'Preview'}
+                {preview ? tr('common.refresh') : tr('common.preview')}
               </Button>
             </div>
           }
         >
           {!previewFile ? (
-            <p className="text-sm text-muted">Add a scan to see a before / after preview of the selected settings.</p>
+            <p className="text-sm text-muted">{tr('scan.enhancePage.addAScanToSee')}</p>
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="min-w-0 truncate font-medium">{current?.name}</span>
                 {maxPage > 1 && (
                   <label className="flex items-center gap-2 text-muted">
-                    Page
+                    {tr('common.page')}
                     <input
                       type="number"
                       min={1}
@@ -238,11 +240,11 @@ export default function EnhancePage() {
                       onChange={(e) => setPreviewPage(Math.min(maxPage, Math.max(1, Number(e.target.value) || 1)))}
                       className="field h-8 w-20"
                     />
-                    of {maxPage}
+                    {tr('scan.enhancePage.ofMaxpage', { maxPage })}
                   </label>
                 )}
                 {preview && (
-                  <div className="ml-auto inline-flex rounded-lg border border-border p-0.5 text-xs lg:hidden" role="group" aria-label="Show">
+                  <div className="ml-auto inline-flex rounded-lg border border-border p-0.5 text-xs lg:hidden" role="group" aria-label={tr('common.show')}>
                     {(['Before', 'After'] as const).map((l) => (
                       <button
                         key={l}
@@ -265,15 +267,15 @@ export default function EnhancePage() {
               {preview ? (
                 <>
                   <div className={clsx('grid gap-3 lg:grid-cols-2', previewing && 'opacity-60 transition-opacity')}>
-                    <Figure label="Before" src={preview.before} className={clsx(showAfter && 'hidden lg:block')} />
-                    <Figure label="After" src={preview.after} className={clsx(!showAfter && 'hidden lg:block')} />
+                    <Figure label={tr('common.before')} src={preview.before} className={clsx(showAfter && 'hidden lg:block')} />
+                    <Figure label={tr('common.after')} src={preview.after} className={clsx(!showAfter && 'hidden lg:block')} />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {preview.angle !== 0 && <Badge tone="info">Straightened {preview.angle > 0 ? '+' : ''}{preview.angle}°</Badge>}
-                    {preview.rotation !== 0 && <Badge tone="info">Rotated {preview.rotation}°</Badge>}
-                    {preview.perspective && <Badge tone="info">Perspective fixed</Badge>}
-                    {preview.cropped && <Badge tone="info">Cropped</Badge>}
-                    {preview.ops.length === 0 && <Badge tone="neutral">No change</Badge>}
+                    {preview.angle !== 0 && <Badge tone="info">{tr('scan.enhancePage.straightenedValueAngle', { value: preview.angle > 0 ? '+' : '', angle: preview.angle })}</Badge>}
+                    {preview.rotation !== 0 && <Badge tone="info">{tr('scan.enhancePage.rotatedRotation', { rotation: preview.rotation })}</Badge>}
+                    {preview.perspective && <Badge tone="info">{tr('scan.enhancePage.perspectiveFixed')}</Badge>}
+                    {preview.cropped && <Badge tone="info">{tr('scan.enhancePage.cropped')}</Badge>}
+                    {preview.ops.length === 0 && <Badge tone="neutral">{tr('scan.enhancePage.noChange')}</Badge>}
                     {preview.ops
                       .filter((o) => !/^(deskew|perspective|crop|rotate)/.test(o))
                       .map((o) => (
@@ -286,7 +288,7 @@ export default function EnhancePage() {
               ) : previewing ? (
                 <Skeleton className="aspect-[3/4] w-full rounded-xl" />
               ) : (
-                <p className="text-sm text-muted">Press Preview to render this page with the current settings (low resolution).</p>
+                <p className="text-sm text-muted">{tr('scan.enhancePage.pressPreviewToRenderThis')}</p>
               )}
             </div>
           )}
@@ -297,11 +299,12 @@ export default function EnhancePage() {
 }
 
 function Figure({ label, src, className }: { label: string; src: string; className?: string }) {
+  const tr = useT()
   return (
     <figure className={clsx('min-w-0', className)}>
       <figcaption className="mb-1.5 text-xs font-medium text-muted">{label}</figcaption>
       <div className="overflow-hidden rounded-xl border border-border bg-[repeating-conic-gradient(var(--color-surface-2)_0_25%,transparent_0_50%)] bg-[length:16px_16px]">
-        <img src={src} alt={`${label} enhancement`} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
+        <img src={src} alt={tr('scan.enhancePage.labelEnhancement', { label })} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
       </div>
     </figure>
   )

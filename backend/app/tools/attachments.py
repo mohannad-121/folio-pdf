@@ -271,6 +271,59 @@ _ACTIVE_MIME = {
 _MIME_TOKEN = re.compile(r"^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$")
 
 
+# Extensions that run code or render active content when opened. The viewer asks before
+# opening one (its attachmentTrust preference starts with exactly this list set to "ask").
+RISKY_EXTENSIONS = frozenset(
+    {
+        ".exe",
+        ".js",
+        ".vbs",
+        ".bat",
+        ".cmd",
+        ".ps1",
+        ".html",
+        ".hta",
+        ".svg",
+        ".lnk",
+        ".scr",
+        ".jar",
+        ".msi",
+        ".htm",
+        ".xhtml",
+        ".com",
+        ".pif",
+        ".wsf",
+        ".vbe",
+        ".jse",
+        ".reg",
+        ".dll",
+        ".app",
+        ".sh",
+        ".py",
+        ".docm",
+        ".xlsm",
+        ".pptm",
+        ".iso",
+        ".dmg",
+    }
+)
+
+
+def is_risky(name: str | None, mime: str | None = None) -> bool:
+    """True when an attachment could execute code or script if the reader opened it."""
+    ext = Path(name or "").suffix.lower()
+    if ext in RISKY_EXTENSIONS:
+        return True
+    m = (mime or "").split(";", 1)[0].strip().lower()
+    return m in _ACTIVE_MIME or m in {
+        "application/x-msdownload",
+        "application/x-msdos-program",
+        "application/x-ms-installer",
+        "application/java-archive",
+        "application/x-sh",
+    }
+
+
 def safe_mime(mime: str) -> str:
     """Content type for an extracted payload: well-formed, and never one that runs script inline."""
     m = (mime or "").split(";", 1)[0].strip().lower()
@@ -349,12 +402,14 @@ def embedded_entry(name: str, spec: pikepdf.AttachedFileSpec, with_checksum: boo
         "checksum": None,
         "relationship": _str(spec.relationship).lstrip("/") or None,
         "xref": _spec_xref(spec),
+        "risky": is_risky(_str(spec.filename) or name),
     }
     try:
         af = spec.get_file()
     except Exception:  # noqa: BLE001 - a Filespec with no /EF is legal but has no payload
         return row
     row["mime"] = _str(af.mime_type)
+    row["risky"] = is_risky(row["filename"], row["mime"])
     row["created"] = pdf_date_iso(_raw_date(af, "/CreationDate") or None)
     row["modified"] = pdf_date_iso(_raw_date(af, "/ModDate") or None)
     try:
@@ -405,6 +460,7 @@ def annotation_entry(page: pymupdf.Page, annot: pymupdf.Annot) -> dict[str, Any]
         "contents": info.get("content") or "",
         "created": pdf_date_iso(info.get("creationDate") or None),
         "modified": pdf_date_iso(info.get("modDate") or None),
+        "risky": is_risky(finfo.get("filename") or ""),
     }
 
 
@@ -437,6 +493,7 @@ def listing(file_id: str, password: str | None) -> dict[str, Any]:
         "file": sf.name,
         "page_count": page_count,
         "count": len(embedded) + len(annots),
+        "risky_count": sum(1 for r in embedded if r.get("risky")) + sum(1 for r in annots if r.get("risky")),
         "embedded": embedded,
         "annotations": annots,
     }
@@ -914,6 +971,13 @@ def extract_one(req: ExtractOneRequest):
         raise HTTPException(status_code=404, detail=f"No attachment {what}")
     data, fname, mime, meta = found
     sf = store.save_bytes(data, fname, mime)
+    try:  # the viewer opens extracted PDFs under Protected View
+        from ..routers.files import mark_origin
+
+        mark_origin(sf.file_id, "attachment", store.get(host).name)
+    except Exception:  # noqa: BLE001
+        pass
+    meta = {**meta, "risky": is_risky(fname, mime)}
     return ToolResult(
         outputs=[file_out(sf)],
         data={**meta, "filename": fname, "size": len(data), "mime": mime, "sha256": hashlib.sha256(data).hexdigest()},

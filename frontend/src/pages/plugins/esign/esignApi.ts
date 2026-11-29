@@ -4,7 +4,8 @@
  * carry an `X-Esign-Session` header obtained from /verify (kept in sessionStorage per link).
  */
 import { useEffect, useState } from 'react'
-import { ApiError, apiErrorFrom, apiFetch, getJson, sendJson } from '../../../lib/api'
+import { API_BASE, ApiError, apiErrorFrom, apiFetch, getJson, sendJson } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 export const P = '/api/esign'
 
@@ -28,7 +29,7 @@ export type FieldType =
   | 'attachment'
   | 'stamp'
 export type AgreementStatus = 'draft' | 'out_for_signature' | 'completed' | 'cancelled' | 'expired' | 'declined'
-export type ParticipantStatus = 'waiting' | 'notified' | 'viewed' | 'signed' | 'approved' | 'declined' | 'delegated' | 'bounced'
+export type ParticipantStatus = 'waiting' | 'notified' | 'viewed' | 'signed' | 'approved' | 'declined' | 'delegated' | 'bounced' | 'skipped'
 
 export interface Validation {
   regex?: string
@@ -254,6 +255,9 @@ export interface Template {
   page_count: number | null
   pages?: [number, number][]
   doc_name?: string
+  /** Shared with you by your organization: use or duplicate it, not edit. */
+  readonly?: boolean
+  shared?: { org_id: string; org_name: string; shared_by: string }
 }
 
 export interface BulkSend {
@@ -314,6 +318,7 @@ export interface SignAuthRequired {
   agreement: { name: string; sender_name: string; sender_email: string }
   participant: { name: string; email_hint: string; role: Role; role_label: string }
   signed_in_as: string | null
+  branding?: Branding
 }
 
 export interface SignView {
@@ -348,6 +353,93 @@ export interface SignView {
   consent_text: string
   fields: RecipientField[]
   others: RecipientField[]
+  branding?: Branding
+}
+
+/** Sender branding shown to recipients (empty = Folio defaults). */
+export interface Branding {
+  company_name?: string
+  accent_color?: string
+  logo_url?: string
+  email_footer?: string
+  redirect_url?: string
+  scope?: 'personal' | 'org'
+}
+
+export interface BrandingRecord extends Branding {
+  logo_file_key: string
+  org_id: string | null
+  updated: string | null
+}
+
+export interface BrandingState {
+  personal: BrandingRecord | null
+  orgs: { org_id: string; org_name: string; can_edit: boolean; branding: BrandingRecord | null }[]
+  effective: Branding
+}
+
+export interface BrandingIn {
+  scope: 'personal' | 'org'
+  org_id?: string | null
+  company_name: string
+  accent_color: string
+  email_footer: string
+  redirect_url: string
+  logo_file_key?: string | null
+}
+
+// ---- workflows ------------------------------------------------------------------------------------
+
+export type ConditionOp = 'eq' | 'neq' | 'contains'
+
+export interface WorkflowStep {
+  role: Role
+  recipient_slot: string
+  auth_method: AuthMethod
+  order?: number | null
+  condition?: { field: string; op: ConditionOp; value: string } | null
+}
+
+export interface DocumentSlot {
+  key?: string | null
+  label: string
+  template_id?: string | null
+  required: boolean
+}
+
+export interface WorkflowLocks {
+  message: boolean
+  expiry: boolean
+  auth: boolean
+}
+
+export interface Workflow {
+  id: string
+  name: string
+  description: string
+  message: string
+  expires_in_days: number | null
+  steps: WorkflowStep[]
+  document_slots: (DocumentSlot & { key: string })[]
+  locked: WorkflowLocks
+  cc: string[]
+  post_actions: { email_copies: string[]; webhook_url: string | null }
+  runs: number
+  created: string
+  updated: string
+  warnings?: string[]
+}
+
+export type WorkflowIn = Omit<Workflow, 'id' | 'runs' | 'created' | 'updated' | 'warnings' | 'document_slots'> & { document_slots: DocumentSlot[] }
+
+export interface WorkflowStartIn {
+  name?: string
+  documents?: Record<string, { include?: boolean; doc_id?: string; file_id?: string }>
+  recipients: Record<string, { email: string; name?: string; auth_method?: AuthMethod; access_code?: string; phone?: string }>
+  prefill?: Record<string, string>
+  message?: string
+  expires_in_days?: number
+  send?: boolean
 }
 
 // ---- helpers -------------------------------------------------------------------------------------
@@ -358,43 +450,43 @@ export function errorMessage(e: unknown): string {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  draft: 'Draft',
-  out_for_signature: 'Out for signature',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  expired: 'Expired',
-  declined: 'Declined',
-  waiting: 'Waiting',
-  notified: 'Sent',
-  viewed: 'Viewed',
-  signed: 'Signed',
-  approved: 'Approved',
-  delegated: 'Delegated',
-  bounced: 'Email bounced',
+  get draft() { return translate('esign.esignApi.draft') },
+  get out_for_signature() { return translate('esign.esignApi.outForSignature') },
+  get completed() { return translate('common.completed') },
+  get cancelled() { return translate('common.cancelled') },
+  get expired() { return translate('common.expired') },
+  get declined() { return translate('esign.esignApi.declined') },
+  get waiting() { return translate('esign.esignApi.waiting') },
+  get notified() { return translate('esign.esignApi.sent') },
+  get viewed() { return translate('esign.esignApi.viewed') },
+  get signed() { return translate('esign.esignApi.signed') },
+  get approved() { return translate('esign.esignApi.approved') },
+  get delegated() { return translate('esign.esignApi.delegated') },
+  get bounced() { return translate('esign.esignApi.emailBounced') },
 }
 
 export const AUTH_LABEL: Record<string, string> = {
-  email: 'Email link',
-  access_code: 'Access code',
-  email_otp: 'Email code',
-  sms_otp: 'SMS code',
-  account: 'Folio account',
+  get email() { return translate('esign.esignApi.emailLink') },
+  get access_code() { return translate('common.accessCode') },
+  get email_otp() { return translate('esign.esignApi.emailCode') },
+  get sms_otp() { return translate('esign.esignApi.smsCode') },
+  get account() { return translate('esign.esignApi.folioAccount') },
 }
 
 export const FIELD_LABEL: Record<FieldType, string> = {
-  signature: 'Signature',
-  initials: 'Initials',
-  date_signed: 'Date signed',
-  full_name: 'Full name',
-  email: 'Email',
-  company: 'Company',
-  title: 'Title',
-  text: 'Text',
-  checkbox: 'Checkbox',
-  radio: 'Radio group',
-  dropdown: 'Dropdown',
-  attachment: 'Attachment',
-  stamp: 'Stamp',
+  get signature() { return translate('common.signature') },
+  get initials() { return translate('esign.esignApi.initials') },
+  get date_signed() { return translate('esign.esignApi.dateSigned') },
+  get full_name() { return translate('esign.esignApi.fullName') },
+  get email() { return translate('common.email') },
+  get company() { return translate('esign.esignApi.company') },
+  get title() { return translate('common.title') },
+  get text() { return translate('common.text') },
+  get checkbox() { return translate('esign.esignApi.checkbox') },
+  get radio() { return translate('esign.esignApi.radioGroup') },
+  get dropdown() { return translate('esign.esignApi.dropdown') },
+  get attachment() { return translate('esign.esignApi.attachment') },
+  get stamp() { return translate('common.stamp') },
 }
 
 export const FIELD_SIZE: Record<FieldType, [number, number]> = {
@@ -528,7 +620,49 @@ export const agreementPagePath = (id: string, page: number, scale = 1.5) => `${P
 export const agreementDownloadPath = (id: string, which: string) => `${P}/agreements/${id}/download?which=${which}`
 
 // templates
-export const listTemplates = () => getJson<{ items: Template[] }>(`${P}/templates`)
+export const listTemplates = () => getJson<{ items: Template[]; shared?: Template[] }>(`${P}/templates`)
+export const duplicateTemplate = (id: string) => sendJson<Template>('POST', `${P}/templates/${id}/duplicate`)
+
+export const listWorkflows = () => getJson<{ items: Workflow[] }>(`${P}/workflows`)
+export const getWorkflow = (id: string) => getJson<Workflow>(`${P}/workflows/${id}`)
+export const createWorkflow = (body: WorkflowIn) => sendJson<Workflow>('POST', `${P}/workflows`, body)
+export const updateWorkflow = (id: string, body: WorkflowIn) => sendJson<Workflow>('PUT', `${P}/workflows/${id}`, body)
+export const deleteWorkflow = (id: string) => sendJson<{ deleted: boolean }>('DELETE', `${P}/workflows/${id}`)
+export const startWorkflow = (id: string, body: WorkflowStartIn) =>
+  sendJson<AgreementDetail & { warnings: string[]; emails: { to: string; kind: string; delivered: boolean; link: string }[] }>('POST', `${P}/workflows/${id}/start`, body)
+
+export const getBranding = () => getJson<BrandingState>(`${P}/branding`)
+export const putBranding = (body: BrandingIn) => sendJson<{ branding: BrandingRecord; effective: Branding }>('PUT', `${P}/branding`, body)
+export async function uploadLogo(file: File): Promise<{ logo_file_key: string; logo_url: string; width: number; height: number }> {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  const res = await apiFetch(`${P}/branding/logo`, { method: 'POST', body: form })
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) throw apiErrorFrom(res.status, data, 'Upload failed')
+  return data as { logo_file_key: string; logo_url: string; width: number; height: number }
+}
+
+/** Only http(s) addresses may be followed after signing (the server validates too). */
+export function safeRedirect(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    const u = new URL(url)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null
+  } catch {
+    return null
+  }
+}
+
+/** A branding logo path as an absolute URL for <img> (the API may live on another origin). */
+export function brandLogoSrc(path: string | null | undefined): string | null {
+  if (!path || !/^\/api\/esign\/branding\/logo\/[0-9a-f]{32}\.png$/.test(path)) return null
+  return `${API_BASE}${path}`
+}
+
+/** A safe CSS colour from branding (#rrggbb only). */
+export function brandAccent(c: string | null | undefined): string | null {
+  return c && /^#[0-9a-f]{6}$/i.test(c) ? c : null
+}
 export const getTemplate = (id: string) => getJson<Template>(`${P}/templates/${id}`)
 export const createTemplate = (body: unknown) => sendJson<Template>('POST', `${P}/templates`, body)
 export const updateTemplate = (id: string, body: unknown) => sendJson<Template>('PUT', `${P}/templates/${id}`, body)
@@ -597,7 +731,7 @@ export const signConsent = (token: string, s: string | null) => recipientCall<{ 
 export const signSaveFields = (token: string, s: string | null, values: Record<string, unknown>) =>
   recipientCall<{ fields: RecipientField[] }>('POST', `${P}/sign/${token}/fields`, s, { values })
 export const signSubmit = (token: string, s: string | null) =>
-  recipientCall<{ status: string; agreement_status: AgreementStatus; download_available: boolean }>('POST', `${P}/sign/${token}/submit`, s)
+  recipientCall<{ status: string; agreement_status: AgreementStatus; download_available: boolean; redirect_url?: string }>('POST', `${P}/sign/${token}/submit`, s)
 export const signDecline = (token: string, s: string | null, reason: string) =>
   recipientCall<{ status: string }>('POST', `${P}/sign/${token}/decline`, s, { reason })
 export const signDelegate = (token: string, s: string | null, email: string, name: string, reason: string) =>
@@ -620,7 +754,7 @@ export async function signUploadAttachment(token: string, s: string | null, fiel
 
 // web form (public)
 export const formGet = (token: string) =>
-  recipientCall<{ name: string; message: string; sender_name: string; needs_password: boolean; role: Role; role_label: string; fields: number; counter_signers: number; consent_text: string }>(
+  recipientCall<{ name: string; message: string; sender_name: string; needs_password: boolean; role: Role; role_label: string; fields: number; counter_signers: number; consent_text: string; branding?: Branding }>(
     'GET',
     `${P}/form/${token}`,
     null,
@@ -636,3 +770,26 @@ export const formVerify = (token: string, verificationId: string, code: string) 
     verification_id: verificationId,
     code,
   })
+
+/**
+ * Inline style that re-tints the brand palette (Tailwind's --color-brand-* variables) with a
+ * sender's accent colour, so every brand-coloured control on the recipient pages follows it.
+ */
+export function brandStyle(accent: string | null | undefined): Record<string, string> | undefined {
+  const c = brandAccent(accent)
+  if (!c) return undefined
+  const mix = (pct: number, base: string) => `color-mix(in oklab, ${c} ${pct}%, ${base})`
+  return {
+    '--color-brand-50': mix(8, 'white'),
+    '--color-brand-100': mix(16, 'white'),
+    '--color-brand-200': mix(32, 'white'),
+    '--color-brand-300': mix(55, 'white'),
+    '--color-brand-400': mix(78, 'white'),
+    '--color-brand-500': mix(90, 'white'),
+    '--color-brand-600': c,
+    '--color-brand-700': mix(85, 'black'),
+    '--color-brand-800': mix(70, 'black'),
+    '--color-brand-900': mix(55, 'black'),
+    '--color-brand-950': mix(40, 'black'),
+  }
+}

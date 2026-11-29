@@ -120,6 +120,16 @@ class FilesRequest(BaseModel):
         return ids
 
 
+class OfficeRequest(FilesRequest):
+    """Office -> PDF export options (LibreOffice PDF export filter)."""
+
+    tagged: bool = Field(True, description="Tagged PDF (structure for screen readers and reflow)")
+    bookmarks: bool = Field(True, description="Headings (Writer) / sheet and slide names become bookmarks")
+    export_comments: bool = Field(False, description="Export comments as PDF annotations")
+    pdfa: Literal["none", "1", "2", "3"] = Field("none", description="PDF/A-1b, -2b or -3b output")
+    hidden_slides: bool = Field(False, description="Impress: include hidden slides")
+
+
 class ImagesToPdfRequest(FilesRequest):
     page_size: Literal["fit", "A4", "Letter", "a4", "letter"] = "fit"
     margin: float = Field(0, ge=0)
@@ -804,10 +814,56 @@ def pdf_to_pdfa(req: PdfaRequest):
 # ---- office -----------------------------------------------------------------
 
 
-def office_to_pdf_file(file_id: str, progress: ProgressFn | None = None) -> StoredFile:
-    """Convert one Office document with LibreOffice headless (synchronous)."""
+CALC_EXTS = {".xlsx", ".xls", ".ods", ".xlsm", ".csv", ".numbers", ".xltx", ".ots", ".fods"}
+IMPRESS_EXTS = {".pptx", ".ppt", ".odp", ".pptm", ".key", ".potx", ".otp", ".fodp", ".pps", ".ppsx"}
+PDFA_VERSIONS = {"none": 0, "1": 1, "2": 2, "3": 3}
+
+
+def office_pdf_filter(
+    filename: str,
+    tagged: bool = True,
+    bookmarks: bool = True,
+    export_comments: bool = False,
+    pdfa: str = "none",
+    hidden_slides: bool = False,
+) -> str:
+    """The ``--convert-to`` argument for LibreOffice's PDF export: the export filter of the document's
+    application (Writer, Calc or Impress, by extension) with JSON filter options (LibreOffice 7.4+)."""
+    ext = Path(filename).suffix.lower()
+    if ext in CALC_EXTS:
+        flt = "calc_pdf_Export"
+    elif ext in IMPRESS_EXTS:
+        flt = "impress_pdf_Export"
+    else:
+        flt = "writer_pdf_Export"
+    if pdfa not in PDFA_VERSIONS:
+        raise HTTPException(status_code=422, detail="pdfa must be none, 1, 2 or 3")
+
+    def b(v: bool) -> dict[str, str]:
+        return {"type": "boolean", "value": "true" if v else "false"}
+
+    opts: dict[str, dict[str, str]] = {
+        "UseTaggedPDF": b(tagged),
+        "ExportBookmarks": b(bookmarks),
+        "ExportNotes": b(export_comments),
+        "SelectPdfVersion": {"type": "long", "value": str(PDFA_VERSIONS[pdfa])},
+        "ExportLinksRelativeFsys": b(False),
+    }
+    if flt == "impress_pdf_Export":
+        opts["ExportHiddenSlides"] = b(hidden_slides)
+        opts["ExportNotesPages"] = b(False)
+    return f"pdf:{flt}:{json.dumps(opts, separators=(',', ':'))}"
+
+
+def office_to_pdf_file(
+    file_id: str, progress: ProgressFn | None = None, options: OfficeRequest | None = None
+) -> StoredFile:
+    """Convert one Office document with LibreOffice headless (synchronous). Without ``options`` the
+    export is tagged with bookmarks (the OfficeRequest defaults)."""
     soffice = pdfutil.soffice()
     sf = store.get(file_id)
+    o = options or OfficeRequest(file_id=file_id)
+    convert_to = office_pdf_filter(sf.name, o.tagged, o.bookmarks, o.export_comments, o.pdfa, o.hidden_slides)
     with tempfile.TemporaryDirectory(prefix="folio-soffice-") as tmp:
         tmp_p = Path(tmp)
         profile = tmp_p / "profile"
@@ -822,7 +878,7 @@ def office_to_pdf_file(file_id: str, progress: ProgressFn | None = None) -> Stor
             "--norestore",
             "--nologo",
             "--convert-to",
-            "pdf",
+            convert_to,
             "--outdir",
             str(outdir),
             str(src),
@@ -842,6 +898,7 @@ def office_to_pdf_file(file_id: str, progress: ProgressFn | None = None) -> Stor
 
 def _office_job(req: FilesRequest) -> JobOut:
     ids = req.ids()
+    opts = req if isinstance(req, OfficeRequest) else OfficeRequest(file_ids=ids)
     pdfutil.soffice()  # 501 early
     for fid in ids:
         store.get(fid)
@@ -849,30 +906,33 @@ def _office_job(req: FilesRequest) -> JobOut:
     def work(progress: ProgressFn) -> ToolResult:
         result = ToolResult()
         for n, fid in enumerate(ids):
-            out = office_to_pdf_file(fid, _sub_progress(progress, n, len(ids)))
+            out = office_to_pdf_file(fid, _sub_progress(progress, n, len(ids)), opts)
             result.outputs.append(file_out(out))
+        if opts.pdfa != "none":
+            result.data = {"pdfa": f"PDF/A-{opts.pdfa}b", "tagged": opts.tagged}
         return result
 
     return jobs.submit(work)
 
 
 @router.post("/office-to-pdf", response_model=JobOut)
-def office_to_pdf(req: FilesRequest):
+def office_to_pdf(req: OfficeRequest):
+    """Office documents to PDF with LibreOffice: tagged, bookmarks, optional comments and PDF/A."""
     return _office_job(req)
 
 
 @router.post("/word-to-pdf", response_model=JobOut)
-def word_to_pdf(req: FilesRequest):
+def word_to_pdf(req: OfficeRequest):
     return _office_job(req)
 
 
 @router.post("/excel-to-pdf", response_model=JobOut)
-def excel_to_pdf(req: FilesRequest):
+def excel_to_pdf(req: OfficeRequest):
     return _office_job(req)
 
 
 @router.post("/powerpoint-to-pdf", response_model=JobOut)
-def powerpoint_to_pdf(req: FilesRequest):
+def powerpoint_to_pdf(req: OfficeRequest):
     return _office_job(req)
 
 

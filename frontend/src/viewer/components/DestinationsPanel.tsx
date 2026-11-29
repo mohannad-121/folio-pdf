@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getJson, runTool, type ToolResult } from '../../lib/api'
 import { useT, type TFunction } from '../../lib/i18n'
 import { blockedByPendingEdits, errorText, runServerChange } from '../docSwap'
+import { openExternal } from '../openExternal'
 import { useViewer } from '../store'
 import type { RectT } from '../types'
 import { BusyBar, DirtyNotice, InlineEdit, PanelError, PanelLoading, PanelTitle, Section, useConfirm } from './panelUi'
@@ -244,7 +245,7 @@ function PageLabelsSection() {
   const styles: { v: LabelStyle; label: string }[] = [
     { v: 'D', label: '1, 2, 3' },
     { v: 'r', label: 'i, ii, iii' },
-    { v: 'R', label: 'I, II, III' },
+    { v: 'R', label: t('viewer.destinationsPanel.iIiIii') },
     { v: 'a', label: 'a, b, c' },
     { v: 'A', label: 'A, B, C' },
     { v: 'none', label: t('nv.styleNone') },
@@ -342,7 +343,7 @@ function LinksSection() {
       // A link into another PDF: a web address can be opened (Acrobat's #page= jumps there);
       // a file on the author's disk cannot be reached from here.
       const file = l.file ?? ''
-      if (/^https?:/i.test(file)) window.open(l.target_page ? `${file}#page=${l.target_page}` : file, '_blank', 'noopener,noreferrer')
+      if (/^https?:/i.test(file)) void openExternal(l.target_page ? `${file}#page=${l.target_page}` : file, { source: 'destination' })
       else useViewer.getState().notify('info', t('nv.remoteFile', { file: file || l.target }))
       return
     }
@@ -351,7 +352,7 @@ function LinksSection() {
       return
     }
     const uri = l.uri ?? (l.kind === 'uri' || l.kind === 'mailto' ? l.target : null)
-    if (uri && /^(https?:|mailto:)/i.test(uri)) window.open(uri, '_blank', 'noopener,noreferrer')
+    if (uri) void openExternal(uri, { source: 'link' })
     else useViewer.getState().notify('info', t('nv.cannotOpen'))
   }
   const remove = async (l: LinkRow) => {

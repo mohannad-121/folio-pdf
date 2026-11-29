@@ -1,0 +1,13 @@
+# openapi-generator config for the Java client. Used by scripts/gen-sdks.sh.
+generatorName: java
+outputDir: sdk/generated/java
+additionalProperties:
+  groupId: io.foliopdf
+  artifactId: folio-pdf-client
+  artifactVersion: "1.0.0"
+  apiPackage: io.foliopdf.client.api
+  modelPackage: io.foliopdf.client.model
+  invokerPackage: io.foliopdf.client
+  library: native
+  dateLibrary: java8
+  openApiNullable: false

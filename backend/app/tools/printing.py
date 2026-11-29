@@ -7,7 +7,8 @@ that any printer driver can then print at 100 % without further decisions:
   scaling (fit, actual size, shrink oversized, custom %), centring, auto-rotation, automatic or
   manual duplex ordering, collated copies, reverse order, comments (none / document / with markups
   / summary pages), layers (honour ``/Usage /Print``), grayscale, "print as image", form fields and
-  crop marks. Each output page is exactly the paper size; the source page is placed onto it with
+  crop marks, and pages per sheet (2/4/6/9/16-up in any of the four reading orders, with optional
+  page borders). Each output page is exactly the paper size; the source page is placed onto it with
   ``show_pdf_page`` (a Form XObject, so vector content and text are preserved).
 * **poster**: tiles each page across several sheets with overlap, cut marks and tile labels, using
   ``show_pdf_page(..., clip=...)`` so every tile is still vector.
@@ -42,7 +43,7 @@ import pikepdf
 import pymupdf
 from fastapi import APIRouter, HTTPException
 from pikepdf import Array, Dictionary, Name
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ..pdfutil import file_out, find_binary, open_pdf, require_pdf, run, save_doc, with_suffix
@@ -739,9 +740,14 @@ class _OCResolver:
             del self.pdf.Root["/OCProperties"]
 
 
-def oc_states(pdf: pikepdf.Pdf, mode: str) -> dict[tuple[int, int], bool] | None:
+def oc_states(
+    pdf: pikepdf.Pdf, mode: str, overrides: dict[str, bool] | None = None
+) -> dict[tuple[int, int], bool] | None:
     """Visibility of every OCG for ``mode``: ``current`` (default view config), ``print-visibility``
-    (view config overridden by each group's ``/Usage /Print /PrintState``) or ``all``."""
+    (view config overridden by each group's ``/Usage /Print /PrintState``) or ``all``.
+
+    ``overrides`` (OCG object number -> on) are the viewer's session-only eye toggles: with mode
+    ``current`` they make the print match what is on screen ("Print layers as shown")."""
     ocp = pdf.Root.get("/OCProperties")
     if not isinstance(ocp, Dictionary):
         return None
@@ -760,6 +766,12 @@ def oc_states(pdf: pikepdf.Pdf, mode: str) -> dict[tuple[int, int], bool] | None
             states[g.objgen] = False
     if mode == "all":
         return {k: True for k in states}
+    if mode == "current" and overrides:
+        by_num = {k[0]: k for k in states}
+        for key, on in overrides.items():
+            num = int(key) if str(key).isdigit() else None
+            if num is not None and num in by_num:
+                states[by_num[num]] = bool(on)
     if mode == "print-visibility":
         for g in ocgs:
             usage = g.get("/Usage")
@@ -770,7 +782,9 @@ def oc_states(pdf: pikepdf.Pdf, mode: str) -> dict[tuple[int, int], bool] | None
     return states
 
 
-def _resolve_layers(file_id: str, password: str | None, mode: str) -> tuple[bytes | None, dict[str, Any]]:
+def _resolve_layers(
+    file_id: str, password: str | None, mode: str, overrides: dict[str, bool] | None = None
+) -> tuple[bytes | None, dict[str, Any]]:
     """Flatten optional content for ``mode``; returns (new PDF bytes or None when there are no layers, info)."""
     path = require_pdf(file_id).fs_path
     try:
@@ -780,7 +794,7 @@ def _resolve_layers(file_id: str, password: str | None, mode: str) -> tuple[byte
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=422, detail=f"Could not read the PDF structure: {e}") from e
     with pdf:
-        states = oc_states(pdf, mode)
+        states = oc_states(pdf, mode, overrides)
         if states is None:
             return None, {"layers": 0}
         resolver = _OCResolver(pdf, states)
@@ -1115,13 +1129,14 @@ def _working_copy(
     layers: str,
     comments: str,
     form_fields: str,
+    layer_states: dict[str, bool] | None = None,
 ) -> tuple[pymupdf.Document, list[dict[str, Any]], dict[str, Any]]:
     """Open the source, flatten layers, keep only ``idx`` and bake printable annotations.
 
     Returns (work document whose page i is source page idx[i], comments collected *before* any
     annotation was removed (renumbered for the selected pages), info).
     """
-    flat, layer_info = _resolve_layers(file_id, password, layers)
+    flat, layer_info = _resolve_layers(file_id, password, layers, layer_states)
     if flat is None:
         doc = open_pdf(file_id, password)
     else:
@@ -1137,6 +1152,9 @@ def _working_copy(
 
 
 # ---- prepare -------------------------------------------------------------------------------------
+
+
+_NUP_GRID: dict[int, tuple[int, int]] = {2: (2, 1), 4: (2, 2), 6: (3, 2), 9: (3, 3), 16: (4, 4)}
 
 
 class PrepareRequest(_Base):
@@ -1165,6 +1183,76 @@ class PrepareRequest(_Base):
     crop_marks: bool = False
     paper_tray_note: str | None = Field(default=None, max_length=200)
     summary_font_size: float = Field(default=9.0, ge=5, le=16)
+    # "Print layers as shown": OCG object number -> on, applied over the default view (layers="current")
+    layer_states: dict[str, bool] | None = Field(default=None, max_length=5000)
+    pages_per_sheet: int = Field(default=1, description="1, 2, 4, 6, 9 or 16")
+    nup_order: Literal["horizontal", "horizontal-reversed", "vertical", "vertical-reversed"] = "horizontal"
+    nup_borders: bool = False
+    nup_gap_mm: float = Field(default=4.0, ge=0, le=50)
+
+    @field_validator("pages_per_sheet")
+    @classmethod
+    def _check_per_sheet(cls, v: int) -> int:
+        if v != 1 and v not in _NUP_GRID:
+            raise ValueError("pages_per_sheet must be 1, 2, 4, 6, 9 or 16")
+        return v
+
+
+
+def _nup_layout(
+    first: pymupdf.Rect, paper: tuple[float, float], req: PrepareRequest
+) -> tuple[tuple[float, float], list[pymupdf.Rect]]:
+    """(sheet size, cell rects in reading order) for ``req.pages_per_sheet`` pages per sheet.
+
+    Same grids as the organize n-up tool (2 = 2x1, 6 = 3x2 ...). Portrait pages put the long side of
+    the grid along the long side of the paper; landscape pages swap the grid so cells stay close to
+    the page shape. ``nup_order`` follows Acrobat: horizontal (rows, left to right), horizontal
+    reversed (rows, right to left), vertical (columns, top to bottom, left to right) and vertical
+    reversed (columns, right to left).
+    """
+    cols, rows = _NUP_GRID[req.pages_per_sheet]
+    if first.width > first.height and cols != rows:
+        cols, rows = rows, cols
+    pw, ph = paper
+    if req.orientation == "auto":
+        land = cols > rows if cols != rows else first.width > first.height
+    else:
+        land = req.orientation == "landscape"
+    sw, sh = (max(pw, ph), min(pw, ph)) if land else (min(pw, ph), max(pw, ph))
+    margin = req.margin_mm * MM
+    if req.crop_marks:
+        margin = max(margin, 10 * MM)
+    gap = req.nup_gap_mm * MM
+    cw = max((sw - 2 * margin - gap * (cols - 1)) / cols, 1.0)
+    ch = max((sh - 2 * margin - gap * (rows - 1)) / rows, 1.0)
+    grid = [[pymupdf.Rect(margin + c * (cw + gap), margin + r * (ch + gap),
+                          margin + c * (cw + gap) + cw, margin + r * (ch + gap) + ch)
+             for c in range(cols)] for r in range(rows)]
+    order = req.nup_order
+    cells: list[pymupdf.Rect] = []
+    if order.startswith("horizontal"):
+        for r in range(rows):
+            line = grid[r] if order == "horizontal" else list(reversed(grid[r]))
+            cells.extend(line)
+    else:
+        col_idx = range(cols) if order == "vertical" else range(cols - 1, -1, -1)
+        for c in col_idx:
+            cells.extend(grid[r][c] for r in range(rows))
+    return (sw, sh), cells
+
+
+def _fit_in_cell(src: pymupdf.Rect, cell: pymupdf.Rect, req: PrepareRequest) -> tuple[pymupdf.Rect, int, float]:
+    """(target rect, rotation, scale) of one page inside an n-up cell, honouring the scaling choice."""
+    rotate = 0
+    if req.auto_rotate and (src.width > src.height) != (cell.width > cell.height) and abs(src.width - src.height) > 0.5:
+        rotate = 90
+    w, h = (src.height, src.width) if rotate else (src.width, src.height)
+    fit = min(cell.width / w, cell.height / h)
+    scale = {"fit": fit, "actual": 1.0, "shrink-oversized": min(1.0, fit), "custom": req.percent / 100.0}[req.scaling]
+    tw, th = w * scale, h * scale
+    x0 = cell.x0 + (cell.width - tw) / 2 if req.center else cell.x0
+    y0 = cell.y0 + (cell.height - th) / 2 if req.center else cell.y0
+    return pymupdf.Rect(x0, y0, x0 + tw, y0 + th), rotate, scale
 
 
 def _placement(
@@ -1258,6 +1346,7 @@ def prepare(req: PrepareRequest):
         req.layers,
         "document-and-markups" if req.print_comments == "summary" else req.print_comments,
         req.include_form_fields,
+        req.layer_states,
     )
     try:
         n_content = work.page_count
@@ -1278,7 +1367,10 @@ def prepare(req: PrepareRequest):
                 )
             gray_method = "raster" if req.grayscale else None
 
-        seq = _sequence(work.page_count, req)
+        per = req.pages_per_sheet
+        # n-up: each "slot" of the job is one sheet face holding up to `per` consecutive pages.
+        groups = [list(range(i, min(i + per, work.page_count))) for i in range(0, work.page_count, per)]
+        seq = _sequence(len(groups), req)
         # Remember which page shares each sheet so a blank side gets the size of its other side.
         if req.duplex != "none":
             partner = [seq[i ^ 1] if (i ^ 1) < len(seq) else None for i in range(len(seq))]
@@ -1303,9 +1395,33 @@ def prepare(req: PrepareRequest):
         placements: list[dict[str, Any]] = []
         last_size = paper
         clipped = 0
-        for k, (p, other) in enumerate(pairs):
+        nup = _nup_layout(work[0].rect, paper, req) if per > 1 else None
+        for k, (g, other) in enumerate(pairs):
+            if nup is not None:
+                size, cells = nup
+                sheet = out.new_page(width=size[0], height=size[1])
+                if g is None:
+                    placements.append({"output_page": k + 1, "source_page": None})
+                    continue
+                placed = []
+                for cell, p in zip(cells, groups[g], strict=False):
+                    target, rot, scale = _fit_in_cell(work[p].rect, cell, req)
+                    sheet.show_pdf_page(target, work, p, rotate=(rot + rotate_back) % 360)
+                    if target.x0 < -0.5 or target.y0 < -0.5 or target.x1 > size[0] + 0.5 or target.y1 > size[1] + 0.5:
+                        clipped += 1
+                    if req.nup_borders:
+                        sheet.draw_rect(target, color=(0, 0, 0), width=0.5)
+                    placed.append(idx[p] + 1 if p < n_content else f"summary {p - n_content + 1}")
+                if req.crop_marks:
+                    _corner_marks(sheet, pymupdf.Rect(cells[0]) | cells[-1])
+                placements.append(
+                    {"output_page": k + 1, "source_pages": placed, "pages_per_sheet": per, "rotated": False}
+                )
+                continue
+            p = groups[g][0] if g is not None else None
             if p is None:
-                size = _placement(work[other].rect, paper, req)[0] if other is not None else last_size
+                o = groups[other][0] if other is not None else None
+                size = _placement(work[o].rect, paper, req)[0] if o is not None else last_size
                 out.new_page(width=size[0], height=size[1])
                 placements.append({"output_page": k + 1, "source_page": None})
                 continue
@@ -1364,6 +1480,8 @@ def prepare(req: PrepareRequest):
         "layers": info["layers"],
         "grayscale": gray_method,
         "printed_as_image_dpi": req.print_as_image_dpi,
+        "pages_per_sheet": req.pages_per_sheet,
+        "percent": req.percent if req.scaling == "custom" else None,
         "placements": placements[:300],
     }
     if req.paper_tray_note:

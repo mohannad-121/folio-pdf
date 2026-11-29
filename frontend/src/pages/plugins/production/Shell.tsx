@@ -7,9 +7,11 @@ import { CATEGORY_META, categoryAccent } from '../../../lib/theme'
 import { useEntitlement } from '../../../lib/auth'
 import ToolIcon from '../../../components/ToolIcon'
 import UpgradeCard from '../../../components/UpgradeCard'
+import { useT } from '../../../lib/i18n'
 
 /** Header and plan gate around a production page's own UI. */
 export default function ProductionShell({ toolId, children }: { toolId: string; children: ReactNode }) {
+  const t = useT()
   const tool = TOOLS_BY_ID[toolId]
   const entitlement = useEntitlement(toolId)
   const acc = categoryAccent(tool.category)
@@ -17,9 +19,9 @@ export default function ProductionShell({ toolId, children }: { toolId: string; 
     <div className="mx-auto max-w-7xl px-4 py-8" style={acc.style as CSSProperties}>
       <header className="card-wash-strong relative mb-8 overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
         <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--accent)_26%,transparent),transparent)]" aria-hidden="true" />
-        <nav aria-label="Breadcrumb" className="relative mb-4 flex items-center gap-1 text-xs text-muted">
+        <nav aria-label={t('common.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
           <Link to="/" className="rounded transition hover:text-fg">
-            All tools
+            {t('common.allTools')}
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
           <Link to={`/#cat-${tool.category}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>

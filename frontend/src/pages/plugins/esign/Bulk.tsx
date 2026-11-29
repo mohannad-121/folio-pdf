@@ -6,8 +6,10 @@ import { Badge, Button, Card, EmptyState, Skeleton, toast } from '../../../compo
 import { uploadFiles } from '../../../lib/api'
 import { downloadFile, errorMessage, fmtDate, getBulk, listBulk, listTemplates, P, startBulk, type BulkSend, type Template } from './esignApi'
 import { ErrorNote, FormRow, inputCls, PageHeader, StatusChip, SubNav, textareaCls } from './ui'
+import { useT } from '../../../lib/i18n'
 
 export default function Bulk() {
+  const tr = useT()
   const [templates, setTemplates] = useState<Template[] | null>(null)
   const [items, setItems] = useState<BulkSend[] | null>(null)
   const [templateId, setTemplateId] = useState('')
@@ -43,7 +45,7 @@ export default function Bulk() {
     try {
       const [up] = await uploadFiles([file])
       const r = await startBulk({ template_id: templateId, file_id: up.file_id, name: name.trim() || undefined, message: message.trim() || null })
-      toast.success(`Sent ${r.created_count} agreement${r.created_count === 1 ? '' : 's'}`, r.failed_count ? `${r.failed_count} row(s) failed` : undefined)
+      toast.success(tr('esign.bulk.sentCreatedCountAgreementValue', { created_count: r.created_count, value: r.created_count === 1 ? '' : 's' }), r.failed_count ? tr('esign.bulk.failedCountRowSFailed', { failed_count: r.failed_count }) : undefined)
       setFile(null)
       load()
       setOpen(await getBulk(r.id))
@@ -56,23 +58,23 @@ export default function Bulk() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:py-10">
-      <PageHeader eyebrow="E-signatures" title="Bulk send" description="Send a template to many people at once. Each row of your CSV becomes its own agreement." />
+      <PageHeader eyebrow={tr('common.eSignatures')} title={tr('esign.bulk.bulkSend')} description={tr('esign.bulk.sendATemplateToMany')} />
       <SubNav />
       <div className="grid gap-6 lg:grid-cols-[24rem_minmax(0,1fr)]">
         <Card padding="lg" className="space-y-4 self-start">
-          <h2 className="font-semibold">New bulk send</h2>
+          <h2 className="font-semibold">{tr('esign.bulk.newBulkSend')}</h2>
           {error && <ErrorNote>{error}</ErrorNote>}
           {templates && templates.length === 0 ? (
             <p className="text-sm text-muted">
-              Bulk send uses a template.{' '}
+              {tr('esign.bulk.bulkSendUsesATemplate')}
               <Link to="/esign/templates/new" className="text-brand-600 hover:underline dark:text-brand-300">
-                Create one first
+                {tr('esign.bulk.createOneFirst')}
               </Link>
               .
             </p>
           ) : (
             <>
-              <FormRow label="Template" htmlFor="bulk-tpl">
+              <FormRow label={tr('common.template')} htmlFor="bulk-tpl">
                 <select id="bulk-tpl" className={inputCls} value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
                   {templates?.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -81,24 +83,24 @@ export default function Bulk() {
                   ))}
                 </select>
               </FormRow>
-              <FormRow label="Name" htmlFor="bulk-name">
+              <FormRow label={tr('common.name')} htmlFor="bulk-name">
                 <input id="bulk-name" className={inputCls} value={name} placeholder={tpl?.name} onChange={(e) => setName(e.target.value)} />
               </FormRow>
-              <FormRow label="Message (optional)" htmlFor="bulk-msg">
+              <FormRow label={tr('esign.bulk.messageOptional')} htmlFor="bulk-msg">
                 <textarea id="bulk-msg" rows={2} className={textareaCls} value={message} onChange={(e) => setMessage(e.target.value)} />
               </FormRow>
               <div>
-                <span className="mb-1 block text-xs font-medium text-muted">Recipients CSV</span>
+                <span className="mb-1 block text-xs font-medium text-muted">{tr('esign.bulk.recipientsCsv')}</span>
                 <Button variant="secondary" leftIcon={<Upload />} onClick={() => input.current?.click()}>
-                  {file ? file.name : 'Choose CSV'}
+                  {file ? file.name : tr('esign.bulk.chooseCsv')}
                 </Button>
                 <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 <p className="mt-2 text-xs text-muted">
-                  Columns: <code className="rounded bg-surface-2 px-1">{sampleCsv}</code>. Optional <code>role</code> picks which template role the row fills; other columns pre-fill fields with that name.
+                  {tr('esign.bulk.columns')} <code className="rounded bg-surface-2 px-1">{sampleCsv}</code>{tr('esign.bulk.optional')} <code>role</code> {tr('esign.bulk.picksWhichTemplateRoleThe')}
                 </p>
               </div>
               <Button block loading={busy} disabled={!file || !templateId} onClick={() => void submit()}>
-                Send to everyone
+                {tr('esign.bulk.sendToEveryone')}
               </Button>
             </>
           )}
@@ -109,7 +111,7 @@ export default function Bulk() {
             <Skeleton className="h-40 w-full rounded-xl" />
           ) : items.length === 0 ? (
             <Card padding="md">
-              <EmptyState icon={<FileStack />} title="No bulk sends yet" description="Your bulk sends and their progress appear here." />
+              <EmptyState icon={<FileStack />} title={tr('esign.bulk.noBulkSendsYet')} description={tr('esign.bulk.yourBulkSendsAndTheir')} />
             </Card>
           ) : (
             <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
@@ -118,15 +120,15 @@ export default function Bulk() {
                   <button type="button" className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-brand-500" onClick={() => getBulk(b.id).then(setOpen, (e: unknown) => toast.error(errorMessage(e)))}>
                     <div className="truncate font-medium">{b.name}</div>
                     <div className="text-xs text-muted">
-                      {fmtDate(b.created)} · {b.created_count} sent{b.failed_count ? ` · ${b.failed_count} failed` : ''} · {b.children.completed ?? 0} completed
+                      {tr('esign.bulk.dateCreatedCountSent', { date: fmtDate(b.created), created_count: b.created_count })}{b.failed_count ? tr('esign.bulk.failedCountFailed', { failed_count: b.failed_count }) : ''} {tr('esign.bulk.completedCompleted', { completed: b.children.completed ?? 0 })}
                     </div>
                   </button>
                   <Badge tone={b.status === 'completed' ? 'success' : b.status === 'failed' ? 'danger' : 'info'}>{b.status}</Badge>
                   <Button size="xs" variant="ghost" leftIcon={<Download />} onClick={() => downloadFile(`${P}/bulk/${b.id}/report.csv`, 'bulk-report.csv').catch((e: unknown) => toast.error(errorMessage(e)))}>
-                    Report
+                    {tr('esign.bulk.report')}
                   </Button>
                   <Button size="xs" variant="ghost" leftIcon={<Download />} onClick={() => downloadFile(`${P}/bulk/${b.id}/data.csv`, 'bulk-field-data.csv').catch((e: unknown) => toast.error(errorMessage(e)))}>
-                    Field data
+                    {tr('esign.bulk.fieldData')}
                   </Button>
                 </li>
               ))}
@@ -137,7 +139,7 @@ export default function Bulk() {
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-semibold">{open.name}</h2>
                 <Button size="xs" variant="ghost" onClick={() => setOpen(null)}>
-                  Close
+                  {tr('common.close')}
                 </Button>
               </div>
               {open.errors.length > 0 && (
@@ -145,7 +147,7 @@ export default function Bulk() {
                   <ul className="space-y-0.5">
                     {open.errors.slice(0, 20).map((e) => (
                       <li key={e.row}>
-                        Row {e.row} {e.email && `(${e.email})`}: {e.error}
+                        {tr('esign.bulk.rowRowEmailError', { row: e.row, email: e.email && `(${e.email})`, error: e.error })}
                       </li>
                     ))}
                   </ul>

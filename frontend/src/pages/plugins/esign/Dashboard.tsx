@@ -21,18 +21,20 @@ import {
   type InboxItem,
 } from './esignApi'
 import { ErrorNote, PageHeader, StatusChip, SubNav, textareaCls } from './ui'
+import { translate, useT } from '../../../lib/i18n'
 
 type Tab = 'inbox' | 'out_for_signature' | 'completed' | 'draft' | 'ended'
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'inbox', label: 'Waiting for you' },
-  { id: 'out_for_signature', label: 'Waiting for others' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'draft', label: 'Drafts' },
-  { id: 'ended', label: 'Expired & cancelled' },
+  { id: 'inbox', get label() { return translate('esign.dashboard.waitingForYou') } },
+  { id: 'out_for_signature', get label() { return translate('esign.dashboard.waitingForOthers') } },
+  { id: 'completed', get label() { return translate('common.completed') } },
+  { id: 'draft', get label() { return translate('esign.dashboard.drafts') } },
+  { id: 'ended', get label() { return translate('esign.dashboard.expiredCancelled') } },
 ]
 
 export default function Dashboard() {
+  const tr = useT()
   const [tab, setTab] = useState<Tab>('out_for_signature')
   const [q, setQ] = useState('')
   const [query, setQuery] = useState('')
@@ -78,18 +80,18 @@ export default function Dashboard() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:py-10">
       <PageHeader
-        eyebrow="E-signatures"
-        title="Sign requests"
-        description="Send documents to others to sign, track where each one is, and download the signed copy with its audit report."
+        eyebrow={tr('common.eSignatures')}
+        title={tr('common.signRequests')}
+        description={tr('esign.dashboard.sendDocumentsToOthersTo')}
         actions={
           <>
             <Link to="/esign/templates">
               <Button variant="secondary" leftIcon={<LayoutTemplate />}>
-                Use a template
+                {tr('esign.dashboard.useATemplate')}
               </Button>
             </Link>
             <Link to="/esign/new">
-              <Button leftIcon={<Plus />}>Request signatures</Button>
+              <Button leftIcon={<Plus />}>{tr('esign.dashboard.requestSignatures')}</Button>
             </Link>
           </>
         }
@@ -97,15 +99,15 @@ export default function Dashboard() {
       <SubNav />
       {usage && usage.monthly_limit !== null && (
         <p className="mb-4 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-muted">
-          {usage.sent_this_month} of {usage.monthly_limit} agreements sent this month on your plan.{' '}
+          {tr('esign.dashboard.sentThisMonthOfMonthly', { sent_this_month: usage.sent_this_month, monthly_limit: usage.monthly_limit })}
           <Link to="/pricing" className="font-medium text-brand-600 hover:underline dark:text-brand-300">
-            Upgrade for unlimited
+            {tr('esign.dashboard.upgradeForUnlimited')}
           </Link>
         </p>
       )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Agreement status" className="flex flex-wrap gap-1">
+        <div role="tablist" aria-label={tr('esign.dashboard.agreementStatus')} className="flex flex-wrap gap-1">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -128,12 +130,12 @@ export default function Dashboard() {
         </div>
         {tab !== 'inbox' && (
           <label className="relative w-full sm:w-72">
-            <span className="sr-only">Search agreements</span>
+            <span className="sr-only">{tr('esign.dashboard.searchAgreements')}</span>
             <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search by name or recipient"
+              placeholder={tr('esign.dashboard.searchByNameOrRecipient')}
               className="h-9 w-full rounded-lg border border-border-strong bg-surface pr-3 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-brand-500"
             />
           </label>
@@ -168,11 +170,12 @@ export default function Dashboard() {
 }
 
 function InboxList({ items }: { items: InboxItem[] | null }) {
+  const tr = useT()
   if (!items) return <RowsSkeleton />
   if (!items.length)
     return (
       <Card padding="md">
-        <EmptyState icon={<Inbox />} title="Nothing waiting for you" description="Documents other people send to your account email appear here." />
+        <EmptyState icon={<Inbox />} title={tr('esign.dashboard.nothingWaitingForYou')} description={tr('esign.dashboard.documentsOtherPeopleSendTo')} />
       </Card>
     )
   return (
@@ -183,13 +186,13 @@ function InboxList({ items }: { items: InboxItem[] | null }) {
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{i.name}</div>
             <div className="text-xs text-muted">
-              From {i.sender_name || i.sender_email} · sent {fmtDate(i.sent_at)}
-              {i.expires_at ? ` · due ${fmtDate(i.expires_at, false)}` : ''}
+              {tr('esign.dashboard.fromSenderNameSentDate', { sender_name: i.sender_name || i.sender_email, date: fmtDate(i.sent_at) })}
+              {i.expires_at ? tr('esign.dashboard.dueDate', { date: fmtDate(i.expires_at, false) }) : ''}
             </div>
           </div>
           <a href={i.sign_path}>
             <Button size="sm" leftIcon={<Send />}>
-              Open to {i.role === 'approver' ? 'approve' : 'sign'}
+              {tr('esign.dashboard.openTo')} {i.role === 'approver' ? 'approve' : 'sign'}
             </Button>
           </a>
         </li>
@@ -223,6 +226,7 @@ function AgreementRows({
   page: number
   setPage: (n: number) => void
 }) {
+  const tr = useT()
   const navigate = useNavigate()
   const [busy, setBusy] = useState<string | null>(null)
   if (!data) return <RowsSkeleton />
@@ -231,11 +235,11 @@ function AgreementRows({
       <Card padding="md">
         <EmptyState
           icon={<Send />}
-          title={emptyTab === 'draft' ? 'No drafts' : emptyTab === 'completed' ? 'Nothing completed yet' : 'No agreements here'}
-          description="Send a PDF for signature and follow its progress here."
+          title={emptyTab === 'draft' ? tr('esign.dashboard.noDrafts') : emptyTab === 'completed' ? tr('esign.dashboard.nothingCompletedYet') : tr('esign.dashboard.noAgreementsHere')}
+          description={tr('esign.dashboard.sendAPdfForSignature')}
           action={
             <Link to="/esign/new">
-              <Button leftIcon={<Plus />}>Request signatures</Button>
+              <Button leftIcon={<Plus />}>{tr('esign.dashboard.requestSignatures')}</Button>
             </Link>
           }
         />
@@ -248,7 +252,7 @@ function AgreementRows({
       if (ok) toast.success(ok)
       onChanged()
     } catch (e) {
-      toast.error('Something went wrong', errorMessage(e))
+      toast.error(tr('common.somethingWentWrong'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -272,14 +276,14 @@ function AgreementRows({
                 {a.participants
                   .filter((p) => p.role !== 'cc' && p.status !== 'delegated')
                   .map((p) => p.name || p.email)
-                  .join(', ') || 'No participants yet'}
-                {a.status === 'out_for_signature' && a.waiting_on.length > 0 && ` · waiting on ${a.waiting_on.join(', ')}`}
+                  .join(', ') || tr('esign.dashboard.noParticipantsYet')}
+                {a.status === 'out_for_signature' && a.waiting_on.length > 0 && tr('esign.dashboard.waitingOnWaitingOn', { waiting_on: a.waiting_on.join(', ') })}
                 {' · '}
-                {a.status === 'draft' ? `edited ${fmtDate(a.updated)}` : a.completed_at ? `completed ${fmtDate(a.completed_at)}` : `sent ${fmtDate(a.sent_at)}`}
+                {a.status === 'draft' ? tr('esign.dashboard.editedDate', { date: fmtDate(a.updated) }) : a.completed_at ? tr('esign.dashboard.completedDate', { date: fmtDate(a.completed_at) }) : tr('esign.dashboard.sentDate', { date: fmtDate(a.sent_at) })}
               </div>
             </button>
             {a.status === 'out_for_signature' && (
-              <span className="tabular text-xs text-muted" aria-label={`${a.progress.done} of ${a.progress.total} done`}>
+              <span className="tabular text-xs text-muted" aria-label={tr('esign.dashboard.doneOfTotalDone', { done: a.progress.done, total: a.progress.total })}>
                 {a.progress.done}/{a.progress.total}
               </span>
             )}
@@ -287,10 +291,10 @@ function AgreementRows({
               {a.status === 'out_for_signature' && (
                 <>
                   <Button size="xs" variant="ghost" leftIcon={<Bell />} loading={busy === a.id} onClick={() => act(a.id, () => remindAgreement(a.id), 'Reminder sent')}>
-                    Remind
+                    {tr('esign.dashboard.remind')}
                   </Button>
                   <Button size="xs" variant="ghost" leftIcon={<Ban />} onClick={() => onCancel(a)}>
-                    Cancel
+                    {tr('common.cancel')}
                   </Button>
                 </>
               )}
@@ -299,23 +303,23 @@ function AgreementRows({
                   size="xs"
                   variant="ghost"
                   leftIcon={<Download />}
-                  onClick={() => downloadFile(agreementDownloadPath(a.id, 'combined'), `${a.name}.pdf`).catch((e: unknown) => toast.error('Download failed', errorMessage(e)))}
+                  onClick={() => downloadFile(agreementDownloadPath(a.id, 'combined'), `${a.name}.pdf`).catch((e: unknown) => toast.error(tr('common.downloadFailed'), errorMessage(e)))}
                 >
-                  Download
+                  {tr('common.download')}
                 </Button>
               )}
               {a.status === 'draft' && (
                 <>
                   <Button size="xs" variant="ghost" leftIcon={<Pencil />} onClick={() => navigate(`/esign/${a.id}/edit`)}>
-                    Edit
+                    {tr('common.edit')}
                   </Button>
                   <Button
                     size="xs"
                     variant="ghost"
-                    aria-label={`Delete ${a.name}`}
+                    aria-label={tr('esign.dashboard.deleteName', { name: a.name })}
                     loading={busy === a.id}
                     onClick={() => {
-                      if (window.confirm(`Delete the draft "${a.name}"?`)) void act(a.id, () => deleteAgreement(a.id), 'Draft deleted')
+                      if (window.confirm(tr('esign.dashboard.deleteTheDraftName', { name: a.name }))) void act(a.id, () => deleteAgreement(a.id), 'Draft deleted')
                     }}
                   >
                     <Trash size={14} aria-hidden="true" />
@@ -329,13 +333,13 @@ function AgreementRows({
       {pages > 1 && (
         <div className="mt-4 flex items-center justify-center gap-2 text-sm">
           <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
+            {tr('common.previous')}
           </Button>
           <span className="tabular text-muted">
-            Page {page} of {pages}
+            {tr('esign.dashboard.pagePageOfPages', { page, pages })}
           </span>
           <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Next
+            {tr('common.next')}
           </Button>
         </div>
       )}
@@ -344,18 +348,19 @@ function AgreementRows({
 }
 
 export function CancelDialog({ agreement, onClose, onDone }: { agreement: AgreementSummary | null; onClose: () => void; onDone: () => void }) {
+  const tr = useT()
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   return (
-    <Dialog open={!!agreement} onClose={onClose} title="Cancel this agreement?" description="Everyone who was notified gets an email saying it was cancelled. This cannot be undone.">
+    <Dialog open={!!agreement} onClose={onClose} title={tr('esign.dashboard.cancelThisAgreement')} description={tr('esign.dashboard.everyoneWhoWasNotifiedGets')}>
       <div className="space-y-3 p-5">
         <label htmlFor="esign-cancel-reason" className="text-sm font-medium">
-          Reason (optional, shared with participants)
+          {tr('esign.dashboard.reasonOptionalSharedWithParticipants')}
         </label>
         <textarea id="esign-cancel-reason" rows={3} className={textareaCls} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Keep it
+            {tr('esign.dashboard.keepIt')}
           </Button>
           <Button
             variant="danger"
@@ -365,17 +370,17 @@ export function CancelDialog({ agreement, onClose, onDone }: { agreement: Agreem
               setBusy(true)
               try {
                 await cancelAgreement(agreement.id, reason)
-                toast.success('Agreement cancelled')
+                toast.success(tr('esign.dashboard.agreementCancelled'))
                 setReason('')
                 onDone()
               } catch (e) {
-                toast.error('Could not cancel', errorMessage(e))
+                toast.error(tr('esign.dashboard.couldNotCancel'), errorMessage(e))
               } finally {
                 setBusy(false)
               }
             }}
           >
-            Cancel agreement
+            {tr('esign.dashboard.cancelAgreement')}
           </Button>
         </div>
       </div>

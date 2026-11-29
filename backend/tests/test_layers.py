@@ -798,3 +798,139 @@ def test_list_reports_alternate_configs_and_panel(client):
     assert cfg["name"] == "Print view" and cfg["base_state"] == "off"
     assert cfg["on"] == [ids["Layer B"]] and cfg["off"] == [ids["Layer A"]]
     assert [(i["text"], i["on"]) for i in d["panel"]] == [("Layer A", True), ("Layer B", False)]
+
+
+# ---- viewer-reading wave: nested reorder, groups, usage, preserve_source_layers --------------------
+
+
+def test_nested_reorder_with_layer_nodes(client):
+    data, _a, _b = _layered_pdf()
+    f = upload(client, data, "layers.pdf")
+    fid = _fid(client.post("/api/layers/create", json={"file_id": f["file_id"], "name": "C"}))
+    ids = _ids(client, fid)
+    a, b, c = ids["Layer A"], ids["Layer B"], ids["C"]
+    order = [{"xref": c, "children": [{"xref": a, "children": []}]}, {"label": "Group", "children": [{"xref": b}]}]
+    r = client.post("/api/layers/reorder", json={"file_id": fid, "order": order})
+    tree = r.json()["data"]["order"]
+    assert tree == _layers(client, _fid(r))["order"]
+    assert tree[0]["name"] == "C" and [n["name"] for n in tree[0]["children"]] == ["Layer A"]
+    assert tree[1]["xref"] is None and tree[1]["name"] == "Group"
+    assert [n["name"] for n in tree[1]["children"]] == ["Layer B"]
+    assert not r.json()["warnings"]
+    # a layer node with no children writes no empty array
+    pdf = pikepdf.open(io.BytesIO(download(client, r.json()["outputs"][0])))
+    order_arr = pdf.Root.OCProperties.D.Order
+    assert len(order_arr) == 3 and isinstance(order_arr[1], pikepdf.Array) and len(order_arr[1]) == 1
+    bad = {"file_id": fid, "order": [{"xref": "x", "children": []}]}
+    assert client.post("/api/layers/reorder", json=bad).status_code == 400
+
+
+def test_create_group(client):
+    data, _a, _b = _layered_pdf()
+    f = upload(client, data, "layers.pdf")
+    fid = _fid(client.post("/api/layers/create", json={"file_id": f["file_id"], "name": "C"}))
+    ids = _ids(client, fid)
+    a, b, c = ids["Layer A"], ids["Layer B"], ids["C"]
+    r = client.post("/api/layers/group", json={"file_id": fid, "name": "Annotations", "children": [b, c]})
+    out = _fid(r)
+    tree = r.json()["data"]["order"]
+    assert tree == _layers(client, out)["order"]
+    assert tree[0]["name"] == "Layer A"
+    assert tree[1]["xref"] is None and tree[1]["name"] == "Annotations"
+    assert [n["name"] for n in tree[1]["children"]] == ["Layer B", "C"]
+
+    # empty group nested under a layer
+    ids = _ids(client, out)
+    r = client.post("/api/layers/group", json={"file_id": out, "name": "Empty", "parent": ids["Layer A"]})
+    tree = r.json()["data"]["order"]
+    assert tree[0]["name"] == "Layer A" and tree[0]["children"][0]["name"] == "Empty"
+    assert tree[0]["children"][0]["xref"] is None
+    assert tree == _layers(client, _fid(r))["order"]
+
+    assert client.post("/api/layers/group", json={"file_id": fid, "name": "x", "children": [a, a]}).status_code == 400
+    assert client.post("/api/layers/group", json={"file_id": fid, "name": "x", "children": [9999]}).status_code == 404
+    bad = {"file_id": fid, "name": "x", "parent": a, "children": [a]}
+    assert client.post("/api/layers/group", json=bad).status_code == 400
+
+
+def test_print_and_export_usage(client):
+    data, _a, _b = _layered_pdf()
+    f = upload(client, data, "layers.pdf")
+    ids = _ids(client, f["file_id"])
+    body = {"file_id": f["file_id"], "changes": [{"xref": ids["Layer A"], "on": False}], "apply_to": "print"}
+    fid = _fid(client.post("/api/layers/visibility", json=body))
+    by = _by_name(_layers(client, fid))
+    assert by["Layer A"]["print"] == "off" and by["Layer A"]["export"] == "inherit" and by["Layer A"]["on"] is True
+    ids = _ids(client, fid)
+    body = {"file_id": fid, "changes": [{"xref": ids["Layer A"], "on": True}], "apply_to": "export"}
+    fid = _fid(client.post("/api/layers/visibility", json=body))
+    assert _by_name(_layers(client, fid))["Layer A"]["export"] == "on"
+    # "when visible": the usage entry and its /AS registration go away
+    ids = _ids(client, fid)
+    body = {"file_id": fid, "changes": [{"xref": ids["Layer A"], "inherit": True}], "apply_to": "print"}
+    r = client.post("/api/layers/visibility", json=body)
+    fid = _fid(r)
+    by = _by_name(_layers(client, fid))
+    assert by["Layer A"]["print"] == "inherit" and by["Layer A"]["export"] == "on"
+    pdf = pikepdf.open(io.BytesIO(download(client, r.json()["outputs"][0])))
+    events = [str(u.Event) for u in pdf.Root.OCProperties.D.AS]
+    assert events == ["/Export"]
+
+    # the properties dialog: one save for name, intent, default state and usage
+    ids = _ids(client, fid)
+    body = {
+        "file_id": fid,
+        "xref": ids["Layer B"],
+        "name": "Notes",
+        "intent": "design",
+        "on": True,
+        "view": "on",
+        "print": "off",
+        "export": "inherit",
+    }
+    r = client.post("/api/layers/properties", json=body)
+    out = _fid(r)
+    layer = r.json()["data"]["layer"]
+    assert layer["name"] == "Notes" and layer["intent"] == "Design" and layer["on"] is True
+    assert layer["view"] == "on" and layer["print"] == "off" and layer["export"] == "inherit"
+    by = _by_name(_layers(client, out))
+    assert by["Notes"]["xref"] == layer["xref"] and by["Notes"]["print"] == "off"
+    assert by["Notes"] == layer  # described from the saved file, in its numbering
+    bad = {"file_id": out, "xref": layer["xref"], "print": "sometimes"}
+    assert client.post("/api/layers/properties", json=bad).status_code == 422
+
+
+def test_import_preserve_source_layers(client):
+    data, _a, _b = _layered_pdf()
+    source = upload(client, data, "layered.pdf")
+    target = upload(client, make_pdf(1, "Target"), "target.pdf")
+    body = {
+        "file_id": target["file_id"],
+        "source_file_id": source["file_id"],
+        "source_pages": "1",
+        "target_pages": "1",
+        "layer_name": "Overlay",
+        "position": {"x": 10, "y": 20, "scale": 0.5},
+        "preserve_source_layers": True,
+    }
+    r = client.post("/api/layers/import", json=body)
+    out = _fid(r)
+    assert not r.json()["warnings"]
+    children = r.json()["data"]["child_layers"]
+    assert {c["name"]: c["on"] for c in children} == {"Layer A": True, "Layer B": False}
+    d = _layers(client, out)
+    by = _by_name(d)
+    assert set(by) == {"Overlay", "Layer A", "Layer B"}
+    assert by["Overlay"]["xref"] == r.json()["data"]["xref"]
+    assert {c["layer_id"] for c in children} == {by["Layer A"]["xref"], by["Layer B"]["xref"]}
+    assert by["Layer B"]["on"] is False and by["Layer A"]["pages"] == [1]
+    assert d["order"][0]["name"] == "Overlay"
+    assert sorted(n["name"] for n in d["order"][0]["children"]) == ["Layer A", "Layer B"]
+    # hidden child content stays hidden in the rendering, visible child content shows
+    text = _open(download(client, r.json()["outputs"][0]))[0].get_text()
+    assert "visible text" in text
+
+    # without the option, the old behaviour: one layer and a warning
+    body["preserve_source_layers"] = False
+    r = client.post("/api/layers/import", json=body)
+    assert r.json()["warnings"] and set(_ids(client, _fid(r))) == {"Overlay"}

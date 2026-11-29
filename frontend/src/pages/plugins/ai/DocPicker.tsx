@@ -6,6 +6,9 @@ import { Button, Dialog, Skeleton, toast } from '../../../components/ui'
 import { uploadFiles, type FileOut } from '../../../lib/api'
 import { handleGatingError } from '../../../lib/upgrade'
 import { errorText, listLibrary, openLibraryDoc, type LibraryDoc } from './aiClient'
+import { useT } from '../../../lib/i18n'
+
+const ACCEPT_EXT = ['.pdf', '.vtt', '.srt', '.txt', '.md', '.docx']
 
 export interface PickedDoc {
   file_id: string
@@ -18,6 +21,7 @@ export function toPicked(f: FileOut): PickedDoc {
 }
 
 export default function DocPicker({ docs, onChange, max = 20, label = 'Documents' }: { docs: PickedDoc[]; onChange: (d: PickedDoc[]) => void; max?: number; label?: string }) {
+  const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState<number | null>(null)
   const [drag, setDrag] = useState(false)
@@ -30,9 +34,10 @@ export default function DocPicker({ docs, onChange, max = 20, label = 'Documents
   }
 
   const upload = async (files: File[]) => {
-    const pdfs = files.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))
+    // PDFs, plus transcripts and text documents the chat and summary endpoints read (load_file).
+    const pdfs = files.filter((f) => f.type === 'application/pdf' || ACCEPT_EXT.some((x) => f.name.toLowerCase().endsWith(x)))
     if (!pdfs.length) {
-      toast.error('Choose PDF files')
+      toast.error(t('ai.docPicker.choosePdfWordTextOr'))
       return
     }
     setUploading(0)
@@ -40,7 +45,7 @@ export default function DocPicker({ docs, onChange, max = 20, label = 'Documents
       const out = await uploadFiles(pdfs.slice(0, max), (f) => setUploading(f))
       add(out.map(toPicked))
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Upload failed', errorText(e))
+      if (!handleGatingError(e)) toast.error(t('common.uploadFailed'), errorText(e))
     } finally {
       setUploading(null)
     }
@@ -73,7 +78,7 @@ export default function DocPicker({ docs, onChange, max = 20, label = 'Documents
                   {d.name}
                 </span>
                 {d.page_count != null && <span className="text-xs text-muted">{d.page_count} p.</span>}
-                <button type="button" onClick={() => onChange(docs.filter((x) => x.file_id !== d.file_id))} aria-label={`Remove ${d.name}`} className="rounded p-0.5 text-muted hover:bg-surface-3 hover:text-fg">
+                <button type="button" onClick={() => onChange(docs.filter((x) => x.file_id !== d.file_id))} aria-label={t('ai.docPicker.removeName', { name: d.name })} className="rounded p-0.5 text-muted hover:bg-surface-3 hover:text-fg">
                   <X size={14} />
                 </button>
               </li>
@@ -82,20 +87,20 @@ export default function DocPicker({ docs, onChange, max = 20, label = 'Documents
         )}
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant={docs.length ? 'secondary' : 'primary'} leftIcon={<Upload />} onClick={() => input.current?.click()} loading={uploading !== null} loadingLabel={uploading !== null ? `${Math.round(uploading * 100)}%` : undefined}>
-            {docs.length ? 'Add PDF' : 'Upload PDF'}
+            {docs.length ? t('ai.docPicker.addPdf') : t('ai.docPicker.uploadPdf')}
           </Button>
           <Button size="sm" variant="secondary" leftIcon={<Library />} onClick={() => setLibOpen(true)}>
-            From library
+            {t('ai.docPicker.fromLibrary')}
           </Button>
         </div>
-        {!docs.length && <p className="mt-2 text-xs text-muted">or drop {max === 1 ? 'a PDF' : 'PDFs'} here</p>}
+        {!docs.length && <p className="mt-2 text-xs text-muted">{t('ai.docPicker.orDrop')} {max === 1 ? t('ai.docPicker.aPdf') : 'PDFs'} {t('ai.docPicker.here')}</p>}
         <input
           ref={input}
           type="file"
-          accept="application/pdf,.pdf"
+          accept={`application/pdf,${ACCEPT_EXT.join(',')}`}
           multiple={max > 1}
           className="sr-only"
-          aria-label="Choose PDF files"
+          aria-label={t('ai.docPicker.choosePdfWordTextOr')}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? [])
             e.target.value = ''
@@ -109,6 +114,7 @@ export default function DocPicker({ docs, onChange, max = 20, label = 'Documents
 }
 
 export function LibraryDialog({ open, onClose, onPick, pickRaw }: { open: boolean; onClose: () => void; onPick?: (d: PickedDoc) => void; pickRaw?: (doc: LibraryDoc) => void }) {
+  const t = useT()
   const [q, setQ] = useState('')
   const [items, setItems] = useState<LibraryDoc[] | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -140,15 +146,15 @@ export function LibraryDialog({ open, onClose, onPick, pickRaw }: { open: boolea
       onPick?.(toPicked(f))
       onClose()
     } catch (e) {
-      toast.error('Could not open the document', errorText(e))
+      toast.error(t('ai.docPicker.couldNotOpenTheDocument'), errorText(e))
     } finally {
       setOpening(null)
     }
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Choose from your library" size="md">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or tag" aria-label="Search the library" className="mb-3 h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm" />
+    <Dialog open={open} onClose={onClose} title={t('ai.docPicker.chooseFromYourLibrary')} size="md">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('ai.docPicker.searchByNameOrTag')} aria-label={t('ai.docPicker.searchTheLibrary')} className="mb-3 h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm" />
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {items === undefined ? (
         <div className="space-y-2">
@@ -156,9 +162,9 @@ export function LibraryDialog({ open, onClose, onPick, pickRaw }: { open: boolea
           <Skeleton className="h-10 rounded-lg" />
         </div>
       ) : items === null ? (
-        <p className="text-sm text-muted">The document library is not available. Sign in, or upload a file instead.</p>
+        <p className="text-sm text-muted">{t('ai.docPicker.theDocumentLibraryIsNot')}</p>
       ) : items.filter((d) => d.is_pdf).length === 0 ? (
-        <p className="text-sm text-muted">No PDFs found.</p>
+        <p className="text-sm text-muted">{t('ai.docPicker.noPdfsFound')}</p>
       ) : (
         <ul className="max-h-80 space-y-1 overflow-y-auto">
           {items
@@ -169,7 +175,7 @@ export function LibraryDialog({ open, onClose, onPick, pickRaw }: { open: boolea
                   <FileText size={15} className="shrink-0 text-muted" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{d.name}</span>
                   {d.page_count != null && <span className="text-xs text-muted">{d.page_count} p.</span>}
-                  {opening === d.id && <span className="text-xs text-muted">Opening…</span>}
+                  {opening === d.id && <span className="text-xs text-muted">{t('ai.docPicker.opening')}</span>}
                 </button>
               </li>
             ))}

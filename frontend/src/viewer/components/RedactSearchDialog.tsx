@@ -4,8 +4,10 @@ import { redactPreview, type RedactMatch } from '../api'
 import { useViewer } from '../store'
 import type { RectT } from '../types'
 import { btnCls, btnDangerCls, Dialog, Field, inputCls, Spinner } from './ui'
+import { useT } from '../../lib/i18n'
 
 export default function RedactSearchDialog({ onClose }: { onClose: () => void }) {
+  const tr = useT()
   const fileId = useViewer((s) => s.fileId)
   const [terms, setTerms] = useState('')
   const [regex, setRegex] = useState('')
@@ -63,25 +65,25 @@ export default function RedactSearchDialog({ onClose }: { onClose: () => void })
 
   return (
     <Dialog
-      title="Search & redact"
+      title={tr('viewer.redactSearchDialog.searchRedact')}
       onClose={close}
       footer={
         <>
           <button type="button" className={btnCls} onClick={close}>
-            Close
+            {tr('common.close')}
           </button>
           <button type="button" className={btnCls} disabled={busy} onClick={() => void preview()}>
-            {busy ? <Spinner /> : null} Preview matches
+            {busy ? <Spinner /> : null} {tr('viewer.redactSearchDialog.previewMatches')}
           </button>
           <button type="button" className={btnDangerCls} disabled={!matches?.length} onClick={redactAll}>
-            Redact all ({matches?.length ?? 0})
+            {tr('viewer.redactSearchDialog.redactAllLength', { length: matches?.length ?? 0 })}
           </button>
         </>
       }
     >
       <div className="grid gap-3">
-        <Field label="Words or phrases (comma or newline separated)">
-          <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={3} className={inputCls} placeholder="John Doe, Acme Corp" />
+        <Field label={tr('viewer.redactSearchDialog.wordsOrPhrasesCommaOr')}>
+          <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={3} className={inputCls} placeholder={tr('viewer.redactSearchDialog.johnDoeAcmeCorp')} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           {chk('emails', 'Email addresses')}
@@ -89,14 +91,14 @@ export default function RedactSearchDialog({ onClose }: { onClose: () => void })
           {chk('ssn', 'Social security numbers')}
           {chk('credit_cards', 'Credit card numbers')}
         </div>
-        <Field label="Regular expression (optional)">
+        <Field label={tr('viewer.redactSearchDialog.regularExpressionOptional')}>
           <input value={regex} onChange={(e) => setRegex(e.target.value)} className={inputCls + ' font-mono'} placeholder="\\b[A-Z]{2}\\d{6}\\b" />
         </Field>
         {error && <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</div>}
         {matches && (
           <div className="rounded-md border border-neutral-200 text-xs dark:border-neutral-700">
             <div className="border-b border-neutral-200 px-3 py-1.5 font-medium dark:border-neutral-700">
-              {matches.length} match{matches.length === 1 ? '' : 'es'} — highlighted on the pages
+              {tr('viewer.redactSearchDialog.lengthMatch', { length: matches.length })}{matches.length === 1 ? '' : 'es'} {tr('viewer.redactSearchDialog.highlightedOnThePages')}
             </div>
             <ul className="max-h-40 overflow-auto">
               {matches.slice(0, 200).map((m, i) => (
@@ -110,7 +112,7 @@ export default function RedactSearchDialog({ onClose }: { onClose: () => void })
             </ul>
           </div>
         )}
-        <p className="text-[11px] text-neutral-500">Redaction permanently removes the underlying content when you save. You will be asked to confirm.</p>
+        <p className="text-[11px] text-neutral-500">{tr('viewer.redactSearchDialog.redactionPermanentlyRemovesTheUnderlying')}</p>
       </div>
     </Dialog>
   )

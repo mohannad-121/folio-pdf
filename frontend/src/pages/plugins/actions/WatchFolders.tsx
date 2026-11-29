@@ -15,6 +15,7 @@ import {
   type WatchFolderIn,
   type WatchStatus,
 } from './api'
+import { useT } from '../../../lib/i18n'
 
 interface Props {
   actions: SavedAction[]
@@ -24,6 +25,7 @@ interface Props {
 const blank = (actionId: string): WatchFolderIn => ({ path: '', action_id: actionId, output_path: '', pattern: '*.pdf', delete_source: false, poll_seconds: 10, enabled: true })
 
 export default function WatchFolders({ actions, samples }: Props) {
+  const tr = useT()
   const [status, setStatus] = useState<WatchStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [form, setForm] = useState<WatchFolderIn | null>(null)
@@ -49,8 +51,8 @@ export default function WatchFolders({ actions, samples }: Props) {
   }, [load])
 
   const actionName = (id: string) => {
-    if (id.startsWith('sample:')) return `${samples.find((s) => s.id === id.slice(7))?.name ?? id} (sample)`
-    return actions.find((a) => a.id === id)?.name ?? 'Unknown action'
+    if (id.startsWith('sample:')) return tr('actions.watchFolders.nameSample', { name: samples.find((s) => s.id === id.slice(7))?.name ?? id })
+    return actions.find((a) => a.id === id)?.name ?? tr('actions.watchFolders.unknownAction')
   }
 
   const save = async () => {
@@ -59,12 +61,12 @@ export default function WatchFolders({ actions, samples }: Props) {
     try {
       if (editing) await updateWatchFolder(editing, form)
       else await createWatchFolder(form)
-      toast.success(editing ? 'Watched folder updated' : 'Watching folder', form.path)
+      toast.success(editing ? tr('actions.watchFolders.watchedFolderUpdated') : tr('actions.watchFolders.watchingFolder'), form.path)
       setForm(null)
       setEditing(null)
       await load()
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Could not save the watched folder', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(tr('actions.watchFolders.couldNotSaveTheWatched'), e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }
@@ -75,17 +77,17 @@ export default function WatchFolders({ actions, samples }: Props) {
       await updateWatchFolder(f.id, { path: f.path, action_id: f.action_id, output_path: f.output_path, pattern: f.pattern, delete_source: f.delete_source, poll_seconds: f.poll_seconds, enabled })
       await load()
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Could not update the folder', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(tr('actions.watchFolders.couldNotUpdateTheFolder'), e instanceof Error ? e.message : String(e))
     }
   }
 
   const remove = async (f: WatchFolder) => {
-    if (!window.confirm(`Stop watching ${f.path}?`)) return
+    if (!window.confirm(tr('actions.watchFolders.stopWatchingPath', { path: f.path }))) return
     try {
       await deleteWatchFolder(f.id)
       await load()
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Could not remove the folder', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(tr('actions.watchFolders.couldNotRemoveTheFolder'), e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -96,8 +98,8 @@ export default function WatchFolders({ actions, samples }: Props) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold">Watched folders</h2>
-          <p className="text-sm text-muted">New files dropped into a watched folder run through an action automatically; results land in the output folder. Files are picked up once their size has been stable for two polls.</p>
+          <h2 className="text-lg font-semibold">{tr('actions.watchFolders.watchedFolders')}</h2>
+          <p className="text-sm text-muted">{tr('actions.watchFolders.newFilesDroppedIntoA')}</p>
         </div>
         <Button
           variant="secondary"
@@ -106,18 +108,18 @@ export default function WatchFolders({ actions, samples }: Props) {
           onClick={async () => {
             try {
               const r = await scanNow()
-              toast.info('Scanned', `${r.scanned} folder${r.scanned === 1 ? '' : 's'}, ${r.events.length} file${r.events.length === 1 ? '' : 's'} processed`)
+              toast.info(tr('actions.watchFolders.scanned'), tr('actions.watchFolders.scannedFolderValueLengthFile', { scanned: r.scanned, value: r.scanned === 1 ? '' : 's', length: r.events.length, value2: r.events.length === 1 ? '' : 's' }))
               await load()
             } catch (e) {
-              if (!handleGatingError(e)) toast.error('Scan failed', e instanceof Error ? e.message : String(e))
+              if (!handleGatingError(e)) toast.error(tr('actions.watchFolders.scanFailed'), e instanceof Error ? e.message : String(e))
             }
           }}
         >
-          Scan now
+          {tr('actions.watchFolders.scanNow')}
         </Button>
         {canConfigure && !form && (
           <Button size="sm" leftIcon={<Plus />} disabled={!defaultAction} onClick={() => (setEditing(null), setForm(blank(defaultAction)))}>
-            Add folder
+            {tr('actions.watchFolders.addFolder')}
           </Button>
         )}
       </div>
@@ -128,25 +130,25 @@ export default function WatchFolders({ actions, samples }: Props) {
       {status && (
         <div className="flex flex-wrap gap-2 text-xs">
           <Badge tone={status.poller_running ? 'success' : 'warning'} dot>
-            {status.poller_running ? 'Watcher running' : 'Watcher stopped'}
+            {status.poller_running ? tr('actions.watchFolders.watcherRunning') : tr('actions.watchFolders.watcherStopped')}
           </Badge>
-          <Badge>{status.source === 'env' ? 'Configured by FOLIO_WATCH_FOLDERS' : 'Configured here'}</Badge>
-          <span className="text-muted">Log: {status.log_path}</span>
+          <Badge>{status.source === 'env' ? tr('actions.watchFolders.configuredByFolioWatchFolders') : tr('actions.watchFolders.configuredHere')}</Badge>
+          <span className="text-muted">{tr('actions.watchFolders.logLogPath', { log_path: status.log_path })}</span>
         </div>
       )}
 
       {form && (
         <div className="space-y-4 rounded-2xl border border-border p-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextInput id="wf-path" label="Folder to watch" value={form.path} placeholder="C:\Scans\Inbox or /srv/scans/in" onChange={(v) => setForm({ ...form, path: v })} />
-            <TextInput id="wf-out" label="Output folder" value={form.output_path} placeholder="C:\Scans\Done" onChange={(v) => setForm({ ...form, output_path: v })} />
+            <TextInput id="wf-path" label={tr('actions.watchFolders.folderToWatch')} value={form.path} placeholder={tr('actions.watchFolders.cScansInboxOrSrv')} onChange={(v) => setForm({ ...form, path: v })} />
+            <TextInput id="wf-out" label={tr('actions.watchFolders.outputFolder')} value={form.output_path} placeholder="C:\Scans\Done" onChange={(v) => setForm({ ...form, output_path: v })} />
             <div>
               <label htmlFor="wf-action" className="mb-1 block text-sm font-medium">
-                Action
+                {tr('common.action')}
               </label>
               <select id="wf-action" className="field" value={form.action_id} onChange={(e) => setForm({ ...form, action_id: e.target.value })}>
                 {actions.length > 0 && (
-                  <optgroup label="My actions">
+                  <optgroup label={tr('actions.watchFolders.myActions')}>
                     {actions.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -154,7 +156,7 @@ export default function WatchFolders({ actions, samples }: Props) {
                     ))}
                   </optgroup>
                 )}
-                <optgroup label="Samples">
+                <optgroup label={tr('actions.watchFolders.samples')}>
                   {samples.map((s) => (
                     <option key={s.id} value={`sample:${s.id}`}>
                       {s.name}
@@ -163,31 +165,31 @@ export default function WatchFolders({ actions, samples }: Props) {
                 </optgroup>
               </select>
             </div>
-            <TextInput id="wf-pattern" label="File pattern" value={form.pattern} placeholder="*.pdf" help="Separate several with ;" onChange={(v) => setForm({ ...form, pattern: v })} />
+            <TextInput id="wf-pattern" label={tr('actions.watchFolders.filePattern')} value={form.pattern} placeholder="*.pdf" help={tr('actions.watchFolders.separateSeveralWith')} onChange={(v) => setForm({ ...form, pattern: v })} />
             <div>
               <label htmlFor="wf-poll" className="mb-1 block text-sm font-medium">
-                Check every (seconds)
+                {tr('actions.watchFolders.checkEverySeconds')}
               </label>
               <input id="wf-poll" type="number" min={2} max={86400} className="field tabular" value={form.poll_seconds} onChange={(e) => setForm({ ...form, poll_seconds: Math.max(2, e.target.valueAsNumber || 10) })} />
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Switch size="sm" checked={form.delete_source} onChange={(c) => setForm({ ...form, delete_source: c })} label="Delete the source file after a successful run" />
-            <Switch size="sm" checked={form.enabled} onChange={(c) => setForm({ ...form, enabled: c })} label="Enabled" />
+            <Switch size="sm" checked={form.delete_source} onChange={(c) => setForm({ ...form, delete_source: c })} label={tr('actions.watchFolders.deleteTheSourceFileAfter')} />
+            <Switch size="sm" checked={form.enabled} onChange={(c) => setForm({ ...form, enabled: c })} label={tr('actions.watchFolders.enabled')} />
           </div>
           <div className="flex gap-2">
             <Button onClick={() => void save()} loading={busy} disabled={!form.path.trim() || !form.output_path.trim() || !form.action_id}>
-              {editing ? 'Save folder' : 'Start watching'}
+              {editing ? tr('actions.watchFolders.saveFolder') : tr('actions.watchFolders.startWatching')}
             </Button>
             <Button variant="ghost" onClick={() => (setForm(null), setEditing(null))}>
-              Cancel
+              {tr('common.cancel')}
             </Button>
           </div>
         </div>
       )}
 
       {status && status.folders.length === 0 && !form && (
-        <EmptyState compact icon={<FolderInput />} title="No watched folders" description={canConfigure ? 'Add a folder to process files as soon as they appear.' : 'None are configured on this server.'} />
+        <EmptyState compact icon={<FolderInput />} title={tr('actions.watchFolders.noWatchedFolders')} description={canConfigure ? tr('actions.watchFolders.addAFolderToProcess') : tr('actions.watchFolders.noneAreConfiguredOnThis')} />
       )}
 
       {status && status.folders.length > 0 && (
@@ -195,12 +197,12 @@ export default function WatchFolders({ actions, samples }: Props) {
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2/60 text-xs text-muted">
               <tr>
-                <th className="px-3 py-2 font-medium">Folder</th>
-                <th className="px-3 py-2 font-medium">Action</th>
-                <th className="px-3 py-2 font-medium">Output</th>
-                <th className="px-3 py-2 font-medium">Status</th>
+                <th className="px-3 py-2 font-medium">{tr('actions.watchFolders.folder')}</th>
+                <th className="px-3 py-2 font-medium">{tr('common.action')}</th>
+                <th className="px-3 py-2 font-medium">{tr('common.output')}</th>
+                <th className="px-3 py-2 font-medium">{tr('common.status')}</th>
                 <th className="px-3 py-2 font-medium">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{tr('common.actions')}</span>
                 </th>
               </tr>
             </thead>
@@ -210,25 +212,25 @@ export default function WatchFolders({ actions, samples }: Props) {
                   <td className="px-3 py-2">
                     <span className="block font-medium break-all">{f.path}</span>
                     <span className="text-xs text-muted">
-                      {f.pattern} · every {f.poll_seconds}s{f.delete_source ? ' · deletes sources' : ''}
+                      {tr('actions.watchFolders.patternEveryPollSecondsS', { pattern: f.pattern, poll_seconds: f.poll_seconds })}{f.delete_source ? tr('actions.watchFolders.deletesSources') : ''}
                     </span>
                   </td>
                   <td className="px-3 py-2">{actionName(f.action_id)}</td>
                   <td className="px-3 py-2 break-all text-muted">{f.output_path}</td>
                   <td className="px-3 py-2">
-                    {f.error ? <Badge tone="danger">{f.error}</Badge> : f.enabled ? <Badge tone="success">Watching</Badge> : <Badge>Paused</Badge>}
+                    {f.error ? <Badge tone="danger">{f.error}</Badge> : f.enabled ? <Badge tone="success">{tr('actions.watchFolders.watching')}</Badge> : <Badge>{tr('common.paused')}</Badge>}
                     <span className="mt-0.5 block text-xs text-muted">
-                      {f.processed ?? 0} done{f.pending ? ` · ${f.pending} waiting` : ''}
+                      {tr('actions.watchFolders.processedDone', { processed: f.processed ?? 0 })}{f.pending ? tr('actions.watchFolders.pendingWaiting', { pending: f.pending }) : ''}
                     </span>
                   </td>
                   <td className="px-3 py-2">
                     {f.origin === 'db' && canConfigure && (
                       <div className="flex items-center justify-end gap-1">
                         <Switch size="sm" checked={f.enabled} onChange={(c) => void toggle(f, c)} />
-                        <Button variant="ghost" size="xs" aria-label="Edit" onClick={() => (setEditing(f.id), setForm({ path: f.path, action_id: f.action_id, output_path: f.output_path, pattern: f.pattern, delete_source: f.delete_source, poll_seconds: f.poll_seconds, enabled: f.enabled }))}>
+                        <Button variant="ghost" size="xs" aria-label={tr('common.edit')} onClick={() => (setEditing(f.id), setForm({ path: f.path, action_id: f.action_id, output_path: f.output_path, pattern: f.pattern, delete_source: f.delete_source, poll_seconds: f.poll_seconds, enabled: f.enabled }))}>
                           <Pencil />
                         </Button>
-                        <Button variant="ghost" size="xs" aria-label="Remove" onClick={() => void remove(f)}>
+                        <Button variant="ghost" size="xs" aria-label={tr('common.remove')} onClick={() => void remove(f)}>
                           <Trash2 />
                         </Button>
                       </div>
@@ -243,7 +245,7 @@ export default function WatchFolders({ actions, samples }: Props) {
 
       {status && status.events.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Recent activity</h3>
+          <h3 className="mb-2 text-sm font-semibold">{tr('actions.watchFolders.recentActivity')}</h3>
           <ul className="divide-y divide-border rounded-xl border border-border text-sm">
             {status.events.slice(0, 30).map((ev, i) => (
               <li key={`${ev.time}-${ev.file}-${i}`} className="flex flex-wrap items-center gap-2 px-3 py-2">

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import shutil
 import uuid
@@ -481,3 +482,203 @@ def test_embedded_search_short_words_are_scanned(client):
     res = q("2024")
     assert [h["page"] for h in res["data"]["hits"]] == [3] and any("numbers" in w for w in res["warnings"])
     assert q("vitamin")["warnings"] == []
+
+
+# ---- tags / signatures / custom / xmp scopes and the embedded index lifecycle -----------------
+
+_XMP = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+     xmp:CreatorTool="Quillwright Studio" xmpMM:DocumentID="uuid:1234">
+   <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">Copyright Marmalade Holdings</rdf:li></rdf:Alt></dc:rights>
+   <dc:subject><rdf:Bag><rdf:li>periwinkle</rdf:li><rdf:li>budget</rdf:li></rdf:Bag></dc:subject>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>"""
+
+
+def _jpeg_with_exif() -> bytes:
+    from PIL import Image
+
+    img = Image.new("RGB", (40, 30), (200, 80, 40))
+    exif = Image.Exif()
+    exif[0x010F] = "Hasselblad"
+    exif[0x013B] = "Octavia Quint"
+    exif[0x8298] = "Copyright Quint Photo"
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif.tobytes())
+    return buf.getvalue()
+
+
+def _rich_pdf() -> bytes:
+    doc = pymupdf.open()
+    p1 = doc.new_page(width=595, height=842)
+    p1.insert_text((72, 72), "Plain body text on the first page.", fontsize=11)
+    p2 = doc.new_page(width=595, height=842)
+    p2.insert_text((72, 72), "Second page body.", fontsize=11)
+    p2.insert_image(pymupdf.Rect(72, 100, 272, 250), stream=_jpeg_with_exif())
+    # Structure tree: Document -> Figure (Alt on page 2) + Span (ActualText on page 1).
+    root, docel, fig, span = (doc.get_new_xref() for _ in range(4))
+    doc.update_object(
+        fig,
+        f"<< /Type /StructElem /S /Figure /P {docel} 0 R /Pg {doc[1].xref} 0 R "
+        "/Alt (Diagram of the tangerine pipeline) /K 0 >>",
+    )
+    doc.update_object(
+        span,
+        f"<< /Type /StructElem /S /Span /P {docel} 0 R /Pg {doc[0].xref} 0 R "
+        "/ActualText (xylophone ligature) /K 1 >>",
+    )
+    doc.update_object(docel, f"<< /Type /StructElem /S /Document /P {root} 0 R /K [{span} 0 R {fig} 0 R] >>")
+    doc.update_object(root, f"<< /Type /StructTreeRoot /K {docel} 0 R >>")
+    doc.xref_set_key(doc.pdf_catalog(), "StructTreeRoot", f"{root} 0 R")
+    doc.xref_set_key(doc.pdf_catalog(), "MarkInfo", "<< /Marked true >>")
+    # A signed signature field (signature dictionary only; nothing cryptographic is checked).
+    w = pymupdf.Widget()
+    w.field_name = "approver"
+    w.field_type = pymupdf.PDF_WIDGET_TYPE_SIGNATURE
+    w.rect = pymupdf.Rect(72, 700, 272, 760)
+    doc[0].add_widget(w)
+    sig = doc.get_new_xref()
+    doc.update_object(
+        sig,
+        "<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached "
+        "/Name (Rosalind Vantablack) /Reason (Quarterly approval) "
+        "/Location (Reykjavik) /M (D:20240610083000Z) /Contents <00> /ByteRange [0 0 0 0] >>",
+    )
+    widget = next(doc[0].widgets(types=[pymupdf.PDF_WIDGET_TYPE_SIGNATURE]))
+    doc.xref_set_key(widget.xref, "V", f"{sig} 0 R")
+    # Custom Info keys and an XMP packet.
+    doc.set_metadata({"title": "Rich scopes"})
+    info = int(doc.xref_get_key(-1, "Info")[1].split()[0])
+    doc.xref_set_key(info, "Department", "(Cartography wing)")
+    doc.xref_set_key(info, "ProjectCode", "(ZX-quokka)")
+    doc.set_xml_metadata(_XMP)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_extract_new_scopes_directly():
+    from app.tools.catalog import (
+        IndexOptions,
+        extract,
+        extract_custom_info,
+        extract_image_exif,
+        extract_signatures,
+        extract_tags,
+        extract_xmp,
+    )
+
+    doc = pymupdf.open(stream=_rich_pdf(), filetype="pdf")
+    tags = extract_tags(doc)
+    assert ("Span: xylophone ligature", 1) in tags
+    assert ("Figure: Diagram of the tangerine pipeline", 2) in tags
+    [(sig_text, sig_page, signer)] = extract_signatures(doc)
+    assert sig_page == 1 and signer == "Rosalind Vantablack"
+    assert "Reason: Quarterly approval" in sig_text and "Location: Reykjavik" in sig_text
+    assert "2024-06-10" in sig_text
+    custom = extract_custom_info(doc)
+    assert "Department: Cartography wing" in custom and "ProjectCode: ZX-quokka" in custom
+    assert not any(c.startswith("Title") for c in custom)
+    [(exif_text, exif_page)] = extract_image_exif(doc)
+    assert exif_page == 2 and "Hasselblad" in exif_text and "Octavia Quint" in exif_text
+    xmp = " | ".join(extract_xmp(doc))
+    assert "Quillwright Studio" in xmp and "periwinkle, budget" in xmp and "Marmalade" in xmp
+    assert "uuid:1234" not in xmp  # identifiers are not indexed
+    # Options switch the scopes off.
+    off = extract(
+        doc,
+        IndexOptions(include_tags=False, include_signatures=False, include_custom_metadata=False, include_xmp=False),
+    )
+    assert not {s for _c, _p, s, _a in off.segments} & {"tags", "signatures", "custom", "xmp"}
+    doc.close()
+
+
+def test_xmp_with_entities_is_ignored():
+    from app.tools.catalog import extract_xmp
+
+    doc = pymupdf.open()
+    doc.new_page()
+    doc.set_xml_metadata('<!DOCTYPE x [<!ENTITY a "boom">]><x:xmpmeta xmlns:x="adobe:ns:meta/">&a;</x:xmpmeta>')
+    assert extract_xmp(doc) == []
+    doc.close()
+
+
+def test_search_new_scopes(client):
+    index = _create(client)
+    res = _add(client, index["id"], (_rich_pdf(), "rich.pdf"))
+    assert res["data"]["added"]
+    stats = client.get(f"/api/catalog/indexes/{index['id']}").json()
+    for scope in ("tags", "signatures", "custom", "xmp"):
+        assert stats["segments"][scope] >= 1, scope
+
+    tag = _search(client, index["id"], "tangerine", scope=["tags"])["results"][0]["hits"][0]
+    assert tag["scope"] == "tags" and tag["page"] == 2
+    assert _search(client, index["id"], "tangerine", scope=["text"])["total_docs"] == 0
+    sig = _search(client, index["id"], "reykjavik", scope=["signatures"])["results"][0]["hits"][0]
+    assert sig["scope"] == "signatures" and sig["author"] == "Rosalind Vantablack" and sig["page"] == 1
+    cus = _search(client, index["id"], "cartography", scope=["custom"])["results"][0]["hits"][0]
+    assert cus["scope"] == "custom"
+    exif = _search(client, index["id"], "hasselblad", scope=["custom"])["results"][0]["hits"][0]
+    assert exif["page"] == 2
+    xmp = _search(client, index["id"], "periwinkle", scope=["xmp"])["results"][0]["hits"][0]
+    assert xmp["scope"] == "xmp"
+    assert _search(client, index["id"], "quillwright", scope=["metadata"])["total_docs"] == 0
+
+    # Turning a scope off marks the index for rebuild and the rebuilt index drops it.
+    r = client.put(f"/api/catalog/indexes/{index['id']}", json={"options": {"include_xmp": False}})
+    assert r.status_code == 200, r.text
+    job = wait_job(client, client.post(f"/api/catalog/indexes/{index['id']}/rebuild", json={}).json())
+    assert job["state"] == "done", job
+    assert _search(client, index["id"], "periwinkle")["total_docs"] == 0
+
+
+def test_embedded_index_candidates_staleness_and_remove(client):
+    src = upload(client, _pdf(["Alpha bravo.", "Charlie delta.", "Alpha again."]), "embed-life.pdf")
+    out = client.post("/api/catalog/embed", json={"file_id": src["file_id"]}).json()["outputs"][0]
+    data = download(client, out)
+    doc = pymupdf.open(stream=data, filetype="pdf")
+    payload = json.loads(gzip.decompress(doc.embfile_get(EMBED_NAME)))
+    assert payload["version"] == 2 and len(payload["text_digest"]) == 64
+    doc.close()
+
+    r = client.post(
+        "/api/catalog/search-embedded", json={"file_id": out["file_id"], "q": "alpha", "candidates_only": True}
+    )
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert d["candidates"] == [1, 3] and d["hits"] == [] and d["stale"] is False and d["page_count"] == 3
+
+    # Re-saving without touching the text renumbers objects but is not "stale" (text digest matches).
+    resaved = pymupdf.open(stream=data, filetype="pdf")
+    resaved.set_metadata({"title": "Renamed"})
+    again = upload(client, resaved.tobytes(garbage=4, deflate=True), "resaved.pdf")
+    d2 = client.post("/api/catalog/search-embedded", json={"file_id": again["file_id"], "q": "alpha"}).json()
+    assert d2["data"]["stale"] is False and d2["warnings"] == []
+
+    # Changing the text makes it stale.
+    resaved[1].insert_text((72, 500), "Echo foxtrot.")
+    changed = upload(client, resaved.tobytes(), "changed2.pdf")
+    d3 = client.post("/api/catalog/search-embedded", json={"file_id": changed["file_id"], "q": "alpha"}).json()
+    assert d3["data"]["stale"] is True
+    resaved.close()
+
+    # Remove the embedded index.
+    r = client.post("/api/catalog/embed/remove", json={"file_id": out["file_id"]})
+    assert r.status_code == 200, r.text
+    cleaned = pymupdf.open(stream=download(client, r.json()["outputs"][0]), filetype="pdf")
+    assert EMBED_NAME not in cleaned.embfile_names() and cleaned.page_count == 3
+    cleaned.close()
+    r = client.post("/api/catalog/embed/remove", json={"file_id": r.json()["outputs"][0]["file_id"]})
+    assert r.status_code == 422
+    # Other attachments survive.
+    with_att = upload(client, _pdf(["One."], attachment="keep.txt"), "att.pdf")
+    emb = client.post("/api/catalog/embed", json={"file_id": with_att["file_id"]}).json()["outputs"][0]
+    rem = client.post("/api/catalog/embed/remove", json={"file_id": emb["file_id"]}).json()["outputs"][0]
+    kept = pymupdf.open(stream=download(client, rem), filetype="pdf")
+    assert kept.embfile_names() == ["keep.txt"]
+    kept.close()

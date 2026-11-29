@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
+import { useT } from '../../lib/i18n'
 
 export function IconButton({
   label,
@@ -13,6 +14,9 @@ export function IconButton({
   primary,
   danger,
   tipSide = 'bottom',
+  desc,
+  group,
+  showLabel,
 }: {
   label: string
   active?: boolean
@@ -24,6 +28,12 @@ export function IconButton({
   primary?: boolean
   danger?: boolean
   tipSide?: 'bottom' | 'top' | 'right' | 'left'
+  /** One short line for the tooltip: what the control does. */
+  desc?: string
+  /** Group name shown above the tooltip title. */
+  group?: string
+  /** Render a small text label under the icon ("Show labels"). */
+  showLabel?: boolean
 }) {
   return (
     <button
@@ -32,10 +42,14 @@ export function IconButton({
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      data-tip={shortcut ? `${label} (${shortcut})` : label}
+      data-tip={label}
+      data-tip-key={shortcut}
+      data-tip-desc={desc}
+      data-tip-group={group}
       data-tip-side={tipSide}
       className={clsx(
-        'v-tip relative grid h-8 w-8 shrink-0 place-items-center rounded-md transition',
+        'v-tip relative shrink-0 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+        showLabel ? 'flex h-12 min-w-12 max-w-20 flex-col items-center justify-center gap-0.5 px-1' : 'grid h-8 w-8 place-items-center',
         disabled && 'cursor-not-allowed opacity-40',
         !disabled && !active && !primary && 'text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white',
         active && 'bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-200',
@@ -45,6 +59,7 @@ export function IconButton({
       )}
     >
       {children}
+      {showLabel && <span className="max-w-full truncate text-[10px] leading-tight">{label}</span>}
     </button>
   )
 }
@@ -54,6 +69,7 @@ export function Divider() {
 }
 
 export function ColorSwatches({ colors, value, onChange, allowCustom = true, size = 'md' }: { colors: string[]; value: string; onChange: (c: string) => void; allowCustom?: boolean; size?: 'sm' | 'md' }) {
+  const t = useT()
   const sz = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'
   return (
     <div className="flex items-center gap-1">
@@ -68,7 +84,7 @@ export function ColorSwatches({ colors, value, onChange, allowCustom = true, siz
         />
       ))}
       {allowCustom && (
-        <label className={clsx(sz, 'relative cursor-pointer overflow-hidden rounded-full border border-neutral-300 dark:border-neutral-600')} title="Custom color" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
+        <label className={clsx(sz, 'relative cursor-pointer overflow-hidden rounded-full border border-neutral-300 dark:border-neutral-600')} title={t('viewer.ui.customColor')} style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }}>
           <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
         </label>
       )}
@@ -93,6 +109,7 @@ export const btnPrimaryCls = 'inline-flex items-center justify-center gap-1.5 ro
 export const btnDangerCls = 'inline-flex items-center justify-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50'
 
 export function Dialog({ title, onClose, children, width = 'max-w-lg', footer }: { title: string; onClose: () => void; children: ReactNode; width?: string; footer?: ReactNode }) {
+  const t = useT()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A control inside the dialog that used Escape itself (e.g. cancelling a keyboard drag)
@@ -107,7 +124,7 @@ export function Dialog({ title, onClose, children, width = 'max-w-lg', footer }:
       <div role="dialog" aria-modal="true" aria-label={title} className={clsx('flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-700 dark:bg-neutral-900', width)}>
         <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
           <h2 className="text-base font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white">
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white">
             <X size={18} />
           </button>
         </div>
@@ -130,5 +147,6 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <span className={clsx('inline-block h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-brand-600 dark:border-neutral-600 dark:border-t-brand-400', className)} aria-label="Loading" />
+  const t = useT()
+  return <span className={clsx('inline-block h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-brand-600 dark:border-neutral-600 dark:border-t-brand-400', className)} aria-label={t('common.loading')} />
 }

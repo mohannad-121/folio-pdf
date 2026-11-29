@@ -7,6 +7,7 @@ import { EMAIL_RE } from '../../../lib/authErrors'
 import { useAccountsEnabled, useAuth } from '../../../lib/auth'
 import { getSupabase } from '../../../lib/supabase'
 import { errorMessage, ssoLookup } from './teamsApi'
+import { useT } from '../../../lib/i18n'
 
 /** Only same-site paths are accepted as the post-login destination. */
 function safeNext(v: string | null): string {
@@ -14,6 +15,7 @@ function safeNext(v: string | null): string {
 }
 
 export default function SsoPage() {
+  const t = useT()
   const id = useId()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -38,7 +40,7 @@ export default function SsoPage() {
     e.preventDefault()
     const value = email.trim()
     if (!EMAIL_RE.test(value)) {
-      setError('Enter your work email address.')
+      setError(t('teams.ssoPage.enterYourWorkEmailAddress'))
       return
     }
     setBusy(true)
@@ -51,12 +53,12 @@ export default function SsoPage() {
         return
       }
       const sb = await getSupabase()
-      if (!sb) throw new Error('Accounts are not enabled on this server.')
+      if (!sb) throw new Error(t('teams.ssoPage.accountsAreNotEnabledOn'))
       const redirectTo = `${window.location.origin}/sso?done=1&next=${encodeURIComponent(next)}`
       const { data, error: ssoError } = await sb.auth.signInWithSSO({ domain: r.domain, options: { redirectTo } })
       if (ssoError) throw ssoError
       if (data?.url) window.location.assign(data.url)
-      else throw new Error('The identity provider did not return a sign-in address.')
+      else throw new Error(t('teams.ssoPage.theIdentityProviderDidNot'))
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -71,25 +73,25 @@ export default function SsoPage() {
           <span className="mb-3 grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30">
             <KeyRound size={22} aria-hidden="true" />
           </span>
-          <h1 className="text-xl font-semibold tracking-tight text-fg">Sign in with SSO</h1>
-          <p className="mt-1 text-sm text-muted">Use your company's identity provider.</p>
+          <h1 className="text-xl font-semibold tracking-tight text-fg">{t('teams.ssoPage.signInWithSso')}</h1>
+          <p className="mt-1 text-sm text-muted">{t('teams.ssoPage.useYourCompanysIdentityProvider')}</p>
         </div>
         {!accounts ? (
-          <p className="text-center text-sm text-muted">Accounts are not enabled on this server.</p>
+          <p className="text-center text-sm text-muted">{t('teams.ssoPage.accountsAreNotEnabledOn')}</p>
         ) : user && params.get('done') !== '1' ? (
           <div className="space-y-3 text-center text-sm text-muted">
             <p>
-              You're signed in as <strong className="text-fg">{user.email}</strong>.
+              {t('teams.ssoPage.youreSignedInAs')} <strong className="text-fg">{user.email}</strong>.
             </p>
             <Link to={next} className="font-medium text-brand-700 hover:underline dark:text-brand-300">
-              Continue
+              {t('common.continue')}
             </Link>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4" noValidate>
             <div>
               <label htmlFor={`${id}-email`} className="mb-1.5 block text-sm font-medium text-fg">
-                Work email
+                {t('teams.ssoPage.workEmail')}
               </label>
               <input
                 id={`${id}-email`}
@@ -112,19 +114,18 @@ export default function SsoPage() {
             )}
             {noSso !== null && (
               <p role="status" className="rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted ring-1 ring-inset ring-border">
-                Single sign-on isn't set up for {noSso ? <strong className="text-fg">{noSso}</strong> : 'that domain'}.{' '}
+                {t('teams.ssoPage.singleSignOnIsntSet')} {noSso ? <strong className="text-fg">{noSso}</strong> : t('teams.ssoPage.thatDomain')}.{' '}
                 <Link to={`/login?next=${encodeURIComponent(next)}`} className="font-medium text-brand-700 hover:underline dark:text-brand-300">
-                  Sign in with your password or a code
-                </Link>{' '}
-                instead.
+                  {t('teams.ssoPage.signInWithYourPassword')}
+                </Link> {t('teams.ssoPage.instead')}
               </p>
             )}
             <Button type="submit" block size="lg" loading={busy} rightIcon={<ArrowRight />}>
-              Continue
+              {t('common.continue')}
             </Button>
             <p className="text-center text-sm text-muted">
               <Link to={`/login?next=${encodeURIComponent(next)}`} className="hover:text-fg hover:underline">
-                Back to regular sign-in
+                {t('teams.ssoPage.backToRegularSignIn')}
               </Link>
             </p>
           </form>

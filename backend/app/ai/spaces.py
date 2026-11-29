@@ -9,6 +9,13 @@ an e-mail invitation, a share link or an approved access request:
                     create assistants;
 * ``owner``       - everything, plus sharing, members, links, requests and deleting the space.
 
+"Everyone in my organization" (``AiSpaceOrgShare``) gives every member of one of the owner's
+organizations (``app.tools.teams``) a role; :func:`access` takes the highest role the caller holds.
+
+Uploads may be PDFs, text / Markdown / HTML, transcripts (.vtt / .srt, added as speaker turns with
+timestamps) or Office documents (.docx / .xlsx / .pptx and their OpenDocument cousins), which are
+converted to PDF with LibreOffice first.
+
 Files live under ``<data_dir>/ai/spaces/<space id>/`` (``<source id>.pdf`` for PDFs and
 ``<source id>.json`` for the cached page text). Path components are always server-generated uuids.
 Questions asked in a space are charged to the space owner's AI allowance.
@@ -32,16 +39,17 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal
 from ..db import utcnow
-from ..models.ai import AiSpace, AiSpaceEvent, AiSpaceMember, AiSpaceSource
+from ..models.ai import AiSpace, AiSpaceEvent, AiSpaceMember, AiSpaceOrgShare, AiSpaceSource
 from ..storage import store
 from .common import display_name, owner_of
-from .docs import LoadedDoc, ai_dir, extract_pages, file_sha256
+from .docs import LoadedDoc, ai_dir, extract_pages, file_sha256, transcript_turns
 
 ROLES = ("viewer", "reviewer", "contributor")
 ROLE_RANK = {"viewer": 1, "reviewer": 2, "contributor": 3, "owner": 4}
 MAX_SOURCES = 100
 MAX_TEXT_CHARS = 2_000_000
 PAGE_CHARS = 3500  # pasted text / web pages are split into pseudo-pages of this size
+OFFICE_EXTS = (".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt", ".odt", ".ods", ".odp", ".rtf")
 
 
 def valid_id(value: str) -> str:
@@ -94,6 +102,10 @@ def access(db: Session, space_id: str, principal: Principal, minimum: str = "vie
                 m.accepted_at = utcnow()
             if principal.user is not None and not m.name:
                 m.name = principal.user.name
+    if role != "owner":
+        org_role = org_share_role(db, sid, principal)
+        if org_role is not None and ROLE_RANK.get(org_role, 0) > ROLE_RANK.get(role or "", 0):
+            role = org_role
     if role is None:
         raise HTTPException(status_code=404, detail="Space not found")
     if ROLE_RANK.get(role, 0) < ROLE_RANK[minimum]:
@@ -107,6 +119,38 @@ def access(db: Session, space_id: str, principal: Principal, minimum: str = "vie
             },
         )
     return space, role
+
+
+def user_org_ids(db: Session, user_id: str | None) -> set[str]:
+    """Organizations ``user_id`` belongs to (empty without the teams module or accounts)."""
+    if not user_id:
+        return set()
+    try:
+        from ..tools import teams  # noqa: PLC0415 - optional module, read-only use
+    except Exception:  # noqa: BLE001
+        return set()
+    try:
+        return set(teams.org_ids_for(db, user_id))
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def org_share_role(db: Session, space_id: str, principal: Principal) -> str | None:
+    """The best role the caller gets through "Everyone in my organization" shares of the space."""
+    if principal.user is None:
+        return None
+    shares = db.scalars(select(AiSpaceOrgShare).where(AiSpaceOrgShare.space_id == space_id)).all()
+    if not shares:
+        return None
+    mine = user_org_ids(db, principal.user.id)
+    space = db.get(AiSpace, space_id)
+    if space is None:
+        return None
+    # The space owner must still belong to the org the space was shared with: once the owner leaves
+    # (or is removed from) an organization, its "Everyone in my organization" share stops granting.
+    owner_orgs = user_org_ids(db, space.owner)
+    roles = [sh.role for sh in shares if sh.org_id in mine and sh.org_id in owner_orgs and sh.role in ROLES]
+    return max(roles, key=lambda r: ROLE_RANK[r]) if roles else None
 
 
 def log_event(db: Session, space_id: str, principal: Principal, kind: str) -> None:
@@ -298,22 +342,65 @@ def add_text_source(
 
 
 def add_upload(
-    db: Session, space: AiSpace, principal: Principal, file_id: str, title: str | None, password: str | None
+    db: Session,
+    space: AiSpace,
+    principal: Principal,
+    file_id: str,
+    title: str | None,
+    password: str | None,
+    *,
+    kind: str = "upload",
+    ref: str | None = None,
 ) -> AiSpaceSource:
     sf = store.get(file_id)
     name = title or sf.name
-    head = sf.fs_path.open("rb").read(1024)
+    ref = ref or sf.name
+    low = sf.name.lower()
+    with sf.fs_path.open("rb") as fh:
+        head = fh.read(1024)
     if b"%PDF" in head:
-        return add_pdf_source(db, space, principal, sf.fs_path, name, "upload", sf.name, password)
-    if sf.name.lower().endswith((".txt", ".md", ".markdown", ".csv")) or sf.content_type.startswith("text/"):
+        return add_pdf_source(db, space, principal, sf.fs_path, name, kind, ref, password)
+    if low.endswith((".vtt", ".srt")):
+        _turns, text = transcript_turns(sf.name, sf.fs_path)
+        return add_text_source(db, space, principal, text, name, kind, ref)
+    if low.endswith(OFFICE_EXTS):
+        return _add_office(db, space, principal, file_id, name, kind, ref)
+    if low.endswith((".txt", ".md", ".markdown", ".csv")) or sf.content_type.startswith("text/"):
         raw = sf.fs_path.read_bytes()[: MAX_TEXT_CHARS * 2].decode("utf-8", errors="replace")
-        return add_text_source(db, space, principal, raw, name, "upload", sf.name)
-    if sf.name.lower().endswith((".html", ".htm")):
+        return add_text_source(db, space, principal, raw, name, kind, ref)
+    if low.endswith((".html", ".htm")):
         text, _ = html_to_text(sf.fs_path.read_text(encoding="utf-8", errors="replace"))
-        return add_text_source(db, space, principal, text, name, "upload", sf.name)
+        return add_text_source(db, space, principal, text, name, kind, ref)
     raise HTTPException(
-        status_code=400, detail="Add PDFs, text, Markdown or HTML files (convert Office files to PDF first)"
+        status_code=400,
+        detail="Add PDFs, Word, Excel or PowerPoint files, transcripts (.vtt, .srt), text, Markdown or HTML files",
     )
+
+
+def _add_office(
+    db: Session, space: AiSpace, principal: Principal, file_id: str, title: str, kind: str, ref: str
+) -> AiSpaceSource:
+    """Convert an Office document to PDF with LibreOffice (``convert.office_to_pdf_file``) and add that."""
+    from ..tools import convert  # noqa: PLC0415 - import only; the conversion lives in the convert tool
+
+    try:
+        pdf = convert.office_to_pdf_file(file_id)
+    except HTTPException as e:
+        if e.status_code == 501:
+            raise HTTPException(
+                status_code=501,
+                detail={
+                    "code": "libreoffice_missing",
+                    "message": "Word, Excel and PowerPoint files are converted to PDF with LibreOffice, which is not "
+                    "installed on this server. Convert the file to PDF first, or install LibreOffice "
+                    "(or set FOLIO_SOFFICE_BIN).",
+                },
+            ) from e
+        raise
+    try:
+        return add_pdf_source(db, space, principal, pdf.fs_path, title, kind, ref)
+    finally:
+        store.delete(pdf.file_id)
 
 
 def add_library(db: Session, space: AiSpace, principal: Principal, doc_id: str) -> AiSpaceSource:
@@ -397,7 +484,7 @@ def source_out(src: AiSpaceSource) -> dict[str, Any]:
         "id": src.id,
         "kind": src.kind,
         "title": src.title,
-        "ref": src.ref if src.kind in ("url", "library-doc") else "",
+        "ref": src.ref if src.kind in ("url", "library-doc", "connector") else "",
         "pages": src.pages,
         "chars": src.chars,
         "has_pdf": bool(src.stored_file),

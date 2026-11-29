@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { EmptyState } from '../../../components/ui'
 import { ListFilter } from 'lucide-react'
 import { pairLabel, TONE_DOT, TYPE_LABELS, TYPE_ORDER, TYPE_TONE, type Change, type ChangeType, type Pair } from './compareApi'
+import { useT } from '../../../lib/i18n'
 
 interface Props {
   all: Change[]
@@ -23,6 +24,7 @@ function clip(s: string | null, n = 140): string {
 }
 
 export function ChangeList({ all, visible, pairs, pairOf, hidden, onToggleType, onSetHidden, selectedId, onSelect }: Props) {
+  const tr = useT()
   const listRef = useRef<HTMLDivElement>(null)
   const counts = useMemo(() => {
     const m = new Map<ChangeType, number>()
@@ -53,20 +55,20 @@ export function ChangeList({ all, visible, pairs, pairOf, hidden, onToggleType, 
       <div className="border-b border-border p-3">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold">
-            Changes <span className="font-normal text-muted">({visible.length === all.length ? all.length : `${visible.length} of ${all.length}`})</span>
+            {tr('compare.changeList.changes')} <span className="font-normal text-muted">({visible.length === all.length ? all.length : tr('compare.changeList.lengthOfLength2', { length: visible.length, length2: all.length })})</span>
           </h2>
           {types.length > 1 && (
             <div className="flex gap-1 text-xs">
               <button type="button" className="rounded px-1.5 py-0.5 text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500" onClick={() => onSetHidden(new Set())}>
-                All
+                {tr('common.all')}
               </button>
               <button type="button" className="rounded px-1.5 py-0.5 text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500" onClick={() => onSetHidden(new Set(types))}>
-                None
+                {tr('common.none')}
               </button>
             </div>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by change type">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={tr('compare.changeList.filterByChangeType')}>
           {types.map((t) => {
             const on = !hidden.has(t)
             return (
@@ -87,15 +89,16 @@ export function ChangeList({ all, visible, pairs, pairOf, hidden, onToggleType, 
             )
           })}
         </div>
+        {hidden.size > 0 && all.length > 0 && <p className="mt-2 text-[11px] text-muted">{tr('compare.changeList.reportsAndTheAnnotatedCopy')}</p>}
       </div>
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
         {all.length === 0 ? (
-          <EmptyState compact title="No differences" description="The selected pages match under the current options." />
+          <EmptyState compact title={tr('compare.changeList.noDifferences')} description={tr('compare.changeList.theSelectedPagesMatchUnder')} />
         ) : visible.length === 0 ? (
-          <EmptyState compact icon={<ListFilter size={20} />} title="All change types are hidden" description="Turn a filter back on to see changes." />
+          <EmptyState compact icon={<ListFilter size={20} />} title={tr('compare.changeList.allChangeTypesAreHidden')} description={tr('compare.changeList.turnAFilterBackOn')} />
         ) : (
           groups.map((g) => (
-            <section key={`${g.pair}-${g.items[0]?.id}`} aria-label={pairs[g.pair] ? pairLabel(pairs[g.pair]) : 'Changes'}>
+            <section key={`${g.pair}-${g.items[0]?.id}`} aria-label={pairs[g.pair] ? pairLabel(pairs[g.pair]) : tr('compare.changeList.changes')}>
               <h3 className="sticky top-0 z-[1] flex items-center justify-between border-b border-border bg-surface-2/95 px-3 py-1.5 text-xs font-semibold text-muted backdrop-blur">
                 <span>{pairs[g.pair] ? pairLabel(pairs[g.pair]) : '—'}</span>
                 <span className="tabular-nums">{g.items.length}</span>

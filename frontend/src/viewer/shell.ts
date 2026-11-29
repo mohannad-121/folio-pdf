@@ -6,10 +6,11 @@
  * preferences live in localStorage.
  */
 import { create } from 'zustand'
-import { loadPref, loadSession, savePref, saveSession } from './prefs'
+import { loadPref, loadSecurityPrefs, loadSession, savePref, saveSession, SECURITY_KEY, type SecurityPrefs } from './prefs'
 import { DEFAULT_REFLOW_PREFS, type ReflowPrefs } from './reflow'
 import { activateDoc, destroyDocStore, docStore, ensureDocStore, rekeyDocStore, renameDocStore } from './store'
 import type { Unit } from './types'
+import { translate } from '../lib/i18n'
 
 export interface TabInfo {
   fileId: string
@@ -128,7 +129,24 @@ export interface ShellState {
   setPresentationPrefs: (patch: Partial<PresentationPrefs>) => void
   setReflowPrefs: (patch: Partial<ReflowPrefs>) => void
   setUrlDialog: (d: { initial: string } | null) => void
+  /** Security and trust preferences (attachments, web sites, folders, document JavaScript). */
+  security: SecurityPrefs
+  setSecurity: (patch: Partial<SecurityPrefs>) => void
+  /** Viewer preferences > Trust Manager. */
+  trustManagerOpen: boolean
+  setTrustManagerOpen: (open: boolean) => void
+  /** Where each open file came from (Protected View): kept for the session only. */
+  provenance: Record<string, FileProvenance>
+  setProvenance: (fileId: string, p: FileProvenance) => void
 }
+
+/** How a document reached the viewer; desktop files carry their disk path. */
+export interface FileProvenance {
+  source: 'internet' | 'attachment' | 'share' | 'library' | 'local' | 'desktop'
+  path?: string
+}
+
+const PROVENANCE_KEY = 'folio.viewer.provenance'
 
 function persistTabs(tabs: TabInfo[], activeId: string | null) {
   const data: SavedTabs = { tabs: tabs.map((t) => ({ fileId: t.fileId, title: t.title, tool: t.tool, library: t.library ?? null, librarySynced: t.librarySynced ?? null })), activeId }
@@ -145,6 +163,9 @@ export const useShell = create<ShellState>()((set, get) => ({
   presentation: loadPref(PRESENTATION_KEY, DEFAULT_PRESENTATION),
   reflowPrefs: loadPref(REFLOW_KEY, DEFAULT_REFLOW_PREFS),
   urlDialog: null,
+  security: loadSecurityPrefs(),
+  trustManagerOpen: false,
+  provenance: loadSession<Record<string, FileProvenance>>(PROVENANCE_KEY, {}),
   assistant: { open: false, width: loadPref(ASSISTANT_WIDTH_KEY, 380) },
 
   openTab: (fileId, opts = {}) => {
@@ -153,7 +174,7 @@ export const useShell = create<ShellState>()((set, get) => ({
     let next = tabs
     if (!existing) {
       ensureDocStore(fileId)
-      next = [...tabs, { fileId, title: opts.title ?? 'Loading…', tool: opts.tool ?? null, dirty: false, error: false }]
+      next = [...tabs, { fileId, title: opts.title ?? translate('common.loading2'), tool: opts.tool ?? null, dirty: false, error: false }]
     } else if (opts.tool !== undefined && opts.tool !== existing.tool) {
       next = tabs.map((t) => (t.fileId === fileId ? { ...t, tool: opts.tool ?? null } : t))
     }
@@ -194,6 +215,8 @@ export const useShell = create<ShellState>()((set, get) => ({
     // The tab may have been closed while the save was running.
     if (oldId === newId || !get().tabs.some((t) => t.fileId === oldId)) return
     rekeyDocStore(oldId, newId, mapPage)
+    const prov = get().provenance[oldId]
+    if (prov) get().setProvenance(newId, prov)
     const tabs = get().tabs.map((t) => (t.fileId === oldId ? { ...t, fileId: newId, dirty: false, error: false } : t))
     const activeId = get().activeId === oldId ? newId : get().activeId
     set({ tabs, activeId })
@@ -202,6 +225,8 @@ export const useShell = create<ShellState>()((set, get) => ({
   renameTab: (oldId, newId) => {
     if (oldId === newId || !get().tabs.some((t) => t.fileId === oldId)) return
     renameDocStore(oldId, newId)
+    const prov = get().provenance[oldId]
+    if (prov) get().setProvenance(newId, prov)
     const tabs = get().tabs.map((t) => (t.fileId === oldId ? { ...t, fileId: newId, error: false } : t))
     const activeId = get().activeId === oldId ? newId : get().activeId
     set({ tabs, activeId })
@@ -239,7 +264,7 @@ export const useShell = create<ShellState>()((set, get) => ({
     for (const t of saved.tabs) {
       if (!t || typeof t.fileId !== 'string' || !/^[0-9a-f]{32}$/.test(t.fileId) || tabs.some((x) => x.fileId === t.fileId)) continue
       ensureDocStore(t.fileId)
-      tabs.push({ fileId: t.fileId, title: typeof t.title === 'string' ? t.title : 'Document', tool: typeof t.tool === 'string' ? t.tool : null, dirty: false, error: false, library: typeof t.library === 'string' ? t.library : null, librarySynced: typeof t.librarySynced === 'string' ? t.librarySynced : null })
+      tabs.push({ fileId: t.fileId, title: typeof t.title === 'string' ? t.title : translate('common.document'), tool: typeof t.tool === 'string' ? t.tool : null, dirty: false, error: false, library: typeof t.library === 'string' ? t.library : null, librarySynced: typeof t.librarySynced === 'string' ? t.librarySynced : null })
     }
     const activeId = tabs.some((t) => t.fileId === saved.activeId) ? saved.activeId : (tabs[0]?.fileId ?? null)
     set({ tabs, activeId })
@@ -276,6 +301,19 @@ export const useShell = create<ShellState>()((set, get) => ({
     savePref(REFLOW_KEY, reflowPrefs)
   },
   setUrlDialog: (urlDialog) => set({ urlDialog }),
+  setSecurity: (patch) => {
+    const security = { ...get().security, ...patch }
+    set({ security })
+    savePref(SECURITY_KEY, security)
+  },
+  setTrustManagerOpen: (trustManagerOpen) => set({ trustManagerOpen }),
+  setProvenance: (fileId, p) => {
+    if (!/^[0-9a-f]{32}$/.test(fileId)) return
+    const entries = Object.entries({ ...get().provenance, [fileId]: p }).slice(-200)
+    const provenance = Object.fromEntries(entries)
+    set({ provenance })
+    saveSession(PROVENANCE_KEY, provenance)
+  },
 }))
 
 /** Title for a tab from the loaded document info. */

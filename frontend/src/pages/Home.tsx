@@ -1,10 +1,9 @@
 /**
  * Home: a colourful, category-coded catalog. Every category owns a hue (see lib/theme HUES);
- * sections, cards, pills and the 3D icon tiles all pick it up through --accent and the c4..c7
- * shade variables. Motion: staggered reveals, 3D tiles that tilt with the pointer, floating hero
- * tiles; everything is skipped under prefers-reduced-motion.
+ * sections, cards, pills and the flat icon tiles all pick it up through --accent and the c4..c7
+ * shade variables. Motion: staggered reveals; skipped under prefers-reduced-motion.
  */
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Check, Search, Star, WandSparkles, X } from 'lucide-react'
@@ -22,6 +21,7 @@ import { searchTools } from '../lib/search'
 import { hasMessage, useT, type TFunction } from '../lib/i18n'
 import HomeExtras from '../components/HomeExtras'
 import { ServiceTiles, WorkspaceStrip } from '../components/WorkspaceStrip'
+import HomeDraftCard from '../components/drafts/HomeDraftCard'
 
 /** Category label in the current language (falls back to the catalog's English label). */
 function catLabel(t: TFunction, c: ToolCategory): string {
@@ -34,23 +34,6 @@ type Filter = ToolCategory | 'all'
 const POPULAR = ['merge', 'compress', 'pdf-to-word', 'edit', 'sign', 'ocr']
 
 const pal = (cat: ToolCategory): Palette => `cat-${cat}`
-
-/** Pointer-follow tilt: writes --rx/--ry on the element so its Icon3D leans toward the cursor. */
-function useTilt() {
-  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
-    const el = e.currentTarget
-    const r = el.getBoundingClientRect()
-    const x = (e.clientX - r.left) / r.width - 0.5
-    const y = (e.clientY - r.top) / r.height - 0.5
-    el.style.setProperty('--ry', `${(x * 36).toFixed(1)}deg`)
-    el.style.setProperty('--rx', `${(-y * 28).toFixed(1)}deg`)
-  }
-  const onPointerLeave = (e: PointerEvent<HTMLElement>) => {
-    e.currentTarget.style.removeProperty('--rx')
-    e.currentTarget.style.removeProperty('--ry')
-  }
-  return { onPointerMove, onPointerLeave }
-}
 
 export default function Home() {
   const [q, setQ] = useState('')
@@ -70,6 +53,7 @@ export default function Home() {
 
   return (
     <div className="pb-24">
+      <HomeDraftCard />
       <Hero q={q} setQ={setQ} onPick={(c) => setFilter(c, true)} />
       <div ref={catalogRef} className="scroll-mt-16" />
       <AnimatePresence mode="wait" initial={false}>
@@ -191,8 +175,8 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
         <motion.div variants={item} className="mt-12">
           <div className="text-eyebrow mb-4 text-muted-2">{t('home.browse')}</div>
           <motion.ul variants={reduce ? undefined : staggerContainer(0.05, 0.15)} className="flex flex-wrap justify-center gap-3">
-            {CATEGORY_ORDER.map((c, i) => (
-              <CategoryTile key={c} cat={c} index={i} onPick={() => onPick(c)} />
+            {CATEGORY_ORDER.map((c) => (
+              <CategoryTile key={c} cat={c} onPick={() => onPick(c)} />
             ))}
           </motion.ul>
         </motion.div>
@@ -201,10 +185,9 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
   )
 }
 
-function CategoryTile({ cat, index, onPick }: { cat: ToolCategory; index: number; onPick: () => void }) {
+function CategoryTile({ cat, onPick }: { cat: ToolCategory; onPick: () => void }) {
   const reduce = useReducedMotion()
   const acc = categoryAccent(cat)
-  const tilt = useTilt()
   const count = toolsInCategory(cat).length
   const t = useT()
   return (
@@ -212,16 +195,13 @@ function CategoryTile({ cat, index, onPick }: { cat: ToolCategory; index: number
       <button
         type="button"
         onClick={onPick}
-        {...tilt}
         style={acc.style as CSSProperties}
         className={clsx(
           'group flex h-full w-full flex-col items-center gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--accent)_28%,var(--color-border))] px-2 pt-5 pb-4 text-center shadow-soft transition-[transform,box-shadow,border-color] duration-200',
           'bg-[linear-gradient(180deg,color-mix(in_oklab,var(--accent)_16%,var(--color-surface)),var(--color-surface)_80%)] hover:-translate-y-1 hover:border-[color-mix(in_oklab,var(--accent)_55%,var(--color-border))] hover:shadow-glow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
         )}
       >
-        <span style={{ animationDelay: `${(index % 4) * 0.45}s` }} className="motion-safe:animate-float">
-          <Icon3D icon={CATEGORY_META[cat].icon} palette={pal(cat)} size={56} />
-        </span>
+        <Icon3D icon={CATEGORY_META[cat].icon} palette={pal(cat)} size={56} />
         <span className="min-w-0">
           <span className="block text-[13px] leading-tight font-semibold text-fg">{catLabel(t, cat)}</span>
           <span className={clsx('mt-1 block text-[11px] font-medium', acc.text)}>{t('home.toolsCount', { count })}</span>
@@ -333,15 +313,14 @@ function ToolGrid({ tools, animate }: { tools: ToolDef[]; animate: boolean }) {
 }
 
 function ToolCard({ tool, animate }: { tool: ToolDef; animate: boolean }) {
+  const tr = useT()
   const acc = categoryAccent(tool.category)
   const required = usePlans((s) => toolTier(tool.id, s.plans))
   const locked = useLockedTier(required)
-  const tilt = useTilt()
   return (
     <motion.li variants={animate ? staggerItem : undefined} className="min-w-0">
       <Link
         to={`/tools/${tool.id}`}
-        {...tilt}
         style={acc.style as CSSProperties}
         className={clsx(
           'group card-wash relative flex h-full flex-col items-center gap-3 overflow-hidden rounded-2xl border border-[color-mix(in_oklab,var(--accent)_22%,var(--color-border))] bg-surface px-3 pt-5 pb-4 text-center shadow-card transition-[transform,box-shadow,border-color] duration-200 ease-out',
@@ -358,9 +337,9 @@ function ToolCard({ tool, animate }: { tool: ToolDef; animate: boolean }) {
           <span className="flex min-w-0 items-center justify-center gap-1.5 sm:justify-start">
             <span className="text-title text-[14px] leading-snug sm:truncate sm:text-[15px]">{tool.name}</span>
             {tool.featured && (
-              <span className="inline-flex shrink-0 items-center text-amber-500" title="Popular">
+              <span className="inline-flex shrink-0 items-center text-amber-500" title={tr('common.popular')}>
                 <Star size={12} fill="currentColor" aria-hidden="true" />
-                <span className="sr-only">Popular</span>
+                <span className="sr-only">{tr('common.popular')}</span>
               </span>
             )}
           </span>
@@ -369,10 +348,10 @@ function ToolCard({ tool, animate }: { tool: ToolDef; animate: boolean }) {
             <span className="mt-2 flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
               {tool.opensViewer && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-[var(--accent)] uppercase">
-                  <WandSparkles size={10} aria-hidden="true" /> Editor
+                  <WandSparkles size={10} aria-hidden="true" /> {tr('pages.home.editor')}
                 </span>
               )}
-              {locked && <TierBadge tier={locked} locked size="xs" srLabel="plan required" />}
+              {locked && <TierBadge tier={locked} locked size="xs" srLabel={tr('pages.home.planRequired')} />}
             </span>
           )}
         </span>
@@ -385,18 +364,19 @@ function ToolCard({ tool, animate }: { tool: ToolDef; animate: boolean }) {
 // ---- how it works ---------------------------------------------------------------------------------------
 
 function HowItWorks() {
+  const tr = useT()
   const reduce = useReducedMotion()
   const steps: { icon: string; palette: Palette; title: string; text: string }[] = [
-    { icon: 'Upload', palette: 'cat-convert-to', title: 'Drop your file', text: 'Pick a tool and drag in a PDF, Office document or image — or paste it.' },
-    { icon: 'SlidersHorizontal', palette: 'cat-organize', title: 'Adjust if you like', text: 'Sensible defaults are already set. Tweak pages, quality or layout when you need to.' },
-    { icon: 'Download', palette: 'cat-convert-from', title: 'Download the result', text: 'Get your file in seconds, or send it straight into another tool.' },
+    { icon: 'Upload', palette: 'cat-convert-to', title: tr('pages.home.dropYourFile'), text: tr('pages.home.pickAToolAndDrag') },
+    { icon: 'SlidersHorizontal', palette: 'cat-organize', title: tr('pages.home.adjustIfYouLike'), text: tr('pages.home.sensibleDefaultsAreAlreadySet') },
+    { icon: 'Download', palette: 'cat-convert-from', title: tr('pages.home.downloadTheResult'), text: tr('pages.home.getYourFileInSeconds') },
   ]
   return (
     <section className="mt-24" aria-labelledby="how-h">
       <div className="mb-10 text-center">
-        <div className="text-eyebrow text-brand-600 dark:text-brand-300">How it works</div>
+        <div className="text-eyebrow text-brand-600 dark:text-brand-300">{tr('pages.home.howItWorks')}</div>
         <h2 id="how-h" className="text-title mt-2 text-3xl sm:text-4xl">
-          Three steps. <span className="text-gradient">No learning curve.</span>
+          {tr('pages.home.threeSteps')} <span className="text-gradient">{tr('pages.home.noLearningCurve')}</span>
         </h2>
       </div>
       <motion.ol variants={reduce ? undefined : staggerContainer(0.15)} initial={reduce ? false : 'initial'} whileInView={reduce ? undefined : 'animate'} viewport={{ once: true, margin: '0px 0px -10% 0px' }} className="grid gap-6 sm:grid-cols-3">
@@ -416,21 +396,22 @@ function HowItWorks() {
 // ---- why folio ------------------------------------------------------------------------------------------
 
 function WhyFolio() {
+  const tr = useT()
   const reduce = useReducedMotion()
   const hosted = useAccountsEnabled()
   const facts: { icon: string; palette: Palette; eyebrow: string; title: string; text: string; link?: { to: string; label: string } }[] = [
-    { icon: 'Lock', palette: 'cat-security', eyebrow: 'Privacy', title: 'Your files stay yours', text: 'Files are processed privately, never shared, and deleted automatically after 24 hours.' },
-    { icon: 'Layers', palette: 'brand', eyebrow: 'Breadth', title: `${TOOLS.length} tools, one place`, text: 'Organize, convert, edit, sign, compress, protect and compare — and chain one tool into the next.' },
+    { icon: 'Lock', palette: 'cat-security', eyebrow: tr('pages.home.privacy'), title: tr('pages.home.yourFilesStayYours'), text: tr('pages.home.filesAreProcessedPrivatelyNever') },
+    { icon: 'Layers', palette: 'brand', eyebrow: tr('pages.home.breadth'), title: tr('pages.home.lengthToolsOnePlace', { length: TOOLS.length }), text: tr('pages.home.organizeConvertEditSignCompress') },
     hosted
-      ? { icon: 'Sparkles', palette: 'cat-review', eyebrow: 'Fair pricing', title: 'Free to start', text: 'The everyday tools are free. Upgrade only when you need more power, bigger files or the API.', link: { to: '/pricing', label: 'See plans' } }
-      : { icon: 'Infinity', palette: 'cat-review', eyebrow: 'Freedom', title: 'No limits, no sign-up', text: 'Self-hosted and open source: no file-size caps, no daily quotas and no watermarks on your files.' },
+      ? { icon: 'Sparkles', palette: 'cat-review', eyebrow: tr('pages.home.fairPricing'), title: tr('pages.home.freeToStart'), text: tr('pages.home.theEverydayToolsAreFree'), link: { to: '/pricing', label: tr('pages.home.seePlans') } }
+      : { icon: 'Infinity', palette: 'cat-review', eyebrow: tr('pages.home.freedom'), title: tr('pages.home.noLimitsNoSignUp'), text: tr('pages.home.selfHostedAndOpenSource') },
   ]
   return (
     <section className="mt-24" aria-labelledby="why-h">
       <div className="mb-10 text-center">
-        <div className="text-eyebrow text-brand-600 dark:text-brand-300">Why Folio</div>
+        <div className="text-eyebrow text-brand-600 dark:text-brand-300">{tr('pages.home.whyFolio')}</div>
         <h2 id="why-h" className="text-title mt-2 text-3xl sm:text-4xl">
-          Acrobat-class tools, <span className="text-gradient">none of the hassle</span>.
+          {tr('pages.home.acrobatClassTools')} <span className="text-gradient">{tr('pages.home.noneOfTheHassle')}</span>.
         </h2>
       </div>
       <motion.ul variants={reduce ? undefined : staggerContainer(0.08)} initial={reduce ? false : 'initial'} whileInView={reduce ? undefined : 'animate'} viewport={{ once: true, margin: '0px 0px -10% 0px' }} className="grid gap-4 sm:grid-cols-3">

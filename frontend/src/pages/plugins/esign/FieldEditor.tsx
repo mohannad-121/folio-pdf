@@ -25,6 +25,7 @@ import clsx from 'clsx'
 import { Skeleton } from '../../../components/ui'
 import { FIELD_LABEL, FIELD_SIZE, newKey, useBlobUrl, type FieldIn, type FieldType, type Role } from './esignApi'
 import { inputCls, labelCls } from './ui'
+import { useT } from '../../../lib/i18n'
 
 export interface EditorParticipant {
   key: string
@@ -90,6 +91,7 @@ export default function FieldEditor({
   onChange?: (fields: FieldIn[]) => void
   readOnly?: boolean
 }) {
+  const t = useT()
   const signers = participants.filter((p) => p.role !== 'cc')
   const [active, setActive] = useState<string>(signers[0]?.key ?? '')
   const [armed, setArmed] = useState<FieldType | null>(null)
@@ -111,10 +113,10 @@ export default function FieldEditor({
   return (
     <div className={clsx('grid gap-4', readOnly ? 'grid-cols-1' : 'lg:grid-cols-[13rem_minmax(0,1fr)_16rem]')}>
       {!readOnly && (
-        <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start" aria-label="Field palette">
+        <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start" aria-label={t('esign.fieldEditor.fieldPalette')}>
           <div>
             <label htmlFor="esign-active-participant" className={labelCls}>
-              Fields for
+              {t('esign.fieldEditor.fieldsFor')}
             </label>
             <select id="esign-active-participant" className={inputCls} value={activeKey} onChange={(e) => setActive(e.target.value)}>
               {signers.map((p) => (
@@ -125,7 +127,7 @@ export default function FieldEditor({
             </select>
           </div>
           {signers.length === 0 ? (
-            <p className="text-sm text-muted">Add a participant first.</p>
+            <p className="text-sm text-muted">{t('esign.fieldEditor.addAParticipantFirst')}</p>
           ) : (
             <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
               {PALETTE.map(({ type, icon: Icon }) => (
@@ -150,11 +152,11 @@ export default function FieldEditor({
               ))}
             </div>
           )}
-          <p className="text-xs text-muted">{armed ? `Click on a page to place a ${FIELD_LABEL[armed].toLowerCase()} field.` : 'Drag a field onto the page, or click one and then click the page.'}</p>
+          <p className="text-xs text-muted">{armed ? t('esign.fieldEditor.clickOnAPageTo', { value: FIELD_LABEL[armed].toLowerCase() }) : t('esign.fieldEditor.dragAFieldOntoThe')}</p>
         </aside>
       )}
 
-      <div className="min-w-0 space-y-4" aria-label="Document pages">
+      <div className="min-w-0 space-y-4" aria-label={t('esign.fieldEditor.documentPages')}>
         {pages.map(([pw, ph], i) => (
           <PageCanvas
             key={i}
@@ -181,7 +183,7 @@ export default function FieldEditor({
       </div>
 
       {!readOnly && (
-        <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Field properties">
+        <aside className="lg:sticky lg:top-20 lg:self-start" aria-label={t('esign.fieldEditor.fieldProperties')}>
           {sel ? (
             <Properties
               field={sel}
@@ -196,7 +198,7 @@ export default function FieldEditor({
             />
           ) : (
             <div className="rounded-xl border border-dashed border-border p-4 text-sm text-muted">
-              Select a field to edit its properties. Use the arrow keys to nudge it (Shift for bigger steps) and Delete to remove it.
+              {t('esign.fieldEditor.selectAFieldToEdit')}
             </div>
           )}
         </aside>
@@ -236,6 +238,7 @@ function PageCanvas({
   onPlace: (type: FieldType | null, x: number, y: number) => void
   armed: FieldType | null
 }) {
+  const t = useT()
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [visible, setVisible] = useState(page <= 2)
@@ -271,7 +274,7 @@ function PageCanvas({
 
   return (
     <div>
-      <div className="mb-1 text-xs text-muted">Page {page}</div>
+      <div className="mb-1 text-xs text-muted">{t('esign.fieldEditor.pagePage', { page })}</div>
       <div
         ref={box}
         className={clsx('relative w-full overflow-hidden rounded-lg border border-border bg-white shadow-sm', armed && 'cursor-crosshair')}
@@ -289,7 +292,7 @@ function PageCanvas({
         }}
       >
         {url ? (
-          <img src={url} alt={`Page ${page}`} data-page-image="1" className="pointer-events-auto absolute inset-0 h-full w-full select-none" draggable={false} />
+          <img src={url} alt={t('esign.fieldEditor.pagePage', { page })} data-page-image="1" className="pointer-events-auto absolute inset-0 h-full w-full select-none" draggable={false} />
         ) : error ? (
           <div className="absolute inset-0 grid place-items-center text-sm text-red-600">{error}</div>
         ) : (
@@ -341,6 +344,7 @@ function FieldBox({
   onMove: (rect: [number, number, number, number]) => void
   onDelete: () => void
 }) {
+  const t = useT()
   const [x0, y0, x1, y1] = field.rect
   const drag = useRef<{ mode: 'move' | 'resize'; sx: number; sy: number; rect: [number, number, number, number] } | null>(null)
   const [live, setLive] = useState<[number, number, number, number] | null>(null)
@@ -395,7 +399,7 @@ function FieldBox({
     <div
       role="button"
       tabIndex={0}
-      aria-label={`${FIELD_LABEL[field.type]} for ${owner}, page ${field.page}${field.required ? ', required' : ''}`}
+      aria-label={t('esign.fieldEditor.valueForOwnerPagePage', { value: FIELD_LABEL[field.type], owner, page: field.page, value2: field.required ? t('esign.fieldEditor.required') : '' })}
       aria-pressed={selected}
       onKeyDown={onKey}
       onFocus={onSelect}
@@ -453,6 +457,7 @@ function Properties({
   onDelete: () => void
   onDuplicate: () => void
 }) {
+  const t = useT()
   const id = (s: string) => `esign-prop-${s}`
   const others = fields.filter((f) => f.key !== field.key && ['checkbox', 'radio', 'dropdown', 'text'].includes(f.type))
   const isText = TEXTY.includes(field.type) || field.type === 'text'
@@ -463,17 +468,17 @@ function Properties({
           <Type size={14} aria-hidden="true" /> {FIELD_LABEL[field.type]}
         </h3>
         <div className="flex gap-1">
-          <button type="button" onClick={onDuplicate} className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Duplicate field">
+          <button type="button" onClick={onDuplicate} className="rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label={t('esign.fieldEditor.duplicateField')}>
             <Copy size={14} />
           </button>
-          <button type="button" onClick={onDelete} className="rounded-md p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10" aria-label="Delete field">
+          <button type="button" onClick={onDelete} className="rounded-md p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10" aria-label={t('esign.fieldEditor.deleteField')}>
             <Trash size={14} />
           </button>
         </div>
       </div>
       <div>
         <label htmlFor={id('who')} className={labelCls}>
-          Assigned to
+          {t('esign.fieldEditor.assignedTo')}
         </label>
         <select id={id('who')} className={inputCls} value={field.participant} onChange={(e) => onChange({ participant: e.target.value })}>
           {participants.map((p) => (
@@ -485,32 +490,32 @@ function Properties({
       </div>
       <div>
         <label htmlFor={id('label')} className={labelCls}>
-          Label / tooltip
+          {t('esign.fieldEditor.labelTooltip')}
         </label>
         <input id={id('label')} className={inputCls} value={field.label} maxLength={200} onChange={(e) => onChange({ label: e.target.value })} />
       </div>
       <div>
         <label htmlFor={id('name')} className={labelCls}>
-          Field name (for data export and prefill)
+          {t('esign.fieldEditor.fieldNameForDataExport')}
         </label>
         <input id={id('name')} className={inputCls} value={field.name ?? ''} maxLength={80} placeholder={field.type} onChange={(e) => onChange({ name: e.target.value })} />
       </div>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={field.required} disabled={field.read_only} onChange={(e) => onChange({ required: e.target.checked })} /> Required
+        <input type="checkbox" checked={field.required} disabled={field.read_only} onChange={(e) => onChange({ required: e.target.checked })} /> {t('common.required')}
       </label>
       {isText && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={field.read_only} onChange={(e) => onChange({ read_only: e.target.checked, required: e.target.checked ? false : field.required })} /> Read-only (prefilled)
+          <input type="checkbox" checked={field.read_only} onChange={(e) => onChange({ read_only: e.target.checked, required: e.target.checked ? false : field.required })} /> {t('esign.fieldEditor.readOnlyPrefilled')}
         </label>
       )}
       {isText && (
         <div>
           <label htmlFor={id('value')} className={labelCls}>
-            {field.read_only ? 'Value' : 'Default value'}
+            {field.read_only ? t('common.value') : t('esign.fieldEditor.defaultValue')}
           </label>
           {field.type === 'dropdown' ? (
             <select id={id('value')} className={inputCls} value={field.value} onChange={(e) => onChange({ value: e.target.value })}>
-              <option value="">(none)</option>
+              <option value="">{t('esign.fieldEditor.none')}</option>
               {field.options.map((o) => (
                 <option key={o}>{o}</option>
               ))}
@@ -523,7 +528,7 @@ function Properties({
       {(field.type === 'radio' || field.type === 'dropdown') && (
         <div>
           <label htmlFor={id('options')} className={labelCls}>
-            Options (one per line)
+            {t('esign.fieldEditor.optionsOnePerLine')}
           </label>
           <textarea
             id={id('options')}
@@ -538,21 +543,21 @@ function Properties({
         <>
           <div>
             <label htmlFor={id('format')} className={labelCls}>
-              Format
+              {t('common.format')}
             </label>
             <select id={id('format')} className={inputCls} value={field.validation.format ?? 'none'} onChange={(e) => onChange({ validation: { ...field.validation, format: e.target.value as 'none' } })}>
-              <option value="none">Any text</option>
-              <option value="email">Email address</option>
-              <option value="number">Number</option>
-              <option value="date">Date</option>
-              <option value="phone">Phone number</option>
-              <option value="zip">Postal code</option>
+              <option value="none">{t('esign.fieldEditor.anyText')}</option>
+              <option value="email">{t('esign.fieldEditor.emailAddress')}</option>
+              <option value="number">{t('esign.fieldEditor.number')}</option>
+              <option value="date">{t('common.date')}</option>
+              <option value="phone">{t('esign.fieldEditor.phoneNumber')}</option>
+              <option value="zip">{t('esign.fieldEditor.postalCode')}</option>
             </select>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label htmlFor={id('maxlen')} className={labelCls}>
-                Max length
+                {t('esign.fieldEditor.maxLength')}
               </label>
               <input
                 id={id('maxlen')}
@@ -566,14 +571,14 @@ function Properties({
             </div>
             <div>
               <label htmlFor={id('size')} className={labelCls}>
-                Font size
+                {t('common.fontSize')}
               </label>
-              <input id={id('size')} type="number" min={0} max={72} className={inputCls} value={field.font_size || ''} placeholder="Auto" onChange={(e) => onChange({ font_size: Number(e.target.value) || 0 })} />
+              <input id={id('size')} type="number" min={0} max={72} className={inputCls} value={field.font_size || ''} placeholder={t('esign.fieldEditor.auto')} onChange={(e) => onChange({ font_size: Number(e.target.value) || 0 })} />
             </div>
           </div>
           <div>
             <label htmlFor={id('regex')} className={labelCls}>
-              Pattern (regular expression)
+              {t('esign.fieldEditor.patternRegularExpression')}
             </label>
             <input
               id={id('regex')}
@@ -589,7 +594,7 @@ function Properties({
       {field.type === 'date_signed' && (
         <div>
           <label htmlFor={id('datefmt')} className={labelCls}>
-            Date format
+            {t('esign.fieldEditor.dateFormat')}
           </label>
           <select id={id('datefmt')} className={inputCls} value={field.validation.date_format ?? 'YYYY-MM-DD'} onChange={(e) => onChange({ validation: { ...field.validation, date_format: e.target.value as 'YYYY-MM-DD' } })}>
             {['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY', 'D MMM YYYY'].map((f) => (
@@ -599,26 +604,26 @@ function Properties({
         </div>
       )}
       <fieldset className="space-y-2 border-t border-border pt-3">
-        <legend className="text-xs font-medium text-muted">Show only when</legend>
+        <legend className="text-xs font-medium text-muted">{t('esign.fieldEditor.showOnlyWhen')}</legend>
         <select
-          aria-label="Condition field"
+          aria-label={t('esign.fieldEditor.conditionField')}
           className={inputCls}
           value={field.conditional?.field ?? ''}
           onChange={(e) => onChange({ conditional: e.target.value ? { field: e.target.value, equals: field.conditional?.equals ?? 'true' } : null })}
         >
-          <option value="">Always shown</option>
+          <option value="">{t('esign.fieldEditor.alwaysShown')}</option>
           {others.map((f) => (
             <option key={f.key} value={f.key}>
-              {f.name || f.label || FIELD_LABEL[f.type]} (page {f.page})
+              {t('esign.fieldEditor.namePagePage', { name: f.name || f.label || FIELD_LABEL[f.type], page: f.page })}
             </option>
           ))}
         </select>
         {field.conditional && (
-          <input aria-label="Condition value" className={inputCls} value={field.conditional.equals} placeholder="equals (true for a ticked box)" onChange={(e) => onChange({ conditional: { field: field.conditional!.field, equals: e.target.value } })} />
+          <input aria-label={t('esign.fieldEditor.conditionValue')} className={inputCls} value={field.conditional.equals} placeholder={t('esign.fieldEditor.equalsTrueForATicked')} onChange={(e) => onChange({ conditional: { field: field.conditional!.field, equals: e.target.value } })} />
         )}
       </fieldset>
       <p className="text-xs text-muted tabular">
-        x {Math.round(field.rect[0])}, y {Math.round(field.rect[1])} · {Math.round(field.rect[2] - field.rect[0])} × {Math.round(field.rect[3] - field.rect[1])} pt
+        {t('esign.fieldEditor.xRoundYRound2Round3', { round: Math.round(field.rect[0]), round2: Math.round(field.rect[1]), round3: Math.round(field.rect[2] - field.rect[0]), round4: Math.round(field.rect[3] - field.rect[1]) })}
       </p>
     </div>
   )

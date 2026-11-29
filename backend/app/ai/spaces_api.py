@@ -10,6 +10,7 @@ import secrets
 import shutil
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -32,6 +33,7 @@ from ..models.ai import (
     AiSpaceEvent,
     AiSpaceMember,
     AiSpaceNote,
+    AiSpaceOrgShare,
     AiSpaceShareLink,
     AiSpaceSource,
 )
@@ -62,10 +64,12 @@ from .spaces import (
     loaded_sources,
     log_event,
     member_row,
+    org_share_role,
     remove_space_files,
     source_out,
     source_pdf,
     space_dir,
+    user_org_ids,
     valid_id,
 )
 
@@ -102,6 +106,7 @@ def _require_owner(db: Session, space_id: str, principal: Principal) -> AiSpace:
 def _space_out(space: AiSpace, role: str, db: Session, detail: bool = False) -> dict[str, Any]:
     n_sources = db.scalar(select(func.count(AiSpaceSource.id)).where(AiSpaceSource.space_id == space.id)) or 0
     n_members = db.scalar(select(func.count(AiSpaceMember.id)).where(AiSpaceMember.space_id == space.id)) or 0
+    n_orgs = db.scalar(select(func.count(AiSpaceOrgShare.id)).where(AiSpaceOrgShare.space_id == space.id)) or 0
     out: dict[str, Any] = {
         "id": space.id,
         "name": space.name,
@@ -114,7 +119,8 @@ def _space_out(space: AiSpace, role: str, db: Session, detail: bool = False) -> 
         "members": n_members,
         "created": iso(space.created_at),
         "updated": iso(space.updated_at),
-        "shared": n_members > 0,
+        "shared": n_members > 0 or n_orgs > 0,
+        "org_shared": n_orgs > 0,
     }
     if detail:
         srcs = db.scalars(
@@ -190,10 +196,32 @@ def shared_with_me(principal: Principal = Depends(require_account), db: Session 
         space = db.get(AiSpace, m.space_id)
         if space is None or space.owner == owner_of(principal):
             continue
-        item = _space_out(space, m.role, db)
+        role = m.role
+        org_role = org_share_role(db, space.id, principal)
+        if org_role and ROLE_RANK[org_role] > ROLE_RANK.get(role, 0):
+            role = org_role
+        item = _space_out(space, role, db)
         item["invited_at"] = iso(m.invited_at)
         item["accepted"] = m.accepted_at is not None
         out.append(item)
+    seen = {s["id"] for s in out}
+    orgs = user_org_ids(db, principal.user.id)
+    if orgs:
+        for share in db.scalars(select(AiSpaceOrgShare).where(AiSpaceOrgShare.org_id.in_(orgs))).all():
+            if share.space_id in seen:
+                continue
+            space = db.get(AiSpace, share.space_id)
+            if space is None or space.owner == owner_of(principal):
+                continue
+            role = org_share_role(db, space.id, principal)
+            if role is None:  # e.g. the owner has left the organization since sharing
+                continue
+            item = _space_out(space, role, db)
+            item["invited_at"] = iso(share.created_at)
+            item["accepted"] = True
+            item["via_org"] = share.org_name
+            out.append(item)
+            seen.add(space.id)
     return {"spaces": out}
 
 
@@ -242,6 +270,7 @@ def delete_space(space_id: str, principal: Principal = Depends(require_account),
         AiSpaceAccessRequest,
         AiSpaceAssistant,
         AiSpaceEvent,
+        AiSpaceOrgShare,
     ):
         for row in db.scalars(select(model).where(model.space_id == space.id)).all():
             db.delete(row)
@@ -259,8 +288,11 @@ def delete_space(space_id: str, principal: Principal = Depends(require_account),
 
 
 class SourceIn(BaseModel):
-    kind: Literal["upload", "library-doc", "url", "text", "note"]
+    kind: Literal["upload", "library-doc", "url", "text", "note", "connector"]
     file_id: str | None = None
+    # kind "connector": import a file from connected cloud storage (/api/connectors/{provider})
+    provider: str | None = Field(default=None, max_length=20, pattern=r"^[a-z]+$")
+    item_id: str | None = Field(default=None, max_length=1024)
     doc_id: str | None = Field(default=None, max_length=100)
     url: str | None = Field(default=None, max_length=4096)
     text: str | None = Field(default=None, max_length=2_000_000)
@@ -285,6 +317,10 @@ def add_source(
         if not body.url:
             raise HTTPException(status_code=400, detail="Provide url")
         src = add_url(db, space, principal, body.url, body.title)
+    elif body.kind == "connector":
+        if not body.provider or not body.item_id:
+            raise HTTPException(status_code=400, detail="Provide provider and item_id")
+        src = _add_connector(db, space, principal, body.provider, body.item_id, body.title, body.password)
     else:
         if not (body.text or "").strip():
             raise HTTPException(status_code=400, detail="Provide text")
@@ -293,6 +329,37 @@ def add_source(
     space.updated_at = utcnow()
     db.flush()
     return source_out(src)
+
+
+def _add_connector(
+    db: Session,
+    space: AiSpace,
+    principal: Principal,
+    provider: str,
+    item_id: str,
+    title: str | None,
+    password: str | None,
+) -> AiSpaceSource:
+    """Download one file through the caller's own cloud connection and add it as a source.
+
+    Uses the connector module's own helpers (owner-scoped connection lookup, token refresh, size caps);
+    nothing in that module is modified.
+    """
+    try:
+        from ..tools import connectors as cx  # noqa: PLC0415 - optional module, read-only use
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Cloud storage connectors are not available on this server") from e
+    prov = cx._provider(provider)
+    owner = cx.owner_of(principal)
+    limit = cx._max_bytes(principal)
+    dl = cx._run(db, owner, prov, lambda token: prov.download(token, item_id, limit))
+    sf = store.save_bytes(dl.data, dl.name or "document", dl.mime)
+    try:
+        return add_upload(
+            db, space, principal, sf.file_id, title or sf.name, password, kind="connector", ref=f"{prov.id}:{item_id}"
+        )
+    finally:
+        store.delete(sf.file_id)
 
 
 def _source(db: Session, space: AiSpace, source_id: str) -> AiSpaceSource:
@@ -530,13 +597,24 @@ def generate_overview(space_id: str, principal: Principal = Depends(require_acco
     return {"overview": space.overview, "usage": usage.as_dict()}
 
 
+class AudioLine(BaseModel):
+    speaker: Literal["A", "B"] = "A"
+    text: str = Field(min_length=1, max_length=4000)
+
+
 class OverviewItem(BaseModel):
     id: str | None = Field(default=None, max_length=40)
-    kind: Literal["summary", "theme", "source", "questions", "text", "note", "logo"]
+    kind: Literal["summary", "theme", "source", "questions", "text", "note", "logo", "audio"]
     title: str = Field(default="", max_length=300)
     body: str = Field(default="", max_length=20000)
     questions: list[str] = Field(default_factory=list, max_length=20)
     source_ids: list[str] = Field(default_factory=list, max_length=100)
+    # kind "audio": the podcast script, and an MP3 stored with the space (``audio_key``). To attach a new
+    # rendering, pass ``audio_file_id`` (an upload-store MP3, e.g. from /api/ai/audio-overview/render).
+    lines: list[AudioLine] = Field(default_factory=list, max_length=400)
+    audio_key: str | None = Field(default=None, max_length=60)
+    audio_file_id: str | None = Field(default=None, max_length=40)
+    duration_seconds: int | None = Field(default=None, ge=0, le=36000)
 
 
 class OverviewIn(BaseModel):
@@ -551,10 +629,31 @@ def edit_overview(
 ):
     space, _ = access(db, space_id, principal, "contributor")
     ov = dict(space.overview or {})
-    ov["items"] = [
-        {**it.model_dump(), "id": it.id or _item_id(), "questions": [q[:300] for q in it.questions]}
-        for it in body.items
-    ]
+    d = space_dir(space.id)
+    items = []
+    for it in body.items:
+        item = {**it.model_dump(exclude={"audio_file_id"}), "id": it.id or _item_id()}
+        item["questions"] = [q[:300] for q in it.questions]
+        if it.kind == "audio":
+            key = it.audio_key if it.audio_key and _AUDIO_KEY_RE.fullmatch(it.audio_key) else None
+            if key and not (d / key).exists():
+                key = None
+            if it.audio_file_id:
+                key = _import_audio(space.id, it.audio_file_id)
+            item["audio_key"] = key
+            if not item["lines"] and not key:
+                raise HTTPException(status_code=400, detail="An audio overview needs a script or an MP3 file")
+        else:
+            item.pop("lines", None)
+            item.pop("audio_key", None)
+            item.pop("duration_seconds", None)
+        items.append(item)
+    ov["items"] = items
+    # audio files no item refers to any more are removed
+    keep = {i.get("audio_key") for i in items if i.get("kind") == "audio"}
+    for f in d.glob("audio-*.mp3"):
+        if f.name not in keep:
+            f.unlink(missing_ok=True)
     if body.remove_logo:
         for p in space_dir(space.id).glob("logo.*"):
             p.unlink(missing_ok=True)
@@ -579,6 +678,40 @@ def edit_overview(
     space.overview = ov
     space.updated_at = utcnow()
     return {"overview": ov}
+
+
+_AUDIO_KEY_RE = re.compile(r"audio-[0-9a-f]{32}\.mp3")
+MAX_AUDIO_BYTES = 80 * 1024 * 1024
+
+
+def _import_audio(space_id: str, file_id: str) -> str:
+    """Copy an MP3 from the upload store into the space folder; returns its key."""
+    sf = store.get(file_id)
+    if sf.size > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Audio files must be smaller than 80 MB")
+    with sf.fs_path.open("rb") as fh:
+        head = fh.read(3)
+    if not (head[:3] == b"ID3" or (len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0)):
+        raise HTTPException(status_code=400, detail="The audio overview must be an MP3 file")
+    key = f"audio-{uuid.uuid4().hex}.mp3"
+    shutil.copyfile(sf.fs_path, space_dir(space_id) / key)
+    return key
+
+
+@spaces.get("/{space_id}/audio/{key}")
+def space_audio(
+    space_id: str, key: str, principal: Principal = Depends(require_account), db: Session = Depends(get_db)
+):
+    """Play an audio overview stored with the space (viewer access)."""
+    space, _ = access(db, space_id, principal, "viewer")
+    if not _AUDIO_KEY_RE.fullmatch(key):
+        raise HTTPException(status_code=404, detail="Audio not found")
+    if not any(i.get("audio_key") == key for i in (space.overview or {}).get("items") or []):
+        raise HTTPException(status_code=404, detail="Audio not found")
+    path = space_dir(space.id) / key
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Audio not found")
+    return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=300"})
 
 
 @spaces.get("/{space_id}/logo")
@@ -937,7 +1070,195 @@ def unshare(space_id: str, principal: Principal = Depends(require_account), db: 
         select(AiSpaceShareLink).where(AiSpaceShareLink.space_id == space.id, AiSpaceShareLink.revoked_at.is_(None))
     ).all():
         link.revoked_at = utcnow()
+    for share in db.scalars(select(AiSpaceOrgShare).where(AiSpaceOrgShare.space_id == space.id)).all():
+        db.delete(share)
     return {"removed_members": n, "unshared": True}
+
+
+# ---- "Everyone in my organization" -------------------------------------------------------------
+
+
+class OrgShareIn(BaseModel):
+    org_id: str = Field(min_length=1, max_length=36)
+    role: Role = "viewer"
+
+
+def _org_share_out(sh: AiSpaceOrgShare) -> dict[str, Any]:
+    return {"id": sh.id, "org_id": sh.org_id, "org_name": sh.org_name, "role": sh.role, "created": iso(sh.created_at)}
+
+
+def _my_orgs(db: Session, principal: Principal) -> list[dict[str, str]]:
+    if principal.user is None:
+        return []
+    ids = user_org_ids(db, principal.user.id)
+    if not ids:
+        return []
+    try:
+        from ..models.teams import Organization  # noqa: PLC0415 - optional module, read-only use
+    except Exception:  # noqa: BLE001
+        return []
+    rows = db.scalars(select(Organization).where(Organization.id.in_(ids)).order_by(Organization.name)).all()
+    return [{"id": o.id, "name": o.name} for o in rows]
+
+
+@spaces.get("/{space_id}/org-shares")
+def list_org_shares(space_id: str, principal: Principal = Depends(require_account), db: Session = Depends(get_db)):
+    """The space's organization shares, and the organizations the owner can share it with."""
+    space = _require_owner(db, space_id, principal)
+    rows = db.scalars(
+        select(AiSpaceOrgShare).where(AiSpaceOrgShare.space_id == space.id).order_by(AiSpaceOrgShare.created_at)
+    ).all()
+    return {"shares": [_org_share_out(r) for r in rows], "organizations": _my_orgs(db, principal)}
+
+
+@spaces.post("/{space_id}/org-shares")
+def add_org_share(
+    space_id: str, body: OrgShareIn, principal: Principal = Depends(require_account), db: Session = Depends(get_db)
+):
+    """Give every member of one of your organizations ``role`` in this space (updates an existing share)."""
+    space = _require_owner(db, space_id, principal)
+    org = next((o for o in _my_orgs(db, principal) if o["id"] == body.org_id), None)
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    row = db.scalar(
+        select(AiSpaceOrgShare).where(AiSpaceOrgShare.space_id == space.id, AiSpaceOrgShare.org_id == org["id"])
+    )
+    if row is None:
+        row = AiSpaceOrgShare(
+            space_id=space.id,
+            org_id=org["id"],
+            org_name=org["name"][:200],
+            role=body.role,
+            created_by=owner_of(principal),
+        )
+        db.add(row)
+    else:
+        row.role, row.org_name = body.role, org["name"][:200]
+    space.updated_at = utcnow()
+    db.flush()
+    return _org_share_out(row)
+
+
+@spaces.delete("/{space_id}/org-shares/{share_id}")
+def remove_org_share(
+    space_id: str, share_id: str, principal: Principal = Depends(require_account), db: Session = Depends(get_db)
+):
+    space = _require_owner(db, space_id, principal)
+    row = db.get(AiSpaceOrgShare, valid_id(share_id))
+    if row is None or row.space_id != space.id:
+        raise HTTPException(status_code=404, detail="Share not found")
+    db.delete(row)
+    return {"deleted": True}
+
+
+# ---- duplicate ------------------------------------------------------------------------------------
+
+
+class DuplicateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+
+
+@spaces.post("/{space_id}/duplicate")
+def duplicate_space(
+    space_id: str,
+    body: DuplicateIn | None = None,
+    principal: Principal = Depends(require_account),
+    db: Session = Depends(get_db),
+):
+    """Copy a space into a new one you own: sources (with their files), overview and notes.
+
+    Members, share links, organization shares, comments, conversations and access requests are not
+    copied. Needs contributor access to the original.
+    """
+    src_space, _ = access(db, space_id, principal, "contributor")
+    owner = owner_of(principal)
+    count = db.scalar(select(func.count(AiSpace.id)).where(AiSpace.owner == owner)) or 0
+    if count >= 500:
+        raise HTTPException(status_code=400, detail="You have reached the maximum number of spaces")
+    name = ((body.name if body else None) or "").strip() or f"{src_space.name} (copy)"
+    new = AiSpace(
+        id=str(uuid.uuid4()),
+        owner=owner,
+        owner_email=(principal.email or None),
+        owner_name=display_name(principal)[:200],
+        name=name[:200],
+        description=src_space.description,
+        theme=dict(src_space.theme or {}),
+        overview={},
+    )
+    db.add(new)
+    db.flush()
+    old_dir, new_dir = space_dir(src_space.id), space_dir(new.id)
+    id_map: dict[str, str] = {}
+    sources = db.scalars(
+        select(AiSpaceSource).where(AiSpaceSource.space_id == src_space.id).order_by(AiSpaceSource.created_at)
+    ).all()
+    for src in sources:
+        nid = str(uuid.uuid4())
+        id_map[src.id] = nid
+        files = {}
+        for attr, ext in (("text_cache", ".json"), ("stored_file", ".pdf")):
+            rel = getattr(src, attr)
+            if rel and (old_dir / Path(rel).name).exists():
+                shutil.copyfile(old_dir / Path(rel).name, new_dir / f"{nid}{ext}")
+                files[attr] = f"{nid}{ext}"
+            else:
+                files[attr] = ""
+        db.add(
+            AiSpaceSource(
+                id=nid,
+                space_id=new.id,
+                kind=src.kind,
+                title=src.title,
+                ref=src.ref,
+                text_cache=files["text_cache"],
+                stored_file=files["stored_file"],
+                sha256=src.sha256,
+                pages=src.pages,
+                chars=src.chars,
+                added_by=owner,
+                added_by_name=display_name(principal)[:200],
+            )
+        )
+    ov = dict(src_space.overview or {})
+    items = []
+    for it in ov.get("items") or []:
+        if not isinstance(it, dict):
+            continue
+        item = {**it, "source_ids": [id_map[x] for x in it.get("source_ids") or [] if x in id_map]}
+        key = item.get("audio_key")
+        if key and _AUDIO_KEY_RE.fullmatch(str(key)) and (old_dir / key).exists():
+            new_key = f"audio-{uuid.uuid4().hex}.mp3"
+            shutil.copyfile(old_dir / key, new_dir / new_key)
+            item["audio_key"] = new_key
+        elif key:
+            item["audio_key"] = None
+        items.append(item)
+    logo = ov.get("logo")
+    if logo and re.fullmatch(r"logo\.(png|jpg|webp)", str(logo)) and (old_dir / logo).exists():
+        shutil.copyfile(old_dir / logo, new_dir / logo)
+    else:
+        logo = None
+    new.overview = {**ov, "items": items, "logo": logo}
+    for n in db.scalars(select(AiSpaceNote).where(AiSpaceNote.space_id == src_space.id)).all():
+        cites = [
+            {**c, "source_id": id_map.get(c.get("source_id"), c.get("source_id"))}
+            for c in (n.citations or [])
+            if isinstance(c, dict)
+        ]
+        db.add(
+            AiSpaceNote(
+                space_id=new.id,
+                title=n.title,
+                body=n.body,
+                origin=n.origin,
+                citations=cites,
+                author=owner,
+                author_name=n.author_name,
+            )
+        )
+    db.flush()
+    return _space_out(new, "owner", db, detail=True)
 
 
 # ---- share links ----------------------------------------------------------------------------------

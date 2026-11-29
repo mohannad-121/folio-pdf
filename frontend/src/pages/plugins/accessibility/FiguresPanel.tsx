@@ -10,6 +10,7 @@ import { Badge, Button, EmptyState, Segmented, Switch } from '../../../component
 import { fetchFigures, inputCls, message, type Figure } from './a11yApi'
 import { useWorkspace } from './context'
 import { ErrorNote, Hint, Loading, PanelHeading } from './common'
+import { translate, useT } from '../../../lib/i18n'
 
 interface Draft {
   alt: string
@@ -19,6 +20,7 @@ interface Draft {
 type Filter = 'all' | 'missing' | 'page'
 
 export default function FiguresPanel() {
+  const t = useT()
   const ws = useWorkspace()
   const { fileId, version, setHighlight } = ws
   const [figs, setFigs] = useState<Figure[] | null>(null)
@@ -35,7 +37,7 @@ export default function FiguresPanel() {
       (r) => alive && setFigs(r.figures),
       (e: unknown) => {
         if (!alive) return
-        setError(handleGatingError(e) ? 'Your plan does not include this feature.' : message(e))
+        setError(handleGatingError(e) ? translate('accessibility.figuresPanel.yourPlanDoesNotInclude') : message(e))
       },
     )
     return () => {
@@ -46,8 +48,8 @@ export default function FiguresPanel() {
   useEffect(() => () => setHighlight(null), [setHighlight])
 
   if (error) return <ErrorNote>{error}</ErrorNote>
-  if (!figs) return <Loading label="Finding images…" />
-  if (figs.length === 0) return <EmptyState compact icon={<Images />} title="No images" description="This PDF has no images or Figure tags, so nothing needs alternate text." />
+  if (!figs) return <Loading label={t('accessibility.figuresPanel.findingImages')} />
+  if (figs.length === 0) return <EmptyState compact icon={<Images />} title={t('accessibility.figuresPanel.noImages')} description={t('accessibility.figuresPanel.thisPdfHasNoImages')} />
 
   const missing = figs.filter((f) => !(f.alt || f.actual_text)).length
   const shown = figs.filter((f) => (filter === 'missing' ? !(f.alt || f.actual_text) : filter === 'page' ? f.page === ws.page : true))
@@ -74,22 +76,22 @@ export default function FiguresPanel() {
 
   return (
     <div className="space-y-3">
-      <PanelHeading title="Figures">
-        <Badge tone={missing ? 'warning' : 'success'}>{missing ? `${missing} without alt text` : 'All described'}</Badge>
+      <PanelHeading title={t('accessibility.figuresPanel.figures')}>
+        <Badge tone={missing ? 'warning' : 'success'}>{missing ? t('accessibility.figuresPanel.missingWithoutAltText', { missing }) : t('accessibility.figuresPanel.allDescribed')}</Badge>
       </PanelHeading>
-      <Hint>Describe what each image conveys in a sentence or two. Mark purely decorative images (borders, flourishes) so screen readers skip them.</Hint>
+      <Hint>{t('accessibility.figuresPanel.describeWhatEachImageConveys')}</Hint>
       <Segmented<Filter>
         size="sm"
-        aria-label="Show"
+        aria-label={t('common.show')}
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'all', label: `All (${figs.length})` },
-          { value: 'missing', label: `Missing (${missing})` },
-          { value: 'page', label: `Page ${ws.page}` },
+          { value: 'all', label: t('accessibility.figuresPanel.allLength', { length: figs.length }) },
+          { value: 'missing', label: t('accessibility.figuresPanel.missingMissing', { missing }) },
+          { value: 'page', label: t('accessibility.figuresPanel.pagePage', { page: ws.page }) },
         ]}
       />
-      {shown.length === 0 && <p className="py-4 text-center text-xs text-muted">No images in this view.</p>}
+      {shown.length === 0 && <p className="py-4 text-center text-xs text-muted">{t('accessibility.figuresPanel.noImagesInThisView')}</p>}
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {shown.map((f) => {
           const d = draftOf(f)
@@ -102,7 +104,7 @@ export default function FiguresPanel() {
                 onMouseEnter={() => f.page && f.bbox && setHighlight({ page: f.page, bbox: f.bbox })}
                 onMouseLeave={() => setHighlight(null)}
                 className="group relative mb-2 grid h-28 w-full place-items-center overflow-hidden rounded-lg bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-500"
-                aria-label={`Show image ${f.number} on page ${f.page ?? '?'}`}
+                aria-label={t('accessibility.figuresPanel.showImageNumberOnPage', { number: f.number, page: f.page ?? '?' })}
               >
                 {f.thumbnail ? <img src={f.thumbnail} alt="" className="max-h-full max-w-full object-contain" /> : <ImageOff size={22} className="text-muted" aria-hidden="true" />}
                 <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">#{f.number}</span>
@@ -111,12 +113,12 @@ export default function FiguresPanel() {
                 </span>
               </button>
               <div className="mb-1 flex flex-wrap items-center gap-1 text-[11px] text-muted">
-                <span>Page {f.page ?? '?'}</span>
-                <Badge tone={f.tagged ? 'info' : 'neutral'}>{f.tagged ? 'Figure tag' : 'Untagged'}</Badge>
-                {!(f.alt || f.actual_text) && <Badge tone="warning">No alt</Badge>}
+                <span>{t('accessibility.figuresPanel.pagePage', { page: f.page ?? '?' })}</span>
+                <Badge tone={f.tagged ? 'info' : 'neutral'}>{f.tagged ? t('accessibility.figuresPanel.figureTag') : t('accessibility.figuresPanel.untagged')}</Badge>
+                {!(f.alt || f.actual_text) && <Badge tone="warning">{t('accessibility.figuresPanel.noAlt')}</Badge>}
               </div>
               <label htmlFor={inputId} className="sr-only">
-                Alternate text for image {f.number}
+                {t('accessibility.figuresPanel.alternateTextForImageNumber', { number: f.number })}
               </label>
               <textarea
                 id={inputId}
@@ -124,11 +126,11 @@ export default function FiguresPanel() {
                 className={inputCls}
                 value={d.decorative ? '' : d.alt}
                 disabled={d.decorative || ws.busy}
-                placeholder={d.decorative ? 'Decorative: hidden from screen readers' : 'Describe the image'}
+                placeholder={d.decorative ? t('accessibility.figuresPanel.decorativeHiddenFromScreenReaders') : t('accessibility.figuresPanel.describeTheImage')}
                 maxLength={2000}
                 onChange={(e) => setDrafts({ ...drafts, [f.id]: { ...d, alt: e.target.value } })}
               />
-              <Switch size="sm" className="mt-1.5" checked={d.decorative} disabled={ws.busy} onChange={(v) => setDrafts({ ...drafts, [f.id]: { ...d, decorative: v } })} label="Decorative" />
+              <Switch size="sm" className="mt-1.5" checked={d.decorative} disabled={ws.busy} onChange={(v) => setDrafts({ ...drafts, [f.id]: { ...d, decorative: v } })} label={t('accessibility.figuresPanel.decorative')} />
             </li>
           )
         })}
@@ -136,14 +138,14 @@ export default function FiguresPanel() {
       {changed.length > 0 && (
         <div className="sticky bottom-0 flex items-center justify-between gap-2 rounded-xl border border-border bg-surface p-2 shadow-card">
           <span className="text-xs text-muted">
-            {changed.length} unsaved change{changed.length === 1 ? '' : 's'}
+            {t('accessibility.figuresPanel.lengthUnsavedChangeValue', { length: changed.length, value: changed.length === 1 ? '' : 's' })}
           </span>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setDrafts({})}>
-              Discard
+              {t('accessibility.figuresPanel.discard')}
             </Button>
             <Button size="sm" onClick={save} disabled={ws.busy}>
-              Save alt text
+              {t('accessibility.figuresPanel.saveAltText')}
             </Button>
           </div>
         </div>

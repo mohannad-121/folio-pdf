@@ -7,6 +7,7 @@ import { forwardRef, useImperativeHandle, useRef } from 'react'
 import clsx from 'clsx'
 import { PageView } from './PageView'
 import { pageSize, pairLabel, STATUS_META, TONE_DOT, type Change, type DocSlot, type Pair } from './compareApi'
+import { useT } from '../../../lib/i18n'
 
 export interface ViewHandle {
   scrollToChange: (c: Change, pair: number) => void
@@ -29,6 +30,7 @@ interface Props {
 type Side = 'old' | 'new'
 
 export const SideBySide = forwardRef<ViewHandle, Props>(function SideBySide({ old: oldSlot, new: newSlot, pairs, changesByPair, selectedId, onSelect, showMarks, sync, zoom, onPairInView }, ref) {
+  const t = useT()
   const panes = { old: useRef<HTMLDivElement>(null), new: useRef<HTMLDivElement>(null) }
   /** scrollTop we set programmatically per pane, so its echo scroll event is not synced back. */
   const expected = useRef<Record<Side, number | null>>({ old: null, new: null })
@@ -119,7 +121,7 @@ export const SideBySide = forwardRef<ViewHandle, Props>(function SideBySide({ ol
             {slot.file.name}
           </span>
         </div>
-        <div ref={panes[side]} onScroll={() => onScroll(side)} className="relative min-h-0 flex-1 overflow-auto bg-surface-2 px-3 py-2" tabIndex={0} aria-label={`${side === 'old' ? 'Old' : 'New'} document pages`}>
+        <div ref={panes[side]} onScroll={() => onScroll(side)} className="relative min-h-0 flex-1 overflow-auto bg-surface-2 px-3 py-2" tabIndex={0} aria-label={t('compare.sideBySide.valueDocumentPages', { value: side === 'old' ? t('common.old') : t('common.new') })}>
           {pairs.map((p, k) => {
             const page = side === 'old' ? p.old_page : p.new_page
             const counterpart = side === 'old' ? p.new_page : p.old_page
@@ -130,9 +132,9 @@ export const SideBySide = forwardRef<ViewHandle, Props>(function SideBySide({ ol
               <div key={k} data-row={k} className="py-2">
                 <div className="mx-auto mb-1.5 flex items-center gap-2 text-[11px] text-muted" style={{ width: `${zoom}%` }}>
                   <span className={clsx('size-1.5 rounded-full', TONE_DOT[meta.tone])} aria-hidden="true" />
-                  <span className="font-medium">{page ? `Page ${page}` : '—'}</span>
+                  <span className="font-medium">{page ? t('compare.sideBySide.pagePage', { page }) : '—'}</span>
                   {p.status !== 'matched' && <span>· {meta.label}</span>}
-                  {p.status === 'matched' && p.changes > 0 && <span>· {p.changes} changes</span>}
+                  {p.status === 'matched' && p.changes > 0 && <span>{t('compare.sideBySide.changesChanges', { changes: p.changes })}</span>}
                 </div>
                 <div className="mx-auto" style={{ width: `${zoom}%` }}>
                   {page ? (
@@ -142,7 +144,7 @@ export const SideBySide = forwardRef<ViewHandle, Props>(function SideBySide({ ol
                       className={clsx('grid w-full place-items-center rounded border-2 border-dashed text-center text-xs', p.status === 'inserted' ? 'border-emerald-400/70 text-emerald-700 dark:text-emerald-300' : 'border-red-400/70 text-red-700 dark:text-red-300')}
                       style={{ aspectRatio: `${counterSize.w} / ${counterSize.h}` }}
                     >
-                      <span className="px-4">{p.status === 'inserted' ? `Not in the old version. ${pairLabel(p)} was inserted.` : `Removed from the new version. ${pairLabel(p)} was deleted.`}</span>
+                      <span className="px-4">{p.status === 'inserted' ? t('compare.sideBySide.notInTheOldVersion', { pairLabel: pairLabel(p) }) : t('compare.sideBySide.removedFromTheNewVersion', { pairLabel: pairLabel(p) })}</span>
                     </div>
                   )}
                 </div>

@@ -10,6 +10,7 @@
 import { lazy } from 'react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
 import './capture/pwa'
+import { translate } from '../../lib/i18n'
 
 const CapturePage = lazy(() => import('./capture/CapturePage'))
 
@@ -20,4 +21,4 @@ export const routes: PluginRoute[] = [
   { path: 'capture/received', Component: lazy(() => import('./capture/ReceivedPage')) },
 ]
 
-export const nav: PluginNav[] = [{ to: '/capture', label: 'Scan', requiresAuth: false }]
+export const nav: PluginNav[] = [{ to: '/capture', get label() { return translate('capture.plugin.scan') }, requiresAuth: false }]

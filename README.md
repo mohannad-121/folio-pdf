@@ -101,6 +101,19 @@ Optional system tools for local dev (the Docker image includes them):
 
 Set `FOLIO_SOFFICE_BIN` / `FOLIO_TESSERACT_BIN` in `backend/.env` if they are not on your PATH. `/api/health` reports what was detected.
 
+### System programs and what degrades without them
+
+Folio runs without any of these programs. Each one turns on more tools. The Docker image includes Ghostscript, LibreOffice and Tesseract. In the desktop app, **Help → Optional components** shows which ones were found.
+
+| Program | Used for | Without it |
+| --- | --- | --- |
+| [Ghostscript](https://www.ghostscript.com/) (`FOLIO_GS_BIN`) | PDF/A and PDF/X conversion, PostScript / EPS → PDF, separations preview, the desktop **Folio PDF printer**, and OCR through ocrmypdf | These tools return a clear error (HTTP 501) that says Ghostscript is needed. The printer shows a dialog with a download link. PDF/A *validation* still works with the built-in checker. |
+| [LibreOffice](https://www.libreoffice.org/) (`FOLIO_SOFFICE_BIN`) | Word, Excel and PowerPoint → PDF; some PDF → Office paths | Office → PDF is turned off. PDF → Word, Excel and PowerPoint still work, because they use pure-Python converters. |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) (`FOLIO_TESSERACT_BIN`) | OCR (searchable PDFs, scan to PDF, text from images) | The OCR tools are turned off. Scans are still made into PDFs, but you cannot search their text. |
+| [veraPDF](https://verapdf.org/) (`FOLIO_VERAPDF_BIN`) | Validating PDF/A and PDF/UA against the reference rules | The built-in pikepdf checker validates on its own. When veraPDF is installed, its report is merged in and takes precedence for PDF/A and PDF/UA. |
+| [jbig2enc](https://github.com/agl/jbig2enc) (`FOLIO_JBIG2_BIN`) | JBIG2 compression of black-and-white scans (PDF Optimizer) | Black-and-white images use CCITT Group 4 instead, and the optimizer report says so. Files come out a little larger. |
+| qpdf | ocrmypdf and some repair steps | ocrmypdf needs qpdf, so OCR also stops working without it. |
+
 ## Configuration
 
 Settings are environment variables (or lines in `backend/.env`). Every one is optional: with none
@@ -174,9 +187,30 @@ set, Folio runs as a self-hosted single-user server with every tool unlocked, SQ
 | --- | --- |
 | `FOLIO_CERT_STORE_KEY` | Secret the Digital ID store encryption key is derived from (else a key file) |
 | `FOLIO_TSA_URL` | Default RFC 3161 timestamp authority |
-| `FOLIO_CERT_ALLOW_PRIVATE_URLS` | Allow TSA / OCSP / CRL requests to private network addresses |
+| `FOLIO_CERT_ALLOW_PRIVATE_URLS` | Allow TSA / OCSP / CRL requests, and LDAP certificate directory servers, on private network addresses |
 | `FOLIO_SIGNATURE_FONT` | Font for signature appearances (default: bundled Noto) |
 | `FOLIO_STAMPS_DIR`, `FOLIO_MAX_CUSTOM_STAMPS`, `FOLIO_MAX_STAMP_CATEGORIES` | Custom stamp storage and limits |
+
+**Fonts**
+
+The font library (the `/fonts` page) lists about 2,000 open-licence families (Google Fonts and Noto).
+Each user downloads the families they need into *My fonts*. A downloaded family is cached once on the
+server, offered in the editor, the FreeText comment tool and the watermark, page-number and
+header & footer tools (as `gf-<id>`), and embedded in the PDF when it is saved.
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_FONTS_DIR` | Shared font cache (default `<data dir>/fonts`) |
+| `FOLIO_FONT_MAX_FILE_MB`, `FOLIO_FONT_CACHE_MAX_MB` | Largest single font file (default 40 MB) and total cache size (default 8 GB) |
+| `FOLIO_FONT_DOWNLOAD_TIMEOUT`, `FOLIO_FONT_PACK_TIMEOUT` | Seconds for one family download (default 90) and for one popular-pack request (default 120) |
+| `FOLIO_FONT_INSTALLS_PER_HOUR` | Downloads per user per hour (default 120; families already cached do not count) |
+| `FOLIO_FONT_OFFLINE` | Never use the network; families already cached still work |
+| `FOLIO_FONTMATCH_DIRS` | Extra folders of installed fonts used to match a document's fonts when editing text (separated by the OS path separator, `;` on Windows, `:` elsewhere) |
+| `FOLIO_FONTMATCH_FC`, `FOLIO_FONTMATCH_SCAN` | Use fontconfig's `fc-match` when it is on `PATH`; scan the system font folders (both default true) |
+| `FOLIO_FONTMATCH_NOTO_DIR` | Extra folder of Noto fonts offered as bundled fallbacks |
+
+The installed-font index is cached in `<data dir>/fontmatch/index.json`. To regenerate the catalog
+(`backend/app/data/font_catalog.json`), run `python backend/scripts/build_font_catalog.py`.
 
 **E-sign** (`FOLIO_ESIGN_*`)
 
@@ -232,8 +266,58 @@ set, Folio runs as a self-hosted single-user server with every tool unlocked, SQ
 ## Build the desktop app
 
 The desktop app (`desktop/`) is an Electron shell. On start it launches the backend, frozen
-with PyInstaller, on a random `127.0.0.1` port; the backend also serves the built frontend,
-so the window loads `http://127.0.0.1:<port>/` and everything is same-origin.
+with PyInstaller, on `127.0.0.1`. The backend also serves the built frontend, so the window loads
+`http://127.0.0.1:<port>/` and everything is same-origin.
+
+**Stable port.** The engine listens on the same port every time. It tries `FOLIO_DESKTOP_PORT`,
+then `desktopPort` in `<userData>/config.json`, then **47821**. The backend is started with
+`FOLIO_PUBLIC_URL=http://127.0.0.1:<port>`, so cloud-connector OAuth redirect URIs never change.
+Register these redirect URIs with your OAuth apps:
+
+```
+http://127.0.0.1:47821/api/connectors/google/callback
+http://127.0.0.1:47821/api/connectors/dropbox/callback
+http://127.0.0.1:47821/api/connectors/onedrive/callback
+http://127.0.0.1:47821/api/connectors/box/callback
+```
+
+If every candidate port is taken, the app falls back to a random port and logs a warning. Connectors then
+need re-registering for that session. Set `FOLIO_DESKTOP_PORT` to a free port to avoid this.
+
+**Connect to a Folio server and sync.** Use **File → Connect to Folio server…** and enter the server address and a
+sign-in token, which is an API key from that server's Account → API keys. Only `http(s)` addresses are accepted.
+The app checks them with `GET <server>/api/auth/me` and stores them in `<userData>/config.json`. The token is
+encrypted with the system keychain (`safeStorage`) when one is available. **File → Sync library**, or an
+automatic interval set in the same window, does the following:
+
+* uploads local library documents the server does not have;
+* pushes newer local copies as new versions;
+* keeps both copies when the same document changed on both sides ("… (conflict from this computer, date)").
+
+Changes made only on the server are left alone. **Disconnect** forgets the server; the local library stays
+as it is. With no server configured, nothing changes. The web app can read the server's library through
+`remote*` helpers in `frontend/src/lib/libraryClient.ts`. The token never leaves the main process.
+
+**Folio PDF printer.** **File → Install Folio PDF printer…** adds a printer named "Folio PDF" that you can
+print to from any app. Each printed document opens in a new viewer tab as a PDF.
+
+* Windows: PowerShell `Add-PrinterPort` (a file in `<userData>\spool\`), the built-in *Microsoft PS
+  Class Driver* and `Add-Printer`. Windows asks for administrator rights if they are needed.
+* macOS / Linux: `lpadmin` with a `file:` device URI. CUPS needs `FileDevice Yes` in
+  `cups-files.conf`; if that is missing, the app shows the exact commands.
+
+The app watches the spool folder and converts each finished PostScript job with `POST /api/create/postscript`.
+That endpoint **needs Ghostscript**; without it you get a dialog explaining what to install.
+**Uninstall Folio PDF printer** removes the printer again.
+
+Other desktop integrations:
+
+* **Edit in external app.** Opens a page image in your image editor, and each save replaces the image in the PDF.
+* **Native print bridge.** `desktopPrinters()` / `desktopPrint()` in `frontend/src/viewer/desktop.ts`.
+* **Risky attachments.** Attachments with extensions that can run code (`.exe .js .vbs .bat .cmd .ps1 .html
+  .hta .svg .lnk .scr .jar .msi` and similar) are never opened without a confirmation.
+
+Unit tests for the port picker, the sync diff and the printer scripts: `node --test desktop/src/__tests__/*.test.js`.
 
 Requirements: Node 22+, the backend virtualenv from [Development](#development) (or any
 Python 3.12+ with `backend/requirements.txt` installed; point `FOLIO_PYTHON` at it) plus
@@ -261,6 +345,83 @@ which builds Windows (x64), macOS (arm64 + x64) and Linux (x64) and attaches the
 **draft** release. Running the workflow manually uploads them as workflow artifacts instead.
 Code signing and notarization switch on when the secrets `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`,
 `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are added to the repository.
+
+**Standards and conversion endpoints**
+
+* `/api/certs/directories` manages LDAP certificate directories (list, create, delete). It also has
+  `/{id}/search` and `/{id}/import`, which add recipients for certificate encryption.
+* `/api/standards/pdfe` converts to PDF/E, and `/api/standards/declare` writes a conformance declaration.
+* `/api/standards/pdfx` takes three options: `prefer_native`, `embed_fonts` and `bleed_mm`. PDF/X-4 is
+  produced natively, so Ghostscript is not required.
+* Office to PDF accepts `tagged`, `bookmarks`, `export_comments`, `pdfa` and `hidden_slides` (Impress).
+
+## Developer platform
+
+The `/developers` page is generated from the server you are on.
+
+**Webhooks**
+
+* **Job webhooks.** Add `callback_url` to the body of any job request. Folio signs each delivery with
+  `X-Folio-Signature: sha256=<hmac>`.
+* **Account event webhooks.** Manage them under `/api/developer/webhooks` or on the Developers page. They
+  cover the events `share.viewed`, `share.downloaded`, `share.commented`, `share.link.created`,
+  `share.link.revoked`, `form.response.received`,
+  `library.document.created`, `library.document.versioned`, `library.document.deleted`,
+  `watch.run.completed` and `esign.*`.
+* **Delivery.** Each subscription has its own secret, which is shown once and can be rotated. Folio retries
+  with backoff and uses the same SSRF protection as job webhooks. Repeated failures switch a subscription
+  off (`FOLIO_WEBHOOKS_DISABLE_AFTER`, default 50). Retries wait on a timer, not in a worker, and each
+  endpoint has at most `FOLIO_WEBHOOKS_PER_ENDPOINT_CONCURRENCY` (default 2) attempts in flight, with up to
+  `FOLIO_WEBHOOKS_PER_ENDPOINT_QUEUE` (default 1000) waiting. A slow endpoint therefore never delays
+  anyone else's events. `FOLIO_WEBHOOKS_WORKERS` sets the pool size (default 16).
+* **Signatures.** Account events carry `X-Folio-Signature-V2: t=<unix>,v1=<hmac("<t>.<body>")>`, which also
+  signs the timestamp, so verify this header to reject replays. `X-Folio-Signature` (body only) is still
+  sent for older integrations. The SDK helpers accept either header.
+* **Limits.** `FOLIO_WEBHOOKS_MAX_SUBSCRIPTIONS` (default 25) and `FOLIO_WEBHOOKS_TESTS_PER_MINUTE` (default 10).
+
+**SDKs.** These live in `sdk/`:
+
+* `sdk/node` (TypeScript) and `sdk/python`: hand-written helpers for upload, run a tool, wait for a job
+  with backoff, download outputs and constant-time webhook verification.
+* `scripts/gen-sdks.sh <server>`: generates full TypeScript, Python, Java and C# clients from
+  `/openapi.json` with openapi-generator, through `npx` or Docker.
+
+See [`sdk/README.md`](sdk/README.md).
+
+**Integrations.** `GET /api/developer/openapi-v2` serves a Swagger 2.0 document with API-key security on the
+`Authorization` header. It covers upload, convert, merge, OCR, compress, extract structure, generate
+document, run a saved action and get a job.
+
+* [`integrations/power-automate`](integrations/power-automate) has a Power Automate / Logic Apps custom
+  connector (`apiDefinition.swagger.json` and `apiProperties.json`).
+* [`integrations/uipath`](integrations/uipath) has UiPath HTTP Request templates.
+
+**Embedding.** `/embed/<file_id>`, `/embed/share/<token>` and `/embed/library/<doc_id>` are bare viewer
+pages for iframes. A share link keeps its password, download and print settings.
+
+* **Query options:** `page`, `zoom`, `theme`, `toolbar`, `download`, `print`, `search`, `open`, `q`, `origin` and
+  `annotations=1`. The last one turns on a comment tool whose notes are sent to the host page and never stored.
+* **Events to the host:** `ready`, `open`, `page`, `pageview {page, ms}`, `selection`, `search`, `download`,
+  `print`, `annotationsChanged` and `error`.
+* **Commands from the host:** `goto`, `search`, `zoom` and `loadAnnotations`.
+
+`public/embed.js` wraps all of this:
+
+```html
+<script src="https://YOUR-FOLIO/embed.js"></script>
+<script>
+  FolioEmbed.create('#viewer', { shareToken: 'TOKEN', annotations: true, onEvent: (e) => console.log(e) })
+</script>
+```
+
+**PWA share target.** The installed web app accepts shared PDFs and photos. When no service worker is
+active, `POST /share-target` stores the files with the same size limits as uploads and redirects. One PDF
+goes to the viewer. Anything else goes to `/capture/received?ids=…`, where photos go to the scanner.
+
+**Organization MFA.** When a team turns on *Require two-step verification*, its members must verify with
+an authenticator app (aal2) before any sensitive action. The API answers `403 mfa_required` or
+`403 mfa_enrollment_required`, and this applies even when `FOLIO_REQUIRE_MFA_FOR_SENSITIVE` is off. After
+sign-in, the app asks for the code or walks the member through setting up an authenticator.
 
 ## Architecture
 
@@ -308,6 +469,8 @@ leaves its control out instead of breaking the page. The viewer side lives in
 ```bash
 cd backend && pytest
 cd frontend && npm run lint && npm run build
+node --test desktop/src/__tests__/*.test.js
+backend/.venv/Scripts/python -m pytest sdk/python/tests   # or backend/.venv/bin/python
 ```
 
 ## License

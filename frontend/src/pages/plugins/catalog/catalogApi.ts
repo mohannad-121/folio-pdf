@@ -1,20 +1,25 @@
 /** Typed client for /api/catalog (see backend/app/tools/catalog.py). */
 import { ApiError, getJson, runTool, sendJson, type FileOut, type ToolResult } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError || e instanceof Error) return e.message
   return String(e)
 }
 
-export type Scope = 'text' | 'comments' | 'bookmarks' | 'fields' | 'metadata' | 'attachments'
+export type Scope = 'text' | 'comments' | 'bookmarks' | 'fields' | 'metadata' | 'attachments' | 'tags' | 'signatures' | 'custom' | 'xmp'
 
 export const SCOPES: { value: Scope; label: string }[] = [
-  { value: 'text', label: 'Page text' },
-  { value: 'comments', label: 'Comments' },
-  { value: 'bookmarks', label: 'Bookmarks' },
-  { value: 'fields', label: 'Form fields' },
-  { value: 'metadata', label: 'Metadata' },
-  { value: 'attachments', label: 'Attachments' },
+  { value: 'text', get label() { return translate('catalog.catalogApi.pageText') } },
+  { value: 'comments', get label() { return translate('common.comments') } },
+  { value: 'bookmarks', get label() { return translate('common.bookmarks') } },
+  { value: 'fields', get label() { return translate('catalog.catalogApi.formFields') } },
+  { value: 'metadata', get label() { return translate('common.metadata') } },
+  { value: 'attachments', get label() { return translate('common.attachments') } },
+  { value: 'tags', get label() { return translate('catalog.catalogApi.tagsAltText') } },
+  { value: 'signatures', get label() { return translate('common.signatures') } },
+  { value: 'custom', get label() { return translate('catalog.catalogApi.customImageMetadata') } },
+  { value: 'xmp', label: 'XMP' },
 ]
 
 export interface IndexOptions {
@@ -23,6 +28,10 @@ export interface IndexOptions {
   include_form_fields: boolean
   include_metadata: boolean
   include_attachments_names: boolean
+  include_tags: boolean
+  include_signatures: boolean
+  include_custom_metadata: boolean
+  include_xmp: boolean
   stemming: 'porter' | 'none'
   stop_words: boolean
   ocr_missing_text: boolean
@@ -34,6 +43,10 @@ export const DEFAULT_OPTIONS: IndexOptions = {
   include_form_fields: true,
   include_metadata: true,
   include_attachments_names: true,
+  include_tags: true,
+  include_signatures: true,
+  include_custom_metadata: true,
+  include_xmp: true,
   stemming: 'porter',
   stop_words: false,
   ocr_missing_text: false,

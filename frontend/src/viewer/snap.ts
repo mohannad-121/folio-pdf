@@ -3,12 +3,13 @@
  * without the DOM. Positions are in displayed-page points unless a `scale` turns them into CSS px.
  */
 import type { Guide, PointT, Unit } from './types'
+import { translate } from '../lib/i18n'
 
 export const UNITS: { v: Unit; label: string }[] = [
-  { v: 'pt', label: 'Points' },
-  { v: 'mm', label: 'Millimetres' },
-  { v: 'cm', label: 'Centimetres' },
-  { v: 'in', label: 'Inches' },
+  { v: 'pt', get label() { return translate('viewer.snap.points') } },
+  { v: 'mm', get label() { return translate('viewer.snap.millimetres') } },
+  { v: 'cm', get label() { return translate('viewer.snap.centimetres') } },
+  { v: 'in', get label() { return translate('viewer.snap.inches') } },
 ]
 
 /** PDF points per unit. */

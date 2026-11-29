@@ -10,12 +10,14 @@ import RedactWorkspace from './RedactWorkspace'
 import { listCodeSets, type CodeSet } from './policiesApi'
 import { Notice, PageHeader } from './shared'
 import { accStyle, message } from './sharedUtils'
+import { useT } from '../../../lib/i18n'
 
 type Tab = 'redact' | 'sets'
 
 const initialTab = (path: string): Tab => (path.endsWith('redaction-code-sets') ? 'sets' : 'redact')
 
 export default function RedactionPage() {
+  const t = useT()
   const location = useLocation()
   const [tab, setTab] = useState<Tab>(() => initialTab(location.pathname))
   const entitlement = useEntitlement(tab === 'sets' ? 'redaction-code-sets' : 'redaction-codes')
@@ -51,27 +53,27 @@ export default function RedactionPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8" style={accStyle}>
-      <PageHeader icon={<SquareDashedMousePointer size={30} aria-hidden="true" />} title="Redaction codes">
-        Permanently remove names, numbers and areas, and label every box with the exemption that justifies it: U.S. FOIA, Privacy Act, UK FOIA, GDPR or your own codes. A redaction log records each box with its codes and reason.
+      <PageHeader icon={<SquareDashedMousePointer size={30} aria-hidden="true" />} title={t('common.redactionCodes')}>
+        {t('policies.redactionPage.permanentlyRemoveNamesNumbersAnd')}
       </PageHeader>
 
       <Segmented<Tab>
         className="mb-6"
-        aria-label="Section"
+        aria-label={t('common.section')}
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'redact', label: 'Redact with codes', icon: <SquareDashedMousePointer size={15} aria-hidden="true" /> },
-          { value: 'sets', label: 'Code sets', icon: <Tags size={15} aria-hidden="true" /> },
+          { value: 'redact', label: t('policies.redactionPage.redactWithCodes'), icon: <SquareDashedMousePointer size={15} aria-hidden="true" /> },
+          { value: 'sets', label: t('policies.redactionPage.codeSets'), icon: <Tags size={15} aria-hidden="true" /> },
         ]}
       />
 
       {!entitlement.allowed && <UpgradeCard tier={entitlement.requiredPlan} toolName={tab === 'sets' ? 'Custom redaction code sets' : 'Redaction with codes'} className="mb-6" />}
       {error && (
         <Notice tone="error" className="mb-6">
-          Could not load code sets: {error}{' '}
+          {t('policies.redactionPage.couldNotLoadCodeSets', { error })}
           <button type="button" className="font-medium underline" onClick={() => void reload()}>
-            Retry
+            {t('common.retry')}
           </button>
         </Notice>
       )}

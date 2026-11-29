@@ -4,6 +4,7 @@ import { ArrowLeft, LoaderCircle, TriangleExclamationPoint } from 'lucide-react'
 import clsx from 'clsx'
 import { Badge, type BadgeTone } from '../../../components/ui'
 import { STATUS_LABEL } from './esignApi'
+import { useT } from '../../../lib/i18n'
 
 export const inputCls =
   'h-9 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg placeholder:text-muted focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60'
@@ -83,15 +84,18 @@ export function FormRow({ label, htmlFor, children, hint, className }: { label: 
 }
 
 export function SubNav() {
+  const t = useT()
   const items = [
-    { to: '/esign', label: 'Agreements' },
-    { to: '/esign/templates', label: 'Templates' },
-    { to: '/esign/bulk', label: 'Bulk send' },
-    { to: '/esign/webforms', label: 'Web forms' },
+    { to: '/esign', label: t('esign.ui.agreements') },
+    { to: '/esign/templates', label: t('common.templates') },
+    { to: '/esign/bulk', label: t('esign.ui.bulkSend') },
+    { to: '/esign/webforms', label: t('esign.ui.webForms') },
+    { to: '/esign/workflows', label: t('common.workflows') },
+    { to: '/esign/branding', label: t('common.branding') },
   ]
   const here = useLocation().pathname
   return (
-    <nav aria-label="E-sign sections" className="mb-6 flex flex-wrap gap-1 border-b border-border">
+    <nav aria-label={t('esign.ui.eSignSections')} className="mb-6 flex flex-wrap gap-1 border-b border-border">
       {items.map((i) => {
         const active = i.to === '/esign' ? here === '/esign' : here.startsWith(i.to)
         return (

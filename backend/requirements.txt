@@ -74,3 +74,6 @@ dnspython>=2.6
 
 # ai
 anthropic>=1.17,<2
+
+# certificates
+ldap3>=2.9

@@ -1,18 +1,23 @@
 import clsx from 'clsx'
-import { memo, useEffect, useRef, type CSSProperties } from 'react'
+import { memo, useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
 import { cssSize, type PageGeom } from '../coords'
 import { AnnotationMode, getPage, pdfjsLib, renderPage, type RenderTask } from '../pdfjs'
+import { openExternal } from '../openExternal'
 import { useShell } from '../shell'
 import { useViewer } from '../store'
+import ArticleLayer from './ArticleLayer'
 import { CertSignLayer } from './CertSign'
 import CommentToolLayer from './CommentToolLayer'
 import FlashLayer from './FlashLayer'
 import FormsLayer from './FormsLayer'
 import MeasureLayer, { MeasurementsGhost } from './MeasureLayer'
+import MediaLayer from './MediaLayer'
 import OverlayLayer from './OverlayLayer'
 import PrepareFormLayer from './PrepareFormLayer'
 import { GridLayer, GuidesLayer, ImageUninvertLayer } from './PageGuides'
+import SelectionAskMenu from './SelectionAskMenu'
 import TextEditLayer from './TextEditLayer'
+import { useT } from '../../lib/i18n'
 
 interface Props {
   page: number // 1-based
@@ -23,6 +28,7 @@ interface Props {
 }
 
 function PageViewInner({ page, geom, left, top, visible }: Props) {
+  const t = useT()
   const doc = useViewer((s) => s.doc)
   const mode = useViewer((s) => s.mode)
   const hasFields = useViewer((s) => s.fields.length > 0)
@@ -38,6 +44,7 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
   })
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
   const { w, h } = cssSize(geom)
   const formsMode = mode === 'forms' && hasFields
   // The designer draws its own field boxes: keep pdf.js from painting the widgets underneath.
@@ -89,8 +96,8 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
   const style: CSSProperties = { left, top, width: w, height: h }
 
   return (
-    <div className={clsx('v-page', `mode-${mode}`, pageOpsInfo === 'deleted' && 'opacity-50')} style={style} data-page={page}>
-      <canvas ref={canvasRef} aria-label={`Page ${page}`} />
+    <div ref={pageRef} className={clsx('v-page', `mode-${mode}`, pageOpsInfo === 'deleted' && 'opacity-50')} style={style} data-page={page} onClickCapture={onLinkClick}>
+      <canvas ref={canvasRef} aria-label={t('viewer.pageView.pagePage', { page })} />
       {visible && uninvert && <ImageUninvertLayer page={page} geom={geom} />}
       <GridLayer w={w} h={h} scale={geom.scale} />
       <div ref={textRef} className="textLayer" />
@@ -102,16 +109,35 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
       {visible && mode === 'comment' && <CommentToolLayer page={page} geom={geom} cssW={w} cssH={h} />}
       {visible && mode === 'measure' && <MeasureLayer page={page} geom={geom} cssW={w} cssH={h} />}
       {visible && mode !== 'measure' && <MeasurementsGhost page={page} geom={geom} />}
+      {/* Mounted for every page: a player whose deactivation is 'click' keeps playing off screen. */}
+      <MediaLayer page={page} geom={geom} cssW={w} cssH={h} visible={visible} />
+      {visible && <ArticleLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && mode === 'select' && <SelectionAskMenu page={page} geom={geom} pageRef={pageRef} />}
       {visible && <FlashLayer page={page} geom={geom} />}
       {visible && <GuidesLayer w={w} h={h} scale={geom.scale} />}
-      {bookmarked && <span className="v-page-bookmark" aria-label="Bookmarked page" title="In My bookmarks" />}
+      {bookmarked && <span className="v-page-bookmark" aria-label={t('viewer.pageView.bookmarkedPage')} title={t('viewer.pageView.inMyBookmarks')} />}
       {pageOpsInfo && (
         <div className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-neutral-900/80 px-2 py-0.5 text-[11px] font-medium text-white">
-          {pageOpsInfo === 'deleted' ? 'Deleted on save' : `Rotated ${pageOpsInfo.slice(3)}° on save`}
+          {pageOpsInfo === 'deleted' ? t('viewer.pageView.deletedOnSave') : t('viewer.pageView.rotatedSliceOnSave', { slice: pageOpsInfo.slice(3) })}
         </div>
       )}
     </div>
   )
+}
+
+/**
+ * Web links rendered inside a page (anchors from overlays, media chapters, text layers) never
+ * navigate the viewer: they go through the Trust Manager (openExternal) like every other link a
+ * document opens. In-document anchors ("#...") are left to their own handlers.
+ */
+function onLinkClick(e: ReactMouseEvent<HTMLDivElement>) {
+  const a = (e.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+  if (!a || !e.currentTarget.contains(a)) return
+  const href = a.getAttribute('href') ?? ''
+  if (!href || href.startsWith('#')) return
+  e.preventDefault()
+  e.stopPropagation()
+  void openExternal(a.href, { source: 'link' })
 }
 
 const PageView = memo(PageViewInner)

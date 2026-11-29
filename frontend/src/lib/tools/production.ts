@@ -144,6 +144,7 @@ export const TOOLS: ToolDef[] = [
       { type: 'number', key: 'page', label: 'Page', min: 1, step: 1, default: 1 },
       { type: 'number', key: 'dpi', label: 'Resolution (dpi)', min: 18, max: 150, step: 1, default: 72 },
       { type: 'number', key: 'tac_threshold', label: 'Total ink limit (%)', min: 100, max: 400, step: 5, default: 300, help: 'Areas above the limit are shown in red on the heatmap.' },
+      { type: 'checkbox', key: 'simulate_overprint', label: 'Simulate overprinting', default: false, help: 'Needs Ghostscript; without it the plates show the knockout result and a warning.' },
       {
         type: 'select',
         key: 'engine',
@@ -266,6 +267,66 @@ export const TOOLS: ToolDef[] = [
       { type: 'pages', key: 'pages', label: 'Pages', default: 'all' },
     ],
   },
+  {
+    // the page at /tools/flattener-preview (pages/plugins/production.tsx) replaces the generic form
+    id: 'flattener-preview',
+    name: 'Flattener Preview',
+    description: 'Highlight transparent objects, the objects they affect, the areas that will be rasterised and outlined text, then flatten with a preset.',
+    category: 'production',
+    icon: 'Blend',
+    input: { kind: 'pdf' },
+    endpoint: '/api/production/flattener-preview',
+    options: [
+      { type: 'number', key: 'page', label: 'Page', min: 1, step: 1, default: 1 },
+      {
+        type: 'select',
+        key: 'preset',
+        label: 'Flattener preset',
+        default: 'high',
+        options: [
+          { value: 'low', label: 'Low resolution' },
+          { value: 'medium', label: 'Medium resolution' },
+          { value: 'high', label: 'High resolution' },
+        ],
+      },
+      {
+        type: 'select',
+        key: 'highlight',
+        label: 'Highlight',
+        default: 'transparent-objects',
+        options: [
+          { value: 'transparent-objects', label: 'Transparent objects' },
+          { value: 'affected-objects', label: 'All affected objects' },
+          { value: 'rasterized-regions', label: 'Rasterised complex regions' },
+          { value: 'text-outlined', label: 'Text that becomes artwork' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flatten-transparency',
+    name: 'Flatten Transparency',
+    description: 'Flatten transparency with a low, medium or high resolution preset: only the transparent areas are rasterised, text stays live and searchable.',
+    category: 'production',
+    icon: 'Layers2',
+    input: { kind: 'pdf' },
+    endpoint: '/api/production/flattener-presets/apply',
+    options: [
+      {
+        type: 'select',
+        key: 'preset',
+        label: 'Flattener preset',
+        default: 'high',
+        options: [
+          { value: 'low', label: 'Low resolution (150/300 ppi, text to artwork)' },
+          { value: 'medium', label: 'Medium resolution (300/600 ppi)' },
+          { value: 'high', label: 'High resolution (300/1200 ppi)' },
+        ],
+        help: 'Saved presets from the Flattener Preview page can be used by their id.',
+      },
+      { type: 'pages', key: 'pages', label: 'Pages', default: 'all' },
+    ],
+  },
 ]
 
-export const TOOL_ORDER: string[] = ['page-boxes', 'printer-marks', 'output-preview', 'object-inspector', 'ink-manager', 'ink-remap', 'trap-presets']
+export const TOOL_ORDER: string[] = ['page-boxes', 'printer-marks', 'output-preview', 'object-inspector', 'ink-manager', 'ink-remap', 'trap-presets', 'flattener-preview', 'flatten-transparency']

@@ -6,10 +6,12 @@
 import { lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { create } from 'zustand'
+import { getJson } from '../lib/api'
 import { translate, useT } from '../lib/i18n'
 import ServiceBoundary from '../components/services/ServiceBoundary'
 import { LazyCloudPicker, LazyShareDialog } from '../components/services/lazy'
-import { loadOptional } from '../components/services/optional'
+import { hasOptional, loadOptional } from '../components/services/optional'
 import LibraryPicker from '../components/services/LibraryPicker'
 import { openStoredInTabs } from './serviceActions'
 import { desktopBridge } from './desktop'
@@ -26,6 +28,40 @@ const AssistantBody = lazy(async () => {
   }
   return { default: AiAssistantBody }
 })
+
+// ---- "Ask AI" from the page (selection menu) --------------------------------------------------------
+
+/** A question waiting for the assistant panel: AssistantBody passes it as the panel's ask-on-ready prop. */
+export const useAssistantAsk = create<{ question: string | null; nonce: number }>()(() => ({ question: null, nonce: 0 }))
+
+/** Open the assistant dock and ask `question` as soon as it is ready. */
+export function askAssistant(question: string): void {
+  useAssistantAsk.setState((s) => ({ question, nonce: s.nonce + 1 }))
+  useShell.getState().setAssistant({ open: true })
+}
+
+let aiStatus: Promise<boolean> | null = null
+const useAiFlag = create<{ enabled: boolean | null }>()(() => ({ enabled: null }))
+
+/** True when the AI plugin is in this build and the server has AI switched on (cached per session). */
+export function useAiEnabled(): boolean {
+  const enabled = useAiFlag((s) => s.enabled)
+  useEffect(() => {
+    if (enabled !== null) return
+    if (!hasOptional('ai')) {
+      useAiFlag.setState({ enabled: false })
+      return
+    }
+    aiStatus ??= getJson<{ enabled?: boolean }>('/api/ai/status')
+      .then((s) => !!s.enabled)
+      .catch(() => {
+        aiStatus = null // retried next time (network error, signed out)
+        return false
+      })
+    void aiStatus.then((on) => useAiFlag.setState({ enabled: on }))
+  }, [enabled])
+  return !!enabled
+}
 
 /** Dialogs and listeners for the services; mounted once by the viewer. */
 export function ViewerServicesHost({ onSaveToLibrary, onOpenFromLibrary }: { onSaveToLibrary?: () => void; onOpenFromLibrary?: () => void }) {

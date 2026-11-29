@@ -4,6 +4,8 @@ import {
   ArrowUpRight,
   BookmarkPlus,
   BookOpen,
+  ShieldCheck,
+  Camera,
   Presentation as PresentationIcon,
   TextInitial,
   Circle,
@@ -47,6 +49,7 @@ import {
   Share2,
   Sparkles,
   SquarePen,
+  SquareMousePointer,
   Square,
   Stamp,
   StickyNote,
@@ -59,11 +62,14 @@ import {
   WrapText,
 } from 'lucide-react'
 import { Fragment, useState, type ReactNode } from 'react'
-import { useT, type TFunction } from '../../lib/i18n'
+import { useT, type MessageKey, type TFunction } from '../../lib/i18n'
 import { useShell } from '../shell'
 import { useShortcuts, useShortcutLabel, formatCombo, effectiveKeys, type CommandId, type Bindings } from '../shortcuts'
-import { INK_COLORS, MARKUP_COLORS, stampSubtext, useDirtyCount, useViewer } from '../store'
-import { TOOLBAR_META, useToolbarConfig, type ToolbarItemId } from '../toolbarConfig'
+import { INK_COLORS, MARKUP_COLORS, stampSubtext, useDirtyCount, useViewer, type SnapshotDpi } from '../store'
+import { GROUP_LABELS, GROUP_TOOLBAR, TOOLBAR_META, splitToolbar, useToolbarConfig, type ToolbarItemId } from '../toolbarConfig'
+import { toolbarHint } from '../toolbarHints'
+import { useNarrow, useWorkspace } from '../workspace/store'
+import { useW } from '../workspace/text'
 import type { MarkupType, Mode, ShapeType } from '../types'
 import { openFindReplace, openSpelling } from '../editing'
 import TextStyleControls from './TextStyleControls'
@@ -94,6 +100,12 @@ export interface ToolbarActions {
 
 const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
+/** A translated label, or `fallback` while the locale files do not have `key` yet. */
+function tx(t: TFunction, key: string, fallback: string): string {
+  const s = t(key as MessageKey)
+  return s === key ? fallback : s
+}
+
 /** One clickable control of a toolbar item (groups like Markup have several). */
 interface Entry {
   key: string
@@ -119,7 +131,6 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   const mode = useViewer((s) => s.mode)
   const markupType = useViewer((s) => s.markupType)
   const shapeType = useViewer((s) => s.shapeType)
-  const sidebarOpen = useViewer((s) => s.sidebarOpen)
   const propsOpen = useViewer((s) => s.propsOpen)
   const canUndo = useViewer((s) => s.past.length > 0)
   const canRedo = useViewer((s) => s.future.length > 0)
@@ -129,6 +140,10 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   const assistantOpen = useShell((s) => s.assistant.open)
   const inLibrary = useShell((s) => !!s.tabs.find((tb) => tb.fileId === s.activeId)?.library)
   const overrides = useShortcuts((s) => s.overrides)
+  const showLabels = useToolbarConfig((s) => s.showLabels)
+  const narrow = useNarrow()
+  // Wide windows: the panel collapses to an icon rail. Narrow windows: it is an overlay drawer.
+  const toolsShown = useWorkspace((s) => (narrow ? s.drawerOpen : !s.collapsed))
   const key = (id: CommandId) => keyOf(id, overrides)
   const v = useViewer.getState
 
@@ -159,7 +174,7 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   const menu = (key: string, label: string, icon: ReactNode, entries: Entry[]): ItemRender => ({
     entries,
     node: (
-      <PopoverButton key={key} label={label} icon={icon} align="right" panelClassName="w-60 p-1.5">
+      <PopoverButton key={key} label={label} icon={icon} align="right" panelClassName="w-60 p-1.5" desc={toolbarHint(key)} group={GROUP_LABELS.services} showLabel={showLabels}>
         {(close) => (
           <div role="menu" aria-label={label} onKeyDown={menuKeys} className="flex flex-col">
             {entries.map((e) => (
@@ -181,7 +196,8 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   })
 
   return {
-    sidebar: one({ key: 'sidebar', label: t('v.sidebar'), icon: <PanelLeft size={17} />, active: sidebarOpen, shortcut: key('sidebar'), onClick: () => v().setSidebar(!sidebarOpen) }),
+    // The left tools panel (the document panels open from the right rail).
+    sidebar: one({ key: 'sidebar', label: tx(t, 'ws.toolsPanel', 'Tools panel'), icon: <PanelLeft size={17} />, active: toolsShown, onClick: () => (narrow ? useWorkspace.getState().setDrawerOpen(!toolsShown) : useWorkspace.getState().setCollapsed(!toolsShown)) }),
     select: one(modeEntry('select', t('v.select'), <MousePointer2 size={17} />, 'tool-select')),
     hand: one(modeEntry('hand', t('v.pan'), <Hand size={17} />, 'tool-hand')),
     markup: {
@@ -212,10 +228,12 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
       })),
     },
     text: one(modeEntry('text', t('v.addText'), <Type size={17} />, 'tool-text')),
-    'edit-text': one(modeEntry('edit-text', t('v.editText'), <TextCursorInput size={17} />, 'tool-edit-text')),
+    // Edit object (vector paths) shares the Edit text item and Snapshot the Measure one, so saved
+    // toolbar layouts and the customize dialog keep working without new item ids.
+    'edit-text': { entries: [modeEntry('edit-text', t('v.editText'), <TextCursorInput size={17} />, 'tool-edit-text'), modeEntry('edit-object', tx(t, 'v.editObject', 'Edit object'), <SquareMousePointer size={17} />)] },
     note: one(modeEntry('note', t('v.note'), <StickyNote size={17} />, 'tool-note')),
     comment: one(modeEntry('comment', t('v.commentTools'), <MessageSquarePlus size={17} />, 'tool-comment')),
-    measure: one(modeEntry('measure', t('v.measure'), <Ruler size={17} />, 'tool-measure')),
+    measure: { entries: [modeEntry('measure', t('v.measure'), <Ruler size={17} />, 'tool-measure'), modeEntry('snapshot', tx(t, 'v.snapshot', 'Snapshot'), <Camera size={17} />)] },
     image: one(modeEntry('image', t('v.image'), <ImageIcon size={17} />, 'tool-image')),
     link: one(modeEntry('link', t('v.link'), <Link2 size={17} />, 'tool-link')),
     redact: one(modeEntry('redact', t('v.redact'), <Scissors size={17} />, 'tool-redact')),
@@ -231,7 +249,7 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
     bookmark: one({ key: 'bookmark', label: t('v.bookmark'), icon: <BookmarkPlus size={17} />, shortcut: key('bookmark'), onClick: () => v().setDialog('bookmark') }),
     view: {
       entries: [{ key: 'view', label: t('v.viewOptions'), icon: <Eye size={17} />, onClick: () => undefined }],
-      node: <ViewMenu />,
+      node: <ViewMenu desc={toolbarHint('view')} group={GROUP_LABELS.view} showLabel={showLabels} />,
       panel: (close) => <ViewMenuContent close={close} />,
     },
     undo: one({ key: 'undo', label: t('v.undo'), icon: <Undo2 size={17} />, shortcut: key('undo'), disabled: !canUndo, onClick: () => v().undo() }),
@@ -270,40 +288,60 @@ export default function Toolbar({ actions }: { actions: ToolbarActions }) {
   const dirty = useDirtyCount()
   const order = useToolbarConfig((s) => s.order)
   const hiddenList = useToolbarConfig((s) => s.hidden)
+  const showLabels = useToolbarConfig((s) => s.showLabels)
+  const group = useWorkspace((s) => s.group)
   const overrides = useShortcuts((s) => s.overrides)
   const items = useItems(actions)
-  const hidden = new Set(hiddenList)
-  const visible = order.filter((id) => !hidden.has(id))
-  const overflow = order.filter((id) => hidden.has(id) && id !== 'spacer')
+  // A header mode tab (Edit, E-Sign...) narrows the bar to its tools; "All tools" keeps the user's layout.
+  const { visible, overflow } = splitToolbar({ order, hidden: hiddenList }, group === 'all' ? null : GROUP_TOOLBAR[group])
+  // Consecutive items of one group render together (hover tints the group), with dividers between groups.
+  const runs: { ids: ToolbarItemId[]; spacer: boolean }[] = []
+  for (const id of visible) {
+    const last = runs[runs.length - 1]
+    if (id === 'spacer') runs.push({ ids: [id], spacer: true })
+    else if (last && !last.spacer && TOOLBAR_META[last.ids[0]].group === TOOLBAR_META[id].group) last.ids.push(id)
+    else runs.push({ ids: [id], spacer: false })
+  }
+  const saveKey = keyOf('save', overrides)
 
   return (
     <div className="flex flex-col border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
-      <div role="toolbar" aria-label={t('v.toolbarLabel')} className="flex h-11 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
-        {visible.map((id, i) => {
-          const prev = visible[i - 1]
-          const meta = TOOLBAR_META[id]
-          // Dividers separate groups, but never next to the flexible space or at the edges.
-          const divide = prev && prev !== 'spacer' && id !== 'spacer' && TOOLBAR_META[prev].group !== meta.group
-          const it = items[id]
+      <div role="toolbar" aria-label={t('v.toolbarLabel')} className={clsx('flex items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]', showLabels ? 'h-14' : 'h-11')}>
+        {runs.map((run, i) => {
+          if (run.spacer) return <span key="spacer" className="min-w-2 flex-1" aria-hidden />
+          const prev = runs[i - 1]
+          const g = GROUP_LABELS[TOOLBAR_META[run.ids[0]].group]
           return (
-            <Fragment key={id}>
-              {divide && <Divider />}
-              {it.node ?? it.entries.map((e) => <EntryButton key={e.key} e={e} />)}
+            <Fragment key={run.ids[0]}>
+              {prev && !prev.spacer && <Divider />}
+              <div role="group" aria-label={g} className="flex shrink-0 items-center gap-0.5 rounded-lg transition-colors hover:bg-neutral-100/80 dark:hover:bg-neutral-900">
+                {run.ids.map((id) => {
+                  const it = items[id]
+                  return <Fragment key={id}>{it.node ?? it.entries.map((e) => <EntryButton key={e.key} e={e} group={g} showLabel={showLabels} />)}</Fragment>
+                })}
+              </div>
             </Fragment>
           )
         })}
         {!visible.includes('spacer') && <span className="min-w-2 flex-1" aria-hidden />}
-        {overflow.length > 0 && <MoreMenu ids={overflow} items={items} t={t} />}
-        <IconButton label={t('v.customize')} onClick={() => useViewer.getState().setDialog('customize-toolbar')}>
+        {overflow.length > 0 && <MoreMenu ids={overflow} items={items} t={t} showLabel={showLabels} />}
+        <IconButton label={t('v.customize')} desc={toolbarHint('customize')} showLabel={showLabels} onClick={() => useViewer.getState().setDialog('customize-toolbar')}>
           <Settings2 size={17} />
         </IconButton>
-        <HelpMenu t={t} shortcutsKey={keyOf('shortcuts', overrides)} />
+        <HelpMenu t={t} shortcutsKey={keyOf('shortcuts', overrides)} showLabel={showLabels} />
         <button
           type="button"
           onClick={actions.save}
           disabled={actions.saving || dirty === 0}
-          className={clsx('ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition', dirty > 0 ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500', actions.saving && 'opacity-60')}
-          title={t('v.saveTitle', { key: keyOf('save', overrides) ?? '' })}
+          data-tip={t('v.save')}
+          data-tip-key={saveKey}
+          data-tip-desc={dirty > 0 ? toolbarHint('save') : tx(t, 'tbh.saveNothing', 'Nothing to save yet: your changes are counted here.')}
+          aria-label={t('v.saveTitle', { key: saveKey ?? '' })}
+          className={clsx(
+            'v-tip relative ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1',
+            dirty > 0 ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500',
+            actions.saving && 'opacity-60',
+          )}
         >
           <Save size={15} />
           {actions.saving ? t('v.saving') : dirty > 0 ? t('v.saveN', { count: dirty }) : t('v.save')}
@@ -314,9 +352,9 @@ export default function Toolbar({ actions }: { actions: ToolbarActions }) {
   )
 }
 
-function EntryButton({ e }: { e: Entry }) {
+function EntryButton({ e, group, showLabel }: { e: Entry; group?: string; showLabel?: boolean }) {
   return (
-    <IconButton label={e.label} shortcut={e.shortcut} active={e.active} disabled={e.disabled} onClick={e.onClick}>
+    <IconButton label={e.label} shortcut={e.shortcut} desc={toolbarHint(e.key)} group={group} showLabel={showLabel} active={e.active} disabled={e.disabled} onClick={e.onClick}>
       {e.icon}
     </IconButton>
   )
@@ -335,22 +373,26 @@ function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
 
 const rowCls = 'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-xs hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-neutral-800 dark:focus-visible:bg-neutral-800'
 
-function MenuRow({ icon, label, shortcut, active, disabled, onClick }: { icon: ReactNode; label: string; shortcut?: string; active?: boolean; disabled?: boolean; onClick: () => void }) {
+function MenuRow({ icon, label, shortcut, active, disabled, onClick, desc }: { icon: ReactNode; label: string; shortcut?: string; active?: boolean; disabled?: boolean; onClick: () => void; desc?: string }) {
   return (
     <button type="button" data-menu-row aria-pressed={active} disabled={disabled} onClick={onClick} className={clsx(rowCls, active && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200')}>
       <span className="grid size-5 shrink-0 place-items-center [&>svg]:size-4">{icon}</span>
-      <span className="flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{label}</span>
+        {desc && <span className="block truncate text-[10px] text-neutral-400">{desc}</span>}
+      </span>
       {shortcut && <kbd className="rounded border border-neutral-200 px-1 font-sans text-[10px] text-neutral-400 dark:border-neutral-700">{shortcut}</kbd>}
     </button>
   )
 }
 
 /** Hidden toolbar items, one click away. */
-function MoreMenu({ ids, items, t }: { ids: ToolbarItemId[]; items: Record<ToolbarItemId, ItemRender>; t: TFunction }) {
+function MoreMenu({ ids, items, t, showLabel }: { ids: ToolbarItemId[]; items: Record<ToolbarItemId, ItemRender>; t: TFunction; showLabel?: boolean }) {
   const [panel, setPanel] = useState<ToolbarItemId | null>(null)
   const active = ids.some((id) => items[id].entries.some((e) => e.active))
+  const label = tx(t, 'v.moreTools', 'More tools')
   return (
-    <PopoverButton label={t('v.more')} icon={<Ellipsis size={17} />} active={active} align="right" panelClassName="w-64 p-1.5" onOpenChange={(o) => !o && setPanel(null)}>
+    <PopoverButton label={label} text={label} icon={<Ellipsis size={17} />} desc={toolbarHint('more')} showLabel={showLabel} active={active} align="right" panelClassName="w-72 p-1.5" onOpenChange={(o) => !o && setPanel(null)}>
       {(close) => {
         const p = panel ? items[panel].panel : undefined
         if (panel && p) {
@@ -372,10 +414,14 @@ function MoreMenu({ ids, items, t }: { ids: ToolbarItemId[]; items: Record<Toolb
           <div role="menu" aria-label={t('v.more')} onKeyDown={menuKeys} className="flex flex-col">
             {ids.map((id, gi) => {
               const it = items[id]
-              const divide = gi > 0 && TOOLBAR_META[ids[gi - 1]].group !== TOOLBAR_META[id].group
+              const heading = gi === 0 || TOOLBAR_META[ids[gi - 1]].group !== TOOLBAR_META[id].group
               return (
                 <Fragment key={id}>
-                  {divide && <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />}
+                  {heading && (
+                    <div className={clsx('px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-400', gi > 0 ? 'mt-1.5 border-t border-neutral-100 pt-1.5 dark:border-neutral-800' : 'pt-0.5')} aria-hidden>
+                      {GROUP_LABELS[TOOLBAR_META[id].group]}
+                    </div>
+                  )}
                   {it.panel ? (
                     <MenuRow icon={it.entries[0]?.icon} label={`${t(TOOLBAR_META[id].label)}…`} onClick={() => setPanel(id)} />
                   ) : (
@@ -384,6 +430,7 @@ function MoreMenu({ ids, items, t }: { ids: ToolbarItemId[]; items: Record<Toolb
                         key={e.key}
                         icon={e.icon}
                         label={e.label}
+                        desc={toolbarHint(e.key)}
                         shortcut={e.shortcut}
                         active={e.active}
                         disabled={e.disabled}
@@ -413,18 +460,26 @@ function MoreMenu({ ids, items, t }: { ids: ToolbarItemId[]; items: Record<Toolb
   )
 }
 
-function HelpMenu({ t, shortcutsKey }: { t: TFunction; shortcutsKey?: string }) {
+function HelpMenu({ t, shortcutsKey, showLabel }: { t: TFunction; shortcutsKey?: string; showLabel?: boolean }) {
   const open = (d: 'shortcuts' | 'customize-toolbar' | 'whats-new', close: () => void) => {
     close()
     useViewer.getState().setDialog(d)
   }
   return (
-    <PopoverButton label={t('v.help')} icon={<HelpCircle size={17} />} align="right" panelClassName="w-60 p-1.5">
+    <PopoverButton label={t('v.help')} icon={<HelpCircle size={17} />} align="right" panelClassName="w-60 p-1.5" desc={toolbarHint('help')} showLabel={showLabel}>
       {(close) => (
         <div role="menu" aria-label={t('v.help')} onKeyDown={menuKeys} className="flex flex-col">
           <MenuRow icon={<Keyboard />} label={t('v.shortcuts')} shortcut={shortcutsKey} onClick={() => open('shortcuts', close)} />
           <MenuRow icon={<Settings2 />} label={t('v.customize')} onClick={() => open('customize-toolbar', close)} />
           <MenuRow icon={<Sparkles />} label={t('v.whatsNew')} onClick={() => open('whats-new', close)} />
+          <MenuRow
+            icon={<ShieldCheck />}
+            label={tx(t, 'v.trustManager', 'Trust Manager…')}
+            onClick={() => {
+              close()
+              useShell.getState().setTrustManagerOpen(true)
+            }}
+          />
           <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
           <MenuRow
             icon={<BookOpen />}
@@ -444,6 +499,7 @@ function HelpMenu({ t, shortcutsKey }: { t: TFunction; shortcutsKey?: string }) 
 
 /** Second row: contextual options for the current mode. */
 function ModeOptions() {
+  const tr = useT()
   const mode = useViewer((s) => s.mode)
   const style = useViewer((s) => s.style)
   const setStyle = useViewer((s) => s.setStyle)
@@ -452,6 +508,7 @@ function ModeOptions() {
   const activeSignature = useViewer((s) => s.activeSignature)
   const pendingImage = useViewer((s) => s.pendingImage)
   const redactCount = useViewer((s) => s.ops.filter((p) => p.op.type === 'redact').length)
+  const w = useW()
 
   const row = 'flex h-9 items-center gap-3 overflow-x-auto border-t border-neutral-100 px-3 text-xs text-neutral-600 dark:border-neutral-800/80 dark:text-neutral-300 [scrollbar-width:none]'
   const hint = (t: string) => <span className="truncate text-neutral-400">{t}</span>
@@ -460,48 +517,56 @@ function ModeOptions() {
     case 'markup':
       return (
         <div className={row}>
-          <span className="font-medium">Color</span>
+          <span className="font-medium">{tr('common.color')}</span>
           <ColorSwatches colors={MARKUP_COLORS} value={style.color} onChange={(c) => setStyle({ color: c })} />
           <OpacityControl />
-          {hint('Select text on the page to apply the markup')}
+          {hint(tr('viewer.toolbar.selectTextOnThePage'))}
         </div>
       )
     case 'draw':
     case 'shape':
       return (
         <div className={row}>
-          <span className="font-medium">{mode === 'draw' ? 'Pen' : 'Stroke'}</span>
+          <span className="font-medium">{mode === 'draw' ? tr('viewer.toolbar.pen') : tr('viewer.toolbar.stroke')}</span>
           <ColorSwatches colors={INK_COLORS} value={style.color} onChange={(c) => setStyle({ color: c })} />
           <label className="flex items-center gap-1">
-            Width
+            {tr('common.width')}
             <input type="range" min={0.5} max={12} step={0.5} value={style.strokeWidth} onChange={(e) => setStyle({ strokeWidth: Number(e.target.value) })} className="w-24 accent-brand-600" />
-            <span className="w-8 tabular-nums">{style.strokeWidth}pt</span>
+            <span className="w-8 tabular-nums">{tr('viewer.toolbar.strokewidthPt', { strokeWidth: style.strokeWidth })}</span>
           </label>
           {mode === 'shape' && (
             <label className="flex items-center gap-1">
               <input type="checkbox" checked={style.fill != null} onChange={(e) => setStyle({ fill: e.target.checked ? '#ffd400' : null })} className="accent-brand-600" />
-              Fill
+              {tr('common.fill')}
               {style.fill != null && <input type="color" value={style.fill} onChange={(e) => setStyle({ fill: e.target.value })} className="h-5 w-6 cursor-pointer rounded border-0 bg-transparent p-0" />}
             </label>
           )}
           <OpacityControl />
-          {hint(mode === 'draw' ? 'Draw freehand. Use the eraser to remove strokes.' : 'Drag on the page to draw a shape')}
+          {hint(mode === 'draw' ? tr('viewer.toolbar.drawFreehandUseTheEraser') : tr('viewer.toolbar.dragOnThePageTo'))}
         </div>
       )
     case 'eraser':
-      return <div className={row}>{hint('Click or drag over your pending strokes to erase them')}</div>
+      return <div className={row}>{hint(tr('viewer.toolbar.clickOrDragOverYour'))}</div>
     case 'text':
       return (
         <div className={row}>
           <FontControls />
-          <Toggle checked={textBaked} onChange={(b) => useViewer.getState().setTextBaked(b)} label={textBaked ? 'Bake into page' : 'As annotation'} />
-          {hint('Click on the page to place a text box')}
+          <Toggle checked={textBaked} onChange={(b) => useViewer.getState().setTextBaked(b)} label={textBaked ? tr('viewer.toolbar.bakeIntoPage') : tr('viewer.toolbar.asAnnotation')} />
+          {hint(tr('viewer.toolbar.clickOnThePageTo'))}
         </div>
       )
     case 'edit-text':
       return <EditTextOptions row={row} hint={hint} />
+    case 'edit-object':
+      return (
+        <div className={row}>
+          {hint(w('v.editObjectHint', 'Click a vector object (line, shape, fill) to select it: drag to move, drag a handle to resize, arrow keys nudge, Delete removes. Colours and width are in the Properties panel.'))}
+        </div>
+      )
+    case 'snapshot':
+      return <SnapshotOptions row={row} hint={hint} />
     case 'note':
-      return <div className={row}>{hint('Click on the page to add a sticky note')}</div>
+      return <div className={row}>{hint(tr('viewer.toolbar.clickOnThePageTo2'))}</div>
     case 'comment':
       return <CommentToolOptions row={row} />
     case 'measure':
@@ -510,21 +575,21 @@ function ModeOptions() {
       return (
         <div className={row}>
           <button type="button" className="rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800" onClick={() => document.getElementById('v-image-input')?.click()}>
-            {pendingImage ? 'Choose another image…' : 'Choose image…'}
+            {pendingImage ? tr('viewer.toolbar.chooseAnotherImage') : tr('viewer.toolbar.chooseImage')}
           </button>
-          {pendingImage ? hint('Click or drag on the page to place the image') : hint('Pick an image file (PNG/JPEG) to insert')}
+          {pendingImage ? hint(tr('viewer.toolbar.clickOrDragOnThe')) : hint(tr('viewer.toolbar.pickAnImageFilePng'))}
         </div>
       )
     case 'link':
-      return <div className={row}>{hint('Drag a rectangle to create a link; click an existing link to edit or remove it')}</div>
+      return <div className={row}>{hint(tr('viewer.toolbar.dragARectangleToCreate'))}</div>
     case 'redact':
       return (
         <div className={row}>
           <button type="button" className="rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800" onClick={() => useViewer.getState().setDialog('redact-search')}>
-            Search &amp; redact…
+            {tr('viewer.toolbar.searchRedact')}
           </button>
-          {redactCount > 0 && <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">{redactCount} pending</span>}
-          {hint('Drag rectangles over content to redact. Redaction is permanent once saved.')}
+          {redactCount > 0 && <span className="rounded bg-red-100 px-1.5 py-0.5 font-medium text-red-700 dark:bg-red-950/50 dark:text-red-300">{tr('viewer.toolbar.redactcountPending', { redactCount })}</span>}
+          {hint(tr('viewer.toolbar.dragRectanglesOverContentTo'))}
         </div>
       )
     case 'sign': {
@@ -542,9 +607,9 @@ function ModeOptions() {
           </div>
           <button type="button" className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800" onClick={() => useViewer.getState().setDialog('signature')}>
             {activeSignature ? <img src={activeSignature.preview} alt="" className="h-5 max-w-16 object-contain" /> : null}
-            {activeSignature ? 'Change signature…' : 'Create signature…'}
+            {activeSignature ? tr('viewer.toolbar.changeSignature') : tr('viewer.toolbar.createSignature')}
           </button>
-          {hint(signPlacement === 'date' ? 'Click to stamp today’s date' : activeSignature ? 'Click on the page to place; drag the box to move or resize' : 'Create a signature to start')}
+          {hint(signPlacement === 'date' ? tr('viewer.toolbar.clickToStampTodaysDate') : activeSignature ? tr('viewer.toolbar.clickOnThePageTo3') : tr('viewer.toolbar.createASignatureToStart'))}
         </div>
       )
     }
@@ -565,53 +630,80 @@ function ModeOptions() {
   }
 }
 
+function SnapshotOptions({ row, hint }: { row: string; hint: (t: string) => ReactNode }) {
+  const tr = useT()
+  const dpi = useViewer((s) => s.snapshotDpi)
+  return (
+    <div className={row}>
+      <span className="font-medium">{tr('common.resolution')}</span>
+      <div className="flex items-center gap-0.5 rounded-md border border-neutral-200 p-0.5 dark:border-neutral-700" role="radiogroup" aria-label={tr('viewer.toolbar.snapshotResolution')}>
+        {([72, 150, 300] as SnapshotDpi[]).map((d) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={dpi === d}
+            onClick={() => useViewer.getState().setSnapshotDpi(d)}
+            className={clsx('rounded-md px-2 py-0.5', dpi === d ? 'bg-brand-100 font-medium text-brand-700 dark:bg-brand-900/50 dark:text-brand-200' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800')}
+          >
+            {tr('viewer.toolbar.dDpi', { d })}
+          </button>
+        ))}
+      </div>
+      {hint(tr('viewer.toolbar.dragARectangleOnThe'))}
+    </div>
+  )
+}
+
 const STAMP_COLORS = ['#16a34a', '#dc2626', '#2563eb', '#7c3aed', '#0891b2', '#525252']
 
 function StampControls() {
+  const tr = useT()
   const st = useViewer((s) => s.stamp)
   const set = useViewer((s) => s.setStamp)
   const sub = stampSubtext(st)
   return (
     <>
       <input
-        aria-label="Stamp text"
+        aria-label={tr('common.stampText')}
         value={st.text}
         maxLength={60}
         onChange={(e) => set({ text: e.target.value.toUpperCase() })}
         onKeyDown={(e) => e.stopPropagation()}
-        placeholder="Your stamp text"
+        placeholder={tr('viewer.toolbar.yourStampText')}
         className={clsx(inputCls, 'h-7 w-36 max-w-36 shrink-0 py-0 text-xs font-semibold uppercase')}
       />
       <ColorSwatches colors={STAMP_COLORS} value={st.color} onChange={(c) => set({ color: c })} size="sm" />
       <label className="flex shrink-0 items-center gap-1">
         <input type="checkbox" checked={st.date} onChange={(e) => set({ date: e.target.checked })} className="accent-brand-600" />
-        Date
+        {tr('common.date')}
       </label>
       <input
-        aria-label="Name on stamp"
+        aria-label={tr('viewer.toolbar.nameOnStamp')}
         value={st.name}
         maxLength={40}
         onChange={(e) => set({ name: e.target.value })}
         onKeyDown={(e) => e.stopPropagation()}
-        placeholder="Name (optional)"
+        placeholder={tr('viewer.toolbar.nameOptional')}
         className={clsx(inputCls, 'h-7 w-32 max-w-32 shrink-0 py-0 text-xs')}
       />
       <label className="flex shrink-0 items-center gap-1">
-        Tilt
+        {tr('viewer.toolbar.tilt')}
         <input type="range" min={-30} max={30} step={1} value={st.rotate} onChange={(e) => set({ rotate: Number(e.target.value) })} className="w-20 accent-brand-600" />
         <span className="w-8 tabular-nums">{st.rotate}°</span>
       </label>
-      <span className="truncate text-neutral-400">{st.text.trim() ? `Click the page to stamp${sub ? ` (${sub})` : ''}` : 'Type the stamp text'}</span>
+      <span className="truncate text-neutral-400">{st.text.trim() ? tr('viewer.toolbar.clickThePageToStamp', { value: sub ? ` (${sub})` : '' }) : tr('viewer.toolbar.typeTheStampText')}</span>
     </>
   )
 }
 
 function OpacityControl() {
+  const tr = useT()
   const style = useViewer((s) => s.style)
   const setStyle = useViewer((s) => s.setStyle)
   return (
     <label className="flex items-center gap-1">
-      Opacity
+      {tr('viewer.toolbar.opacity')}
       <input type="range" min={0.1} max={1} step={0.05} value={style.opacity} onChange={(e) => setStyle({ opacity: Number(e.target.value) })} className="w-20 accent-brand-600" />
       <span className="w-8 tabular-nums">{Math.round(style.opacity * 100)}%</span>
     </label>
@@ -619,8 +711,12 @@ function OpacityControl() {
 }
 
 function FontControls() {
+  const tr = useT()
   const style = useViewer((s) => s.style)
   const setStyle = useViewer((s) => s.setStyle)
+  const textBaked = useViewer((s) => s.textBaked)
+  const docFont = useViewer((s) => s.textDocFont)
+  const currentPage = useViewer((s) => s.currentPage)
   const [size, setSize] = useState(String(style.fontSize))
   const [prevSize, setPrevSize] = useState(style.fontSize)
   if (prevSize !== style.fontSize) {
@@ -629,7 +725,14 @@ function FontControls() {
   }
   return (
     <>
-      <TextStyleControls size="sm" value={{ font: style.font, underline: style.underline, strike: style.strike }} onChange={(p) => setStyle(p)} />
+      <TextStyleControls
+        size="sm"
+        value={{ font: style.font, underline: style.underline, strike: style.strike, font_xref: textBaked ? docFont?.font_xref : undefined, fontfile: textBaked ? docFont?.fontfile : undefined }}
+        onChange={(p) => setStyle(p)}
+        page={currentPage}
+        // document fonts are written into the page content: only for baked text
+        onDocFont={textBaked ? (ref, label) => useViewer.getState().setTextDocFont(ref ? { ...ref, label: label ?? tr('viewer.toolbar.documentFont') } : null) : undefined}
+      />
       <input
         type="number"
         min={4}
@@ -642,7 +745,7 @@ function FontControls() {
           else setSize(String(style.fontSize))
         }}
         className={clsx(inputCls, 'h-7 w-16 py-0 text-xs')}
-        aria-label="Font size"
+        aria-label={tr('common.fontSize')}
       />
       <ColorSwatches colors={['#000000', '#1f3df5', '#e11d48', '#16a34a', '#525252']} value={style.color} onChange={(c) => setStyle({ color: c })} size="sm" />
     </>
@@ -670,17 +773,17 @@ function EditTextOptions({ row, hint }: { row: string; hint: (t: string) => Reac
   const btn = 'shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800'
   return (
     <div className={row}>
-      <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-neutral-200 p-0.5 dark:border-neutral-700" role="group" aria-label="Edit unit">
+      <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-neutral-200 p-0.5 dark:border-neutral-700" role="group" aria-label={t('viewer.toolbar.editUnit')}>
         {seg('line', 'Line', 'Click a line to retype it')}
         {seg('block', 'Paragraph', 'Click a paragraph to edit it as a whole (keeps line breaks and lists)')}
       </div>
       <button type="button" className={btn} onClick={openFindReplace} title={frKey ? `${t('v.findReplace')} (${frKey})` : t('v.findReplace')}>
         {t('v.findReplace')}…
       </button>
-      <button type="button" className={btn} onClick={() => openSpelling(true)} disabled={spelling === 'running'} title="Check the spelling of the whole document">
-        {spelling === 'running' ? 'Checking…' : 'Check spelling'}
+      <button type="button" className={btn} onClick={() => openSpelling(true)} disabled={spelling === 'running'} title={t('viewer.toolbar.checkTheSpellingOfThe')}>
+        {spelling === 'running' ? t('viewer.toolbar.checking') : t('viewer.toolbar.checkSpelling')}
       </button>
-      {hint(unit === 'line' ? 'Click a line of text to retype it. Click an image to crop, turn, adjust or replace it.' : 'Click a paragraph to edit it; Ctrl+Enter applies. Lists continue on Enter.')}
+      {hint(unit === 'line' ? t('viewer.toolbar.clickALineOfText') : t('viewer.toolbar.clickAParagraphToEdit'))}
     </div>
   )
 }

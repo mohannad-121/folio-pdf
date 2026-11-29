@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { CircleCheck, CircleExclamationPoint, CircleX, Info } from 'lucide-react'
 import clsx from 'clsx'
+import { useT } from '../lib/i18n'
 
 type Json = string | number | boolean | null | undefined | Json[] | { [k: string]: Json }
 
@@ -24,8 +25,9 @@ export default function DataView({ data, depth = 0, omit }: Props) {
 }
 
 function ObjectView({ obj, depth, omit }: { obj: Record<string, Json>; depth: number; omit?: string[] }) {
+  const t = useT()
   const entries = Object.entries(obj).filter(([k]) => !omit?.includes(k))
-  if (!entries.length) return <Muted>Nothing to show</Muted>
+  if (!entries.length) return <Muted>{t('tools.dataView.nothingToShow')}</Muted>
   const scalar = entries.filter(([, v]) => !isComplex(v))
   const complex = entries.filter(([, v]) => isComplex(v))
   return (
@@ -54,7 +56,8 @@ function ObjectView({ obj, depth, omit }: { obj: Record<string, Json>; depth: nu
 }
 
 function ArrayView({ items, depth }: { items: Json[]; depth: number }) {
-  if (!items.length) return <Muted>None</Muted>
+  const t = useT()
+  if (!items.length) return <Muted>{t('common.none')}</Muted>
   if (items.every((x) => !isComplex(x))) {
     return (
       <ul className="flex flex-wrap gap-1.5">
@@ -118,8 +121,9 @@ function Table({ rows, cols, depth }: { rows: Record<string, Json>[]; cols: stri
 }
 
 function Primitive({ value }: { value: Json }) {
+  const t = useT()
   if (value === null || value === undefined || value === '') return <Muted>—</Muted>
-  if (typeof value === 'boolean') return <span className={value ? 'text-emerald-700 dark:text-emerald-400' : 'text-neutral-500'}>{value ? 'Yes' : 'No'}</span>
+  if (typeof value === 'boolean') return <span className={value ? 'text-emerald-700 dark:text-emerald-400' : 'text-neutral-500'}>{value ? t('common.yes') : t('common.no')}</span>
   if (typeof value === 'number') return <span className="tabular-nums">{Number.isInteger(value) ? value.toLocaleString() : value.toLocaleString(undefined, { maximumFractionDigits: 3 })}</span>
   if (typeof value === 'string') {
     const s = value

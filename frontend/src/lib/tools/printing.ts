@@ -103,6 +103,27 @@ export const TOOLS: ToolDef[] = [
       { type: 'number', key: 'copies_collated', label: 'Copies (collated)', min: 1, max: 100, step: 1, default: 1 },
       {
         type: 'select',
+        key: 'pages_per_sheet',
+        label: 'Pages per sheet',
+        default: '1',
+        options: ['1', '2', '4', '6', '9', '16'].map((v) => ({ value: v, label: v === '1' ? '1 (no n-up)' : `${v} pages per sheet` })),
+        help: 'Prints several pages on each sheet, like the "Multiple" page sizing in Acrobat.',
+      },
+      {
+        type: 'select',
+        key: 'nup_order',
+        label: 'Page order (several per sheet)',
+        default: 'horizontal',
+        options: [
+          { value: 'horizontal', label: 'Horizontal' },
+          { value: 'horizontal-reversed', label: 'Horizontal reversed' },
+          { value: 'vertical', label: 'Vertical' },
+          { value: 'vertical-reversed', label: 'Vertical reversed' },
+        ],
+      },
+      { type: 'checkbox', key: 'nup_borders', label: 'Print page borders (several per sheet)', default: false },
+      {
+        type: 'select',
         key: 'print_comments',
         label: 'Comments and forms',
         default: 'document-and-markups',

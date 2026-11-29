@@ -428,9 +428,9 @@ def test_generate_batch_zip_and_saved_template(client):
     assert "Dear Bob," in _docx_xml(download(client, res["outputs"][1]))
     with zipfile.ZipFile(io.BytesIO(download(client, res["outputs"][2]))) as zf:
         assert sorted(zf.namelist()) == ["letter-alice.docx", "letter-bob.docx"]
-    # A PDF template is not a Word template.
-    bad = client.post("/api/create/generate", json={"template_id": "builtin:invoice", "data": {}})
-    assert bad.status_code == 400
+    # A PDF form template is filled field by field (see the batch tests below).
+    pdf_form = client.post("/api/create/generate", json={"template_id": "builtin:invoice", "data": {}})
+    assert pdf_form.status_code == 200 and pdf_form.json()["data"]["kind"] == "pdf"
 
 
 def test_generate_errors(client):
@@ -820,3 +820,205 @@ def test_tool_metadata_registered():
     assert plans.TOOL_TIERS["blank-pdf"] == "free" and plans.TOOL_TIERS["web-capture"] == "pro"
     assert plans.ROUTE_TOOLS[("POST", "/api/create/generate")] == "generate-document"
     assert "pdf-template-library" in plans.NON_TASK_TOOLS
+
+
+# ---- batch data files, PDF-form batches, filename patterns, shared templates -------------------
+
+
+def _visitor_form_pdf() -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    for i, name in enumerate(("first", "last", "city")):
+        w = pymupdf.Widget()
+        w.field_name, w.field_type = name, pymupdf.PDF_WIDGET_TYPE_TEXT
+        w.rect = pymupdf.Rect(72, 80 + 40 * i, 300, 100 + 40 * i)
+        page.add_widget(w)
+    cb = pymupdf.Widget()
+    cb.field_name, cb.field_type = "vip", pymupdf.PDF_WIDGET_TYPE_CHECKBOX
+    cb.rect = pymupdf.Rect(72, 220, 90, 238)
+    page.add_widget(cb)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def _xlsx(rows: list[list]) -> bytes:
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    for r in rows:
+        ws.append(r)
+    wb.create_sheet("Ignored").append(["first", "last"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+CSV_BOM = "﻿first;last;city;vip\nAda;Lovelace;London;yes\nGrace;Hopper;New York;no\n".encode()
+
+
+def test_batch_preview_csv_bom_semicolon_and_xlsx(client):
+    f = upload(client, CSV_BOM, "people.csv", "text/csv")
+    r = client.post("/api/create/batch-preview", json={"file_id": f["file_id"], "rows": 1})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["columns"] == ["first", "last", "city", "vip"]  # BOM stripped from the first header
+    assert body["total"] == 2 and body["rows"] == [{"first": "Ada", "last": "Lovelace", "city": "London", "vip": "yes"}]
+
+    from datetime import datetime
+
+    x = upload(
+        client, _xlsx([["first", "last", "joined", "n"], ["Alan", "Turing", datetime(2024, 3, 1), 7.0], [None, None]])
+    )
+    body = client.post("/api/create/batch-preview", json={"file_id": x["file_id"]}).json()
+    assert body["columns"] == ["first", "last", "joined", "n"] and body["total"] == 1
+    assert body["rows"][0] == {"first": "Alan", "last": "Turing", "joined": "2024-03-01", "n": "7"}
+
+    bad = upload(client, make_pdf(1), "x.pdf")
+    assert client.post("/api/create/batch-preview", json={"file_id": bad["file_id"]}).status_code == 422
+
+
+def test_batch_row_cap(client, monkeypatch):
+    monkeypatch.setattr(create, "MAX_BATCH_ROWS", 3)
+    f = upload(client, b"a\n1\n2\n3\n4\n5\n", "many.csv", "text/csv")
+    r = client.post("/api/create/batch-preview", json={"file_id": f["file_id"]})
+    assert r.status_code == 422 and "more than 3 rows" in r.json()["detail"]
+
+
+def test_pdf_form_batch_zip_with_filename_pattern(client):
+    tpl = upload(client, _visitor_form_pdf(), "form.pdf")
+    saved = client.post("/api/create/templates", json={"file_id": tpl["file_id"], "name": "Visitor form"}).json()
+    data = upload(client, CSV_BOM, "people.csv", "text/csv")
+    r = client.post(
+        "/api/create/generate",
+        json={"template_id": saved["id"], "batch_file_id": data["file_id"], "filename_pattern": "{Last}_{first}.pdf"},
+    )
+    res = _result(client, r)
+    names = [o["name"] for o in res["outputs"]]
+    assert names == ["Lovelace_Ada.pdf", "Hopper_Grace.pdf", "Visitor form-documents.zip"]
+    assert res["data"]["kind"] == "pdf" and res["data"]["documents"] == 2
+    doc = _open(download(client, res["outputs"][0]))
+    values = {w.field_name: w.field_value for w in doc[0].widgets()}
+    assert values["first"] == "Ada" and values["last"] == "Lovelace" and values["city"] == "London"
+    assert values["vip"] not in (False, "Off", "")
+    doc2 = _open(download(client, res["outputs"][1]))
+    assert {w.field_name: w.field_value for w in doc2[0].widgets()}["vip"] in (False, "Off", "")
+    with zipfile.ZipFile(io.BytesIO(download(client, res["outputs"][2]))) as zf:
+        assert sorted(zf.namelist()) == ["Hopper_Grace.pdf", "Lovelace_Ada.pdf"]
+
+
+def test_pdf_form_batch_merged_xlsx_and_unknown_columns(client):
+    tpl = upload(client, _visitor_form_pdf(), "form.pdf")
+    x = upload(client, _xlsx([["first", "last", "extra"], ["Alan", "Turing", "x"], ["Edsger", "Dijkstra", "y"]]))
+    r = client.post(
+        "/api/create/generate",
+        json={
+            "file_id": tpl["file_id"],
+            "batch_file_id": x["file_id"],
+            "pdf_output": "merged",
+            "data": {"city": "Here"},
+        },
+    )
+    res = _result(client, r)
+    [out] = res["outputs"]
+    assert out["name"] == "form-merged.pdf" and out["page_count"] == 2 and res["data"]["merged"] is True
+    merged = _open(download(client, out))
+    assert not list(merged[0].widgets())  # flattened: no clashing field names in one file
+    assert "Turing" in merged[0].get_text() and "Dijkstra" in merged[1].get_text() and "Here" in merged[1].get_text()
+    assert [t[1] for t in merged.get_toc()] == ["form-001", "form-002"]
+    assert res["data"]["unknown_columns"] == ["extra"] and any("extra" in w for w in res["warnings"])
+    # a PDF without form fields cannot be batch-filled
+    plain = upload(client, make_pdf(1), "plain.pdf")
+    assert (
+        client.post(
+            "/api/create/generate", json={"file_id": plain["file_id"], "batch_file_id": x["file_id"]}
+        ).status_code
+        == 400
+    )
+
+
+def test_filename_pattern_is_sanitised():
+    assert create._render_name("{last}_{first}.pdf", {"first": "Ada", "last": "Lovelace"}, "x") == "Lovelace_Ada"
+    assert create._render_name("../../{name}", {"name": "evil/..\\boot"}, "x") not in ("", "x")
+    name = create._render_name("../../{name}", {"name": "evil/..\\boot"}, "x")
+    assert "/" not in name and "\\" not in name and not name.startswith(".")
+    assert create._render_name("{missing}", {"a": 1}, "fallback") == "fallback"
+    assert create._render_name("{{ name|upper }}.docx", {"name": "bob"}, "x") == "BOB"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("CON", "CON_"), ("nul", "nul_"), ("com1", "com1_"), ("LPT9.tar", "LPT9_.tar"), ("Aux", "Aux_"),
+     ("console", "console"), ("con-man", "con-man")],
+)  # fmt: skip
+def test_filename_pattern_avoids_windows_reserved_names(value, expected):
+    assert create._render_name("{first}", {"first": value}, "x") == expected
+    assert create._render_name("{{ first }}", {"first": value}, "x") == expected
+
+
+def test_filename_pattern_trims_leading_separators():
+    assert create._render_name("../../{name}", {"name": "boot"}, "x") == "boot"
+    assert create._render_name("{a}", {"a": "--..--"}, "fallback") == "fallback"
+
+
+def test_docx_batch_from_csv(client):
+    tpl = upload(client, _docx_template(), "letter.docx")
+    data = upload(client, b"name,vip\nAlice,\nBob,1\n", "names.csv", "text/csv")
+    r = client.post(
+        "/api/create/generate",
+        json={"file_id": tpl["file_id"], "batch_file_id": data["file_id"], "output": "docx", "data": {"items": []},
+              "filename_pattern": "{name}-letter"},
+    )  # fmt: skip
+    res = _result(client, r)
+    assert [o["name"] for o in res["outputs"]][:2] == ["Alice-letter.docx", "Bob-letter.docx"]
+    assert "Dear Bob," in _docx_xml(download(client, res["outputs"][1]))
+
+
+def test_shared_templates_visible_read_only(aclient):
+    from .test_teams import create_org, join, login
+
+    _owner_id, owner = login(aclient, "lead@forms.example")
+    org = create_org(aclient, owner, "Forms Inc")
+    _mid, member = join(aclient, org["id"], owner, "staff@forms.example")
+    _oid, outsider = login(aclient, "else@where.example")
+    up = aclient.post(
+        "/api/files", files=[("files", ("form.pdf", io.BytesIO(_visitor_form_pdf()), "application/pdf"))], headers=owner
+    ).json()[0]
+    saved = aclient.post("/api/create/templates", json={"file_id": up["file_id"], "name": "Org form"}, headers=owner)
+    assert saved.status_code == 200, saved.text
+    tid = saved.json()["id"]
+    r = aclient.post(f"/api/teams/orgs/{org['id']}/shared", json={"kind": "template", "ref_id": tid}, headers=owner)
+    assert r.status_code == 201, r.text
+
+    mine = {t["id"]: t for t in aclient.get("/api/create/templates", headers=owner).json()["templates"]}
+    assert mine[tid]["shared"] is True and mine[tid]["org_id"] == org["id"] and not mine[tid].get("read_only")
+    listing = aclient.get("/api/create/templates", headers=member).json()
+    shared = [t for t in listing["templates"] if t.get("read_only")]
+    assert [t["id"] for t in shared] == [tid] and shared[0]["org_name"] == "Forms Inc" and listing["shared_count"] == 1
+    assert not any(
+        t.get("read_only") for t in aclient.get("/api/create/templates", headers=outsider).json()["templates"]
+    )
+
+    # members can use it but not delete it; outsiders cannot use it
+    r = aclient.post("/api/create/from-template", json={"template_id": tid, "fill": {"first": "Kim"}}, headers=member)
+    assert r.status_code == 200, r.text
+    assert aclient.get(f"/api/create/templates/{tid}", headers=member).json()["read_only"] is True
+    assert aclient.delete(f"/api/create/templates/{tid}", headers=member).status_code == 404
+    r = aclient.post("/api/create/from-template", json={"template_id": tid}, headers=outsider)
+    assert r.status_code == 404
+    r = aclient.post("/api/create/generate", json={"template_id": tid, "batch": [{"first": "A"}]}, headers=member)
+    assert r.status_code == 200, r.text
+
+
+def test_template_schema_upgrade(tmp_path):
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.orm import Session
+
+    engine = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE create_templates (id VARCHAR(36) PRIMARY KEY, owner VARCHAR(80))"))
+    with Session(engine) as s:
+        create.ensure_template_schema(s)
+    assert {"shared", "org_id"} <= {c["name"] for c in inspect(engine).get_columns("create_templates")}
+    engine.dispose()

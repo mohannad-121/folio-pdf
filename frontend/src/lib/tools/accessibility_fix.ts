@@ -244,7 +244,7 @@ export const TOOLS: ToolDef[] = [
         key: 'ops_json',
         label: 'Operations (JSON)',
         placeholder: '[\n  {"op": "retype", "id": "0.1", "type": "H2"},\n  {"op": "set-alt", "id": "0.4", "alt": "Revenue chart"},\n  {"op": "delete", "id": "0.7"}\n]',
-        help: 'Ids come from the Tags Report. Ops: retype, rename (+role), delete (unwrap), move (parent, index), set-alt, set-actual-text, set-lang, set-expansion, set-title, add-child.',
+        help: 'Ids come from the Tags Report. Ops: retype, rename (+role), delete (unwrap), move (parent, index), set-alt, set-actual-text, set-lang, set-expansion, set-title, add-child, tag-region (page, rect, type, include_tagged), associate (page, rect, element_id), set-scope (id, scope), set-rolemap / delete-rolemap (type, role, remap_to), set-classmap / delete-classmap (name, attributes), set-class (element_id, classes).',
       },
     ],
   },

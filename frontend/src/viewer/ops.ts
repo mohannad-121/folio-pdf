@@ -1,6 +1,7 @@
 /** Helpers to reason about EditOps geometrically (bounds, move, resize). */
 import { roundRect, unionRects } from './coords'
-import type { EditOp, PendingOp, RectT } from './types'
+import type { EditOp, LinkKind, LinkSpec, PendingOp, RectT } from './types'
+import { translate } from '../lib/i18n'
 
 export function newId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
@@ -29,6 +30,7 @@ export function isVisualOp(op: EditOp): boolean {
     case 'delete_image':
     case 'replace_image':
     case 'edit_image': // previewed by the image layer, see ImageEditor
+    case 'edit_path': // previewed by the Edit Object layer, see PathEditLayer
     case 'delete_link':
     case 'crop_page':
     case 'reorder_pages':
@@ -118,43 +120,44 @@ export function canResize(op: EditOp): boolean {
 
 export function opLabel(op: EditOp): string {
   const names: Record<EditOp['type'], string> = {
-    highlight: 'Highlight',
-    underline: 'Underline',
-    strikeout: 'Strikeout',
-    squiggly: 'Squiggly',
-    ink: 'Drawing',
-    rect: 'Rectangle',
-    ellipse: 'Ellipse',
-    line: 'Line',
-    arrow: 'Arrow',
-    note: 'Sticky note',
-    freetext: 'Text box',
-    text: 'Text',
-    image: 'Image',
-    delete_image: 'Delete image',
-    replace_image: 'Replace image',
-    edit_image: 'Edit image',
-    link: 'Link',
-    delete_link: 'Delete link',
-    redact: 'Redaction',
-    erase: 'Erase area',
-    replace_text: 'Edited text',
-    delete_annot: 'Delete annotation',
-    update_annot: 'Edit annotation',
-    rotate_page: 'Rotate page',
-    delete_page: 'Delete page',
-    insert_blank_page: 'Insert blank page',
-    move_page: 'Move page',
-    form_value: 'Form value',
-    update_field: 'Edit form field',
-    delete_field: 'Delete form field',
-    add_field: 'New form field',
-    signature: 'Signature',
-    stamp: 'Stamp',
-    reorder_pages: 'Page order',
-    crop_page: 'Crop page',
-    measure: 'Measurement',
-    set_metadata: 'Document info',
+    highlight: translate('common.highlight'),
+    underline: translate('common.underline'),
+    strikeout: translate('viewer.ops.strikeout'),
+    squiggly: translate('viewer.ops.squiggly'),
+    ink: translate('viewer.ops.drawing'),
+    rect: translate('viewer.ops.rectangle'),
+    ellipse: translate('viewer.ops.ellipse'),
+    line: translate('common.line'),
+    arrow: translate('viewer.ops.arrow'),
+    note: translate('common.stickyNote'),
+    freetext: translate('common.textBox'),
+    text: translate('common.text'),
+    image: translate('common.image'),
+    delete_image: translate('viewer.ops.deleteImage'),
+    replace_image: translate('viewer.ops.replaceImage'),
+    edit_image: translate('viewer.ops.editImage'),
+    link: translate('common.link'),
+    delete_link: translate('viewer.ops.deleteLink'),
+    redact: translate('viewer.ops.redaction'),
+    erase: translate('viewer.ops.eraseArea'),
+    replace_text: translate('viewer.ops.editedText'),
+    delete_annot: translate('viewer.ops.deleteAnnotation'),
+    update_annot: translate('viewer.ops.editAnnotation'),
+    rotate_page: translate('viewer.ops.rotatePage'),
+    delete_page: translate('viewer.ops.deletePage'),
+    insert_blank_page: translate('viewer.ops.insertBlankPage'),
+    move_page: translate('viewer.ops.movePage'),
+    form_value: translate('viewer.ops.formValue'),
+    update_field: translate('viewer.ops.editFormField'),
+    delete_field: translate('viewer.ops.deleteFormField'),
+    add_field: translate('viewer.ops.newFormField'),
+    signature: translate('common.signature'),
+    stamp: translate('common.stamp'),
+    reorder_pages: translate('viewer.ops.pageOrder'),
+    crop_page: translate('viewer.ops.cropPage'),
+    measure: translate('viewer.ops.measurement'),
+    set_metadata: translate('viewer.ops.documentInfo'),
+    edit_path: translate('viewer.ops.editObject'),
   }
   return names[op.type]
 }
@@ -162,13 +165,15 @@ export function opLabel(op: EditOp): string {
 export function opSummary(op: EditOp): string {
   switch (op.type) {
     case 'note':
-      return op.contents || '(empty note)'
+      return op.contents || translate('viewer.ops.emptyNote')
     case 'freetext':
     case 'text':
     case 'replace_text':
       return op.text
     case 'link':
-      return op.uri ?? (op.target_page ? `Go to page ${op.target_page}` : '(no target)')
+      return linkSummary(op)
+    case 'edit_path':
+      return pathEditSummary(op)
     case 'form_value':
       return `${op.field_name} = ${String(op.value)}`
     case 'update_field':
@@ -189,7 +194,7 @@ export function opSummary(op: EditOp): string {
       return imageEditSummary(op)
     case 'reorder_pages': {
       const moved = op.order.map((p, i) => [p, i + 1]).filter(([p, pos]) => p !== pos)
-      return moved.length <= 3 ? moved.map(([p, pos]) => `page ${p} → ${pos}`).join(', ') : `${moved.length} pages moved`
+      return moved.length <= 3 ? moved.map(([p, pos]) => `page ${p} → ${pos}`).join(', ') : translate('viewer.ops.lengthPagesMoved', { length: moved.length })
     }
     default:
       return ''
@@ -199,7 +204,7 @@ export function opSummary(op: EditOp): string {
 /** Primary color of an op, for list swatches. */
 export function opColor(op: EditOp): string | null {
   if ('color' in op && typeof op.color === 'string') return op.color
-  if ('stroke' in op) return op.stroke
+  if ('stroke' in op) return op.stroke ?? null
   if (op.type === 'redact') return op.fill
   return null
 }
@@ -210,7 +215,8 @@ export function serializeOps(ops: PendingOp[]): EditOp[] {
   // New form fields are created by the forms endpoints before /api/edit/apply (see ViewerPage save).
   return ops
     .map((p) => p.op)
-    .filter((op) => op.type !== 'add_field' && (op.type !== 'stamp' || op.text.trim() !== '') && (op.type !== 'edit_image' || !isIdentityImageEdit(op)))
+    .filter((op) => op.type !== 'add_field' && (op.type !== 'stamp' || op.text.trim() !== '') && (op.type !== 'edit_image' || !isIdentityImageEdit(op)) && (op.type !== 'edit_path' || !isIdentityPathEdit(op)) && (op.type !== 'link' || linkIsComplete(op)))
+    // edit_path keeps `bbox` (client preview only; the server ignores unknown fields)
   // edit_image keeps `bbox`: the server uses it to pick the placement when an image is shown more than once
 }
 
@@ -250,9 +256,9 @@ export function editedImageRect(op: EditImageOp): RectT {
 /** CSS filter matching the backend's brightness / contrast / grayscale adjustments. */
 export function imageFilterCss(op: Pick<EditImageOp, 'brightness' | 'contrast' | 'grayscale'>): string {
   const parts: string[] = []
-  if (op.brightness !== 1) parts.push(`brightness(${op.brightness})`)
-  if (op.contrast !== 1) parts.push(`contrast(${op.contrast})`)
-  if (op.grayscale > 0) parts.push(`grayscale(${op.grayscale})`)
+  if (op.brightness !== 1) parts.push(translate('viewer.ops.brightnessBrightness', { brightness: op.brightness }))
+  if (op.contrast !== 1) parts.push(translate('viewer.ops.contrastContrast', { contrast: op.contrast }))
+  if (op.grayscale > 0) parts.push(translate('viewer.ops.grayscaleGrayscale', { grayscale: op.grayscale }))
   return parts.join(' ') || 'none'
 }
 
@@ -260,10 +266,84 @@ function imageEditSummary(op: EditImageOp): string {
   const parts: string[] = []
   if (op.crop) parts.push('cropped')
   if (op.rect) parts.push('resized')
-  if (op.rotate) parts.push(`turned ${op.rotate}°`)
-  if (op.flip_h) parts.push('flipped ↔')
-  if (op.flip_v) parts.push('flipped ↕')
+  if (op.rotate) parts.push(translate('viewer.ops.turnedRotate', { rotate: op.rotate }))
+  if (op.flip_h) parts.push(translate('viewer.ops.flipped'))
+  if (op.flip_v) parts.push(translate('viewer.ops.flipped2'))
   if (op.brightness !== 1 || op.contrast !== 1) parts.push('tone')
   if (op.grayscale > 0) parts.push('grayscale')
-  return parts.join(', ') || 'no changes'
+  return parts.join(', ') || translate('viewer.ops.noChanges')
+}
+
+/** The kind of a link spec (explicit, or inferred from its fields like the server does). */
+export function linkKindOf(l: LinkSpec): LinkKind {
+  if (l.kind) return l.kind
+  if (l.uri) return /^mailto:/i.test(l.uri) ? 'email' : 'uri'
+  if (l.target_page) return 'page'
+  if (l.name) return 'named'
+  if (l.file) return 'file'
+  if (l.email) return 'email'
+  return 'uri'
+}
+
+/** Whether a link spec has what the server needs to create the link. */
+export function linkIsComplete(l: LinkSpec): boolean {
+  switch (linkKindOf(l)) {
+    case 'uri':
+      return !!l.uri?.trim()
+    case 'page':
+      return !!l.target_page
+    case 'named':
+      return !!l.name?.trim()
+    case 'file':
+      return !!l.file?.trim()
+    case 'email':
+      return /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(l.email?.trim() ?? '') || /^mailto:/i.test(l.uri ?? '')
+  }
+}
+
+/** One line describing where a link goes. */
+export function linkSummary(l: LinkSpec): string {
+  const kind = linkKindOf(l)
+  switch (kind) {
+    case 'uri':
+      return l.uri ?? translate('viewer.ops.noUrl')
+    case 'page':
+      return l.target_page ? translate('viewer.ops.goToPageTargetPage', { target_page: l.target_page, value: l.zoom_mode === 'xyz' ? (l.zoom ? translate('viewer.ops.atRound', { round: Math.round(l.zoom * 100) }) : ' (position)') : '' }) : translate('viewer.ops.noPage')
+    case 'named':
+      return l.name ? translate('viewer.ops.destinationName', { name: l.name }) : translate('viewer.ops.noDestination')
+    case 'file':
+      return l.file ? `${l.file}${l.remote_name ? ` › ${l.remote_name}` : l.target_page ? translate('viewer.ops.pageTargetPage', { target_page: l.target_page }) : ''}` : translate('viewer.ops.noFile')
+    case 'email':
+      return l.email ? translate('viewer.ops.eMailEmail', { email: l.email }) : (l.uri ?? translate('viewer.ops.noAddress'))
+  }
+}
+
+export type EditPathOp = Extract<EditOp, { type: 'edit_path' }>
+
+function pathEditSummary(op: EditPathOp): string {
+  if (op.delete) return 'deleted'
+  const parts: string[] = []
+  if (op.translate && (op.translate[0] || op.translate[1])) parts.push('moved')
+  if (op.scale && (op.scale[0] !== 1 || op.scale[1] !== 1)) parts.push('resized')
+  if (op.stroke) parts.push(op.stroke === 'none' ? 'no stroke' : 'stroke')
+  if (op.fill) parts.push(op.fill === 'none' ? 'no fill' : 'fill')
+  if (op.width != null) parts.push(`${op.width}pt`)
+  return parts.join(', ') || translate('viewer.ops.noChanges')
+}
+
+/** An edit_path op that changes nothing. */
+export function isIdentityPathEdit(op: EditPathOp): boolean {
+  const moved = !!op.translate && (Math.abs(op.translate[0]) > 0.01 || Math.abs(op.translate[1]) > 0.01)
+  const scaled = !!op.scale && (Math.abs(op.scale[0] - 1) > 1e-4 || Math.abs(op.scale[1] - 1) > 1e-4)
+  return !op.delete && !moved && !scaled && !op.stroke && !op.fill && op.width == null
+}
+
+/** Displayed box of a path after a pending edit (null when deleted). */
+export function editedPathRect(bbox: RectT, op?: Pick<EditPathOp, 'delete' | 'translate' | 'scale'>): RectT | null {
+  if (!op) return bbox
+  if (op.delete) return null
+  const [x0, y0, x1, y1] = bbox
+  const [sx, sy] = op.scale ?? [1, 1]
+  const [dx, dy] = op.translate ?? [0, 0]
+  return [x0 + dx, y0 + dy, x0 + dx + (x1 - x0) * sx, y0 + dy + (y1 - y0) * sy]
 }

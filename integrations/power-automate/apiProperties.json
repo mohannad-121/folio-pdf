@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "connectionParameters": {
+      "api_key": {
+        "type": "securestring",
+        "uiDefinition": {
+          "displayName": "API key",
+          "description": "Your Folio API key with the Bearer prefix, for example: Bearer folio_xxxxxxxx",
+          "tooltip": "Create a key in Folio under Account > API keys, then enter it as 'Bearer <key>'.",
+          "constraints": {
+            "tabIndex": 2,
+            "clearText": false,
+            "required": "true"
+          }
+        }
+      }
+    },
+    "iconBrandColor": "#4F46E5",
+    "capabilities": [],
+    "publisher": "Folio PDF",
+    "stackOwner": "Folio PDF"
+  }
+}

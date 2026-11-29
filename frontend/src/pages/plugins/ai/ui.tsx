@@ -7,6 +7,7 @@ import { KeyRound, Quote, Sparkles } from 'lucide-react'
 import clsx from 'clsx'
 import { Card } from '../../../components/ui'
 import { getStatus, type AiStatus, type Citation, type Segment } from './aiClient'
+import { useT } from '../../../lib/i18n'
 
 // ---- status --------------------------------------------------------------------------------------
 
@@ -35,6 +36,7 @@ export function useAiStatus(): { status: AiStatus | null; error: string | null; 
 }
 
 export function SetupScreen({ status }: { status: AiStatus | null }) {
+  const t = useT()
   return (
     <Card className="mx-auto max-w-2xl">
       <div className="flex items-start gap-4">
@@ -42,21 +44,21 @@ export function SetupScreen({ status }: { status: AiStatus | null }) {
           <KeyRound size={22} aria-hidden="true" />
         </span>
         <div className="min-w-0 space-y-3 text-sm">
-          <h2 className="text-lg font-semibold">Set up AI on this server</h2>
+          <h2 className="text-lg font-semibold">{t('ai.ui.setUpAiOnThis')}</h2>
           <p className="text-muted">
-            AI features are optional and switched off until an AI provider is configured. Nothing is sent anywhere until you do.
+            {t('ai.ui.aiFeaturesAreOptionalAnd')}
           </p>
           <div>
-            <h3 className="font-medium">Claude (recommended)</h3>
-            <p className="text-muted">Add your Anthropic API key to the backend environment (for example in <code className="rounded bg-surface-2 px-1">backend/.env</code>) and restart Folio:</p>
+            <h3 className="font-medium">{t('ai.ui.claudeRecommended')}</h3>
+            <p className="text-muted">{t('ai.ui.addYourAnthropicApiKey')} <code className="rounded bg-surface-2 px-1">backend/.env</code>{t('ai.ui.andRestartFolio')}</p>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-surface-2 p-3 text-xs">{`ANTHROPIC_API_KEY=sk-ant-...
 # optional
 FOLIO_AI_MODEL=claude-opus-5-5
 FOLIO_AI_MONTHLY_TOKENS_MAX=-1   # unlimited on a self-hosted server`}</pre>
           </div>
           <div>
-            <h3 className="font-medium">Fully offline with Ollama</h3>
-            <p className="text-muted">Install <a className="text-brand-600 underline dark:text-brand-400" href="https://ollama.com" target="_blank" rel="noreferrer">Ollama</a>, pull a model and point Folio at it:</p>
+            <h3 className="font-medium">{t('ai.ui.fullyOfflineWithOllama')}</h3>
+            <p className="text-muted">{t('ai.ui.install')} <a className="text-brand-600 underline dark:text-brand-400" href="https://ollama.com" target="_blank" rel="noreferrer">Ollama</a>{t('ai.ui.pullAModelAndPoint')}</p>
             <pre className="mt-2 overflow-x-auto rounded-lg bg-surface-2 p-3 text-xs">{`ollama pull llama3.1
 FOLIO_AI_PROVIDER=ollama
 FOLIO_OLLAMA_URL=http://127.0.0.1:11434
@@ -82,9 +84,10 @@ export function Notice({ children }: { children: ReactNode }) {
 }
 
 export function AiBadge() {
+  const t = useT()
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-      <Sparkles size={11} aria-hidden="true" /> AI
+      <Sparkles size={11} aria-hidden="true" /> {t('ai.ui.ai')}
     </span>
   )
 }
@@ -202,13 +205,14 @@ export function stripMarkers(text: string): string {
 }
 
 export function CitationChip({ citation, onOpen, label }: { citation: Citation; onOpen: (c: Citation) => void; label?: string }) {
+  const t = useT()
   return (
     <button
       type="button"
       onClick={() => onOpen(citation)}
-      title={`${citation.document} · page ${citation.page}${citation.cited_text ? `\n“${citation.cited_text.slice(0, 240)}”` : ''}`}
+      title={t('ai.ui.documentPagePageValue', { document: citation.document, page: citation.page, value: citation.cited_text ? `\n“${citation.cited_text.slice(0, 240)}”` : '' })}
       className="mx-0.5 inline-flex h-5 items-center gap-0.5 rounded-md bg-brand-50 px-1.5 align-middle text-[11px] font-semibold text-brand-700 ring-1 ring-inset ring-brand-200 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30"
-      aria-label={`Open source: ${citation.document}, page ${citation.page}`}
+      aria-label={t('ai.ui.openSourceDocumentPagePage', { document: citation.document, page: citation.page })}
     >
       {label ?? `p.${citation.page}`}
     </button>
@@ -216,11 +220,12 @@ export function CitationChip({ citation, onOpen, label }: { citation: Citation; 
 }
 
 export function CitationList({ citations, onOpen }: { citations: Citation[]; onOpen: (c: Citation) => void }) {
+  const t = useT()
   if (!citations.length) return null
   return (
     <details className="mt-2 text-xs">
       <summary className="cursor-pointer select-none text-muted hover:text-fg">
-        {citations.length} source{citations.length === 1 ? '' : 's'}
+        {t('ai.ui.lengthSourceValue', { length: citations.length, value: citations.length === 1 ? '' : 's' })}
       </summary>
       <ul className="mt-2 space-y-1.5">
         {citations.map((c) => (
@@ -242,13 +247,14 @@ export function CitationList({ citations, onOpen }: { citations: Citation[]; onO
 export const LANGUAGE_OPTIONS = ['', 'English', 'Arabic', 'Chinese', 'French', 'German', 'Hindi', 'Italian', 'Japanese', 'Korean', 'Portuguese', 'Russian', 'Spanish', 'Turkish']
 
 export function LanguageSelect({ value, onChange, label = 'Language', allowAuto = true, id }: { value: string; onChange: (v: string) => void; label?: string; allowAuto?: boolean; id?: string }) {
+  const t = useT()
   return (
     <label className="block text-sm">
       <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 w-full rounded-lg border border-border-strong bg-surface px-2 text-sm">
         {LANGUAGE_OPTIONS.filter((l) => allowAuto || l).map((l) => (
           <option key={l} value={l}>
-            {l || 'Same as the document'}
+            {l || t('ai.ui.sameAsTheDocument')}
           </option>
         ))}
       </select>

@@ -12,7 +12,9 @@ Builds on :mod:`app.tools.forms` (which owns the basic field kinds, fill, JSON e
 * tab order (``/Tabs`` or an explicit ``/Annots`` order), align / distribute / resize, duplicate
   and bulk appearance changes;
 * auto-detection of fillable areas in flat PDFs (label + underscores, drawn lines and boxes);
-* FDF / XFDF / XML / CSV / JSON import-export and merging many filled forms into one table.
+* FDF / XFDF / XML / CSV / JSON / tab-delimited text import-export and merging many filled forms
+  into one table;
+* "Enable Reader saving": strip stale usage rights (``/Perms /UR3``) and build missing appearances.
 
 PDF mechanics worth knowing: PyMuPDF creates a separate *field* dictionary (``/T``, ``/FT``,
 ``/Ff`` ...) with the widget annotation as its ``/Kids`` entry. Field-level keys are written to
@@ -71,6 +73,7 @@ TOOL_TIERS: dict[str, str] = {
     "export-form-data-pro": "pro",
     "import-form-data-pro": "pro",
     "form-responses": "pro",
+    "reader-enable": "pro",
 }
 TOOL_LABELS: dict[str, str] = {
     "form-buttons": "Form buttons and actions",
@@ -87,6 +90,7 @@ TOOL_LABELS: dict[str, str] = {
     "export-form-data-pro": "Form data export (FDF/XFDF/XML)",
     "import-form-data-pro": "Form data import (FDF/XFDF/XML)",
     "form-responses": "Form response merging",
+    "reader-enable": "Enable saving in Reader",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/forms-pro/add-fields"): "form-buttons",
@@ -103,6 +107,7 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/forms-pro/export"): "export-form-data-pro",
     ("POST", "/api/forms-pro/import"): "import-form-data-pro",
     ("POST", "/api/forms-pro/responses/merge"): "form-responses",
+    ("POST", "/api/forms-pro/reader-enable"): "reader-enable",
 }
 MULTI_INPUT_TOOLS: set[str] = {"form-responses"}
 NON_TASK_TOOLS: set[str] = {"auto-detect-preview"}
@@ -1893,8 +1898,61 @@ def _array_strings(tok: str) -> list[str]:
 
 # ---- data formats: FDF / XFDF / XML / CSV / JSON --------------------------------------------------
 
-DataFormat = Literal["fdf", "xfdf", "xml", "csv", "json"]
+DataFormat = Literal["fdf", "xfdf", "xml", "csv", "json", "txt"]
 _XML_NAME = re.compile(r"[^A-Za-z0-9_.\-]")
+
+
+def _txt_cell(v: Any) -> str:
+    """One tab-delimited cell: tabs and line breaks inside a value would split the row, so they
+    become spaces (Acrobat's tab-delimited export does the same)."""
+    if isinstance(v, bool):
+        s = "Yes" if v else "Off"
+    elif isinstance(v, list):
+        s = "; ".join(str(x) for x in v)
+    else:
+        s = "" if v is None else str(v)
+    return re.sub(r"[\t\r\n]+", " ", s)
+
+
+def build_txt(values: dict[str, Any]) -> bytes:
+    """Acrobat's tab-delimited text: a header row of field names, then one row of values."""
+    header = "\t".join(_txt_cell(k) for k in values)
+    row = "\t".join(_txt_cell(v) for v in values.values())
+    return (header + "\r\n" + row + "\r\n").encode("utf-8-sig")
+
+
+def parse_txt(data: bytes, row: int = 1) -> dict[str, Any]:
+    """Read a tab-delimited file: the first line names the fields, ``row`` (1 = the first line
+    after the header) holds the values. Blank lines are skipped."""
+    text = data.decode("utf-8-sig", "replace")
+    lines = [ln for ln in re.split(r"\r\n|\n|\r", text) if ln.strip()]
+    if not lines:
+        return {}
+    header = lines[0].split("\t")
+    rows = lines[1:]
+    if not rows:
+        raise HTTPException(status_code=422, detail="The text file has a header row but no data rows")
+    if row < 1 or row > len(rows):
+        raise HTTPException(
+            status_code=422, detail=f"Row {row} does not exist; the file has {len(rows)} data row(s)"
+        )
+    cells = rows[row - 1].split("\t")
+    values: dict[str, Any] = {}
+    for i, name in enumerate(header):
+        name = name.strip()
+        if name:
+            values[name] = cells[i] if i < len(cells) else ""
+    return values
+
+
+def txt_row_count(data: bytes) -> int:
+    text = data.decode("utf-8-sig", "replace")
+    return max(0, len([ln for ln in re.split(r"\r\n|\n|\r", text) if ln.strip()]) - 1)
+
+
+def _looks_tab_delimited(data: bytes) -> bool:
+    first = data.removeprefix(b"\xef\xbb\xbf").split(b"\n", 1)[0]
+    return b"\t" in first and not first.lstrip().startswith((b"{", b"<", b"%"))
 
 
 def build_xml(values: dict[str, Any]) -> bytes:
@@ -1989,10 +2047,15 @@ def _looks_binary(data: bytes) -> bool:
     return ctrl > max(2, len(sample) // 100)
 
 
-def parse_any_form_data(data: bytes, name: str) -> dict[str, Any]:
-    """Auto-detect FDF / XFDF / Acrobat XML / CSV / JSON and return ``{field: value}``."""
+def parse_any_form_data(data: bytes, name: str, row: int = 1) -> dict[str, Any]:
+    """Auto-detect FDF / XFDF / Acrobat XML / CSV / JSON / tab-delimited text and return
+    ``{field: value}``. ``row`` picks the data row of a tab-delimited file (1 = first)."""
     head = data.removeprefix(b"\xef\xbb\xbf").lstrip()[:200]
     ext = name.lower().rsplit(".", 1)[-1] if "." in name else ""
+    if not head.startswith(b"%PDF") and _is_txt_source(data, name):
+        if _looks_binary(data):
+            raise HTTPException(status_code=422, detail=f"{name}: not a form data file (FDF/XFDF/XML/CSV/JSON/TXT)")
+        return parse_txt(data, row)
     if head.startswith(b"%PDF"):
         raise HTTPException(status_code=422, detail=f"{name}: is a PDF, not a form data file (FDF/XFDF/XML/CSV/JSON)")
     if not head.startswith(b"%FDF") and _looks_binary(data):
@@ -2041,6 +2104,8 @@ def export_pro(req: ExportProRequest):
         data, ctype = build_xml(values), "application/xml"
     elif req.format == "csv":
         data, ctype = build_csv(values), "text/csv"
+    elif req.format == "txt":
+        data, ctype = build_txt(values), "text/plain"
     else:
         data, ctype = json.dumps(values, indent=2, ensure_ascii=False).encode("utf-8"), "application/json"
     out = store.save_bytes(data, with_suffix(sf.name, "-data", "." + req.format), ctype)
@@ -2119,13 +2184,15 @@ class ImportProRequest(BaseModel):
     data_file_id: str
     flatten: bool = False
     regenerate_barcodes: bool = True
+    row: int = Field(default=1, ge=1, description="Tab-delimited text: the data row to import (1 = first)")
 
 
 @router.post("/import", response_model=ToolResult)
 def import_pro(req: ImportProRequest):
-    """Fill a form from an FDF / XFDF / XML / CSV / JSON file (format auto-detected)."""
+    """Fill a form from an FDF / XFDF / XML / CSV / JSON / tab-delimited file (format auto-detected)."""
     dsf = store.get(req.data_file_id)
-    values = parse_any_form_data(dsf.fs_path.read_bytes(), dsf.name)
+    raw = dsf.fs_path.read_bytes()
+    values = parse_any_form_data(raw, dsf.name, req.row)
     if not values:
         raise HTTPException(status_code=422, detail=f"{dsf.name}: no field values found")
     doc = open_pdf(req.file_id, req.password)
@@ -2144,8 +2211,148 @@ def import_pro(req: ImportProRequest):
         out = store.register_output(out.file_id, out.fs_path, "application/pdf")
     return ToolResult(
         outputs=[file_out(out)],
-        data={"filled": filled, "missing": missing, "source_format": dsf.name.rsplit(".", 1)[-1]},
+        data={
+            "filled": filled,
+            "missing": missing,
+            "source_format": dsf.name.rsplit(".", 1)[-1],
+            **({"row": req.row, "rows": txt_row_count(raw)} if _is_txt_source(raw, dsf.name) else {}),
+        },
         warnings=warnings,
+    )
+
+
+def _is_txt_source(data: bytes, name: str) -> bool:
+    ext = name.lower().rsplit(".", 1)[-1] if "." in name else ""
+    if ext in ("txt", "tab", "tsv"):
+        return True
+    return ext not in ("csv", "json", "xml", "xfdf", "fdf") and _looks_tab_delimited(data)
+
+
+# ---- "Enable Reader saving" (Acrobat: Extend features in Adobe Reader) --------------------------
+
+READER_NOTES = [
+    "Adobe Acrobat Reader (version XI and later) and other modern viewers let anyone fill in and "
+    "save an AcroForm without special usage rights, so no Adobe signature is needed.",
+    "Old usage-rights signatures (/Perms /UR3) become invalid as soon as a file is changed and then "
+    "make Reader disable saving or show an error, so they are removed.",
+]
+
+
+class ReaderEnableRequest(BaseModel):
+    file_id: str
+    password: str | None = None
+
+
+def _bool_obj(v: Any) -> bool:
+    try:
+        return bool(v)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@router.post("/reader-enable", response_model=ToolResult)
+def reader_enable(req: ReaderEnableRequest):
+    """Make a form savable in Reader: drop stale usage rights, build missing field appearances."""
+    import pikepdf
+
+    from ..pdfutil import require_pdf
+
+    sf = require_pdf(req.file_id)
+    try:
+        pdf = pikepdf.open(sf.fs_path, password=req.password or "")
+    except pikepdf.PasswordError as e:
+        raise HTTPException(status_code=401, detail="PDF is password protected") from e
+    except pikepdf.PdfError as e:
+        raise HTTPException(status_code=400, detail=f"Could not open {sf.name}: {e}") from e
+    with pdf:
+        notes = list(READER_NOTES)
+        if pdf.is_encrypted:
+            allow = pdf.allow
+            if not (pdf.owner_password_matched or allow.modify_form or allow.modify_annotation):
+                raise HTTPException(
+                    status_code=403,
+                    detail="The document's security settings do not allow filling in form fields. "
+                    "Open it with the owner (permissions) password or remove the security first.",
+                )
+            notes.append("The document stays encrypted with its current security settings.")
+        root = pdf.Root
+        acro = root.get("/AcroForm")
+        fields = acro.get("/Fields") if isinstance(acro, pikepdf.Dictionary) else None
+        if not isinstance(fields, pikepdf.Array) or len(fields) == 0:
+            raise HTTPException(status_code=400, detail="This PDF has no form fields to enable")
+        signed = 0
+        widgets_missing_ap = 0
+        for page in pdf.pages:
+            for annot in page.obj.get("/Annots") or []:
+                if not isinstance(annot, pikepdf.Dictionary) or annot.get("/Subtype") != pikepdf.Name.Widget:
+                    continue
+                node, ft, v = annot, annot.get("/FT"), annot.get("/V")
+                depth = 0
+                while (ft is None or v is None) and isinstance(node.get("/Parent"), pikepdf.Dictionary) and depth < 32:
+                    node = node.Parent
+                    ft = ft if ft is not None else node.get("/FT")
+                    v = v if v is not None else node.get("/V")
+                    depth += 1
+                if ft == pikepdf.Name.Sig and isinstance(v, pikepdf.Dictionary):
+                    signed += 1
+                ap = annot.get("/AP")
+                if ft != pikepdf.Name.Sig and not (isinstance(ap, pikepdf.Dictionary) and "/N" in ap):
+                    widgets_missing_ap += 1
+        if signed:
+            raise HTTPException(
+                status_code=409,
+                detail=f"This PDF has {signed} digital signature(s); changing it would invalidate them. "
+                "Reader can already fill and save it as it is.",
+            )
+        removed: list[str] = []
+        perms = root.get("/Perms")
+        if isinstance(perms, pikepdf.Dictionary):
+            for k in ("/UR3", "/UR"):
+                if k in perms:
+                    del perms[k]
+                    removed.append(k[1:])
+            if "/DocMDP" in perms:
+                notes.append("The certification (DocMDP) entry was kept; it controls which changes are allowed.")
+            if not perms.keys():
+                del root["/Perms"]
+        if removed:
+            notes.append("Removed the stale usage-rights entry: " + ", ".join(removed) + ".")
+        else:
+            notes.append("The file carried no usage-rights signature.")
+        need = _bool_obj(acro.get("/NeedAppearances"))
+        generated = False
+        if need or widgets_missing_ap:
+            acro.NeedAppearances = True
+            try:
+                pdf.generate_appearance_streams()
+                generated = True
+            finally:
+                if "/NeedAppearances" in acro:
+                    del acro["/NeedAppearances"]
+            notes.append(
+                "Generated field appearances"
+                + (" (the form relied on NeedAppearances, which makes Reader ask to save on open)" if need else "")
+                + "."
+            )
+        if "/XFA" in acro:
+            notes.append(
+                "The form also has an XFA layer; Reader fills XFA forms only in Acrobat-compatible viewers. "
+                "Flatten or remove XFA for the widest support."
+            )
+        file_id, path = store.output_path(with_suffix(sf.name, "-reader"))
+        pdf.save(path, encryption=True if pdf.is_encrypted else None)
+        n = len(pdf.pages)
+    out = store.register_output(file_id, path, "application/pdf")
+    return ToolResult(
+        outputs=[file_out(out, n)],
+        data={
+            "removed_usage_rights": removed,
+            "generated_appearances": generated,
+            "had_need_appearances": need,
+            "widgets_missing_appearance": widgets_missing_ap,
+            "notes": notes,
+        },
+        warnings=[],
     )
 
 
@@ -2204,6 +2411,58 @@ def _upload_time(sf: StoredFile) -> str:
     return _dt.datetime.fromtimestamp(sf.created_at, _dt.UTC).replace(microsecond=0).isoformat()
 
 
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(v: Any) -> Any:
+    """Neutralise spreadsheet formula injection in text that came from form respondents."""
+    if isinstance(v, str) and v.startswith(_FORMULA_START):
+        try:
+            float(v)
+            return v  # a plain negative / signed number
+        except ValueError:
+            return "'" + v
+    return v
+
+
+def build_response_table(
+    rows: list[dict[str, Any]], header: list[str], output: str, stem: str = "form-responses", sheet: str = "Responses"
+) -> tuple[bytes, str, str]:
+    """Serialise response rows as ``(bytes, content type, file name)`` in csv, xlsx or json."""
+    if output == "json":
+        data = json.dumps([{c: r.get(c, "") for c in header} for r in rows], indent=2, ensure_ascii=False).encode()
+        return data, "application/json", f"{stem}.json"
+    if output == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf, lineterminator="\n")
+        w.writerow([_csv_safe(c) for c in header])
+        for r in rows:
+            w.writerow([_csv_safe(r.get(c, "")) for c in header])
+        return buf.getvalue().encode("utf-8-sig"), "text/csv", f"{stem}.csv"
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = sheet[:31]
+    ws.append([_xlsx_safe(c) for c in header])
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="1F2937")
+        cell.alignment = Alignment(vertical="center")
+    for r in rows:
+        ws.append([_xlsx_safe(_csv_safe(r.get(c, ""))) for c in header])
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    for i, c in enumerate(header, start=1):
+        longest = max([len(str(c))] + [len(str(r.get(c, ""))) for r in rows])
+        ws.column_dimensions[get_column_letter(i)].width = min(60, max(10, longest + 2))
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", f"{stem}.xlsx"
+
+
 @router.post("/responses/merge", response_model=ToolResult)
 def merge_responses(req: MergeResponsesRequest):
     """One row per filled form (PDF or FDF/XFDF/XML/CSV/JSON); columns are the union of field names."""
@@ -2240,42 +2499,8 @@ def merge_responses(req: MergeResponsesRequest):
             row[time_col] = when or ""
         rows.append(row)
     header = meta + columns
-    stem = "form-responses"
-    if req.output == "json":
-        data = json.dumps([{c: r.get(c, "") for c in header} for r in rows], indent=2, ensure_ascii=False).encode()
-        out = store.save_bytes(data, f"{stem}.json", "application/json")
-    elif req.output == "csv":
-        buf = io.StringIO()
-        w = csv.writer(buf, lineterminator="\n")
-        w.writerow(header)
-        for r in rows:
-            w.writerow([r.get(c, "") for c in header])
-        out = store.save_bytes(buf.getvalue().encode("utf-8-sig"), f"{stem}.csv", "text/csv")
-    else:
-        from openpyxl import Workbook
-        from openpyxl.styles import Alignment, Font, PatternFill
-        from openpyxl.utils import get_column_letter
-
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Responses"
-        ws.append([_xlsx_safe(c) for c in header])
-        for cell in ws[1]:
-            cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="1F2937")
-            cell.alignment = Alignment(vertical="center")
-        for r in rows:
-            ws.append([_xlsx_safe(r.get(c, "")) for c in header])
-        ws.freeze_panes = "A2"
-        ws.auto_filter.ref = ws.dimensions
-        for i, c in enumerate(header, start=1):
-            longest = max([len(str(c))] + [len(str(r.get(c, ""))) for r in rows])
-            ws.column_dimensions[get_column_letter(i)].width = min(60, max(10, longest + 2))
-        buf = io.BytesIO()
-        wb.save(buf)
-        out = store.save_bytes(
-            buf.getvalue(), f"{stem}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
+    data, ctype, fname = build_response_table(rows, header, req.output)
+    out = store.save_bytes(data, fname, ctype)
     return ToolResult(
         outputs=[file_out(out)],
         data={"responses": len(rows), "fields": len(columns), "columns": header},

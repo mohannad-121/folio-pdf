@@ -60,15 +60,17 @@ def test_text_spans_images_links_annotations(client):
     assert len(imgs) == 1 and imgs[0]["xref"] > 0 and imgs[0]["width"] == 40
 
     links = client.get(f"/api/edit/links/{fid}").json()
-    assert links == [
-        {
-            "page": 1,
-            "xref": links[0]["xref"],
-            "rect": [72.0, 60.0, 200.0, 80.0],
-            "kind": "uri",
-            "uri": "https://example.com",
-        }
-    ]
+    assert len(links) == 1
+    base = {k: links[0][k] for k in ("page", "xref", "rect", "kind", "uri")}
+    assert base == {
+        "page": 1,
+        "xref": links[0]["xref"],
+        "rect": [72.0, 60.0, 200.0, 80.0],
+        "kind": "uri",
+        "uri": "https://example.com",
+    }
+    # appearance details for the link properties editor
+    assert {"border_width", "border_style", "highlight", "color"} <= set(links[0])
 
     annots = client.get(f"/api/edit/annotations/{fid}").json()
     assert len(annots) == 1
@@ -632,7 +634,7 @@ def test_subset_font_without_cmap_is_reused_for_shown_characters(client):
     assert new[0]["font"] != "Helvetica"
 
 
-def test_replace_text_falls_back_when_embedded_font_lacks_glyphs(client):
+def test_replace_text_falls_back_when_embedded_font_lacks_glyphs(client, no_system_fonts):
     pdf = upload(client, _embedded_font_pdf(subset=True))
     fid = pdf["file_id"]
     span = client.get(f"/api/edit/text-spans/{fid}/1").json()["blocks"][0]["lines"][0]["spans"][0]
@@ -926,10 +928,22 @@ def test_measure_op_writes_measure_dictionary(client):
     scale = {"doc_value": 1, "doc_unit": "in", "real_value": 10, "real_unit": "ft", "precision": 1}
     ops = [
         {"type": "measure", "page": 1, "kind": "distance", "points": [[72, 200], [216, 200]], "scale": scale},
-        {"type": "measure", "page": 1, "kind": "perimeter", "points": [[72, 300], [144, 300], [144, 372]],
-         "scale": scale},
-        {"type": "measure", "page": 1, "kind": "area", "points": [[300, 300], [372, 300], [372, 372], [300, 372]],
-         "scale": scale, "fill": "#fde68a", "author": "Ada"},
+        {
+            "type": "measure",
+            "page": 1,
+            "kind": "perimeter",
+            "points": [[72, 300], [144, 300], [144, 372]],
+            "scale": scale,
+        },
+        {
+            "type": "measure",
+            "page": 1,
+            "kind": "area",
+            "points": [[300, 300], [372, 300], [372, 372], [300, 372]],
+            "scale": scale,
+            "fill": "#fde68a",
+            "author": "Ada",
+        },
     ]
     r = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops})
     assert r.status_code == 200, r.text
@@ -1047,9 +1061,20 @@ def test_field_details_reports_designer_properties(client):
 def test_update_field_moves_restyles_and_renames(client):
     pdf = upload(client, _designer_pdf())
     ops = [
-        {"type": "update_field", "page": 1, "field_name": "name", "rect": [100, 300, 320, 330], "tooltip": "Your name",
-         "required": True, "align": "center", "font": "cour", "font_size": 14, "fill_color": "#ffff00",
-         "visibility": "noprint", "name": "full_name"},
+        {
+            "type": "update_field",
+            "page": 1,
+            "field_name": "name",
+            "rect": [100, 300, 320, 330],
+            "tooltip": "Your name",
+            "required": True,
+            "align": "center",
+            "font": "cour",
+            "font_size": 14,
+            "fill_color": "#ffff00",
+            "visibility": "noprint",
+            "name": "full_name",
+        },
         {"type": "update_field", "field_name": "color", "options": [["r", "Red"], ["g", "Green"]]},
         {"type": "form_value", "field_name": "name", "value": "Ada"},
     ]
@@ -1096,7 +1121,14 @@ def test_update_field_button_action(client):
     )
     assert added.status_code == 200, added.text
     fid = added.json()["outputs"][0]["file_id"]
-    ops = [{"type": "update_field", "field_name": "go", "caption": "Visit", "action": {"type": "uri", "url": "https://example.com"}}]
+    ops = [
+        {
+            "type": "update_field",
+            "field_name": "go",
+            "caption": "Visit",
+            "action": {"type": "uri", "url": "https://example.com"},
+        }
+    ]
     res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
     assert res["data"]["failed"] == 0, res["warnings"]
     by = {f["name"]: f for f in client.get(f"/api/edit/field-details/{res['outputs'][0]['file_id']}").json()["fields"]}
@@ -1128,3 +1160,581 @@ def test_field_details_recovers_simplified_notation():
     assert parse_calculation("event.value = foo();")["kind"] == "custom"
     mixed = 'event.value = (+this.getField("a").value || 0) + alert(1);'
     assert parse_calculation(mixed)["kind"] == "custom"
+
+
+# ---- font matching for edited text (app.fontmatch) ------------------------------------------------
+
+
+@pytest.fixture
+def no_system_fonts(monkeypatch):
+    """No installed or bundled fonts: edited text falls back to base-14."""
+    from app import fontmatch
+
+    monkeypatch.setattr(fontmatch, "font_index", lambda: fontmatch.FontIndex([]))
+    monkeypatch.setattr(fontmatch, "fc_match", lambda *a, **k: None)
+    monkeypatch.setattr(fontmatch, "bundled_fonts", lambda: [])
+
+
+def test_parse_ps_name_and_base14():
+    from app.fontmatch import base14_for, parse_ps_name
+
+    st = parse_ps_name("ABCDEF+TimesNewRomanPS-BoldItalicMT")
+    assert (st.family, st.bold, st.italic) == ("Times New Roman", True, True)
+    assert parse_ps_name("Arial-BoldMT").family == "Arial" and parse_ps_name("Arial-BoldMT").bold
+    assert parse_ps_name("Calibri,Italic").italic and parse_ps_name("Calibri,Italic").family == "Calibri"
+    assert parse_ps_name("XPEVOY+Droid Sans Fallback Regular").family == "Droid Sans Fallback"
+    assert base14_for("ABCDEF+TimesNewRomanPS-BoldMT") == "tibo" and base14_for("CourierNew") == "cour"
+
+
+def test_font_index_lookup_by_ps_name_family_and_alias(tmp_path):
+    from app import fontmatch
+
+    files = [
+        fontmatch.FontFile(path="a.ttf", family="Arial", bold=False, italic=False, ps_name="ArialMT"),
+        fontmatch.FontFile(path="ab.ttf", family="Arial", bold=True, italic=False, ps_name="Arial-BoldMT"),
+    ]
+    idx = fontmatch.FontIndex(files)
+    assert idx.by_ps["arialmt"].path == "a.ttf"
+    assert idx.find("arial", True, False).path == "ab.ttf"
+    # no bold-italic face: the closest style of the family
+    assert idx.find("arial", True, True).path == "ab.ttf"
+    assert idx.find("arial", True, True, exact_style=True) is None
+
+
+def test_text_spans_list_page_fonts(client):
+    pdf = upload(client, _embedded_font_pdf(subset=True))
+    data = client.get(f"/api/edit/text-spans/{pdf['file_id']}/1").json()
+    fonts = data["fonts"]
+    assert len(fonts) == 1
+    f = fonts[0]
+    assert f["xref"] > 0 and f["embedded"] is True and f["subset"] is True
+    assert f["family"] == "Droid Sans Fallback" and "+" not in f["name"]
+
+
+def test_bundled_fonts_endpoint(client, monkeypatch, tmp_path):
+    from app import fontmatch
+
+    path = tmp_path / "NotoSans-Regular.ttf"
+    path.write_bytes(pymupdf.Font("cjk").buffer)
+    bundled = [fontmatch.BundledFont("notosans-regular", "Noto Sans", False, False, path=str(path))]
+    monkeypatch.setattr(fontmatch, "bundled_fonts", lambda: bundled)
+    got = client.get("/api/edit/bundled-fonts").json()["fonts"]
+    assert got == [{"id": "notosans-regular", "family": "Noto Sans", "bold": False, "italic": False}]
+    # a text op can use it by id (never by path)
+    pdf = upload(client, make_pdf(1))
+    ops = [
+        {"type": "text", "page": 1, "rect": [72, 300, 400, 330], "text": "Bundled face", "fontfile": "notosans-regular"}
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    page = open_out(client, res)[0]
+    assert [sp["font"] for sp in _spans(page) if "Bundled" in sp["text"]] != ["Helvetica"]
+    bad = client.post(
+        "/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [{**ops[0], "fontfile": "../etc/passwd"}]}
+    )
+    assert bad.status_code == 422
+
+
+def test_replace_text_uses_installed_family_when_subset_lacks_glyphs(client, monkeypatch, tmp_path):
+    from app import fontmatch
+
+    # an "installed" copy of the document's typeface with every glyph
+    path = tmp_path / "DroidSansFallback.ttf"
+    path.write_bytes(pymupdf.Font("cjk").buffer)
+    installed = fontmatch.FontFile(
+        path=str(path), family="Droid Sans Fallback", bold=False, italic=False, ps_name="DroidSansFallback"
+    )
+    monkeypatch.setattr(fontmatch, "font_index", lambda: fontmatch.FontIndex([installed]))
+    monkeypatch.setattr(fontmatch, "fc_match", lambda *a, **k: None)
+    monkeypatch.setattr(fontmatch, "bundled_fonts", lambda: [])
+
+    pdf = upload(client, _embedded_font_pdf(subset=True))
+    fid = pdf["file_id"]
+    span = client.get(f"/api/edit/text-spans/{fid}/1").json()["blocks"][0]["lines"][0]["spans"][0]
+    op = {"type": "replace_text", "page": 1, "rect": span["bbox"], "text": "type Quiz!", "font_xref": span["font_xref"]}
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": [op]}).json()
+    assert res["data"]["failed"] == 0
+    assert any("used the installed font Droid Sans Fallback" in w for w in res["warnings"]), res["warnings"]
+    page = open_out(client, res)[0]
+    fonts = [sp["font"] for sp in _spans(page) if "Quiz" in sp["text"]]
+    assert fonts and fonts[0] != "Helvetica" and "Droid" in fonts[0], fonts
+
+
+def test_replace_text_base14_when_no_installed_match(client, no_system_fonts):
+    pdf = upload(client, _embedded_font_pdf(subset=True))
+    fid = pdf["file_id"]
+    span = client.get(f"/api/edit/text-spans/{fid}/1").json()["blocks"][0]["lines"][0]["spans"][0]
+    op = {"type": "replace_text", "page": 1, "rect": span["bbox"], "text": "type Quiz!", "font_xref": span["font_xref"]}
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": [op]}).json()
+    assert any(w.endswith("used a standard font instead") for w in res["warnings"]), res["warnings"]
+    page = open_out(client, res)[0]
+    assert [sp["font"] for sp in _spans(page) if "Quiz" in sp["text"]] == ["Helvetica"]
+
+
+def test_text_op_with_document_font_xref(client, no_system_fonts):
+    pdf = upload(client, _embedded_font_pdf())
+    fid = pdf["file_id"]
+    xref = client.get(f"/api/edit/text-spans/{fid}/1").json()["fonts"][0]["xref"]
+    ops = [
+        {
+            "type": "text",
+            "page": 1,
+            "rect": [72, 300, 400, 330],
+            "text": "New text in the document font",
+            "font_xref": xref,
+        }
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    page = open_out(client, res)[0]
+    fonts = [sp["font"] for sp in _spans(page) if "document font" in sp["text"]]
+    assert fonts and fonts[0] != "Helvetica"
+
+
+# ---- content panel: content tree and content ops -----------------------------------------------------
+
+
+def _content_pdf(pages: int = 2) -> bytes:
+    doc = pymupdf.open()
+    for _ in range(pages):
+        doc.new_page(width=595, height=842)
+    page = doc[0]
+    page.insert_text((72, 100), "Content panel text", fontsize=14)
+    page.insert_image(pymupdf.Rect(300, 300, 400, 400), stream=png_bytes())
+    page.draw_rect(pymupdf.Rect(72, 500, 200, 560), color=(1, 0, 0), fill=(0, 0, 1), width=2)
+    return doc.tobytes()
+
+
+def _flat(nodes: list[dict]) -> list[dict]:
+    out = []
+    for n in nodes:
+        out.append(n)
+        out += _flat(n["children"])
+    return out
+
+
+def _tree(client, fid: str, page: int = 1) -> list[dict]:
+    r = client.get(f"/api/edit/content-tree/{fid}/{page}")
+    assert r.status_code == 200, r.text
+    return r.json()["nodes"]
+
+
+def _leaf_kind(node: dict) -> str:
+    return next(m["kind"] for m in _flat([node]) if m["kind"] in ("text", "image", "path", "form"))
+
+
+def test_content_tree_lists_text_image_and_path(client):
+    fid = upload(client, _content_pdf())["file_id"]
+    nodes = _flat(_tree(client, fid))
+    kinds = {n["kind"] for n in nodes}
+    assert {"text", "image", "path"} <= kinds
+    text = next(n for n in nodes if n["kind"] == "text")
+    assert "Content panel text" in text["preview"]
+    assert text["bbox"][0] == pytest.approx(72, abs=2) and text["bbox"][3] == pytest.approx(103, abs=6)
+    image = next(n for n in nodes if n["kind"] == "image")
+    assert image["bbox"] == pytest.approx([300, 300, 400, 400], abs=0.5) and image["preview"] == "Image 40×40"
+    path = next(n for n in nodes if n["kind"] == "path")
+    assert path["bbox"] == pytest.approx([72, 500, 200, 560], abs=1.5)
+    assert all(n["op_range"][0] <= n["op_range"][1] for n in nodes)
+    # groups nest their contents
+    assert any(n["kind"] == "group" and n["children"] for n in nodes)
+    assert client.get(f"/api/edit/content-tree/{fid}/9").status_code == 404
+
+
+def test_content_ops_delete_image(client):
+    fid = upload(client, _content_pdf())["file_id"]
+    image = next(n for n in _flat(_tree(client, fid)) if n["kind"] == "image")
+    ops = [{"op": "delete", "path": image["path"]}]
+    r = client.post("/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": ops})
+    assert r.status_code == 200, r.text
+    page = open_out(client, r.json())[0]
+    assert page.get_image_info() == []
+    assert "Content panel text" in page.get_text() and len(page.get_drawings()) == 1
+
+
+def test_content_ops_reorder_changes_operator_order(client):
+    fid = upload(client, _content_pdf())["file_id"]
+    top = _tree(client, fid)
+    assert len(top) >= 3
+    first = [_leaf_kind(n) for n in top]
+    r = client.post(
+        "/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": [{"op": "move-down", "path": [0]}]}
+    )
+    assert r.status_code == 200, r.text
+    new_fid = r.json()["outputs"][0]["file_id"]
+    after = [_leaf_kind(n) for n in _tree(client, new_fid)]
+    want = [first[1], first[0], *first[2:]]
+    assert after[: len(want)] == want, (after, first)
+    # the content still renders the same objects
+    page = open_out(client, r.json())[0]
+    assert "Content panel text" in page.get_text() and len(page.get_image_info()) == 1 and len(page.get_drawings()) == 1
+    # moving the first object back further is refused with a warning, not an error
+    r2 = client.post(
+        "/api/edit/content-ops", json={"file_id": new_fid, "page": 1, "ops": [{"op": "move-up", "path": [0]}]}
+    )
+    assert r2.status_code == 200 and r2.json()["warnings"]
+
+
+def test_content_ops_reorder_keeps_leaked_state(client):
+    # a path whose colour is set outside any q..Q: swapping must re-establish it for the moved object
+    doc = pymupdf.open()
+    page = doc.new_page(width=200, height=200)
+    xref = page.get_contents()[0] if page.get_contents() else None
+    content = b"1 0 0 rg 10 10 50 50 re f 0 0 1 rg 100 100 50 50 re f"
+    if xref is None:
+        page.insert_text((1, 1), " ")
+        xref = page.get_contents()[0]
+    doc.update_stream(xref, content)
+    fid = upload(client, doc.tobytes())["file_id"]
+    r = client.post(
+        "/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": [{"op": "move-down", "path": [0]}]}
+    )
+    assert r.status_code == 200, r.text
+    d = open_out(client, r.json())[0].get_drawings()
+    colours = {tuple(round(c, 2) for c in x["fill"]): pymupdf.Rect(x["rect"]).x0 for x in d}
+    # each square keeps its own colour after the swap
+    assert colours[(1.0, 0.0, 0.0)] == pytest.approx(10) and colours[(0.0, 0.0, 1.0)] == pytest.approx(100)
+    assert pymupdf.Rect(d[0]["rect"]).x0 == pytest.approx(100)  # the blue square is painted first now
+
+
+def test_content_ops_mark_artifact(client):
+    fid = upload(client, _content_pdf())["file_id"]
+    path_node = next(n for n in _flat(_tree(client, fid)) if n["kind"] == "path")
+    ops = [{"op": "mark-artifact", "path": path_node["path"]}]
+    r = client.post("/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": ops})
+    assert r.status_code == 200, r.text
+    nodes = _flat(_tree(client, r.json()["outputs"][0]["file_id"]))
+    art = [n for n in nodes if n["kind"] == "marked" and n["tag"] == "Artifact"]
+    assert len(art) == 1 and art[0]["artifact"] is True
+    assert [c["kind"] for c in art[0]["children"]] == ["path"]
+    # the drawing is unchanged
+    assert len(open_out(client, r.json())[0].get_drawings()) == 1
+
+
+def test_content_ops_copy_to_page_adds_form_xobject(client):
+    fid = upload(client, _content_pdf())["file_id"]
+    text = next(n for n in _flat(_tree(client, fid)) if n["kind"] == "text")
+    ops = [{"op": "copy-to-page", "path": text["path"], "target_page": 2}]
+    r = client.post("/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": ops})
+    assert r.status_code == 200, r.text
+    doc = open_out(client, r.json())
+    assert any(x[1].startswith("FolioCopy") for x in doc[1].get_xobjects())
+    assert "Content panel text" in doc[1].get_text()
+    words = doc[1].get_text("words")
+    assert words and words[0][0] == pytest.approx(72, abs=1)
+    # cut = copy then delete
+    ops = [{"op": "copy-to-page", "path": text["path"], "target_page": 2}, {"op": "delete", "path": text["path"]}]
+    r = client.post("/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": ops})
+    doc = open_out(client, r.json())
+    assert "Content panel text" not in doc[0].get_text() and "Content panel text" in doc[1].get_text()
+
+
+def test_content_ops_rejects_bad_paths(client):
+    fid = upload(client, _content_pdf())["file_id"]
+    r = client.post("/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": [{"op": "delete", "path": [99]}]})
+    assert r.status_code == 422
+    ops = [{"op": "copy-to-page", "path": [0], "target_page": 9}]
+    r = client.post("/api/edit/content-ops", json={"file_id": fid, "page": 1, "ops": ops})
+    assert r.status_code == 422
+
+
+# ---- Edit Object: vector paths ------------------------------------------------------------------
+
+
+def _paths_pdf() -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.draw_rect(pymupdf.Rect(72, 72, 172, 122), color=(1, 0, 0), fill=(0, 0, 1), width=2)
+    page.draw_line(pymupdf.Point(72, 300), pymupdf.Point(300, 300), color=(0, 0.5, 0), width=3)
+    return doc.tobytes()
+
+
+def test_paths_endpoint_reports_geometry_and_colours(client):
+    fid = upload(client, _paths_pdf())["file_id"]
+    paths = client.get(f"/api/edit/paths/{fid}/1").json()["paths"]
+    assert [p["seqno"] for p in paths] == [0, 1]
+    rect, line = paths
+    assert rect["bbox"] == pytest.approx([72, 72, 172, 122], abs=0.5)
+    assert rect["fill"] == "#0000ff" and rect["stroke"] == "#ff0000" and rect["width"] == pytest.approx(2)
+    assert line["fill"] is None and line["stroke"] == "#008000" and line["width"] == pytest.approx(3)
+
+
+def _drawings(client, res) -> list[dict]:
+    return open_out(client, res)[0].get_drawings()
+
+
+def _apply(client, fid: str, ops: list[dict]) -> dict:
+    r = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_edit_path_delete_translate_recolour(client):
+    fid = upload(client, _paths_pdf())["file_id"]
+    res = _apply(client, fid, [{"type": "edit_path", "page": 1, "seqno": 0, "delete": True}])
+    assert res["data"]["applied"] == 1
+    d = _drawings(client, res)
+    assert len(d) == 1 and d[0]["color"] == pytest.approx((0, 0.5, 0), abs=0.01)
+
+    d = _drawings(client, _apply(client, fid, [{"type": "edit_path", "page": 1, "seqno": 0, "translate": [10, 20]}]))
+    assert list(pymupdf.Rect(d[0]["rect"])) == pytest.approx([82, 92, 182, 142], abs=0.5)
+
+    op = {"type": "edit_path", "page": 1, "seqno": 0, "fill": "#00ff00", "stroke": "#000000", "width": 4}
+    d = _drawings(client, _apply(client, fid, [op]))
+    assert d[0]["fill"] == pytest.approx((0, 1, 0)) and d[0]["color"] == pytest.approx((0, 0, 0))
+    assert d[0]["width"] == pytest.approx(4)
+    # the line is untouched
+    assert d[1]["color"] == pytest.approx((0, 0.5, 0), abs=0.01)
+
+
+def test_edit_path_scale_and_remove_fill(client):
+    fid = upload(client, _paths_pdf())["file_id"]
+    ops = [
+        {"type": "edit_path", "page": 1, "seqno": 0, "scale": [2, 0.5]},
+        {"type": "edit_path", "page": 1, "seqno": 1, "translate": [0, 100]},
+    ]
+    res = _apply(client, fid, ops)
+    assert res["data"]["applied"] == 2, res["warnings"]
+    d = _drawings(client, res)
+    assert list(pymupdf.Rect(d[0]["rect"])) == pytest.approx([72, 72, 272, 97], abs=1)
+    assert pymupdf.Rect(d[1]["rect"]).y0 == pytest.approx(400, abs=2)
+    d = _drawings(client, _apply(client, fid, [{"type": "edit_path", "page": 1, "seqno": 0, "fill": "none"}]))
+    assert d[0]["type"] == "s" and d[0].get("fill") is None
+    bad = _apply(client, fid, [{"type": "edit_path", "page": 1, "seqno": 7, "delete": True}])
+    assert bad["data"]["failed"] == 1
+
+
+def test_edit_path_on_rotated_page_moves_in_displayed_space(client):
+    doc = pymupdf.open("pdf", _paths_pdf())
+    doc[0].set_rotation(90)
+    fid = upload(client, doc.tobytes())["file_id"]
+    before = client.get(f"/api/edit/paths/{fid}/1").json()["paths"][0]["bbox"]
+    res = _apply(client, fid, [{"type": "edit_path", "page": 1, "seqno": 0, "translate": [15, 25]}])
+    after = client.get(f"/api/edit/paths/{res['outputs'][0]['file_id']}/1").json()["paths"][0]["bbox"]
+    assert after == pytest.approx([before[0] + 15, before[1] + 25, before[2] + 15, before[3] + 25], abs=0.5)
+
+
+# ---- links --------------------------------------------------------------------------------------
+
+
+def _with_named_dest(pages: int = 3) -> bytes:
+    doc = pymupdf.open("pdf", make_pdf(pages))
+    d = doc.get_new_xref()
+    doc.update_object(d, f"<</Names[(chapter-2)[{doc.page_xref(1)} 0 R/Fit]]>>")
+    doc.xref_set_key(doc.pdf_catalog(), "Names", f"<</Dests {d} 0 R>>")
+    return doc.tobytes()
+
+
+def _link_out(client, fid, link: dict):
+    base = {"type": "link", "page": 1, "rect": [72, 200, 200, 220]}
+    r = client.post("/api/edit/apply", json={"file_id": fid, "ops": [{**base, **link}], "strict": True})
+    assert r.status_code == 200, r.text
+    doc = open_out(client, r.json())
+    links = doc[0].get_links()
+    assert len(links) == 1
+    return doc, links[0]
+
+
+def test_link_kinds_round_trip(client):
+    fid = upload(client, _with_named_dest())["file_id"]
+    _, ln = _link_out(client, fid, {"kind": "uri", "uri": "example.com/a b"})
+    assert ln["kind"] == pymupdf.LINK_URI and ln["uri"] == "https://example.com/a%20b"
+
+    _, ln = _link_out(client, fid, {"kind": "page", "target_page": 3})
+    assert ln["kind"] == pymupdf.LINK_GOTO and ln["page"] == 2
+    xyz = {"kind": "page", "target_page": 2, "zoom_mode": "xyz", "dest_left": 50, "dest_top": 100, "zoom": 2}
+    doc, ln = _link_out(client, fid, xyz)
+    assert ln["kind"] == pymupdf.LINK_GOTO and ln["page"] == 1 and tuple(ln["to"]) == pytest.approx((50, 100))
+    assert doc.xref_get_key(ln["xref"], "A/D")[1].replace(" ", "").endswith("/XYZ507422]")
+
+    _, ln = _link_out(client, fid, {"kind": "named", "name": "chapter-2"})
+    assert ln.get("nameddest") == "chapter-2" and ln["page"] == 1
+
+    doc, ln = _link_out(client, fid, {"kind": "file", "file": "other.pdf", "target_page": 4, "new_window": True})
+    assert ln["kind"] == pymupdf.LINK_GOTOR and ln["file"] == "other.pdf" and ln["page"] == 3
+    assert doc.xref_get_key(ln["xref"], "A/NewWindow") == ("bool", "true")
+    doc, ln = _link_out(client, fid, {"kind": "file", "file": "https://example.com/x.pdf", "remote_name": "intro"})
+    assert doc.xref_get_key(ln["xref"], "A/S")[1] == "/GoToR" and doc.xref_get_key(ln["xref"], "A/F/FS")[1] == "/URL"
+
+    mail = {"kind": "email", "email": "a.b@example.com", "subject": "Hi there", "body": "Line 1\nLine 2"}
+    _, ln = _link_out(client, fid, mail)
+    assert ln["kind"] == pymupdf.LINK_URI
+    assert ln["uri"] == "mailto:a.b@example.com?subject=Hi%20there&body=Line%201%0D%0ALine%202"
+
+
+def test_link_appearance_and_listing(client):
+    fid = upload(client, _with_named_dest())["file_id"]
+    look = {"border_width": 2, "border_style": "dashed", "color": "#ff0000", "highlight": "outline"}
+    doc, ln = _link_out(client, fid, {"kind": "uri", "uri": "https://example.com", **look})
+    assert doc.xref_get_key(ln["xref"], "Border")[1].replace(" ", "") == "[002[32]]"
+    assert doc.xref_get_key(ln["xref"], "H") == ("name", "/O")
+    assert doc.xref_get_key(ln["xref"], "BS/S") == ("name", "/D")
+    out = upload(client, doc.tobytes())
+    item = client.get(f"/api/edit/links/{out['file_id']}").json()[0]
+    assert item["border_width"] == 2 and item["border_style"] == "dashed"
+    assert item["color"] == "#ff0000" and item["highlight"] == "outline"
+    for kind, h in (("none", "/N"), ("invert", "/I"), ("push", "/P")):
+        doc, ln = _link_out(client, fid, {"uri": "https://example.com", "highlight": kind})
+        assert doc.xref_get_key(ln["xref"], "H")[1] == h
+        assert doc.xref_get_key(ln["xref"], "Border")[1].replace(" ", "") == "[000]"
+
+
+def test_link_rejects_unsafe_targets(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    base = {"type": "link", "page": 1, "rect": [72, 200, 200, 220]}
+    for bad in (
+        {"uri": "javascript:alert(1)"},
+        {"kind": "file", "file": "javascript:x"},
+        {"kind": "email", "email": "nope"},
+    ):
+        r = client.post("/api/edit/apply", json={"file_id": fid, "ops": [{**base, **bad}], "strict": True})
+        assert r.status_code == 422, bad
+
+
+# ---- custom metadata, dates and XMP -----------------------------------------------------------------
+
+
+def test_metadata_custom_keys_dates_and_xmp(client):
+    import pikepdf
+
+    fid = upload(client, make_pdf(1))["file_id"]
+    body = {
+        "file_id": fid,
+        "title": "Quarterly report",
+        "author": "Ana Ruiz",
+        "custom": {"Department": "Finance", "Reviewed-By": "Zoë"},
+        "creation_date": "2024-05-01T10:20:30+02:00",
+        "mod_date": "2024-06-02",
+        "sync_xmp": True,
+    }
+    r = client.post("/api/edit/metadata", json=body)
+    assert r.status_code == 200, r.text
+    out = r.json()["outputs"][0]["file_id"]
+    got = client.get(f"/api/edit/metadata/{out}").json()
+    assert got["custom"] == {"Department": "Finance", "Reviewed-By": "Zoë"}
+    assert got["metadata"]["creationDate"] == "D:20240501102030+02'00'"
+    assert got["dates"]["created"] == "2024-05-01T10:20:30+02:00"
+    assert got["dates"]["modified"].startswith("2024-06-02T00:00:00")
+    assert got["xml_metadata"] is True and got["xmp"]["dc:title"] == "Quarterly report"
+    with pikepdf.open(io.BytesIO(download(client, r.json()["outputs"][0]))) as pdf:
+        meta = pdf.open_metadata()
+        assert meta["dc:title"] == "Quarterly report" and list(meta["dc:creator"]) == ["Ana Ruiz"]
+        assert meta["xmp:CreateDate"].startswith("2024-05-01T10:20:30") and meta["pdfx:Department"] == "Finance"
+        assert str(pdf.docinfo["/Department"]) == "Finance"
+
+    r = client.post("/api/edit/metadata", json={"file_id": out, "remove_custom": ["Department"]})
+    got = client.get(f"/api/edit/metadata/{r.json()['outputs'][0]['file_id']}").json()
+    assert got["custom"] == {"Reviewed-By": "Zoë"} and got["metadata"]["title"] == "Quarterly report"
+
+
+def test_metadata_rejects_builtin_and_bad_values(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    bads = (
+        {"custom": {"Title": "x"}},
+        {"custom": {"bad key": "x"}},
+        {"creation_date": "yesterday"},
+        {"remove_custom": ["Author"]},
+    )
+    for bad in bads:
+        assert client.post("/api/edit/metadata", json={"file_id": fid, **bad}).status_code == 422, bad
+
+
+def test_set_metadata_op_with_custom_keys(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    op = {"type": "set_metadata", "title": "T", "author": "", "subject": "", "keywords": ""}
+    op.update(custom={"Project": "Folio"}, sync_xmp=True)
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": [op], "strict": True}).json()
+    got = client.get(f"/api/edit/metadata/{res['outputs'][0]['file_id']}").json()
+    assert got["custom"] == {"Project": "Folio"} and got["metadata"]["title"] == "T" and got["xmp"]["dc:title"] == "T"
+
+
+# ---- review fixes: link edit round trips, XMP removal, clips, safety --------------------------------
+
+
+def _listed_link(client, doc) -> dict:
+    out = upload(client, doc.tobytes())
+    items = client.get(f"/api/edit/links/{out['file_id']}").json()
+    assert len(items) == 1
+    return items[0]
+
+
+def test_remote_named_link_lists_literal_file_and_resaves_cleanly(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    doc, _ = _link_out(client, fid, {"kind": "file", "file": "other.pdf", "remote_name": "intro"})
+    item = _listed_link(client, doc)
+    assert item["file"] == "other.pdf" and item["remote_name"] == "intro"
+    # re-save it the way the properties panel does (same target, new border colour)
+    fid2 = upload(client, doc.tobytes())["file_id"]
+    op = {"kind": "file", "file": item["file"], "remote_name": item["remote_name"], "color": "#00ff00"}
+    op["remove_xref"] = item["xref"]
+    doc2, ln = _link_out(client, fid2, op)
+    assert doc2.xref_get_key(ln["xref"], "A/F/F")[1] == "other.pdf"
+
+
+def test_xyz_link_listing_keeps_position_and_zoom(client):
+    fid = upload(client, make_pdf(3))["file_id"]
+    xyz = {"kind": "page", "target_page": 2, "zoom_mode": "xyz", "dest_left": 10, "dest_top": 20, "zoom": 2}
+    doc, _ = _link_out(client, fid, xyz)
+    item = _listed_link(client, doc)
+    assert item["zoom_mode"] == "xyz"
+    assert item["dest_left"] == pytest.approx(10, abs=0.5) and item["dest_top"] == pytest.approx(20, abs=0.5)
+    assert item["zoom"] == pytest.approx(2)
+
+
+def test_file_links_reject_network_shares_and_programs(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    base = {"type": "link", "page": 1, "rect": [72, 200, 200, 220], "kind": "file"}
+    for bad in (r"\\attacker.example\share\x.pdf", "//attacker.example/share/x.pdf", r"C:\Windows\System32\calc.exe", "https://example.com/run.bat"):
+        r = client.post("/api/edit/apply", json={"file_id": fid, "ops": [{**base, "file": bad}], "strict": True})
+        assert r.status_code == 422, bad
+
+
+def test_custom_metadata_rejects_structural_keys(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    for k in ("Type", "Length", "Root"):
+        assert client.post("/api/edit/metadata", json={"file_id": fid, "custom": {k: "x"}}).status_code == 422, k
+
+
+def test_removed_custom_property_leaves_the_xmp(client):
+    fid = upload(client, make_pdf(1))["file_id"]
+    r = client.post("/api/edit/metadata", json={"file_id": fid, "custom": {"Dept": "x", "Keep": "y"}, "sync_xmp": True})
+    out = r.json()["outputs"][0]
+    assert "Dept" in pymupdf.open("pdf", download(client, out)).get_xml_metadata()
+    for sync in (True, False):
+        body = {"file_id": out["file_id"], "remove_custom": ["Dept"], "sync_xmp": sync}
+        r = client.post("/api/edit/metadata", json=body)
+        assert r.status_code == 200, r.text
+        xml = pymupdf.open("pdf", download(client, r.json()["outputs"][0])).get_xml_metadata()
+        assert "Dept" not in xml and "Keep" in xml, sync
+
+
+def test_content_tree_pads_straight_line_bbox(client):
+    doc = pymupdf.open()
+    doc.new_page().draw_line((10, 300), (300, 300))
+    fid = upload(client, doc.tobytes())["file_id"]
+    paths = [n for n in _flat(_tree(client, fid)) if n["kind"] == "path"]
+    assert paths and all(n["bbox"] is not None for n in paths)
+    x0, y0, x1, y1 = paths[0]["bbox"]
+    assert x0 <= 10 and x1 >= 300 and y0 < 300 < y1
+
+
+def test_edit_path_keeps_the_clip_it_set(client):
+    import pikepdf
+
+    doc = pymupdf.open()
+    page = doc.new_page(width=200, height=200)
+    page.draw_rect(pymupdf.Rect(150, 150, 190, 190), fill=(0, 0, 1))  # drawn later, outside the clip
+    raw = doc.tobytes()
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        pg = pdf.pages[0]
+        ops = pikepdf.parse_content_stream(pg)
+        clip = pikepdf.parse_content_stream(pdf.make_stream(b"0 0 100 100 re W f\n"))
+        pg.Contents = pdf.make_stream(pikepdf.unparse_content_stream(list(clip) + list(ops)))
+        buf = io.BytesIO()
+        pdf.save(buf)
+    fid = upload(client, buf.getvalue())["file_id"]
+    res = _apply(client, fid, [{"type": "edit_path", "page": 1, "seqno": 0, "fill": "#ff0000"}])
+    out = open_out(client, res)
+    pix = out[0].get_pixmap(alpha=False, clip=pymupdf.Rect(160, 160, 180, 180))
+    # the blue square is still clipped away (white), exactly as before the edit
+    assert pix.pixel(10, 10) == (255, 255, 255)

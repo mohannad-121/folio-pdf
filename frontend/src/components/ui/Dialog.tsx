@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { X } from 'lucide-react'
 import clsx from 'clsx'
 import { fade, instant, pop } from '../../lib/motion'
+import { useT } from '../../lib/i18n'
 
 export interface DialogProps {
   open: boolean
@@ -27,6 +28,7 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 
 /** Modal dialog: portal, backdrop, Esc to close, basic focus trap, focus restore. */
 export default function Dialog({ open, onClose, title, description, children, size = 'md', bare, align = 'center', className, ...aria }: DialogProps) {
+  const tr = useT()
   const reduce = useReducedMotion()
   const panel = useRef<HTMLDivElement>(null)
   const restore = useRef<HTMLElement | null>(null)
@@ -99,7 +101,7 @@ export default function Dialog({ open, onClose, title, description, children, si
                   {title && <h2 className="text-base font-semibold tracking-tight">{title}</h2>}
                   {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
                 </div>
-                <button type="button" onClick={onClose} className="-m-1 rounded-md p-1.5 text-muted transition hover:bg-surface-2 hover:text-fg" aria-label="Close">
+                <button type="button" onClick={onClose} className="-m-1 rounded-md p-1.5 text-muted transition hover:bg-surface-2 hover:text-fg" aria-label={tr('common.close')}>
                   <X size={16} />
                 </button>
               </div>

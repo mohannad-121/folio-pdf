@@ -601,3 +601,269 @@ def test_discard_comments_keeps_popup_of_kept_attachment(client):
         assert subs == ["/FileAttachment", "/Popup"]
         fa = next(a for a in pdf.pages[0].obj.Annots if a.Subtype == "/FileAttachment")
         assert fa.Popup.Subtype == "/Popup" and fa.Popup.Parent.objgen == fa.objgen
+
+
+# ---- per-class image options, font unembedding, saved settings, JBIG2 ------------------------------------------
+
+
+def _cs_model(cs) -> str:
+    if isinstance(cs, pikepdf.Array) and str(cs[0]) == "/ICCBased":
+        return {1: "gray", 3: "rgb", 4: "cmyk"}[int(cs[1].N)]
+    return {"/DeviceGray": "gray", "/DeviceRGB": "rgb", "/DeviceCMYK": "cmyk"}.get(str(cs), str(cs))
+
+
+def _images(raw: bytes) -> list[tuple[str, str, int, int]]:
+    """(colour model, filter, width, bits per component) of every image."""
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        return [(_cs_model(o.get("/ColorSpace")), str(o.get("/Filter")), int(o.Width), int(o.BitsPerComponent))
+                for o in pdf.objects if isinstance(o, pikepdf.Stream) and o.get("/Subtype") == "/Image"]
+
+
+def _gray_and_color_pdf() -> bytes:
+    doc = _open(make_pdf(1, "Classes"))
+    doc[0].insert_image(pymupdf.Rect(72, 200, 272, 400), stream=_png(_noisy(800)))  # 288 ppi colour
+    doc[0].insert_image(pymupdf.Rect(300, 200, 500, 400), stream=_png(_noisy(800, "L")))  # 288 ppi grey
+    return doc.tobytes()
+
+
+def test_gray_settings_default_to_colour_and_can_differ(client):
+    from app.tools.optimizer import ImageOptions
+
+    io_ = ImageOptions(color_compression="jpeg2000", jpeg_quality=60)
+    assert io_.for_class("gray")[3:] == ("jpeg2000", 60)  # grey follows colour unless set
+    assert ImageOptions(gray_compression="flate", gray_jpeg_quality=90).for_class("gray")[3:] == ("flate", 90)
+    f = upload(client, _gray_and_color_pdf(), "classes.pdf")
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive", "images": {
+        "color_dpi": 150, "gray_dpi": 100, "color_compression": "jpeg", "gray_compression": "flate",
+        "skip_if_larger": False}})
+    imgs = {cs: (flt, w) for cs, flt, w, _bpc in _images(download(client, res["outputs"][0]))}
+    rgb, gray = imgs["rgb"], imgs["gray"]
+    assert rgb[0] == "/DCTDecode" and rgb[1] == round(800 * 150 / 288)
+    assert gray[0] == "/FlateDecode" and gray[1] == round(800 * 100 / 288)
+
+
+def test_downsample_methods_and_per_class_thresholds(client):
+    f = upload(client, _gray_and_color_pdf(), "classes.pdf")
+    # colour threshold above its resolution: untouched; grey threshold below: downsampled with subsampling
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive", "images": {
+        "color_dpi": 150, "color_above_dpi": 300, "gray_dpi": 150, "gray_above_dpi": 200,
+        "gray_method": "subsample", "color_compression": "flate", "skip_if_larger": False}})
+    widths = sorted(w for _cs, _f, w, _b in _images(download(client, res["outputs"][0])))
+    assert widths == [round(800 * 150 / 288), 800]
+    for method in ("average", "bicubic"):
+        res = _run(client, {"file_id": f["file_id"], "preset": "archive", "downsample_method": method,
+                            "color_dpi": 100, "color_compression": "flate"})
+        assert res["data"]["settings"]["images"]["color_method"] == method
+    r = client.post(OPT, json={"file_id": f["file_id"], "images": {"color_method": "lanczos"}})
+    assert r.status_code == 422
+
+
+def _font_pdf() -> bytes:
+    """One page using an embedded simple Type1C font (WinAnsi) and an embedded CID font."""
+    doc = _open(make_pdf(1, "Fonts"))
+    doc[0].insert_font(fontname="cid", fontbuffer=pymupdf.Font("cour").buffer)
+    doc[0].insert_text((72, 500), "Composite font", fontname="cid", fontsize=12)
+    pdf = pikepdf.open(io.BytesIO(doc.tobytes()))
+    page = pdf.pages[0]
+    ff = pdf.make_stream(pymupdf.Font("helv").buffer)
+    ff.Subtype = pikepdf.Name("/Type1C")
+    font = pdf.make_indirect(pikepdf.Dictionary(
+        Type=pikepdf.Name.Font, Subtype=pikepdf.Name.Type1, BaseFont=pikepdf.Name("/ABCDEF+NimbusSans-Regular"),
+        Encoding=pikepdf.Name.WinAnsiEncoding, FirstChar=32, LastChar=32, Widths=[278],
+        FontDescriptor=pikepdf.Dictionary(Type=pikepdf.Name.FontDescriptor, FontName=pikepdf.Name(
+            "/ABCDEF+NimbusSans-Regular"), Flags=32, FontBBox=[0, -200, 1000, 900], ItalicAngle=0, Ascent=900,
+            Descent=-200, CapHeight=700, StemV=80, FontFile3=ff)))
+    page.Resources.Font.FS = font
+    page.contents_add(pdf.make_stream(b"BT /FS 12 Tf 72 600 Td (Simple font) Tj ET"), prepend=False)
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def test_unembed_named_fonts(client):
+    f = upload(client, _font_pdf(), "fonts.pdf")
+    audit = client.post(AUDIT, json={"file_id": f["file_id"]}).json()["data"]
+    embedded = [x["name"] for x in audit["fonts"] if x["embedded"]]
+    assert "ABCDEF+NimbusSans-Regular" in embedded
+    cid = next(n for n in embedded if "Cour" in n or "cour" in n.lower() or n != "ABCDEF+NimbusSans-Regular")
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive",
+                        "fonts": {"unembed": ["NimbusSans-Regular", cid]}})
+    act = _action(res, "Unembed fonts")
+    assert act["status"] == "ok" and "NimbusSans-Regular" in act["detail"]
+    assert any("composite" in w for w in res["warnings"])  # the CID font is kept, with a reason
+    raw = download(client, res["outputs"][0])
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        fonts = [o for o in pdf.objects if isinstance(o, pikepdf.Dictionary) and o.get("/Type") == "/Font"]
+        simple = next(o for o in fonts if str(o.get("/BaseFont", "")).endswith("NimbusSans-Regular"))
+        assert str(simple.BaseFont) == "/NimbusSans-Regular" and "/FontFile3" not in simple.FontDescriptor
+    assert "Simple font" in _open(raw)[0].get_text()
+    # the flat key (generic form) works too
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive", "unembed_fonts": "NimbusSans-Regular"})
+    assert _action(res, "Unembed fonts")["status"] == "ok"
+
+
+def test_saved_custom_settings_crud_and_use(client, monkeypatch):
+    from app.config import settings as app_settings
+
+    monkeypatch.setattr(app_settings, "supabase_url", "")  # single-user server: one local owner
+    body = {"name": "House 120", "based_on": "standard"}
+    r = client.post("/api/optimizer/presets/custom", json=body)
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert p["preset"] == f"custom:{p['id']}" and p["settings"]["images"]["color_dpi"] == 150
+    assert client.post("/api/optimizer/presets/custom", json=body).status_code == 409
+    settings = p["settings"]
+    settings["images"]["color_dpi"] = 120
+    settings["images"]["color_compression"] = "flate"
+    r = client.put(f"/api/optimizer/presets/custom/{p['id']}", json={"name": "House 120 ppi", "settings": settings})
+    assert r.status_code == 200 and r.json()["name"] == "House 120 ppi"
+    assert any(x["id"] == p["id"] for x in client.get("/api/optimizer/presets/custom").json()["presets"])
+    doc = _open(make_pdf(1, "Custom"))
+    doc[0].insert_image(pymupdf.Rect(72, 200, 272, 400), stream=_png(_noisy(800)))
+    f = upload(client, doc.tobytes(), "custom.pdf")
+    res = _run(client, {"file_id": f["file_id"], "preset": p["preset"]})
+    assert res["data"]["preset"] == "custom: House 120 ppi" and res["data"]["settings"]["images"]["color_dpi"] == 120
+    (img,) = _open(download(client, res["outputs"][0]))[0].get_images(full=True)
+    assert img[2] == round(800 * 120 / 288)
+    bad = {"name": "Bad", "settings": {"images": {"color_dpi": 1}}}
+    assert client.post("/api/optimizer/presets/custom", json=bad).status_code == 422
+    assert client.post(OPT, json={"file_id": f["file_id"], "preset": "custom:not-a-uuid"}).status_code == 422
+    assert client.delete(f"/api/optimizer/presets/custom/{p['id']}").status_code == 200
+    assert client.delete(f"/api/optimizer/presets/custom/{p['id']}").status_code == 404
+    assert client.post(OPT, json={"file_id": f["file_id"], "preset": p["preset"]}).status_code == 404
+
+
+def test_saved_custom_settings_are_private_per_account(aclient):
+    import uuid
+
+    from .conftest import make_token, signup
+
+    anon = aclient.post("/api/optimizer/presets/custom", json={"name": "Anon", "based_on": "mobile"})
+    assert anon.status_code == 401
+    assert aclient.get("/api/optimizer/presets/custom").json() == {"presets": []}
+    signup(aclient, "opt-owner@example.com")
+    r = aclient.post("/api/optimizer/presets/custom", json={"name": "Mine", "based_on": "mobile"})
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    other = {"Authorization": "Bearer " + make_token(str(uuid.uuid4()), "intruder@example.com")}
+    assert aclient.get("/api/auth/me", headers=other).status_code == 200
+    assert aclient.get("/api/optimizer/presets/custom", headers=other).json()["presets"] == []
+    assert aclient.delete(f"/api/optimizer/presets/custom/{pid}", headers=other).status_code == 404
+    assert aclient.put(f"/api/optimizer/presets/custom/{pid}", headers=other,
+                       json={"name": "Stolen", "based_on": "print"}).status_code == 404
+    f = upload(aclient, make_pdf(1), "p.pdf")
+    r = aclient.post(OPT, headers=other, json={"file_id": f["file_id"], "preset": f"custom:{pid}"})
+    assert r.status_code == 404
+
+
+def _scan_pdf() -> bytes:
+    """A 1-bit DeviceGray 'scan' (2400 px over 8 in = 300 ppi) stored with Flate."""
+    import zlib
+
+    img = Image.new("1", (2400, 3000), 1)
+    draw = ImageDraw.Draw(img)
+    for y in range(100, 2900, 60):
+        draw.text((100, y), "Scanned line of text for the JBIG2 test " * 3, fill=0)
+    pdf = pikepdf.new()
+    pdf.add_blank_page(page_size=(576, 720))
+    xo = pdf.make_stream(zlib.compress(img.tobytes()))
+    xo.Type, xo.Subtype, xo.Width, xo.Height = pikepdf.Name.XObject, pikepdf.Name.Image, 2400, 3000
+    xo.ColorSpace, xo.BitsPerComponent, xo.Filter = pikepdf.Name.DeviceGray, 1, pikepdf.Name.FlateDecode
+    pdf.pages[0].obj.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im0=xo))
+    pdf.pages[0].obj.Contents = pdf.make_stream(b"q 576 0 0 720 0 0 cm /Im0 Do Q")
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def test_jbig2_without_encoder_falls_back_to_ccitt(client, monkeypatch):
+    from app.tools import optimizer
+
+    monkeypatch.setattr(optimizer.osettings, "jbig2_bin", "/definitely/missing/jbig2")
+    assert optimizer.jbig2.encoder is None
+    f = upload(client, _scan_pdf(), "scan.pdf")
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive", "mono_compression": "jbig2",
+                        "images": {"skip_if_larger": False}})
+    assert any("CCITT" in w and "jbig2" in w.lower() for w in res["warnings"])
+    imgs = _images(download(client, res["outputs"][0]))
+    assert [i[1] for i in imgs] == ["/CCITTFaxDecode"] and imgs[0][3] == 1
+
+
+HAS_JBIG2 = bool(__import__("shutil").which("jbig2"))
+
+
+@pytest.mark.skipif(not HAS_JBIG2, reason="jbig2enc is not installed")
+@pytest.mark.parametrize("symbol", [False, True])
+def test_jbig2_encoding(client, symbol):
+    f = upload(client, _scan_pdf(), "scan.pdf")
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive", "mono_compression": "jbig2",
+                        "jbig2_symbol_mode": symbol, "images": {"skip_if_larger": False}})
+    raw = download(client, res["outputs"][0])
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        im = next(o for o in pdf.objects if isinstance(o, pikepdf.Stream) and o.get("/Subtype") == "/Image")
+        assert im.Filter == "/JBIG2Decode"
+        assert ("/JBIG2Globals" in im.get("/DecodeParms", {})) == symbol
+    pix = _open(raw)[0].get_pixmap(dpi=36, colorspace=pymupdf.csGRAY)
+    assert min(pix.samples) < 100 and max(pix.samples) > 200
+
+
+def test_transparency_presets_keep_vector_text(client):
+    doc = _open(make_pdf(1, "Glass"))
+    doc[0].draw_rect(pymupdf.Rect(300, 600, 500, 700), color=None, fill=(0, 0, 1), fill_opacity=0.4)
+    f = upload(client, doc.tobytes(), "glass.pdf")
+    res = _run(client, {"file_id": f["file_id"], "preset": "archive", "flatten_transparency": True,
+                        "flatten_preset": "medium"})
+    assert res["data"]["settings"]["transparency"]["preset"] == "medium"
+    assert "1 region(s)" in _action(res, "Flatten transparency")["detail"]
+    raw = download(client, res["outputs"][0])
+    out = _open(raw)
+    spans = [s for b in out[0].get_text("dict")["blocks"] for line in b.get("lines", []) for s in line["spans"]]
+    title = next(s for s in spans if "Glass page 1" in s["text"])
+    assert title["font"] == "Helvetica" and title["alpha"] == 255  # live vector text in its own font
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        from app.tools.optimizer import transparent_pages
+
+        assert transparent_pages(pdf) == []
+    presets = client.get("/api/optimizer/presets").json()
+    assert {p["id"] for p in presets["transparency_presets"]} == {"low", "medium", "high"}
+
+
+def test_transparency_preset_resolutions_apply_through_optimize():
+    from app.tools.optimizer import OptimizeRequest
+
+    flat = OptimizeRequest(file_id="x", flatten_transparency=True, flatten_preset="low").resolve()
+    assert flat.transparency.flatten_options().raster_dpi == 150
+    grouped = OptimizeRequest(file_id="x", transparency={"flatten": True, "preset": "low"}).resolve()
+    assert grouped.transparency.flatten_options().raster_dpi == 150
+    # a full round trip through the saved/dumped form keeps the preset value
+    from app.tools.optimizer import OptimizerSettings
+
+    again = OptimizerSettings.model_validate(grouped.model_dump())
+    assert again.transparency.flatten_options().raster_dpi == 150
+    custom = OptimizeRequest(file_id="x", transparency={"flatten": True, "preset": "custom"}).resolve()
+    assert custom.transparency.flatten_options().raster_dpi == 300
+    explicit = OptimizeRequest(file_id="x", transparency={"preset": "low", "raster_dpi": 200}).resolve()
+    assert explicit.transparency.flatten_options().raster_dpi == 200
+    assert flat.transparency.flatten_options().raster_colorspace == "auto"
+
+
+def test_custom_settings_name_and_font_name_validation(client, monkeypatch):
+    from app.config import settings as app_settings
+
+    monkeypatch.setattr(app_settings, "supabase_url", "")
+    r = client.post("/api/optimizer/presets/custom", json={"name": "Validate me", "based_on": "standard"})
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    try:
+        r = client.put(f"/api/optimizer/presets/custom/{pid}", json={"name": "   "})
+        assert r.status_code == 422
+        huge = {"name": "Big", "settings": {"fonts": {"unembed": ["x" * 100_000]}}}
+        assert client.post("/api/optimizer/presets/custom", json=huge).status_code == 422
+        f = upload(client, make_pdf(1, "Fonts"), "f.pdf")
+        assert client.post(OPT, json={"file_id": f["file_id"], "unembed_fonts": "y" * 300}).status_code == 422
+        ok = {"name": "Fonts ok", "settings": {"fonts": {"unembed": [" Helvetica ", "Helvetica"]}}}
+        r = client.post("/api/optimizer/presets/custom", json=ok)
+        assert r.status_code == 201 and r.json()["settings"]["fonts"]["unembed"] == ["Helvetica"]
+        client.delete(f"/api/optimizer/presets/custom/{r.json()['id']}")
+    finally:
+        client.delete(f"/api/optimizer/presets/custom/{pid}")

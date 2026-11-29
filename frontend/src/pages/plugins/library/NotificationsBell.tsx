@@ -11,6 +11,7 @@ import { Button, EmptyState, Skeleton } from '../../../components/ui'
 import { useLibraryAccess } from './access'
 import { relativeTime } from './format'
 import { announceNotificationsChanged, isExternal, listNotifications, markAllRead, markRead, unreadCount, type AppNotification } from './notificationsApi'
+import { useT } from '../../../lib/i18n'
 
 const POLL_MS = 60_000
 
@@ -21,6 +22,7 @@ export default function NotificationsBell({ className }: { className?: string })
 }
 
 function Bell_({ className }: { className?: string }) {
+  const tr = useT()
   const navigate = useNavigate()
   const [count, setCount] = useState(0)
   const [open, setOpen] = useState(false)
@@ -126,7 +128,7 @@ function Bell_({ className }: { className?: string }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
+        aria-label={count ? tr('library.notificationsBell.notificationsCountUnread', { count }) : tr('library.notificationsBell.notifications')}
         className="relative grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
       >
         <Bell size={18} />
@@ -137,11 +139,11 @@ function Bell_({ className }: { className?: string }) {
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notifications" className="absolute end-0 top-full z-[110] mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-lift ring-1 ring-black/5 dark:ring-white/5">
+        <div role="dialog" aria-label={tr('library.notificationsBell.notifications')} className="absolute end-0 top-full z-[110] mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-lift ring-1 ring-black/5 dark:ring-white/5">
           <div className="flex items-center gap-2 border-b border-border px-4 py-3">
-            <h2 className="flex-1 text-sm font-semibold">Notifications</h2>
+            <h2 className="flex-1 text-sm font-semibold">{tr('library.notificationsBell.notifications')}</h2>
             <Button size="xs" variant="ghost" leftIcon={<CheckCheck />} onClick={readAll} disabled={count === 0}>
-              Mark all read
+              {tr('library.notificationsBell.markAllRead')}
             </Button>
           </div>
           <div className="max-h-96 overflow-y-auto">
@@ -151,7 +153,7 @@ function Bell_({ className }: { className?: string }) {
                 <Skeleton className="h-12 rounded-lg" />
               </div>
             ) : items.length === 0 ? (
-              <EmptyState compact icon={<Inbox />} title="You're all caught up" description="Shares, signature requests and team activity show up here." />
+              <EmptyState compact icon={<Inbox />} title={tr('library.notificationsBell.youreAllCaughtUp')} description={tr('library.notificationsBell.sharesSignatureRequestsAndTeam')} />
             ) : (
               <ul className="divide-y divide-border">
                 {items.map((n) => (
@@ -163,7 +165,7 @@ function Bell_({ className }: { className?: string }) {
                         {n.body && <span className="line-clamp-2 block text-xs text-muted">{n.body}</span>}
                         <span className="mt-0.5 block text-[11px] text-muted">
                           {relativeTime(n.created)}
-                          {!n.read && <span className="sr-only"> (unread)</span>}
+                          {!n.read && <span className="sr-only"> {tr('library.notificationsBell.unread')}</span>}
                         </span>
                       </span>
                     </button>
@@ -182,7 +184,7 @@ function Bell_({ className }: { className?: string }) {
                 navigate('/notifications')
               }}
             >
-              View all notifications
+              {tr('library.notificationsBell.viewAllNotifications')}
             </Button>
           </div>
         </div>

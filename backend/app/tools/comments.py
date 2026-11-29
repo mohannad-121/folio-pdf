@@ -25,6 +25,7 @@ revision migration copies annotation objects verbatim with pikepdf.
 from __future__ import annotations
 
 import csv
+import html
 import io
 import math
 import re
@@ -2965,6 +2966,124 @@ class _Writer:
         return y + len(lines) * lead
 
 
+# ---- right-to-left paragraphs (Arabic, Hebrew, Syriac, Thaana, N'Ko) ----------------------------
+
+_RTL_RE = re.compile(r"[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]")
+# Fonts tried for RTL paragraphs, in order: Noto families shipped next to Folio (FOLIO_FONTMATCH_NOTO_DIR,
+# OCRmyPDF data, distro Noto packages), then common system fonts with complete Arabic/Hebrew cmaps.
+# The first one that has every glyph of the paragraph is used; when none does, MuPDF's own bundled
+# Noto Naskh Arabic / Noto Serif Hebrew fallback fonts are picked by the HTML layout.
+_RTL_FONT_FILES = (
+    "NotoSansArabic-Regular.ttf",
+    "NotoNaskhArabic-Regular.ttf",
+    "NotoSansHebrew-Regular.ttf",
+    "segoeui.ttf",
+    "tahoma.ttf",
+    "arial.ttf",
+    "DejaVuSans.ttf",
+    "FreeSans.ttf",
+)
+_RTL_BOLD = {"segoeui.ttf": "segoeuib.ttf", "tahoma.ttf": "tahomabd.ttf", "arial.ttf": "arialbd.ttf",
+             "DejaVuSans.ttf": "DejaVuSans-Bold.ttf", "FreeSans.ttf": "FreeSansBold.ttf"}  # fmt: skip
+_rtl_fonts: list[tuple[Path, pymupdf.Font]] | None = None
+
+
+def has_rtl(text: str | None) -> bool:
+    """True when ``text`` contains right-to-left script (Arabic, Hebrew, ...)."""
+    return bool(_RTL_RE.search(text or ""))
+
+
+def _rtl_font_candidates() -> list[tuple[Path, pymupdf.Font]]:
+    global _rtl_fonts
+    if _rtl_fonts is None:
+        # Font lookup must stay side-effect free: importing app.fontmatch pulls in
+        # ocrmypdf, which monkeypatches pdfminer process-wide and corrupts later
+        # text extraction (/api/extract/structure*). Use the plain file finder only.
+        found: list[tuple[Path, pymupdf.Font]] = []
+        for name in _RTL_FONT_FILES:
+            path = find_font_file([name])
+            if path is None:
+                continue
+            try:
+                found.append((path, pymupdf.Font(fontfile=str(path))))
+            except Exception:  # noqa: BLE001 - unreadable font file
+                continue
+        _rtl_fonts = found
+    return _rtl_fonts
+
+
+class _RtlText:
+    """Right-aligned, ``dir=rtl`` paragraphs laid out by MuPDF's HTML engine (shaping and bidi)."""
+
+    MEASURE = 14400.0
+
+    def __init__(self) -> None:
+        self._cache: dict[tuple[str, float, float, bool], float] = {}
+
+    @staticmethod
+    def _font_for(text: str) -> Path | None:
+        need = {ord(ch) for ch in text if not ch.isspace()}
+        for path, font in _rtl_font_candidates():
+            if all(font.has_glyph(c) for c in need):
+                return path
+        return None
+
+    def _html(self, text: str, size: float, bold: bool, color: tuple) -> tuple[str, str, pymupdf.Archive | None]:
+        body = html.escape(text.replace("\r\n", "\n").replace("\r", "\n")).replace("\n", "<br>")
+        hexcolor = "#" + "".join(f"{round(max(0.0, min(1.0, c)) * 255):02x}" for c in color)
+        path = self._font_for(text)
+        archive = None
+        family = "sans-serif"  # MuPDF's bundled Noto fonts
+        face = ""
+        if path is not None:
+            archive = pymupdf.Archive(str(path.parent))
+            bold_name = _RTL_BOLD.get(path.name) if bold else None
+            src = bold_name if bold_name and (path.parent / bold_name).is_file() else path.name
+            face = f"@font-face {{font-family: folio-rtl; src: url('{src}');}} "
+            family = "folio-rtl, sans-serif"
+        weight = "font-weight: bold;" if bold else ""
+        css = (
+            f"{face}* {{font-family: {family}; font-size: {size:.2f}pt; line-height: 1.25; color: {hexcolor}; "
+            f"margin: 0; padding: 0; {weight}}}"
+        )
+        # MuPDF drops the alignment of any element carrying dir=rtl; its bidi algorithm orders the
+        # runs right-to-left anyway (base direction from the first strong character).
+        return f'<div align="right">{body}</div>', css, archive
+
+    def height(self, text: str, width: float, size: float, bold: bool = False) -> float:
+        key = (text, round(width, 2), size, bold)
+        if key not in self._cache:
+            markup, css, archive = self._html(text, size, bold, (0, 0, 0))
+            scratch = pymupdf.open()
+            try:
+                page = scratch.new_page(width=width + 20, height=self.MEASURE)
+                box = pymupdf.Rect(0, 0, width, self.MEASURE)
+                spare, _ = page.insert_htmlbox(box, markup, css=css, archive=archive)
+            finally:
+                scratch.close()
+            self._cache[key] = self.MEASURE - spare if spare >= 0 else self.MEASURE
+        return self._cache[key]
+
+    def write(self, page: pymupdf.Page, rect: pymupdf.Rect, text: str, size: float, bold: bool, color: tuple) -> None:
+        markup, css, archive = self._html(text, size, bold, color)
+        page.insert_htmlbox(rect, markup, css=css, archive=archive, scale_low=0)
+
+
+_rtl = _RtlText()
+
+# one block entry: (lines, bold, indent, rtl) - ``rtl`` is (text, width) for a paragraph that is laid
+# out right-to-left with the HTML engine; ``lines`` then only reserve its height.
+_BlockEntry = tuple[list[str], bool, float, tuple[str, float] | None]
+
+
+def _para(w: _Writer, text: str, width: float, size: float, bold: bool = False, indent: float = 0) -> _BlockEntry:
+    if has_rtl(text):
+        h = _rtl.height(text, width, size, bold)
+        n = max(1, math.ceil(h / (size * 1.25) - 0.01))
+        return ([""] * n, bold, indent, (text, width))
+    return (w.wrap(text, width, bold=bold), bold, indent, None)
+
+
 def _sort_key(sort: str):
     def key(it: dict):
         r = it.get("rect") or [0, 0, 0, 0]
@@ -2980,8 +3099,11 @@ def _sort_key(sort: str):
     return key
 
 
-def _block_lines(w: _Writer, it: dict, no: int, inc: IncludeOpts, width: float) -> list[tuple[list[str], bool, float]]:
-    """Lines of one numbered comment: (lines, bold, indent)."""
+def _block_lines(w: _Writer, it: dict, no: int, inc: IncludeOpts, width: float) -> list[_BlockEntry]:
+    """Lines of one numbered comment: (lines, bold, indent, rtl).
+
+    Paragraphs containing Arabic or Hebrew are laid out right-to-left and right-aligned."""
+    size = w.size
     head = [f"{no}."]
     if inc.type:
         head.append(TYPE_LABELS.get(it["type"], it["type"]))
@@ -2996,11 +3118,11 @@ def _block_lines(w: _Writer, it: dict, no: int, inc: IncludeOpts, width: float) 
         st = it["state"]["review"] if it["state"]["review"] != "None" else ""
         meta.append("Status: " + ", ".join(x for x in (st, "Marked" if it["state"]["marked"] else "") if x))
     title = " ".join(head) + (" - " + " | ".join(meta) if meta else "")
-    out: list[tuple[list[str], bool, float]] = [(w.wrap(title, width, bold=True), True, 0)]
+    out: list[_BlockEntry] = [_para(w, title, width, size, bold=True)]
     if it.get("quoted_text"):
-        out.append((w.wrap(f'"{it["quoted_text"]}"', width), False, 0))
+        out.append(_para(w, f'"{it["quoted_text"]}"', width, size))
     if it["contents"]:
-        out.append((w.wrap(it["contents"], width), False, 0))
+        out.append(_para(w, it["contents"], width, size))
     if inc.replies:
         def walk(r: dict, depth: int) -> None:
             ind = 12.0 * depth
@@ -3009,9 +3131,9 @@ def _block_lines(w: _Writer, it: dict, no: int, inc: IncludeOpts, width: float) 
                 f" ({when})" if when else "")
             if inc.state and r["state"]["review"] != "None":
                 hdr += f" - {r['state']['review']}"
-            out.append((w.wrap(hdr, width - ind, bold=True), True, ind))
+            out.append(_para(w, hdr, width - ind, size, bold=True, indent=ind))
             if r["contents"]:
-                out.append((w.wrap(r["contents"], width - ind), False, ind))
+                out.append(_para(w, r["contents"], width - ind, size, indent=ind))
             for rr in r["replies"]:
                 walk(rr, depth + 1)
 
@@ -3020,13 +3142,21 @@ def _block_lines(w: _Writer, it: dict, no: int, inc: IncludeOpts, width: float) 
     return out
 
 
-def _block_height(block: list[tuple[list[str], bool, float]], size: float) -> float:
-    return sum(len(lines) for lines, _b, _i in block) * size * 1.25 + size * 0.6
+def _block_height(block: list[_BlockEntry], size: float) -> float:
+    return sum(len(lines) for lines, _b, _i, _r in block) * size * 1.25 + size * 0.6
 
 
-def _draw_block(w: _Writer, page: pymupdf.Page, x: float, y: float, block, size: float) -> float:
-    for lines, bold, ind in block:
-        y = w.draw(page, x + ind, y, lines, size=size, bold=bold, color=(0.1, 0.1, 0.1) if bold else (0.2, 0.2, 0.2))
+def _draw_block(w: _Writer, page: pymupdf.Page, x: float, y: float, block: list[_BlockEntry], size: float) -> float:
+    for lines, bold, ind, rtl in block:
+        color = (0.1, 0.1, 0.1) if bold else (0.2, 0.2, 0.2)
+        if rtl is not None:
+            text, width = rtl
+            height = len(lines) * size * 1.25
+            box = pymupdf.Rect(x + ind, y, x + ind + width, y + height + size * 0.5)
+            _rtl.write(page, box, text, size, bold, color)
+            y += height
+            continue
+        y = w.draw(page, x + ind, y, lines, size=size, bold=bold, color=color)
     return y + size * 0.6
 
 

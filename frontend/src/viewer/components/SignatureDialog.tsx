@@ -10,12 +10,14 @@ import { fitInRect } from '../fillForm'
 import { useViewer } from '../store'
 import type { SavedSignature } from '../types'
 import { btnCls, btnPrimaryCls, Dialog, inputCls, Spinner } from './ui'
+import { translate, useT } from '../../lib/i18n'
 
 type Tab = 'draw' | 'type' | 'upload'
 const W = 600
 const H = 200
 
 export default function SignatureDialog({ onClose }: { onClose: () => void }) {
+  const tr = useT()
   const [tab, setTab] = useState<Tab>('draw')
   const { signatures, add, remove } = useLocalSignatures()
   const [busy, setBusy] = useState(false)
@@ -101,7 +103,7 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
         preview = toDataUrl(img)
         kind = 'upload'
       }
-      const sig: SavedSignature = { id: newId(), file_id: fileId, preview, kind, label: tab === 'type' ? text.trim() : kind === 'upload' ? file!.name : 'Drawn signature', created: Date.now(), aspect }
+      const sig: SavedSignature = { id: newId(), file_id: fileId, preview, kind, label: tab === 'type' ? text.trim() : kind === 'upload' ? file!.name : tr('viewer.signatureDialog.drawnSignature'), created: Date.now(), aspect }
       add(sig)
       pick(sig)
       s.notify('success', 'Signature saved. Click on the page to place it.')
@@ -122,16 +124,16 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
-      title="Signature"
+      title={tr('common.signature')}
       onClose={onClose}
       width="max-w-2xl"
       footer={
         <>
           <button type="button" className={btnCls} onClick={onClose}>
-            Cancel
+            {tr('common.cancel')}
           </button>
           <button type="button" className={btnPrimaryCls} disabled={!canCreate || busy} onClick={() => void create()}>
-            {busy ? <Spinner className="border-white/40 border-t-white" /> : <Check size={15} />} Save &amp; use
+            {busy ? <Spinner className="border-white/40 border-t-white" /> : <Check size={15} />} {tr('viewer.signatureDialog.saveUse')}
           </button>
         </>
       }
@@ -164,16 +166,16 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
           />
           <div className="flex items-center gap-3 text-xs text-neutral-600 dark:text-neutral-300">
             <label className="flex items-center gap-1">
-              Color
+              {tr('common.color')}
               <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0" />
             </label>
             <label className="flex items-center gap-1">
-              Pen
+              {tr('viewer.signatureDialog.pen')}
               <input type="range" min={1} max={8} value={width} onChange={(e) => setWidth(Number(e.target.value))} className="w-24 accent-brand-600" />
             </label>
             <span className="flex-1" />
             <button type="button" className={btnCls} onClick={() => setPaths([])}>
-              <Eraser size={14} /> Clear
+              <Eraser size={14} /> {tr('common.clear')}
             </button>
           </div>
         </div>
@@ -181,16 +183,16 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
 
       {tab === 'type' && (
         <div className="space-y-3">
-          <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Your name" placeholder="Your name" className={clsx(inputCls, 'text-lg')} autoFocus />
+          <input value={text} onChange={(e) => setText(e.target.value)} aria-label={tr('common.yourName')} placeholder={tr('common.yourName')} className={clsx(inputCls, 'text-lg')} autoFocus />
           <div className="grid grid-cols-3 gap-2">
             {(['cursive', 'serif', 'sans'] as const).map((f) => (
               <button key={f} type="button" onClick={() => setFont(f)} className={clsx('rounded-lg border p-3 text-2xl', fontCss(f), font === f ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'border-neutral-300 dark:border-neutral-600')} style={{ color }}>
-                {text.trim() || 'Signature'}
+                {text.trim() || tr('common.signature')}
               </button>
             ))}
           </div>
           <label className="flex items-center gap-1 text-xs">
-            Color
+            {tr('common.color')}
             <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent p-0" />
           </label>
         </div>
@@ -199,21 +201,21 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
       {tab === 'upload' && (
         <label className="flex h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-neutral-300 text-sm text-neutral-500 hover:border-brand-400 dark:border-neutral-600">
           <Upload size={22} />
-          {file ? file.name : 'Choose a PNG with transparent background'}
+          {file ? file.name : tr('viewer.signatureDialog.chooseAPngWithTransparent')}
           <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
       )}
 
       {signatures.length > 0 && (
         <div className="mt-4">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Saved signatures</div>
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">{tr('viewer.signatureDialog.savedSignatures')}</div>
           <div className="grid grid-cols-3 gap-2">
             {signatures.map((sig) => (
               <div key={sig.id} className="group relative rounded-lg border border-neutral-200 bg-white p-1 hover:border-brand-400 dark:border-neutral-700 dark:bg-neutral-100">
                 <button type="button" className="block w-full" onClick={() => pick(sig)} title={sig.label}>
                   <img src={sig.preview || downloadUrl(sig.file_id, true)} alt={sig.label} className="h-14 w-full object-contain" />
                 </button>
-                <button type="button" aria-label="Delete signature" onClick={() => remove(sig.id)} className="absolute right-1 top-1 rounded bg-white/90 p-0.5 text-neutral-400 opacity-0 hover:text-red-600 group-hover:opacity-100">
+                <button type="button" aria-label={tr('viewer.signatureDialog.deleteSignature')} onClick={() => remove(sig.id)} className="absolute right-1 top-1 rounded bg-white/90 p-0.5 text-neutral-400 opacity-0 hover:text-red-600 group-hover:opacity-100">
                   <Trash2 size={12} />
                 </button>
               </div>
@@ -269,7 +271,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error('Could not read image'))
+    img.onerror = () => reject(new Error(translate('viewer.signatureDialog.couldNotReadImage')))
     img.src = src
   })
 }

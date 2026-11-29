@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import csv
 import fnmatch
 import hashlib
 import io
@@ -40,6 +41,7 @@ import shutil
 import socket
 import sys
 import tempfile
+import threading
 import time
 import uuid
 import zipfile
@@ -60,7 +62,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from PIL import Image
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 from sqlalchemy.orm import Session
 
 from .. import pdfutil
@@ -68,7 +70,7 @@ from ..auth import Principal, get_principal
 from ..config import settings
 from ..db import get_db, iso
 from ..jobs import ProgressFn, jobs
-from ..models.create import DocumentTemplate
+from ..models.create import TEMPLATE_ADDED_COLUMNS, DocumentTemplate
 from ..pdfutil import file_out, open_pdf, save_doc, with_suffix
 from ..schemas import JobOut, ToolResult
 from ..storage import StoredFile, sanitize_filename, store
@@ -113,6 +115,7 @@ TOOL_TIERS: dict[str, str] = {
     "postscript-to-pdf": "plus",
     "xps-to-pdf": "plus",
     "web-capture": "pro",
+    "batch-data-preview": "plus",
 }
 TOOL_LABELS: dict[str, str] = {
     "blank-pdf": "Blank PDF",
@@ -123,6 +126,7 @@ TOOL_LABELS: dict[str, str] = {
     "postscript-to-pdf": "PostScript / EPS to PDF",
     "xps-to-pdf": "XPS to PDF",
     "web-capture": "Web capture",
+    "batch-data-preview": "Previewing CSV / Excel batch data",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/create/blank"): "blank-pdf",
@@ -135,11 +139,15 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/create/postscript"): "postscript-to-pdf",
     ("POST", "/api/create/xps"): "xps-to-pdf",
     ("POST", "/api/create/web-capture"): "web-capture",
+    ("POST", "/api/create/batch-preview"): "batch-data-preview",
 }
-NON_TASK_TOOLS: set[str] = {"pdf-template-library"}
+NON_TASK_TOOLS: set[str] = {"pdf-template-library", "batch-data-preview"}
 FEATURES: dict[str, list[str]] = {
     "plus": ["Document templates, plus PostScript, EPS and XPS to PDF"],
-    "pro": ["Generate documents from Word templates and data, and capture whole websites to PDF"],
+    "pro": [
+        "Generate documents from Word templates and data, and capture whole websites to PDF",
+        "Batch-fill PDF forms and Word templates from CSV or Excel, as a ZIP or one merged PDF",
+    ],
 }
 
 # ---- paper ------------------------------------------------------------------------------------
@@ -1124,6 +1132,8 @@ def _row_out(row: DocumentTemplate) -> dict[str, Any]:
         "source_name": row.source_name,
         "created_at": iso(row.created_at),
         "updated_at": iso(row.updated_at),
+        "shared": bool(row.shared),
+        "org_id": row.org_id,
     }
 
 
@@ -1172,15 +1182,112 @@ def template_bytes(row: DocumentTemplate) -> bytes:
     raise HTTPException(status_code=410, detail=f"The file for template '{row.name}' is missing")
 
 
-def resolve_template(db: Session, owner: str, template_id: str) -> tuple[str, str, bytes]:
-    """(kind, display name, file bytes) for a built-in or saved template id."""
+_schema_checked: set[int] = set()
+_schema_lock = threading.Lock()
+
+
+def ensure_template_schema(db: Session) -> None:
+    """Add the sharing columns to a ``create_templates`` table created by an older version."""
+    bind = db.get_bind()
+    key = id(getattr(bind, "engine", bind))
+    if key in _schema_checked:
+        return
+    with _schema_lock:
+        if key in _schema_checked:
+            return
+        table = DocumentTemplate.__table__
+        try:
+            have = {c["name"] for c in inspect(bind).get_columns(table.name, schema=table.schema)}
+        except Exception:  # noqa: BLE001 - no table yet (create_all makes it with every column)
+            have = None
+        if have:
+            for name, ddl in TEMPLATE_ADDED_COLUMNS:
+                if name not in have:
+                    db.execute(text(f"ALTER TABLE {table.fullname} ADD COLUMN {name} {ddl}"))
+            db.commit()
+        _schema_checked.add(key)
+
+
+def _shared_row(db: Session, principal: Principal | None, template_id: str) -> DocumentTemplate | None:
+    """A template an organization of the caller shares with them (read-only use), or None."""
+    if principal is None or principal.user is None or not re.fullmatch(r"[0-9a-f-]{36}", template_id or ""):
+        return None
+    from . import teams  # noqa: PLC0415 - optional feature module, imported lazily to avoid cycles
+
+    if teams.can_use_shared(db, principal.user, "template", template_id) is None:
+        return None
+    return db.get(DocumentTemplate, template_id)
+
+
+def resolve_template(
+    db: Session, owner: str, template_id: str, principal: Principal | None = None
+) -> tuple[str, str, bytes]:
+    """(kind, display name, file bytes) for a built-in, saved or organization-shared template id."""
     if template_id.startswith(BUILTIN_PREFIX):
         key = template_id[len(BUILTIN_PREFIX) :]
         if key not in BUILTINS:
             raise HTTPException(status_code=404, detail=f"Template {template_id} not found")
         return "pdf", BUILTINS[key][0], builtin_pdf(key)
-    row = _get_row(db, owner, template_id)
+    try:
+        row = _get_row(db, owner, template_id)
+    except HTTPException:
+        row = _shared_row(db, principal, template_id)
+        if row is None:
+            raise
     return row.kind, row.name, template_bytes(row)
+
+
+def organization_templates(db: Session, principal: Principal) -> list[dict[str, Any]]:
+    """Templates shared with the caller's organizations by other members (read-only)."""
+    if principal.user is None:
+        return []
+    from . import teams  # noqa: PLC0415 - optional feature module, imported lazily to avoid cycles
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for ref in teams.shared_refs(db, principal.user, "template"):
+        rid = str(ref.get("ref_id") or "")
+        if rid in seen or not re.fullmatch(r"[0-9a-f-]{36}", rid):
+            continue
+        row = db.get(DocumentTemplate, rid)
+        if row is None or row.owner == principal.subject:
+            continue
+        if teams.can_use_shared(db, principal.user, "template", rid) is None:
+            continue
+        seen.add(rid)
+        out.append(
+            {
+                **_row_out(row),
+                "shared": True,
+                "read_only": True,
+                "org_id": ref.get("org_id"),
+                "org_name": ref.get("org_name"),
+                "shared_by_me": False,
+            }
+        )
+    return out
+
+
+def _sync_share_flags(db: Session, rows: list[DocumentTemplate]) -> None:
+    """Refresh ``shared`` / ``org_id`` of the caller's own rows from the teams sharing registry."""
+    if not rows:
+        return
+    try:
+        from ..models.teams import SharedResource  # noqa: PLC0415 - optional feature module
+    except ImportError:
+        return
+    shares = db.execute(
+        select(SharedResource.ref_id, SharedResource.org_id)
+        .where(SharedResource.kind == "template", SharedResource.ref_id.in_([r.id for r in rows]))
+        .order_by(SharedResource.created)
+    ).all()
+    first: dict[str, str] = {}
+    for ref_id, org_id in shares:
+        first.setdefault(str(ref_id), str(org_id))
+    for r in rows:
+        org = first.get(r.id)
+        if bool(r.shared) != bool(org) or (r.org_id or None) != org:
+            r.shared, r.org_id = bool(org), org
 
 
 class TemplateCreate(BaseModel):
@@ -1192,13 +1299,19 @@ class TemplateCreate(BaseModel):
 
 @router.get("/templates")
 def list_templates(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    rows = db.scalars(
-        select(DocumentTemplate)
-        .where(DocumentTemplate.owner == principal.subject)
-        .order_by(DocumentTemplate.created_at)
+    """Starter templates, the caller's own templates, then templates their organizations share."""
+    ensure_template_schema(db)
+    rows = list(
+        db.scalars(
+            select(DocumentTemplate)
+            .where(DocumentTemplate.owner == principal.subject)
+            .order_by(DocumentTemplate.created_at)
+        )
     )
-    templates = [_builtin_out(k) for k in BUILTINS] + [_row_out(r) for r in rows]
-    return {"templates": templates, "count": len(templates)}
+    _sync_share_flags(db, rows)
+    shared = organization_templates(db, principal)
+    templates = [_builtin_out(k) for k in BUILTINS] + [_row_out(r) for r in rows] + shared
+    return {"templates": templates, "count": len(templates), "shared_count": len(shared)}
 
 
 @router.get("/templates/{template_id}")
@@ -1208,11 +1321,19 @@ def get_template(template_id: str, principal: Principal = Depends(get_principal)
         if key not in BUILTINS:
             raise HTTPException(status_code=404, detail=f"Template {template_id} not found")
         return _builtin_out(key)
-    return _row_out(_get_row(db, principal.subject, template_id))
+    ensure_template_schema(db)
+    try:
+        return _row_out(_get_row(db, principal.subject, template_id))
+    except HTTPException:
+        row = _shared_row(db, principal, template_id)
+        if row is None:
+            raise
+        return {**_row_out(row), "shared": True, "read_only": True}
 
 
 @router.post("/templates")
 def save_template(req: TemplateCreate, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    ensure_template_schema(db)
     sf = store.get(req.file_id)
     if sf.size > create_settings.max_template_bytes:
         raise HTTPException(
@@ -1279,7 +1400,8 @@ class FromTemplateRequest(BaseModel):
 def from_template(
     req: FromTemplateRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
-    kind, name, data = resolve_template(db, principal.subject, req.template_id)
+    ensure_template_schema(db)
+    kind, name, data = resolve_template(db, principal.subject, req.template_id, principal)
     if kind != "pdf":
         raise HTTPException(
             status_code=400,
@@ -1485,8 +1607,116 @@ class GenerateRequest(BaseModel):
     template_id: str | None = None
     data: dict[str, Any] | str | None = None
     batch: list[dict[str, Any]] | str | None = None
+    # CSV (UTF-8 with or without BOM, or Windows-1252; comma / semicolon / tab) or XLSX (first sheet,
+    # header row first): one document per row, each merged over ``data``.
+    batch_file_id: str | None = None
     output: Literal["pdf", "docx", "both"] = "pdf"
+    # PDF-form templates only: a ZIP of the filled PDFs, or one merged PDF (fields flattened).
+    pdf_output: Literal["zip", "merged"] = "zip"
+    flatten: bool = False
+    # ``{last}_{first}.pdf`` (column names, case-insensitive) or a Jinja expression ``{{ name|upper }}``.
     filename_pattern: str | None = Field(default=None, max_length=200)
+
+
+class BatchPreviewRequest(BaseModel):
+    file_id: str
+    rows: int = Field(default=10, ge=1, le=100)
+
+
+MAX_BATCH_ROWS = 5000  # rows read from a CSV / XLSX batch file
+MAX_BATCH_FILE = 25 * 1024 * 1024
+
+
+def _cell_text(v: Any) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    if isinstance(v, datetime):
+        return v.date().isoformat() if (v.hour, v.minute, v.second) == (0, 0, 0) else v.isoformat(sep=" ")
+    if hasattr(v, "isoformat"):
+        return v.isoformat()
+    return str(v).strip()
+
+
+def _headers(raw: list[Any]) -> list[str]:
+    out: list[str] = []
+    seen: set[str] = set()
+    for i, h in enumerate(raw, start=1):
+        name = re.sub(r"\s+", " ", _cell_text(h)).strip()[:100] or f"column_{i}"
+        base, k = name, 2
+        while name.lower() in seen:
+            name = f"{base}_{k}"
+            k += 1
+        seen.add(name.lower())
+        out.append(name)
+    return out
+
+
+def load_batch_rows(file_id: str) -> tuple[list[str], list[dict[str, str]]]:
+    """Columns and rows of a CSV or XLSX batch file (header row first; empty rows skipped).
+
+    CSV is decoded as UTF-8 (a BOM is dropped) or, failing that, Windows-1252; the delimiter is
+    sniffed among comma, semicolon, tab and pipe. XLSX reads the first sheet's cell values. More than
+    ``MAX_BATCH_ROWS`` data rows is refused.
+    """
+    sf = store.get(file_id)
+    if sf.size > MAX_BATCH_FILE:
+        raise HTTPException(status_code=413, detail=f"Batch files are limited to {MAX_BATCH_FILE // (1024 * 1024)} MB")
+    raw = sf.fs_path.read_bytes()
+    rows: list[list[Any]] = []
+    too_many = HTTPException(status_code=422, detail=f"The batch file has more than {MAX_BATCH_ROWS} rows")
+    if raw[:4] == b"PK\x03\x04":
+        try:
+            from openpyxl import load_workbook  # noqa: PLC0415 - only needed for Excel batches
+
+            wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=422, detail=f"{sf.name} is not a readable Excel workbook") from e
+        try:
+            ws = wb.worksheets[0] if wb.worksheets else None
+            for values in ws.iter_rows(values_only=True) if ws is not None else []:
+                if any(v not in (None, "") for v in values):
+                    rows.append(list(values))
+                    if len(rows) > MAX_BATCH_ROWS + 1:
+                        raise too_many
+        finally:
+            wb.close()
+    else:
+        head = raw[:4096]
+        binary = sum(b < 9 or 13 < b < 32 for b in head) > 8
+        if b"\x00" in head or head.lstrip().startswith(b"%PDF") or binary:
+            raise HTTPException(status_code=422, detail=f"{sf.name} is not a CSV or Excel (.xlsx) file")
+        try:
+            decoded = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            decoded = raw.decode("cp1252", errors="replace")
+        try:
+            dialect: Any = csv.Sniffer().sniff(decoded[:20000], delimiters=",;\t|")
+        except csv.Error:
+            dialect = csv.excel
+        for values in csv.reader(io.StringIO(decoded, newline=""), dialect):
+            if any(v.strip() for v in values):
+                rows.append(values)
+                if len(rows) > MAX_BATCH_ROWS + 1:
+                    raise too_many
+    if not rows:
+        raise HTTPException(status_code=422, detail=f"{sf.name} has no rows")
+    columns = _headers(rows[0])
+    out: list[dict[str, str]] = []
+    for values in rows[1:]:
+        cells = [_cell_text(v) for v in values]
+        out.append({c: (cells[i] if i < len(cells) else "") for i, c in enumerate(columns)})
+    return columns, out
+
+
+@router.post("/batch-preview")
+def batch_preview(req: BatchPreviewRequest):
+    """Columns, the first rows and the row count of a CSV / XLSX batch file (for the template UI)."""
+    columns, rows = load_batch_rows(req.file_id)
+    return {"columns": columns, "rows": rows[: req.rows], "total": len(rows), "max_rows": MAX_BATCH_ROWS}
 
 
 def _soffice_or_none() -> str | None:
@@ -1566,9 +1796,30 @@ def render_docx(template: bytes, data: dict[str, Any], out_path: Path) -> list[s
     return sorted(n for n in used if n not in data)
 
 
+_SIMPLE_FIELD = re.compile(r"\{([^{}]{1,80})\}")
+_OUTPUT_EXT = re.compile(r"\.(pdf|docx|zip)$", re.IGNORECASE)
+
+
 def _render_name(pattern: str | None, data: dict[str, Any], default: str) -> str:
+    """File name (without extension) for one batch item.
+
+    ``{last}_{first}.pdf`` style patterns substitute column / data values by name (case-insensitive;
+    an unknown name becomes empty). Patterns with ``{{ }}`` or ``{% %}`` are Jinja templates. The
+    result is sanitised: path separators and control characters cannot escape the output name.
+    """
     if not pattern:
         return default
+    if "{{" not in pattern and "{%" not in pattern:
+        lookup = {str(k).strip().lower(): v for k, v in data.items()}
+
+        def sub(m: re.Match) -> str:
+            v = lookup.get(m.group(1).strip().lower())
+            return "" if v is None or isinstance(v, (dict, list)) else _cell_text(v)
+
+        name = _SIMPLE_FIELD.sub(sub, pattern)
+        name = _OUTPUT_EXT.sub("", re.sub(r"\s+", " ", name).strip()).replace("/", "-").replace("\\", "-")
+        name = re.sub(r"[\x00-\x1f\x7f]", "", name).strip(" .")
+        return _finish_name(sanitize_filename(name, default), default) if name.strip("_- ") else default
     try:
         compiled = _jinja_env().from_string(pattern)
         with _RenderGuard(seconds=2.0, lines=200_000):
@@ -1577,13 +1828,31 @@ def _render_name(pattern: str | None, data: dict[str, Any], default: str) -> str
         raise HTTPException(status_code=422, detail=f"filename_pattern: {_budget_message(e)}") from e
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=422, detail=f"filename_pattern: {_jinja_error(e)}") from e
-    name = re.sub(r"\s+", " ", name).strip()
-    return sanitize_filename(name, default) if name else default
+    name = _OUTPUT_EXT.sub("", re.sub(r"\s+", " ", name).strip()).replace("/", "-").replace("\\", "-")
+    return _finish_name(sanitize_filename(name, default), default) if name else default
 
 
-def _template_source(req: GenerateRequest, db: Session, owner: str) -> tuple[str, bytes]:
+# Device names Windows refuses as a file stem (with any extension), e.g. ``CON.pdf`` or ``com1.tar``.
+_WINDOWS_RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", re.I)
+
+
+def _finish_name(name: str, default: str) -> str:
+    """Tidy a sanitised output stem: no leading/trailing separators or dots (``-..-boot`` -> ``boot``)
+    and never a Windows reserved device name (``CON`` -> ``CON_``), so zips extract on Windows."""
+    name = re.sub(r"^[\s._-]+|[\s._-]+$", "", name)
+    if not name:
+        return default
+    if _WINDOWS_RESERVED.match(name):
+        head, dot, rest = name.partition(".")
+        name = f"{head}_{dot}{rest}"
+    return name
+
+
+def _template_source(
+    req: GenerateRequest, db: Session, owner: str, principal: Principal | None = None
+) -> tuple[str, bytes]:
     if req.template_id:
-        kind, name, data = resolve_template(db, owner, req.template_id)
+        kind, name, data = resolve_template(db, owner, req.template_id, principal)
         if kind != "docx":
             raise HTTPException(
                 status_code=400, detail="This is a PDF template: use /api/create/from-template to fill it"
@@ -1598,24 +1867,126 @@ def _template_source(req: GenerateRequest, db: Session, owner: str) -> tuple[str
     return Path(sf.name).stem, sf.fs_path.read_bytes()
 
 
+def _pdf_form_batch(
+    name: str, template: bytes, items: list[dict[str, Any]], req: GenerateRequest
+) -> ToolResult | JobOut:
+    """Fill a PDF form once per batch item (fields matched by name); a ZIP or one merged PDF."""
+    stem = Path(name).stem or "document"
+
+    def work(progress: ProgressFn) -> ToolResult:
+        files: list[StoredFile] = []
+        used: set[str] = set()
+        unknown: set[str] = set()
+        filled_total = 0
+        warnings: list[str] = []
+        merged = pymupdf.open() if req.pdf_output == "merged" else None
+        toc: list[list[Any]] = []
+        try:
+            for n, data in enumerate(items, start=1):
+                progress((n - 1) / max(1, len(items)), f"Filling document {n} of {len(items)}")
+                default = f"{stem}-{n:03d}" if len(items) > 1 else stem
+                fname = _render_name(req.filename_pattern, data, default)
+                candidate, k = fname, 2
+                while candidate.lower() in used:
+                    candidate = f"{fname}-{k}"
+                    k += 1
+                used.add(candidate.lower())
+                doc = pymupdf.open("pdf", template)
+                try:
+                    values = {
+                        str(key): v for key, v in data.items() if v is not None and not isinstance(v, (dict, list))
+                    }
+                    filled, missing, _w = fill_values(doc, values) if values else (0, [], [])
+                    filled_total += filled
+                    unknown.update(missing)
+                    if req.flatten or merged is not None:
+                        doc.bake(annots=False, widgets=True)
+                    _set_metadata(doc, candidate)
+                    if merged is not None:
+                        toc.append([1, candidate, merged.page_count + 1])
+                        merged.insert_pdf(doc)
+                    else:
+                        files.append(save_doc(doc, f"{candidate}.pdf"))
+                finally:
+                    doc.close()
+            if unknown:
+                warnings.append("Columns with no matching form field: " + ", ".join(sorted(unknown)[:30]))
+            if merged is not None:
+                merged.set_toc(toc)
+                _set_metadata(merged, f"{stem} (merged)")
+                out = save_doc(merged, sanitize_filename(f"{stem}-merged.pdf", "merged.pdf"))
+                outputs = [file_out(out, merged.page_count)]
+            else:
+                outputs = [file_out(f) for f in files]
+                if len(files) > 1:
+                    outputs.append(file_out(_zip(f"{stem}-documents.zip", files)))
+        finally:
+            if merged is not None:
+                merged.close()
+        data_out = {
+            "documents": len(items),
+            "template": stem,
+            "kind": "pdf",
+            "filled_fields": filled_total,
+            "unknown_columns": sorted(unknown),
+            "merged": req.pdf_output == "merged",
+            "names": sorted(used),
+        }
+        return ToolResult(outputs=outputs, data=data_out, warnings=warnings)
+
+    if len(items) > SYNC_BATCH:
+        return jobs.submit(work)
+    return work(lambda _frac, _msg="": None)
+
+
 @router.post("/generate")
 def generate_document(
     req: GenerateRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
-    stem, template = _template_source(req, db, principal.subject)
+    ensure_template_schema(db)
+    pdf_template: tuple[str, bytes] | None = None
+    if req.template_id:
+        kind, tname, tdata = resolve_template(db, principal.subject, req.template_id, principal)
+        if kind == "pdf":
+            pdf_template = (tname, tdata)
+    elif req.template_docx_file_id or req.file_id:
+        sf = store.get(req.template_docx_file_id or req.file_id)
+        if _sniff_template(sf) == "pdf":
+            pdf_template = (sf.name, sf.fs_path.read_bytes())
+    if pdf_template is None:
+        stem, template = _template_source(req, db, principal.subject, principal)
     base = _parse_json(req.data, "data") or {}
     if not isinstance(base, dict):
         raise HTTPException(status_code=422, detail="data must be a JSON object")
     batch = _parse_json(req.batch, "batch")
     if batch is not None and not isinstance(batch, list):
         raise HTTPException(status_code=422, detail="batch must be a JSON array of objects")
+    if req.batch_file_id:
+        _columns, file_rows = load_batch_rows(req.batch_file_id)
+        if not file_rows:
+            raise HTTPException(status_code=422, detail="The batch file has a header row but no data rows")
+        batch = [*(batch or []), *file_rows]
     items: list[dict[str, Any]] = []
     for n, item in enumerate(batch or [None]):
         if item is not None and not isinstance(item, dict):
             raise HTTPException(status_code=422, detail=f"batch item {n + 1} is not an object")
         items.append({**base, **(item or {})})
+    if pdf_template is not None:
+        probe = pymupdf.open("pdf", pdf_template[1])
+        try:
+            has_fields = any(True for page in probe for _w in page.widgets())
+        finally:
+            probe.close()
+        if not has_fields:
+            raise HTTPException(
+                status_code=400,
+                detail="This PDF has no form fields to fill; use a PDF form or a Word (.docx) template",
+            )
+        if len(items) > MAX_BATCH_ROWS:
+            raise HTTPException(status_code=422, detail=f"A batch can hold at most {MAX_BATCH_ROWS} documents")
+        return _pdf_form_batch(pdf_template[0], pdf_template[1], items, req)
     if len(items) > MAX_BATCH:
-        raise HTTPException(status_code=422, detail=f"A batch can hold at most {MAX_BATCH} documents")
+        raise HTTPException(status_code=422, detail=f"A Word batch can hold at most {MAX_BATCH} documents")
 
     want_pdf = req.output in ("pdf", "both")
     soffice = _soffice_or_none() if want_pdf else None

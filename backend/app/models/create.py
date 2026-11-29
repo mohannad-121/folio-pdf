@@ -11,7 +11,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, LargeBinary, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base, utcnow
@@ -38,5 +38,18 @@ class DocumentTemplate(Base):
     # JSON: PDF form fields ([{name, type, ...}]) or DOCX placeholders ([{name, type: "variable"}]).
     fields_json: Mapped[str] = mapped_column(Text, default="[]")
     content: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    # Mirror of the teams sharing registry (app.tools.teams, kind "template"): whether the owner
+    # shares this template with an organization, and the first such organization. The registry
+    # stays the source of truth; ``list_templates`` refreshes these columns.
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    org_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+# Columns added after the table first shipped: (name, DDL). ``app.tools.create`` adds any that an
+# existing database lacks (``create_all`` only creates missing tables, never missing columns).
+TEMPLATE_ADDED_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("shared", "BOOLEAN DEFAULT FALSE"),
+    ("org_id", "VARCHAR(36)"),
+)

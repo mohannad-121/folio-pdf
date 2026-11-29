@@ -63,6 +63,7 @@ import {
   type ReviewerStatus,
   type ShareLink,
 } from './shareClient'
+import { useT } from '../../../lib/i18n'
 
 const inputCls =
   'h-10 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg placeholder:text-muted-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500'
@@ -78,6 +79,7 @@ const STATUS_TONE: Record<ReviewerStatus, 'neutral' | 'info' | 'brand' | 'succes
 type Filter = 'active' | 'all'
 
 export default function SharedPage() {
+  const tr = useT()
   const access = useLibraryAccess()
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('link')
@@ -118,9 +120,9 @@ export default function SharedPage() {
         <Card>
           <EmptyState
             icon={<Share2 />}
-            title="Sign in to share documents"
-            description="Shared links, reviewers and their comments are kept with your account."
-            action={<Link to={`/login?next=${encodeURIComponent('/shared')}`}><Button leftIcon={<LogIn />} tabIndex={-1}>Sign in</Button></Link>}
+            title={tr('share.sharedPage.signInToShareDocuments')}
+            description={tr('share.sharedPage.sharedLinksReviewersAndTheir')}
+            action={<Link to={`/login?next=${encodeURIComponent('/shared')}`}><Button leftIcon={<LogIn />} tabIndex={-1}>{tr('common.signIn')}</Button></Link>}
           />
         </Card>
       </div>
@@ -133,24 +135,24 @@ export default function SharedPage() {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Shared</h1>
-          <p className="mt-1 text-sm text-muted">Links you have shared, who opened them and what reviewers said.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{tr('common.shared')}</h1>
+          <p className="mt-1 text-sm text-muted">{tr('share.sharedPage.linksYouHaveSharedWho')}</p>
         </div>
-        <Button variant="secondary" leftIcon={<RefreshCw />} onClick={reload}>Refresh</Button>
-        <Button leftIcon={<Share2 />} onClick={() => setPicker(true)}>Share a document</Button>
+        <Button variant="secondary" leftIcon={<RefreshCw />} onClick={reload}>{tr('common.refresh')}</Button>
+        <Button leftIcon={<Share2 />} onClick={() => setPicker(true)}>{tr('share.sharedPage.shareADocument')}</Button>
       </div>
 
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <section aria-label="Shared links" className={clsx(selected && 'max-lg:hidden')}>
+        <section aria-label={tr('share.sharedPage.sharedLinks')} className={clsx(selected && 'max-lg:hidden')}>
           <div className="mb-3 flex items-center gap-2">
             <div className="relative flex-1">
               <Search size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-              <label htmlFor="shared-q" className="sr-only">Search shared links</label>
-              <input id="shared-q" className={clsx(inputCls, 'h-9 ps-8')} placeholder="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} />
+              <label htmlFor="shared-q" className="sr-only">{tr('share.sharedPage.searchSharedLinks')}</label>
+              <input id="shared-q" className={clsx(inputCls, 'h-9 ps-8')} placeholder={tr('share.sharedPage.searchByNameOrEmail')} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <Segmented<Filter> size="sm" aria-label="Filter" value={filter} onChange={setFilter} options={[{ value: 'active', label: 'Active' }, { value: 'all', label: 'All' }]} />
+            <Segmented<Filter> size="sm" aria-label={tr('common.filter')} value={filter} onChange={setFilter} options={[{ value: 'active', label: tr('common.active') }, { value: 'all', label: tr('common.all') }]} />
           </div>
           {links === null ? (
             <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
@@ -159,9 +161,9 @@ export default function SharedPage() {
               <EmptyState
                 compact
                 icon={<Link2 />}
-                title={links.length ? 'No links match' : 'Nothing shared yet'}
-                description={links.length ? 'Try another search or show all links.' : 'Share a PDF to collect comments from anyone, with or without an account.'}
-                action={!links.length ? <Button size="sm" leftIcon={<Share2 />} onClick={() => setPicker(true)}>Share a document</Button> : undefined}
+                title={links.length ? tr('share.sharedPage.noLinksMatch') : tr('share.sharedPage.nothingSharedYet')}
+                description={links.length ? tr('share.sharedPage.tryAnotherSearchOrShow') : tr('share.sharedPage.shareAPdfToCollect')}
+                action={!links.length ? <Button size="sm" leftIcon={<Share2 />} onClick={() => setPicker(true)}>{tr('share.sharedPage.shareADocument')}</Button> : undefined}
               />
             </Card>
           ) : (
@@ -182,7 +184,7 @@ export default function SharedPage() {
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{l.name}</span>
                       <LinkStatus link={l} />
                     </div>
-                    <p className="mt-1 text-xs text-muted">{ACCESS_LABELS[l.access]} · {l.invites.length ? `${l.invites.length} invited` : AUDIENCE_LABELS[l.audience]}</p>
+                    <p className="mt-1 text-xs text-muted">{ACCESS_LABELS[l.access]} · {l.invites.length ? tr('share.sharedPage.lengthInvited', { length: l.invites.length }) : AUDIENCE_LABELS[l.audience]}</p>
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                       <span className="inline-flex items-center gap-1"><Eye size={12} aria-hidden="true" /> {l.stats.opens}</span>
                       <span className="inline-flex items-center gap-1"><MessagesSquare size={12} aria-hidden="true" /> {l.stats.comments}</span>
@@ -199,12 +201,12 @@ export default function SharedPage() {
           )}
         </section>
 
-        <section aria-label="Link details" className={clsx(!selected && 'max-lg:hidden')}>
+        <section aria-label={tr('share.sharedPage.linkDetails')} className={clsx(!selected && 'max-lg:hidden')}>
           {selected ? (
             <LinkDetail key={selected.id} link={selected} onBack={() => select(null)} onChanged={(l) => setLinks((xs) => (xs ?? []).map((x) => (x.id === l.id ? l : x)))} onReload={reload} />
           ) : (
             <Card className="h-full">
-              <EmptyState icon={<Activity />} title="Select a shared link" description="See who opened it, read and resolve review comments, and merge them into your PDF." />
+              <EmptyState icon={<Activity />} title={tr('share.sharedPage.selectASharedLink')} description={tr('share.sharedPage.seeWhoOpenedItRead')} />
             </Card>
           )}
         </section>
@@ -228,10 +230,11 @@ function PageSkeleton() {
 }
 
 function LinkStatus({ link }: { link: ShareLink }) {
-  if (link.status === 'revoked') return <Badge tone="danger">Revoked</Badge>
-  if (link.status === 'expired') return <Badge tone="warning">Expired</Badge>
-  if (link.has_password) return <Badge tone="info"><Lock size={10} aria-hidden="true" /> Active</Badge>
-  return <Badge tone="success" dot>Active</Badge>
+  const tr = useT()
+  if (link.status === 'revoked') return <Badge tone="danger">{tr('share.sharedPage.revoked')}</Badge>
+  if (link.status === 'expired') return <Badge tone="warning">{tr('common.expired')}</Badge>
+  if (link.has_password) return <Badge tone="info"><Lock size={10} aria-hidden="true" /> {tr('common.active')}</Badge>
+  return <Badge tone="success" dot>{tr('common.active')}</Badge>
 }
 
 // ---- detail ----------------------------------------------------------------------------------------
@@ -239,6 +242,7 @@ function LinkStatus({ link }: { link: ShareLink }) {
 type Tab = 'reviewers' | 'comments' | 'activity' | 'settings'
 
 function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; onBack: () => void; onChanged: (l: ShareLink) => void; onReload: () => void }) {
+  const tr = useT()
   const navigate = useNavigate()
   const [tab, setTab] = useState<Tab>(link.access === 'view' ? 'activity' : 'comments')
   const [data, setData] = useState<ActivityData | null>(null)
@@ -273,10 +277,10 @@ function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; on
     setBusy('merge')
     try {
       const r = await mergeComments(link.id)
-      toast.success(`Merged ${r.merged} comment${r.merged === 1 ? '' : 's'}`, `Saved as version ${r.version} of “${r.document.name}”.`)
+      toast.success(tr('share.sharedPage.mergedMergedCommentValue', { merged: r.merged, value: r.merged === 1 ? '' : 's' }), tr('share.sharedPage.savedAsVersionVersionOf', { version: r.version, name: r.document.name }))
       load()
     } catch (e) {
-      toast.error('Could not merge comments', errorMessage(e))
+      toast.error(tr('share.sharedPage.couldNotMergeComments'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -288,7 +292,7 @@ function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; on
       const f = await openDocument(link.doc_id)
       navigate(viewerPath(f, link.doc_id))
     } catch (e) {
-      toast.error('Could not open the document', errorMessage(e))
+      toast.error(tr('share.sharedPage.couldNotOpenTheDocument'), errorMessage(e))
       setBusy(null)
     }
   }
@@ -297,23 +301,23 @@ function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; on
     <Card padding="none" className="overflow-hidden">
       <div className="border-b border-border p-4 sm:p-5">
         <div className="flex flex-wrap items-start gap-3">
-          <button type="button" onClick={onBack} className="rounded-md p-1 text-muted hover:bg-surface-2 lg:hidden" aria-label="Back to the list"><X size={16} /></button>
+          <button type="button" onClick={onBack} className="rounded-md p-1 text-muted hover:bg-surface-2 lg:hidden" aria-label={tr('share.sharedPage.backToTheList')}><X size={16} /></button>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-lg font-semibold">{link.name}</h2>
               <LinkStatus link={link} />
             </div>
             <p className="mt-0.5 text-sm text-muted">
-              {ACCESS_LABELS[link.access]} · {AUDIENCE_LABELS[link.audience]} · shared {fmtDate(link.created)}
-              {link.expires_at ? ` · expires ${fmtDate(link.expires_at, true)}` : ''}
-              {link.due_date ? ` · review due ${fmtDate(link.due_date, true)}` : ''}
+              {tr('share.sharedPage.valueValue2SharedDate', { value: ACCESS_LABELS[link.access], value2: AUDIENCE_LABELS[link.audience], date: fmtDate(link.created) })}
+              {link.expires_at ? tr('share.sharedPage.expiresDate', { date: fmtDate(link.expires_at, true) }) : ''}
+              {link.due_date ? tr('share.sharedPage.reviewDueDate', { date: fmtDate(link.due_date, true) }) : ''}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" leftIcon={<ExternalLink />} loading={busy === 'open'} disabled={!link.document || !!link.document.trashed_at} onClick={() => void openInViewer()}>Open</Button>
+            <Button size="sm" variant="secondary" leftIcon={<ExternalLink />} loading={busy === 'open'} disabled={!link.document || !!link.document.trashed_at} onClick={() => void openInViewer()}>{tr('common.open')}</Button>
             {link.access !== 'view' && (
               <Button size="sm" leftIcon={<GitMerge />} loading={busy === 'merge'} disabled={!pendingMerge || !link.document} onClick={() => void merge()}>
-                Merge {pendingMerge ? `${pendingMerge} ` : ''}into PDF
+                {tr('share.sharedPage.mergeValueIntoPdf', { value: pendingMerge ? `${pendingMerge} ` : '' })}
               </Button>
             )}
           </div>
@@ -321,7 +325,7 @@ function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; on
         {active && (
           <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
             <CopyField value={link.url} />
-            <Button variant="ghost" leftIcon={<QrCode />} onClick={() => setQr((x) => !x)} aria-expanded={qr}>QR</Button>
+            <Button variant="ghost" leftIcon={<QrCode />} onClick={() => setQr((x) => !x)} aria-expanded={qr}>{tr('share.sharedPage.qr')}</Button>
           </div>
         )}
         {qr && active && <div className="mt-3"><QrPanel linkId={link.id} /></div>}
@@ -346,14 +350,14 @@ function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; on
       <div className="border-b border-border px-4 py-2 sm:px-5">
         <Segmented<Tab>
           size="sm"
-          aria-label="Section"
+          aria-label={tr('common.section')}
           value={tab}
           onChange={setTab}
           options={[
-            ...(link.access !== 'view' ? [{ value: 'comments' as Tab, label: `Comments${comments ? ` (${comments.length})` : ''}` }] : []),
-            { value: 'reviewers', label: 'People' },
-            { value: 'activity', label: 'Activity' },
-            { value: 'settings', label: 'Settings' },
+            ...(link.access !== 'view' ? [{ value: 'comments' as Tab, label: tr('share.sharedPage.commentsValue', { value: comments ? ` (${comments.length})` : '' }) }] : []),
+            { value: 'reviewers', label: tr('share.sharedPage.people') },
+            { value: 'activity', label: tr('share.sharedPage.activity') },
+            { value: 'settings', label: tr('common.settings') },
           ]}
         />
       </div>
@@ -369,6 +373,7 @@ function LinkDetail({ link, onBack, onChanged, onReload }: { link: ShareLink; on
 }
 
 function CommentsPanel({ link, comments, onChanged }: { link: ShareLink; comments: ReviewComment[] | null; onChanged: (c: ReviewComment) => void }) {
+  const tr = useT()
   const [show, setShow] = useState<'open' | 'all'>('open')
   if (comments === null) return <Skeleton className="h-32 w-full" />
   const roots = comments.filter((c) => !c.parent_id && (show === 'all' || !c.resolved)).sort((a, b) => a.page - b.page || a.created.localeCompare(b.created))
@@ -376,11 +381,11 @@ function CommentsPanel({ link, comments, onChanged }: { link: ShareLink; comment
   return (
     <div>
       <div className="mb-3 flex items-center gap-2">
-        <Segmented<'open' | 'all'> size="sm" aria-label="Show" value={show} onChange={setShow} options={[{ value: 'open', label: 'Open' }, { value: 'all', label: 'All' }]} />
-        <a href={link.url} target="_blank" rel="noopener noreferrer" className="ms-auto text-xs text-brand-600 hover:underline dark:text-brand-300">Open the review page</a>
+        <Segmented<'open' | 'all'> size="sm" aria-label={tr('common.show')} value={show} onChange={setShow} options={[{ value: 'open', label: tr('common.open') }, { value: 'all', label: tr('common.all') }]} />
+        <a href={link.url} target="_blank" rel="noopener noreferrer" className="ms-auto text-xs text-brand-600 hover:underline dark:text-brand-300">{tr('share.sharedPage.openTheReviewPage')}</a>
       </div>
       {roots.length === 0 ? (
-        <EmptyState compact icon={<MessagesSquare />} title={comments.length ? 'Everything is resolved' : 'No comments yet'} description={comments.length ? 'Switch to All to see resolved comments.' : 'Comments from reviewers appear here as they arrive.'} />
+        <EmptyState compact icon={<MessagesSquare />} title={comments.length ? tr('share.sharedPage.everythingIsResolved') : tr('share.sharedPage.noCommentsYet')} description={comments.length ? tr('share.sharedPage.switchToAllToSee') : tr('share.sharedPage.commentsFromReviewersAppearHere')} />
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border">
           {roots.map((c) => (
@@ -393,6 +398,7 @@ function CommentsPanel({ link, comments, onChanged }: { link: ShareLink; comment
 }
 
 function OwnerThread({ link, c, replies, onChanged }: { link: ShareLink; c: ReviewComment; replies: ReviewComment[]; onChanged: (c: ReviewComment) => void }) {
+  const tr = useT()
   const [reply, setReply] = useState('')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -404,13 +410,13 @@ function OwnerThread({ link, c, replies, onChanged }: { link: ShareLink; c: Revi
         <span className="font-medium text-fg">{c.author}</span>
         {c.email && <span>{c.email}</span>}
         {!c.is_owner && c.verified === false && (
-          <Badge tone="warning" title="The email was typed by the reviewer, not confirmed by an invitation link or an account.">
-            Unverified
+          <Badge tone="warning" title={tr('share.sharedPage.theEmailWasTypedBy')}>
+            {tr('share.sharedPage.unverified')}
           </Badge>
         )}
         <span>· p. {c.page} · {c.type}</span>
         <time dateTime={c.created} title={fmtDate(c.created, true)}>· {timeAgo(c.created)}</time>
-        {c.merged_version != null && <Badge tone="info">In v{c.merged_version}</Badge>}
+        {c.merged_version != null && <Badge tone="info">{tr('share.sharedPage.inVMergedVersion', { merged_version: c.merged_version })}</Badge>}
         <Button
           size="xs"
           variant={c.resolved ? 'ghost' : 'secondary'}
@@ -420,11 +426,11 @@ function OwnerThread({ link, c, replies, onChanged }: { link: ShareLink; c: Revi
             try {
               onChanged(await resolveComment(link.id, c.id, !c.resolved))
             } catch (e) {
-              toast.error('Could not update', errorMessage(e))
+              toast.error(tr('common.couldNotUpdate'), errorMessage(e))
             }
           }}
         >
-          {c.resolved ? 'Reopen' : 'Resolve'}
+          {c.resolved ? tr('share.sharedPage.reopen') : tr('share.sharedPage.resolve')}
         </Button>
       </div>
       {c.geometry.text && <p className="mt-1 border-s-2 border-border ps-2 text-xs italic text-muted">“{c.geometry.text}”</p>}
@@ -433,7 +439,7 @@ function OwnerThread({ link, c, replies, onChanged }: { link: ShareLink; c: Revi
         <ul className="mt-2 space-y-1.5 border-s-2 border-border ps-3">
           {replies.map((r) => (
             <li key={r.id} className="text-sm">
-              <span className="font-medium">{r.author}</span> {r.is_owner && <Badge tone="brand">You</Badge>} <span className="text-xs text-muted">{timeAgo(r.created)}</span>
+              <span className="font-medium">{r.author}</span> {r.is_owner && <Badge tone="brand">{tr('share.sharedPage.you')}</Badge>} <span className="text-xs text-muted">{timeAgo(r.created)}</span>
               <p className="whitespace-pre-wrap break-words">{r.contents}</p>
             </li>
           ))}
@@ -452,24 +458,25 @@ function OwnerThread({ link, c, replies, onChanged }: { link: ShareLink; c: Revi
                 setReply('')
                 setOpen(false)
               } catch (x) {
-                toast.error('Could not reply', errorMessage(x))
+                toast.error(tr('share.sharedPage.couldNotReply'), errorMessage(x))
               } finally {
                 setBusy(false)
               }
             }}
           >
-            <label htmlFor={id} className="sr-only">Reply</label>
-            <input id={id} autoFocus className={clsx(inputCls, 'h-8')} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to the reviewer…" maxLength={10000} />
-            <Button size="sm" type="submit" loading={busy} disabled={!reply.trim()}>Send</Button>
+            <label htmlFor={id} className="sr-only">{tr('common.reply')}</label>
+            <input id={id} autoFocus className={clsx(inputCls, 'h-8')} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={tr('share.sharedPage.replyToTheReviewer')} maxLength={10000} />
+            <Button size="sm" type="submit" loading={busy} disabled={!reply.trim()}>{tr('common.send')}</Button>
           </form>
         ) : (
-          <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs text-muted hover:text-fg" onClick={() => setOpen(true)}><Reply size={12} aria-hidden="true" /> Reply</button>
+          <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs text-muted hover:text-fg" onClick={() => setOpen(true)}><Reply size={12} aria-hidden="true" /> {tr('common.reply')}</button>
         ))}
     </li>
   )
 }
 
 function PeoplePanel({ link, data, onChanged }: { link: ShareLink; data: ActivityData | null; onChanged: () => void }) {
+  const tr = useT()
   const [busy, setBusy] = useState<string | null>(null)
   const [add, setAdd] = useState('')
   const id = useId()
@@ -479,17 +486,17 @@ function PeoplePanel({ link, data, onChanged }: { link: ShareLink; data: Activit
   return (
     <div className="space-y-4">
       {data.reviewers.length === 0 ? (
-        <EmptyState compact icon={<Users />} title="Nobody yet" description="Invite people by email to track each reviewer, or share the link." />
+        <EmptyState compact icon={<Users />} title={tr('share.sharedPage.nobodyYet')} description={tr('share.sharedPage.invitePeopleByEmailTo')} />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-2/60 text-xs text-muted">
               <tr>
-                <th scope="col" className="px-3 py-2 text-start font-medium">Person</th>
-                <th scope="col" className="px-3 py-2 text-start font-medium">Status</th>
-                <th scope="col" className="px-3 py-2 text-start font-medium">Comments</th>
-                <th scope="col" className="px-3 py-2 text-start font-medium">Last seen</th>
-                <th scope="col" className="px-3 py-2"><span className="sr-only">Actions</span></th>
+                <th scope="col" className="px-3 py-2 text-start font-medium">{tr('common.person')}</th>
+                <th scope="col" className="px-3 py-2 text-start font-medium">{tr('common.status')}</th>
+                <th scope="col" className="px-3 py-2 text-start font-medium">{tr('common.comments')}</th>
+                <th scope="col" className="px-3 py-2 text-start font-medium">{tr('share.sharedPage.lastSeen')}</th>
+                <th scope="col" className="px-3 py-2"><span className="sr-only">{tr('common.actions')}</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -499,8 +506,8 @@ function PeoplePanel({ link, data, onChanged }: { link: ShareLink; data: Activit
                     <div className="flex flex-wrap items-center gap-1.5 font-medium">
                       {r.name ?? r.email}
                       {!r.verified && (
-                        <Badge tone="warning" title="This person typed this email themselves; it was not confirmed by an invitation link or an account.">
-                          Unverified
+                        <Badge tone="warning" title={tr('share.sharedPage.thisPersonTypedThisEmail')}>
+                          {tr('share.sharedPage.unverified')}
                         </Badge>
                       )}
                     </div>
@@ -511,21 +518,21 @@ function PeoplePanel({ link, data, onChanged }: { link: ShareLink; data: Activit
                   <td className="px-3 py-2 text-xs text-muted">{timeAgo(r.last_seen ?? r.first_opened_at) || '—'}</td>
                   <td className="px-3 py-2 text-end">
                     <div className="flex justify-end gap-1">
-                      {r.invite_id && inviteUrl(r.invite_id) && <InlineCopy value={inviteUrl(r.invite_id)!} label="Link" />}
+                      {r.invite_id && inviteUrl(r.invite_id) && <InlineCopy value={inviteUrl(r.invite_id)!} label={tr('common.link')} />}
                       {r.invited && link.status === 'active' && (
                         <Button
                           size="xs"
                           variant="ghost"
-                          aria-label={`Remove ${r.email}`}
+                          aria-label={tr('share.sharedPage.removeEmail', { email: r.email })}
                           loading={busy === r.email}
                           onClick={async () => {
-                            if (!window.confirm(`Remove ${r.email}? Their personal link stops working.`)) return
+                            if (!window.confirm(tr('share.sharedPage.removeEmailTheirPersonalLink', { email: r.email }))) return
                             setBusy(r.email)
                             try {
                               await patchLink(link.id, { remove_invitees: [r.email] })
                               onChanged()
                             } catch (e) {
-                              toast.error('Could not remove', errorMessage(e))
+                              toast.error(tr('common.couldNotRemove'), errorMessage(e))
                             } finally {
                               setBusy(null)
                             }
@@ -554,19 +561,19 @@ function PeoplePanel({ link, data, onChanged }: { link: ShareLink; data: Activit
               try {
                 const l = await patchLink(link.id, { add_invitees: emails })
                 const undelivered = (l.invitations ?? []).filter((i) => !i.delivered)
-                toast.success(`Invited ${emails.length} ${emails.length === 1 ? 'person' : 'people'}`, undelivered.length ? 'Email is not configured: copy their personal links from the table.' : undefined)
+                toast.success(tr('share.sharedPage.invitedLengthValue', { length: emails.length, value: emails.length === 1 ? 'person' : 'people' }), undelivered.length ? tr('share.sharedPage.emailIsNotConfiguredCopy') : undefined)
                 setAdd('')
                 onChanged()
               } catch (x) {
-                toast.error('Could not invite', errorMessage(x))
+                toast.error(tr('share.sharedPage.couldNotInvite'), errorMessage(x))
               } finally {
                 setBusy(null)
               }
             }}
           >
-            <label htmlFor={id} className="sr-only">Invite by email</label>
-            <input id={id} className={clsx(inputCls, 'h-9')} inputMode="email" placeholder="Invite more people: name@example.com" value={add} onChange={(e) => setAdd(e.target.value)} />
-            <Button size="sm" type="submit" variant="secondary" leftIcon={<UserPlus />} loading={busy === 'add'} disabled={!add.trim()}>Invite</Button>
+            <label htmlFor={id} className="sr-only">{tr('share.sharedPage.inviteByEmail')}</label>
+            <input id={id} className={clsx(inputCls, 'h-9')} inputMode="email" placeholder={tr('share.sharedPage.inviteMorePeopleNameExample')} value={add} onChange={(e) => setAdd(e.target.value)} />
+            <Button size="sm" type="submit" variant="secondary" leftIcon={<UserPlus />} loading={busy === 'add'} disabled={!add.trim()}>{tr('share.sharedPage.invite')}</Button>
           </form>
           {pending > 0 && (
             <Button
@@ -577,17 +584,17 @@ function PeoplePanel({ link, data, onChanged }: { link: ShareLink; data: Activit
                 setBusy('remind')
                 try {
                   const r = await remindReviewers(link.id)
-                  if (r.sent) toast.success(`Reminder sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}`, r.email_enabled ? undefined : 'Email is not configured on this server: the messages were saved to the outbox.')
-                  else toast.info('Nobody to remind right now', 'Reminders can be sent again after a few minutes.')
+                  if (r.sent) toast.success(tr('share.sharedPage.reminderSentToSentValue', { sent: r.sent, value: r.sent === 1 ? 'person' : 'people' }), r.email_enabled ? undefined : tr('share.sharedPage.emailIsNotConfiguredOn'))
+                  else toast.info(tr('share.sharedPage.nobodyToRemindRightNow'), tr('share.sharedPage.remindersCanBeSentAgain'))
                   onChanged()
                 } catch (e) {
-                  toast.error('Could not send reminders', errorMessage(e))
+                  toast.error(tr('share.sharedPage.couldNotSendReminders'), errorMessage(e))
                 } finally {
                   setBusy(null)
                 }
               }}
             >
-              Remind {pending}
+              {tr('share.sharedPage.remindPending', { pending })}
             </Button>
           )}
         </div>
@@ -610,8 +617,9 @@ const EVENT_ICONS: Record<string, typeof Eye> = {
 }
 
 function Timeline({ data }: { data: ActivityData | null }) {
+  const tr = useT()
   if (!data) return <Skeleton className="h-32 w-full" />
-  if (!data.events.length) return <EmptyState compact icon={<Activity />} title="No activity yet" />
+  if (!data.events.length) return <EmptyState compact icon={<Activity />} title={tr('share.sharedPage.noActivityYet')} />
   return (
     <ol className="relative space-y-4 border-s border-border ps-5">
       {data.events.map((e) => {
@@ -634,6 +642,7 @@ function Timeline({ data }: { data: ActivityData | null }) {
 }
 
 function SettingsPanel({ link, onSaved, onRevoked }: { link: ShareLink; onSaved: (l: ShareLink) => void; onRevoked: () => void }) {
+  const tr = useT()
   const ids = useId()
   const [access, setAccess] = useState<Access>(link.access)
   const [audience, setAudience] = useState<Audience>(link.audience)
@@ -651,7 +660,7 @@ function SettingsPanel({ link, onSaved, onRevoked }: { link: ShareLink; onSaved:
   const save = async () => {
     setErr(null)
     if (pwMode === 'set' && password.length < 4) {
-      setErr('Use a password of at least 4 characters.')
+      setErr(tr('share.sharedPage.useAPasswordOfAt'))
       return
     }
     setBusy('save')
@@ -668,12 +677,12 @@ function SettingsPanel({ link, onSaved, onRevoked }: { link: ShareLink; onSaved:
       if (pwMode === 'set') body.password = password
       if (pwMode === 'remove') body.password = null
       const l = await patchLink(link.id, body)
-      toast.success('Sharing settings saved')
+      toast.success(tr('share.sharedPage.sharingSettingsSaved'))
       setPwMode('keep')
       setPassword('')
       onSaved(l)
     } catch (e) {
-      setErr(errorCode(e) === 'invalid_date' ? 'The expiry date must be in the future.' : errorMessage(e))
+      setErr(errorCode(e) === 'invalid_date' ? tr('share.sharedPage.theExpiryDateMustBe') : errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -690,48 +699,48 @@ function SettingsPanel({ link, onSaved, onRevoked }: { link: ShareLink; onSaved:
       <fieldset disabled={disabled} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-a`}>Access</label>
+            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-a`}>{tr('share.sharedPage.access')}</label>
             <select id={`${ids}-a`} className={inputCls} value={access} onChange={(e) => setAccess(e.target.value as Access)}>
               {(Object.keys(ACCESS_LABELS) as Access[]).map((a) => <option key={a} value={a}>{ACCESS_LABELS[a]}</option>)}
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-w`}>Who can open it</label>
+            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-w`}>{tr('share.sharedPage.whoCanOpenIt')}</label>
             <select id={`${ids}-w`} className={inputCls} value={audience} onChange={(e) => setAudience(e.target.value as Audience)}>
               {(Object.keys(AUDIENCE_LABELS) as Audience[]).map((a) => <option key={a} value={a}>{AUDIENCE_LABELS[a]}</option>)}
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-e`}>Expires</label>
+            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-e`}>{tr('common.expires')}</label>
             <input id={`${ids}-e`} type="datetime-local" className={inputCls} value={expires} onChange={(e) => setExpires(e.target.value)} />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-d`}>Review deadline</label>
+            <label className="mb-1 block text-xs font-medium text-muted" htmlFor={`${ids}-d`}>{tr('share.sharedPage.reviewDeadline')}</label>
             <input id={`${ids}-d`} type="datetime-local" className={inputCls} value={due} onChange={(e) => setDue(e.target.value)} />
           </div>
         </div>
         <div className="grid gap-3 rounded-xl border border-border bg-surface-2/50 p-3 sm:grid-cols-3">
-          <Switch size="sm" checked={allowDownload} onChange={setAllowDownload} label="Allow download" />
-          <Switch size="sm" checked={allowPrint} onChange={setAllowPrint} label="Allow printing" />
-          <Switch size="sm" checked={notify} onChange={setNotify} label="Email me about activity" />
+          <Switch size="sm" checked={allowDownload} onChange={setAllowDownload} label={tr('common.allowDownload')} />
+          <Switch size="sm" checked={allowPrint} onChange={setAllowPrint} label={tr('common.allowPrinting')} />
+          <Switch size="sm" checked={notify} onChange={setNotify} label={tr('share.sharedPage.emailMeAboutActivity')} />
         </div>
         <div>
-          <span className="mb-1 block text-xs font-medium text-muted" id={`${ids}-p`}>Password {link.has_password ? '(currently set)' : '(none)'}</span>
+          <span className="mb-1 block text-xs font-medium text-muted" id={`${ids}-p`}>{tr('common.password')} {link.has_password ? tr('share.sharedPage.currentlySet') : '(none)'}</span>
           <Segmented<'keep' | 'set' | 'remove'>
             size="sm"
             aria-labelledby={`${ids}-p`}
             value={pwMode}
             onChange={setPwMode}
             options={[
-              { value: 'keep', label: 'Keep' },
-              { value: 'set', label: link.has_password ? 'Change' : 'Set' },
-              ...(link.has_password ? [{ value: 'remove' as const, label: 'Remove' }] : []),
+              { value: 'keep', label: tr('share.sharedPage.keep') },
+              { value: 'set', label: link.has_password ? tr('common.change') : tr('share.sharedPage.set') },
+              ...(link.has_password ? [{ value: 'remove' as const, label: tr('common.remove') }] : []),
             ]}
           />
           {pwMode === 'set' && (
-            <input aria-label="New password" type="password" autoComplete="new-password" className={clsx(inputCls, 'mt-2 sm:w-1/2')} value={password} onChange={(e) => setPassword(e.target.value)} minLength={4} maxLength={128} />
+            <input aria-label={tr('common.newPassword')} type="password" autoComplete="new-password" className={clsx(inputCls, 'mt-2 sm:w-1/2')} value={password} onChange={(e) => setPassword(e.target.value)} minLength={4} maxLength={128} />
           )}
-          {pwMode !== 'keep' && <p className="mt-1 text-xs text-muted">People who already unlocked the link will need the new password.</p>}
+          {pwMode !== 'keep' && <p className="mt-1 text-xs text-muted">{tr('share.sharedPage.peopleWhoAlreadyUnlockedThe')}</p>}
         </div>
       </fieldset>
       {err && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{err}</p>}
@@ -743,23 +752,23 @@ function SettingsPanel({ link, onSaved, onRevoked }: { link: ShareLink; onSaved:
             leftIcon={<Trash />}
             loading={busy === 'revoke'}
             onClick={async () => {
-              if (!window.confirm('Stop sharing? Everyone with this link or a personal invitation loses access.')) return
+              if (!window.confirm(tr('share.sharedPage.stopSharingEveryoneWithThis'))) return
               setBusy('revoke')
               try {
                 await revokeLink(link.id)
-                toast.success('Sharing stopped')
+                toast.success(tr('share.sharedPage.sharingStopped'))
                 onRevoked()
               } catch (e) {
-                toast.error('Could not revoke', errorMessage(e))
+                toast.error(tr('common.couldNotRevoke'), errorMessage(e))
               } finally {
                 setBusy(null)
               }
             }}
           >
-            Stop sharing
+            {tr('common.stopSharing')}
           </Button>
         )}
-        <Button type="submit" className="ms-auto" leftIcon={<Settings2 />} loading={busy === 'save'} disabled={disabled}>Save settings</Button>
+        <Button type="submit" className="ms-auto" leftIcon={<Settings2 />} loading={busy === 'save'} disabled={disabled}>{tr('share.sharedPage.saveSettings')}</Button>
       </div>
     </form>
   )
@@ -768,6 +777,7 @@ function SettingsPanel({ link, onSaved, onRevoked }: { link: ShareLink; onSaved:
 // ---- document picker -------------------------------------------------------------------------------
 
 function DocPicker({ onClose, onShared }: { onClose: () => void; onShared: (l: ShareLink) => void }) {
+  const tr = useT()
   const [q, setQ] = useState('')
   const [docs, setDocs] = useState<LibraryDoc[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -789,17 +799,17 @@ function DocPicker({ onClose, onShared }: { onClose: () => void; onShared: (l: S
 
   if (doc) return <ShareDialog docId={doc.id} name={doc.name} onClose={onClose} onCreated={onShared} />
   return (
-    <Dialog open onClose={onClose} title="Share a document" description="Pick a PDF from your library." size="md">
+    <Dialog open onClose={onClose} title={tr('share.sharedPage.shareADocument')} description={tr('share.sharedPage.pickAPdfFromYour')} size="md">
       <div className="px-5 py-4">
-        <label htmlFor="pick-q" className="sr-only">Search your library</label>
-        <input id="pick-q" data-autofocus className={inputCls} placeholder="Search your library" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label htmlFor="pick-q" className="sr-only">{tr('share.sharedPage.searchYourLibrary')}</label>
+        <input id="pick-q" data-autofocus className={inputCls} placeholder={tr('share.sharedPage.searchYourLibrary')} value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="mt-3 max-h-80 overflow-y-auto">
           {err ? (
             <p className="text-sm text-red-600 dark:text-red-400">{err}</p>
           ) : docs === null ? (
             <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
           ) : docs.length === 0 ? (
-            <EmptyState compact icon={<FileText />} title="No PDFs found" description={<>Add documents in the <Link className="text-brand-600 hover:underline dark:text-brand-300" to="/library">library</Link> first.</>} />
+            <EmptyState compact icon={<FileText />} title={tr('share.sharedPage.noPdfsFound')} description={<>{tr('share.sharedPage.addDocumentsInThe')} <Link className="text-brand-600 hover:underline dark:text-brand-300" to="/library">{tr('share.sharedPage.library')}</Link> {tr('share.sharedPage.first')}</>} />
           ) : (
             <ul className="divide-y divide-border">
               {docs.map((d) => (

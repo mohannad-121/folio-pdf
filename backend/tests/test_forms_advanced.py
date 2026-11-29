@@ -764,3 +764,101 @@ def test_barcode_keeps_existing_doc_javascript_kids(client):
         keys = [str(arr[i]) for i in range(0, len(arr), 2)]
         assert keys == ["FolioBarcodes", "Zeta"]
         assert "var a" in str(arr[3].JS)
+
+
+# ---- tab-delimited text ---------------------------------------------------------------------------
+
+
+def test_txt_export_header_and_one_row(client):
+    fid = _form(client)
+    filled = _fill(client, fid, {"first": "Ada\tLovelace", "qty": "2", "agree": True})
+    res = _ok(client.post("/api/forms-pro/export", json={"file_id": filled, "format": "txt"}))
+    assert res["outputs"][0]["name"].endswith(".txt")
+    text = _out(client, res).decode("utf-8-sig")
+    lines = [ln for ln in text.splitlines() if ln]
+    assert len(lines) == 2
+    header, row = lines[0].split("\t"), lines[1].split("\t")
+    assert len(header) == len(row) and "first" in header and "qty" in header
+    assert row[header.index("first")] == "Ada Lovelace"
+    assert row[header.index("qty")] == "2"
+
+
+def test_txt_import_picks_row(client):
+    fid = _form(client)
+    data = b"first\tqty\tagree\r\nAlice\t1\tOff\r\nBob\t5\tYes\r\n\r\nCarol\t9\tOff\r\n"
+    up = upload(client, data, "people.txt", "text/plain")
+    res = _ok(client.post("/api/forms-pro/import", json={"file_id": fid, "data_file_id": up["file_id"], "row": 2}))
+    assert res["data"]["row"] == 2 and res["data"]["rows"] == 3
+    ws = _widgets(_open(_out(client, res)))
+    assert ws["first"].field_value == "Bob" and ws["qty"].field_value == "5"
+    assert ws["agree"].field_value not in (None, "Off", False, "")
+    res = _ok(client.post("/api/forms-pro/import", json={"file_id": fid, "data_file_id": up["file_id"]}))
+    assert _widgets(_open(_out(client, res)))["first"].field_value == "Alice"
+    r = client.post("/api/forms-pro/import", json={"file_id": fid, "data_file_id": up["file_id"], "row": 7})
+    assert r.status_code == 422 and "3 data row" in r.text
+    r = client.post("/api/forms-pro/import", json={"file_id": fid, "data_file_id": up["file_id"], "row": 0})
+    assert r.status_code == 422
+    # tab-delimited content without the .txt extension is still detected
+    up2 = upload(client, b"first\tqty\nZed\t4\n", "data", "application/octet-stream")
+    res = _ok(client.post("/api/forms-pro/import", json={"file_id": fid, "data_file_id": up2["file_id"]}))
+    assert _widgets(_open(_out(client, res)))["first"].field_value == "Zed"
+
+
+def test_txt_roundtrip(client):
+    fid = _form(client)
+    filled = _fill(client, fid, {"first": "Grace", "qty": "7"})
+    res = _ok(client.post("/api/forms-pro/export", json={"file_id": filled, "format": "txt"}))
+    res = _ok(client.post("/api/forms-pro/import", json={"file_id": fid, "data_file_id": res["outputs"][0]["file_id"]}))
+    ws = _widgets(_open(_out(client, res)))
+    assert ws["first"].field_value == "Grace" and ws["qty"].field_value == "7"
+
+
+# ---- enable Reader saving --------------------------------------------------------------------------
+
+
+def _with_usage_rights(data: bytes, need_appearances: bool = True) -> bytes:
+    pdf = pikepdf.open(io.BytesIO(data))
+    sig = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Sig, Filter=pikepdf.Name("/Adobe.PPKLite")))
+    pdf.Root.Perms = pikepdf.Dictionary(UR3=sig)
+    if need_appearances:
+        pdf.Root.AcroForm.NeedAppearances = True
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def test_reader_enable_strips_ur3_and_generates_appearances(client):
+    fid = _form(client)
+    filled = _fill(client, fid, {"first": "Linus"})
+    raw = download(client, {"download_url": f"/api/files/{filled}/download"})
+    up = upload(client, _with_usage_rights(raw), "rights.pdf")
+    res = _ok(client.post("/api/forms-pro/reader-enable", json={"file_id": up["file_id"]}))
+    d = res["data"]
+    assert d["removed_usage_rights"] == ["UR3"] and d["had_need_appearances"] is True
+    assert d["generated_appearances"] is True
+    assert any("without special usage rights" in n for n in d["notes"])
+    with pikepdf.open(io.BytesIO(_out(client, res))) as pdf:
+        assert "/Perms" not in pdf.Root
+        assert "/NeedAppearances" not in pdf.Root.AcroForm
+    # a clean form still succeeds and says there was nothing to strip
+    res = _ok(client.post("/api/forms-pro/reader-enable", json={"file_id": fid}))
+    assert res["data"]["removed_usage_rights"] == []
+
+
+def test_reader_enable_refusals(client):
+    plain = upload(client, make_pdf(1), "plain.pdf")
+    assert client.post("/api/forms-pro/reader-enable", json={"file_id": plain["file_id"]}).status_code == 400
+    fid = _form(client)
+    r = client.get(f"/api/files/{fid}/download")
+    assert r.status_code == 200
+    pdf = pikepdf.open(io.BytesIO(r.content))
+    buf = io.BytesIO()
+    no_fill = pikepdf.Permissions(modify_form=False, modify_annotation=False)
+    pdf.save(buf, encryption=pikepdf.Encryption(user="", owner="owner-secret", allow=no_fill))
+    locked = upload(client, buf.getvalue(), "locked.pdf")
+    r = client.post("/api/forms-pro/reader-enable", json={"file_id": locked["file_id"]})
+    assert r.status_code == 403 and "do not allow filling" in r.text
+    # with the owner password the form can be enabled and stays encrypted
+    body = {"file_id": locked["file_id"], "password": "owner-secret"}
+    res = _ok(client.post("/api/forms-pro/reader-enable", json=body))
+    assert any("stays encrypted" in n for n in res["data"]["notes"])

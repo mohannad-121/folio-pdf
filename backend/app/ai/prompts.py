@@ -47,7 +47,9 @@ their PDF in natural language. Propose the shortest correct sequence of tool cal
 tools provided. Call the tools in the order they should run (each step works on the output of the previous one).
 Use one-based page numbers and page specs like "1-3,5" or "all". If the request needs information you cannot
 infer, or no tool fits, call no tool and explain briefly what is missing. Never propose anything that was not asked
-for. The tool calls are a proposal shown to the user for confirmation; they are not executed yet."""
+for. When several documents are given, every step runs once on each of them, so propose steps that make sense for all
+of them. To redact content the user describes in words (rather than a fixed pattern such as e-mail addresses), use
+redact_requested. The tool calls are a proposal shown to the user for confirmation; they are not executed yet."""
 
 REDACT_SYSTEM = """You find sensitive content to redact in documents. Given the user's description of what should be
 redacted, list every exact text span that matches, copied verbatim from the page text (same spelling, spacing and
@@ -295,6 +297,23 @@ def slides_schema() -> dict[str, Any]:
             "slides": {"type": "array", "items": slide},
         },
     }
+
+
+def slide_schema() -> dict[str, Any]:
+    """One content slide (the ``slides`` item of :func:`slides_schema`)."""
+    return slides_schema()["properties"]["slides"]["items"]
+
+
+TRANSCRIPT_HINT = (
+    "The source is a transcript: each paragraph is one speaker turn, written as [hh:mm:ss] Speaker: text. Attribute "
+    "statements, decisions and action items to the speakers who made them."
+)
+
+SLIDE_REFINE_SYSTEM = """You edit one slide of a presentation outline. You get the whole outline for context, the index
+of the slide to change and the user's instruction. Return only the changed slide as the JSON object the schema
+describes. Keep everything the instruction does not ask to change; keep titles to at most eight words and bullets to
+at most fifteen words; keep the cited pages unless the content changes. Use kind 'chart' only with real numbers from
+the outline."""
 
 
 SLIDES_SYSTEM = """You turn documents into presentation outlines. Write slide titles of at most eight words and three

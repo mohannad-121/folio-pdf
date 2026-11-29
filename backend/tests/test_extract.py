@@ -675,3 +675,44 @@ def test_info_get_is_gated():
 
     assert plans.route_tool("GET", "/api/extract/info/{file_id}") == "pdf-info"
     assert plans.route_tool("POST", "/api/extract/info") == "pdf-info"
+
+
+# ---- structure blocks (viewer Liquid Mode) ---------------------------------------------------
+
+
+def test_structure_blocks_tagged(client):
+    f = upload(client, make_tagged_pdf(), "liquid.pdf")
+    r = client.get(f"/api/extract/structure-blocks/{f['file_id']}")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["tagged"] is True and data["mode"] == "tagged" and data["language"] == "en-US"
+    assert data["pages"] == [{"page": 1, "width": 595, "height": 842, "rotation": 0}]
+    blocks = data["blocks"]
+    assert [b["kind"] for b in blocks] == ["heading", "paragraph", "list", "table", "figure"]
+    h = blocks[0]
+    assert h["text"] == "Tagged Title" and h["level"] == 1 and h["page"] == 1
+    assert h["bbox"][1] == pytest.approx(842 - 760 - 24 * 0.9, abs=6)
+    assert blocks[1]["text"] == "First tagged paragraph."
+    assert blocks[2]["items"] == ["Item one", "Item two"] and blocks[2]["ordered"] is False
+    table = blocks[3]
+    assert [[c["text"] for c in row] for row in table["rows"]] == [["A1", "B1"], ["A2", "B2"]]
+    assert table["rows"][0][0]["header"] is True and table["rows"][1][0]["header"] is False
+    assert table["header_rows"] == 1
+    fig = blocks[4]
+    assert fig["alt"] == "A red square"
+    assert fig["bbox"] == pytest.approx([72, 842 - 480, 172, 842 - 400], abs=1)
+    assert "Page 1" not in json.dumps(blocks)  # artifacts are skipped
+    assert len({b["id"] for b in blocks}) == len(blocks)
+
+
+def test_structure_blocks_untagged_rotated_and_errors(client, layout_file):
+    r = client.get(f"/api/extract/structure-blocks/{layout_file['file_id']}")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["tagged"] is False and data["blocks"] == [] and data["mode"] == "untagged"
+    # rotated tagged page: bboxes stay in unrotated space and the rotation is reported
+    f = upload(client, _rotated(make_tagged_pdf()), "liquid-rot.pdf")
+    rot = client.get(f"/api/extract/structure-blocks/{f['file_id']}").json()
+    assert rot["pages"][0]["rotation"] == 90 and rot["blocks"][0]["text"] == "Tagged Title"
+    assert client.get(f"/api/extract/structure-blocks/{f['file_id']}", params={"pages": "7"}).status_code == 400
+    assert client.get("/api/extract/structure-blocks/" + "0" * 32).status_code == 404

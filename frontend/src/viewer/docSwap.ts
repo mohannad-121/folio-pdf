@@ -31,15 +31,34 @@ export function setDocNavigator(fn: ((fileId: string) => void) | null): void {
   navigateTo = fn
 }
 
-let saveHandler: (() => void) | null = null
+let saveHandler: (() => unknown) | null = null
 /** The viewer registers its Save action so "save first" prompts can offer it. */
-export function setSaveHandler(fn: (() => void) | null): void {
+export function setSaveHandler(fn: (() => unknown) | null): void {
   saveHandler = fn
 }
 
 /** Run the viewer's Save (panels that need a saved document offer it). */
 export function requestSave(): void {
-  saveHandler?.()
+  void saveHandler?.()
+}
+
+/** A viewer is mounted and can save the active document. */
+export function hasSaveHandler(): boolean {
+  return !!saveHandler
+}
+
+/**
+ * Run the viewer's Save and wait for it: the saved file id, or null when nothing was saved
+ * (no viewer, nothing to save, cancelled or failed).
+ */
+export async function requestSaveAsync(): Promise<string | null> {
+  if (!saveHandler) return null
+  try {
+    const r = await saveHandler()
+    return typeof r === 'string' ? r : null
+  } catch {
+    return null
+  }
 }
 
 const queues = new WeakMap<DocStore, Promise<unknown>>()
@@ -104,7 +123,7 @@ export function blockedByPendingEdits(store: DocStore = activeStore()): boolean 
 function activeStore(): DocStore {
   const id = useViewer.getState().fileId
   const s = id ? docStore(id) : undefined
-  if (!s) throw new Error('No document is open')
+  if (!s) throw new Error(translate('viewer.docSwap.noDocumentIsOpen'))
   return s
 }
 

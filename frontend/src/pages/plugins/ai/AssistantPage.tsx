@@ -18,6 +18,7 @@ import SlidesTab from './SlidesTab'
 import SummaryTab from './SummaryTab'
 import { ErrorNote, LanguageSelect, SetupScreen, useAiStatus } from './ui'
 import WritingTab, { RewriteBox } from './WritingTab'
+import { useT } from '../../../lib/i18n'
 
 type Tab = 'chat' | 'summary' | 'writing' | 'actions' | 'audio' | 'slides'
 
@@ -32,6 +33,7 @@ const PATH_TABS: Record<string, Tab> = {
 }
 
 export default function AssistantPage() {
+  const tr = useT()
   const accent = categoryAccent('automate')
   const location = useLocation()
   const navigate = useNavigate()
@@ -69,11 +71,11 @@ export default function AssistantPage() {
           <Sparkles size={24} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-title text-2xl">AI Assistant</h1>
-          <p className="text-sm text-muted">Ask questions with page citations, summarize, rewrite, translate, automate edits, listen and present.</p>
+          <h1 className="text-title text-2xl">{tr('ai.assistantPage.aiAssistant')}</h1>
+          <p className="text-sm text-muted">{tr('ai.assistantPage.askQuestionsWithPageCitations')}</p>
         </div>
         <Link to="/spaces" className="inline-flex h-9 items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 text-sm hover:bg-surface-2">
-          <FolderKanban size={16} aria-hidden="true" /> PDF Spaces
+          <FolderKanban size={16} aria-hidden="true" /> {tr('ai.assistantPage.pdfSpaces')}
         </Link>
       </header>
 
@@ -89,21 +91,21 @@ export default function AssistantPage() {
         <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
           <aside className="space-y-4">
             <Card padding="sm">
-              <DocPicker docs={multi ? docs : docs.slice(0, 1)} onChange={setDocs} max={multi ? 20 : 1} label={multi ? 'Documents (up to 20)' : 'Document'} />
+              <DocPicker docs={multi ? docs : docs.slice(0, 1)} onChange={setDocs} max={multi ? 20 : 1} label={multi ? tr('ai.assistantPage.documentsUpTo20') : tr('common.document')} />
             </Card>
             {tab === 'chat' && (
               <Card padding="sm">
-                <LanguageSelect value={language} onChange={setLanguage} label="Answer language" />
+                <LanguageSelect value={language} onChange={setLanguage} label={tr('ai.assistantPage.answerLanguage')} />
               </Card>
             )}
             {status?.quota && status.quota.limit !== null && (
               <p className="px-1 text-xs text-muted">
-                AI allowance this month: {status.quota.used.toLocaleString()} / {status.quota.limit.toLocaleString()} tokens
+                {tr('ai.assistantPage.aiAllowanceThisMonthUsed', { used: status.quota.used.toLocaleString(), limit: status.quota.limit.toLocaleString() })}
               </p>
             )}
             {status?.provider && (
               <p className="px-1 text-xs text-muted">
-                {status.provider === 'ollama' ? 'Running locally with Ollama' : 'Powered by Claude'} · {status.model}
+                {status.provider === 'ollama' ? tr('ai.assistantPage.runningLocallyWithOllama') : tr('ai.assistantPage.poweredByClaude')} · {status.model}
               </p>
             )}
           </aside>
@@ -112,20 +114,20 @@ export default function AssistantPage() {
             <Segmented<Tab>
               value={tab}
               onChange={changeTab}
-              aria-label="Assistant tools"
+              aria-label={tr('ai.assistantPage.assistantTools')}
               className="max-w-full overflow-x-auto"
               options={[
-                { value: 'chat', label: 'Chat', icon: <MessageSquareText size={14} /> },
-                { value: 'summary', label: 'Summary', icon: <ListChecks size={14} /> },
-                { value: 'writing', label: 'Writing', icon: <PenLine size={14} /> },
-                { value: 'actions', label: 'Actions', icon: <Wand size={14} /> },
-                { value: 'audio', label: 'Audio', icon: <Headphones size={14} /> },
-                { value: 'slides', label: 'Slides', icon: <Presentation size={14} /> },
+                { value: 'chat', label: tr('ai.assistantPage.chat'), icon: <MessageSquareText size={14} /> },
+                { value: 'summary', label: tr('ai.assistantPage.summary'), icon: <ListChecks size={14} /> },
+                { value: 'writing', label: tr('ai.assistantPage.writing'), icon: <PenLine size={14} /> },
+                { value: 'actions', label: tr('common.actions'), icon: <Wand size={14} /> },
+                { value: 'audio', label: tr('common.audio'), icon: <Headphones size={14} /> },
+                { value: 'slides', label: tr('ai.assistantPage.slides'), icon: <Presentation size={14} /> },
               ]}
             />
             <Card className="min-h-[28rem]">
               {!primary && tab !== 'writing' ? (
-                <EmptyState icon={<Sparkles />} title="Choose a document" description="Upload a PDF or pick one from your library to get started." />
+                <EmptyState icon={<Sparkles />} title={tr('ai.assistantPage.chooseADocument')} description={tr('ai.assistantPage.uploadAPdfOrPick')} />
               ) : tab === 'chat' ? (
                 <AssistantPanel
                   className="h-[70vh]"
@@ -139,7 +141,7 @@ export default function AssistantPage() {
               ) : tab === 'writing' ? (
                 primary ? <WritingTab key={primary.file_id} fileId={primary.file_id} /> : <WritingTabNoDoc />
               ) : tab === 'actions' ? (
-                <ActionsTab key={primary.file_id} fileId={primary.file_id} />
+                <ActionsTab key={primary.file_id} fileId={primary.file_id} fileIds={docs.length > 1 ? docs.map((d) => d.file_id) : undefined} />
               ) : tab === 'audio' ? (
                 <AudioTab key={primary.file_id} fileId={primary.file_id} />
               ) : (
@@ -156,11 +158,12 @@ export default function AssistantPage() {
 
 
 function WritingTabNoDoc() {
+  const tr = useT()
   return (
     <div className="max-w-2xl">
-      <h2 className="mb-3 text-base font-semibold">Rewrite a passage</h2>
+      <h2 className="mb-3 text-base font-semibold">{tr('ai.assistantPage.rewriteAPassage')}</h2>
       <RewriteBox />
-      <p className="mt-6 text-sm text-muted">Choose a PDF to translate the whole document.</p>
+      <p className="mt-6 text-sm text-muted">{tr('ai.assistantPage.chooseAPdfToTranslate')}</p>
     </div>
   )
 }

@@ -31,7 +31,9 @@ import json
 import math
 import re
 import shutil
+import struct
 import tempfile
+import zlib
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
@@ -62,6 +64,7 @@ router = APIRouter(prefix="/api/preflight", tags=["preflight"])
 TOOL_TIERS: dict[str, str] = {
     "preflight": "pro",
     "preflight-fix": "pro",
+    "preflight-fix-profile": "pro",
     "fix-hairlines": "pro",
     "convert-colors": "pro",
     "preflight-report": "pro",
@@ -70,6 +73,7 @@ TOOL_TIERS: dict[str, str] = {
 TOOL_LABELS: dict[str, str] = {
     "preflight": "Preflight",
     "preflight-fix": "Preflight fixups",
+    "preflight-fix-profile": "Fix with a preflight profile",
     "fix-hairlines": "Fix hairlines",
     "convert-colors": "Convert colors",
     "preflight-report": "Preflight report",
@@ -78,6 +82,7 @@ TOOL_LABELS: dict[str, str] = {
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/preflight/run"): "preflight",
     ("POST", "/api/preflight/fix"): "preflight-fix",
+    ("POST", "/api/preflight/fix-profile"): "preflight-fix-profile",
     ("POST", "/api/preflight/fix-hairlines"): "fix-hairlines",
     ("POST", "/api/preflight/convert-colors"): "convert-colors",
     ("POST", "/api/preflight/report"): "preflight-report",
@@ -91,6 +96,8 @@ FEATURES: dict[str, list[str]] = {
     "pro": [
         "Preflight with print, PDF/A, PDF/X and PDF/UA profiles, one-click fixups, hairline fixing, "
         "colour conversion and PDF reports",
+        "Preflight: 60+ checks with page highlights, fixups linked to checks, PDF/X conversion and "
+        "vector-preserving colour conversion with ICC profiles",
     ],
 }
 
@@ -383,6 +390,34 @@ def _resolve_cs(obj: Any, resources: Any, cache: dict, depth: int = 0) -> _Cs:
 # ---- content stream scanner (checks) ----------------------------------------------------------
 
 
+def _is_white_value(cs: _Cs, vals: tuple) -> bool:
+    """True when ``vals`` in ``cs`` paints paper white (no ink)."""
+    if not vals:
+        return False
+    try:
+        v = [float(x) for x in vals]
+    except (TypeError, ValueError):
+        return False
+    if cs.model == "gray":
+        return v[0] >= 0.999
+    if cs.model == "rgb":
+        return len(v) >= 3 and all(x >= 0.999 for x in v[:3])
+    if cs.model in ("cmyk", "spot"):
+        return all(x <= 0.001 for x in v)
+    return False
+
+
+def colorspace_category(family: str, model: str, calibrated: bool) -> str:
+    """Output Preview's object filter categories."""
+    if model == "spot":
+        return "Spot"
+    if model == "lab":
+        return "Lab"
+    if calibrated:
+        return "ICC"
+    return {"rgb": "DeviceRGB", "cmyk": "DeviceCMYK", "gray": "DeviceGray"}.get(model, family or "Other")
+
+
 @dataclass
 class _GState:
     ctm: tuple[float, ...] = _IDENT
@@ -390,6 +425,19 @@ class _GState:
     fill: _Cs = GRAY
     stroke: _Cs = GRAY
     tr: int = 0
+    fill_vals: tuple = (0.0,)
+    stroke_vals: tuple = (0.0,)
+    op_fill: bool = False
+    op_stroke: bool = False
+    alpha: bool = False
+    # text state (for text bounding boxes)
+    font: Any = None
+    fs: float = 0.0
+    tc: float = 0.0
+    tw: float = 0.0
+    tz: float = 1.0
+    tl: float = 0.0
+    ts: float = 0.0
 
 
 @dataclass
@@ -407,6 +455,13 @@ class _PageScan:
     transparency: list[str] = field(default_factory=list)
     images: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    #: every painting operation: (what, family, model, calibrated, spots, pdf bbox)
+    objects: list[tuple] = field(default_factory=list)
+    #: text runs: {"cs", "model", "family", "vals", "size", "bbox", "overprint", "tr", "font", "spots"}
+    texts: list[dict[str, Any]] = field(default_factory=list)
+    white_overprint: list[tuple[str, Any]] = field(default_factory=list)  # (what, pdf bbox)
+    transparency_boxes: list[tuple[str, Any]] = field(default_factory=list)  # (reason, pdf bbox)
+    form_groups: list[tuple[str, Any, bool]] = field(default_factory=list)  # (form name, pdf bbox, knockout)
 
 
 THIN_STROKE_LIMIT = 2.0  # strokes thinner than this are remembered for the hairline check
@@ -425,6 +480,7 @@ class _Scanner:
         self.max_records = 5000
         self.form_walks = 0
         self.max_form_walks = 20000
+        self.font_cache: dict = {}
 
     def scan_page(self, page: pikepdf.Page) -> _PageScan:
         ps = _PageScan()
@@ -459,7 +515,12 @@ class _Scanner:
                 ps.annot_strokes.extend((w, b, sub) for w, b in tmp.strokes[:max(room, 0)])
 
     # -- recording --
-    def _paint(self, ps: _PageScan, cs: _Cs, what: str, bbox: Any) -> None:
+    def _paint(self, ps: _PageScan, cs: _Cs, what: str, bbox: Any, vals: tuple | None = None,
+               overprint: bool = False) -> None:
+        if len(ps.objects) < self.max_records * 2:
+            ps.objects.append((what, cs.family, cs.model, cs.calibrated, cs.spots, bbox))
+        if overprint and vals is not None and _is_white_value(cs, vals) and len(ps.white_overprint) < self.max_records:
+            ps.white_overprint.append((what, bbox))
         ps.paints[cs.model] += 1
         for fam in cs.families:
             ps.families[fam] += 1
@@ -476,9 +537,18 @@ class _Scanner:
         lw = _get(gs_dict, "/LW")
         if lw is not None:
             st.lw = _f(lw, st.lw)
+        big, small = _get(gs_dict, "/OP"), _get(gs_dict, "/op")
+        if isinstance(big, bool):
+            st.op_stroke = big
+            if not isinstance(small, bool):
+                st.op_fill = big
+        if isinstance(small, bool):
+            st.op_fill = small
         if _get(gs_dict, "/OP") is True or _get(gs_dict, "/op") is True:
             ps.overprint.append(f"ExtGState {name} turns overprint on (OPM {int(_f(_get(gs_dict, '/OPM'), 0))})")
         ca, CA = _get(gs_dict, "/ca"), _get(gs_dict, "/CA")
+        if ca is not None:
+            st.alpha = _f(ca, 1) < 1
         if ca is not None and _f(ca, 1) < 1:
             ps.transparency.append(f"ExtGState {name}: fill opacity {_f(ca):.2f}")
         if CA is not None and _f(CA, 1) < 1:
@@ -505,10 +575,13 @@ class _Scanner:
         self._paint(ps, cs, "inline image" if inline else f"image {name}", bbox)
         if _get(xobj, "/SMask") is not None:
             ps.transparency.append(f"image {name} has a soft mask (alpha channel)")
+            ps.transparency_boxes.append((f"image {name} has a soft mask", bbox))
         if _get(xobj, "/SMaskInData") not in (None, 0):
             ps.transparency.append(f"image {name} carries alpha in its JPEG 2000 data")
         ps.images.append({
-            "name": name, "inline": inline, "filters": filters, "bbox": bbox,
+            "name": name, "inline": inline, "filters": filters, "bbox": bbox, "cs_obj": _get(xobj, "/ColorSpace"),
+            "interpolate": _get(xobj, "/Interpolate") is True, "alt": _get(xobj, "/Alternates") is not None,
+            "model": cs.model, "calibrated": cs.calibrated,
             "width": int(_f(_get(xobj, "/Width"), 0)), "height": int(_f(_get(xobj, "/Height"), 0)),
             "bpc": int(_f(_get(xobj, "/BitsPerComponent"), 1 if mask else 8)), "cs": cs.family, "mask": mask,
         })
@@ -518,6 +591,7 @@ class _Scanner:
         stack: list[_GState] = []
         path: list[tuple[float, float]] = []
         st = replace(st)
+        tm = tlm = _IDENT
         for ins in instrs:
             if isinstance(ins, pikepdf.ContentStreamInlineImage):
                 try:
@@ -552,25 +626,35 @@ class _Scanner:
                     xs, ys = [p[0] for p in path], [p[1] for p in path]
                     bbox = (min(xs), min(ys), max(xs), max(ys))
                 if op in _FILL_OPS:
-                    self._paint(ps, st.fill, "fill", bbox)
+                    self._paint(ps, st.fill, "fill", bbox, st.fill_vals, st.op_fill)
                 if op in _STROKE_OPS:
-                    self._paint(ps, st.stroke, "stroke", bbox)
+                    self._paint(ps, st.stroke, "stroke", bbox, st.stroke_vals, st.op_stroke)
                     width = st.lw * _scale(st.ctm)
                     if width < THIN_STROKE_LIMIT and len(ps.strokes) < self.max_records * 4:
                         ps.strokes.append((width, bbox))
+                if st.alpha and op in _FILL_OPS and len(ps.transparency_boxes) < self.max_records:
+                    ps.transparency_boxes.append(("transparent fill", bbox))
                 path = []
             elif op in ("g", "rg", "k", "G", "RG", "K"):
                 cs = {"g": GRAY, "rg": RGB, "k": CMYK}[op.lower()]
+                vals = tuple(_f(v) for v in a)
                 if op.islower():
-                    st.fill = cs
+                    st.fill, st.fill_vals = cs, vals
                 else:
-                    st.stroke = cs
+                    st.stroke, st.stroke_vals = cs, vals
             elif op in ("cs", "CS") and a:
                 cs = _resolve_cs(a[0], res, self.cs_cache)
+                initial = (0.0, 0.0, 0.0, 1.0) if cs.model == "cmyk" else ((1.0,) if cs.model == "spot" else (0.0,))
                 if op == "cs":
-                    st.fill = cs
+                    st.fill, st.fill_vals = cs, initial
                 else:
-                    st.stroke = cs
+                    st.stroke, st.stroke_vals = cs, initial
+            elif op in ("sc", "SC", "scn", "SCN") and a and not isinstance(a[-1], Name):
+                vals = tuple(_f(v) for v in a)
+                if op.islower():
+                    st.fill_vals = vals
+                else:
+                    st.stroke_vals = vals
             elif op in ("scn", "SCN") and a and isinstance(a[-1], Name):
                 pat = _get(_get(res, "/Pattern"), str(a[-1]))
                 cs = self._pattern(pat, res, st, ps, visiting, depth)
@@ -580,16 +664,76 @@ class _Scanner:
                     st.stroke = cs
             elif op == "Tr" and a:
                 st.tr = int(_f(a[0], 0))
+            elif op == "BT":
+                tm = tlm = _IDENT
+            elif op == "Tf" and len(a) >= 2:
+                st.font = _get(_get(res, "/Font"), str(a[0]))
+                st.fs = _f(a[1])
+            elif op in ("Tc", "Tw", "TL", "Ts") and a:
+                setattr(st, op.lower(), _f(a[0]))
+            elif op == "Tz" and a:
+                st.tz = _f(a[0], 100) / 100.0
+            elif op in ("Td", "TD") and len(a) >= 2:
+                if op == "TD":
+                    st.tl = -_f(a[1])
+                tlm = _mul((1, 0, 0, 1, _f(a[0]), _f(a[1])), tlm)
+                tm = tlm
+            elif op == "Tm" and len(a) == 6:
+                tlm = tm = tuple(_f(v) for v in a)
+            elif op == "T*":
+                tlm = _mul((1, 0, 0, 1, 0, -st.tl), tlm)
+                tm = tlm
             elif op in _TEXT_SHOW:
+                if op in ("'", '"'):
+                    if op == '"' and len(a) >= 3:
+                        st.tw, st.tc = _f(a[0]), _f(a[1])
+                    tlm = _mul((1, 0, 0, 1, 0, -st.tl), tlm)
+                    tm = tlm
+                bbox, tm, size = self._text_box(op, a, st, tm)
                 if st.tr in (0, 2, 4, 6):
-                    self._paint(ps, st.fill, "text", None)
+                    self._paint(ps, st.fill, "text", bbox, st.fill_vals, st.op_fill)
                 if st.tr in (1, 2, 5, 6):
-                    self._paint(ps, st.stroke, "text outline", None)
+                    self._paint(ps, st.stroke, "text outline", bbox, st.stroke_vals, st.op_stroke)
+                if st.tr != 7 and len(ps.texts) < self.max_records:
+                    stroke_only = st.tr in (1, 5)
+                    cs, vals = (st.stroke, st.stroke_vals) if stroke_only else (st.fill, st.fill_vals)
+                    ps.texts.append({"cs": cs.family, "model": cs.model, "calibrated": cs.calibrated,
+                                     "spots": cs.spots, "vals": vals, "size": size, "bbox": bbox,
+                                     "overprint": st.op_stroke if stroke_only else st.op_fill, "tr": st.tr,
+                                     "font": _name(_get(st.font, "/BaseFont", "")) if st.font is not None else ""})
             elif op == "sh" and a:
                 sh = _get(_get(res, "/Shading"), str(a[0]))
                 self._paint(ps, _resolve_cs(_get(sh, "/ColorSpace"), res, self.cs_cache), "shading", None)
             elif op == "Do" and a:
                 self._do(_get(_get(res, "/XObject"), str(a[0])), _name(a[0]), res, st, ps, visiting, depth)
+
+    def _text_box(self, op: str, a: list, st: _GState, tm: tuple) -> tuple[Any, tuple, float]:
+        """(pdf bbox, new text matrix, effective size in pt) of one text-showing operator."""
+        from ..flattener import _FontInfo
+
+        key = _key(st.font) if st.font is not None else None
+        fi = self.font_cache.get(key) if key else None
+        if fi is None:
+            fi = _FontInfo(st.font)
+            if key:
+                self.font_cache[key] = fi
+        fs = st.fs
+        items = list(a[0]) if op == "TJ" and a and isinstance(a[0], Array) else ([a[-1]] if a else [])
+        x = 0.0
+        for it in items:
+            if isinstance(it, pikepdf.String):
+                for code in fi.codes(bytes(it)):
+                    adv = fi.width(code) * fs + st.tc + (st.tw if not fi.two_byte and code == 32 else 0.0)
+                    x += adv * st.tz
+            else:
+                x -= _f(it) / 1000.0 * fs * st.tz
+        trm = _mul(tm, st.ctm)
+        h = abs(fs) or 1.0
+        pts = [_apply(trm, px, py) for px, py in ((min(0.0, x), st.ts - 0.25 * h), (max(0.0, x), st.ts - 0.25 * h),
+                                                   (min(0.0, x), st.ts + 0.95 * h), (max(0.0, x), st.ts + 0.95 * h))]
+        bbox = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+        size = abs(fs) * math.sqrt(abs(trm[0] * trm[3] - trm[1] * trm[2])) if fs else 0.0
+        return bbox, _mul((1, 0, 0, 1, x, 0), tm), size
 
     def _pattern(self, pat: Any, res: Any, st: _GState, ps: _PageScan, visiting: set, depth: int) -> _Cs:
         if not _is_dict(pat):
@@ -629,6 +773,13 @@ class _Scanner:
         self.form_walks += 1
         if _name(_get(_get(xobj, "/Group"), "/S", "")) == "Transparency":
             ps.transparency.append(f"form {name} is a transparency group")
+            fb = _box(_get(xobj, "/BBox"))
+            fm = _mul(_matrix(_get(xobj, "/Matrix", _IDENT)), st.ctm)
+            gbox = None
+            if fb is not None:
+                pts = [_apply(fm, x, y) for x, y in ((fb[0], fb[1]), (fb[2], fb[1]), (fb[0], fb[3]), (fb[2], fb[3]))]
+                gbox = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+            ps.form_groups.append((name, gbox, _get(_get(xobj, "/Group"), "/K") is True))
         instrs = self.form_cache.get(key) if key else None
         if instrs is None:
             try:
@@ -761,6 +912,7 @@ def _hit(page: int | None, detail: str, rect: list[float] | None = None) -> dict
     h: dict[str, Any] = {"page": None if page is None else page + 1, "detail": detail}
     if rect is not None:
         h["rect"] = rect
+        h["bbox"] = rect  # [x0, y0, x1, y1] in the displayed page's coordinates (pt, top-left origin)
     return h
 
 
@@ -1142,7 +1294,8 @@ def _pike_box(page_obj: Any, key: str) -> tuple[float, float, float, float] | No
     return _box(v) if v is not None else None
 
 
-@_check("trim_box_missing", "TrimBox missing", "Pages without a TrimBox (the finished size).", "pages", "error")
+@_check("trim_box_missing", "TrimBox missing", "Pages without a TrimBox (the finished size).", "pages", "error",
+        {"trim_inset_mm": _Param("number", 0.0, "Fixup: TrimBox inset from MediaBox (mm)", 0, 100)})
 def _c_trim(ctx: _Ctx, p: dict) -> _Finding:
     hits = [_hit(i, "no TrimBox") for i in ctx.idx if _get(ctx.pdf.pages[i].obj, "/TrimBox") is None]
     return _Finding(hits, f"{len(hits)} page(s) have no TrimBox", "Every page has a TrimBox")
@@ -1591,6 +1744,540 @@ def _c_embedded(ctx: _Ctx, p: dict) -> _Finding:
     return _Finding(hits, f"{len(hits)} embedded file(s)", "No embedded files")
 
 
+# -- print production colour checks (content scan) --
+
+
+def _scan_hits(ctx: _Ctx, rows: Iterable[tuple[int, str, Any]]) -> list[dict[str, Any]]:
+    return [_hit(i, detail, _rect_out(bbox, ctx.tm(i))) for i, detail, bbox in rows]
+
+
+def _cmyk_vals(t: dict[str, Any]) -> tuple[float, float, float, float] | None:
+    v = t["vals"]
+    if t["model"] == "cmyk" and len(v) >= 4 and not t["spots"]:
+        return tuple(_f(x) for x in v[:4])  # type: ignore[return-value]
+    if t["model"] == "gray" and len(v) >= 1 and t["cs"] == "DeviceGray":
+        return (0.0, 0.0, 0.0, 1.0 - _f(v[0]))
+    return None
+
+
+def _text_label(t: dict[str, Any]) -> str:
+    font = _SUBSET.sub("", t.get("font") or "") or "text"
+    return f"{font} at {t['size']:.1f} pt"
+
+
+@_check("text_rgb_or_spot", "RGB or spot-colour text", "Text painted in RGB or in a spot colour.", "color", "warning",
+        {"flag_rgb": _Param("bool", True, "Flag RGB text"), "flag_spot": _Param("bool", True, "Flag spot-colour text"),
+         "allow_icc": _Param("bool", False, "Allow ICC-based RGB")})
+def _c_text_rgb_spot(ctx: _Ctx, p: dict) -> _Finding:
+    rows = []
+    for i in ctx.idx:
+        for t in ctx.scan(i).texts:
+            if t["model"] == "rgb" and p["flag_rgb"] and not (p["allow_icc"] and t["calibrated"]):
+                rows.append((i, f"RGB text ({t['cs']}): {_text_label(t)}", t["bbox"]))
+            elif t["model"] == "spot" and p["flag_spot"]:
+                rows.append((i, f"spot-colour text ({', '.join(t['spots'])}): {_text_label(t)}", t["bbox"]))
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} text run(s) in RGB or spot colours", "No RGB or spot text")
+
+
+@_check("rich_black_text", "Rich black text", "Small text in black built from C, M and Y as well as K "
+        "(it blurs when plates misregister).", "color", "warning",
+        {"max_size_pt": _Param("number", 12.0, "Only text up to this size (pt)", 1, 200),
+         "min_k": _Param("number", 80.0, "K at least (%)", 1, 100),
+         "max_cmy": _Param("number", 10.0, "C+M+Y above (%)", 0, 300)})
+def _c_rich_black_text(ctx: _Ctx, p: dict) -> _Finding:
+    rows = []
+    for i in ctx.idx:
+        for t in ctx.scan(i).texts:
+            c = _cmyk_vals(t)
+            if c is None or t["size"] > p["max_size_pt"]:
+                continue
+            if c[3] * 100 >= p["min_k"] and (c[0] + c[1] + c[2]) * 100 > p["max_cmy"]:
+                rows.append((i, f"rich black {_cmyk_label(c)}: {_text_label(t)}", t["bbox"]))
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} small rich-black text run(s)", "No small rich-black text")
+
+
+def _cmyk_label(c: tuple) -> str:
+    return "C{:.0f} M{:.0f} Y{:.0f} K{:.0f}".format(*(v * 100 for v in c))
+
+
+def _is_pure_black(c: tuple | None) -> bool:
+    return c is not None and c[3] >= 0.999 and max(c[:3]) <= 0.001
+
+
+@_check("black_text_not_overprinting", "Small black text not overprinting",
+        "100% K text below a size that knocks out instead of overprinting (white gaps when plates shift).", "color",
+        "warning", {"max_size_pt": _Param("number", 12.0, "Text up to this size (pt)", 1, 200)})
+def _c_black_no_op(ctx: _Ctx, p: dict) -> _Finding:
+    rows = []
+    for i in ctx.idx:
+        for t in ctx.scan(i).texts:
+            if t["tr"] in (3, 7) or t["size"] > p["max_size_pt"] or t["overprint"]:
+                continue
+            if _is_pure_black(_cmyk_vals(t)) and t["model"] == "cmyk":
+                rows.append((i, f"black text knocks out: {_text_label(t)}", t["bbox"]))
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} small black text run(s) do not overprint",
+                    "Small black text overprints")
+
+
+@_check("white_overprint", "White overprint", "White objects set to overprint (they disappear on press).", "color",
+        "error")
+def _c_white_op(ctx: _Ctx, p: dict) -> _Finding:
+    rows = [(i, f"white {what} set to overprint", bbox) for i in ctx.idx for what, bbox in ctx.scan(i).white_overprint]
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} white object(s) overprint", "No white overprint")
+
+
+_IMAGE_CS = ("DeviceRGB", "DeviceCMYK", "DeviceGray", "ICCBased", "CalRGB", "CalGray", "Lab", "Indexed", "Separation",
+             "DeviceN", "JPX")
+
+
+@_check("image_colorspace", "Image colour space", "Colour and greyscale images in colour spaces the workflow does "
+        "not accept.", "images", "warning",
+        {"color_allowed": _Param("list", ["DeviceCMYK", "ICCBased", "Separation", "DeviceN", "Indexed"],
+                                 "Allowed for colour images", choices=_IMAGE_CS),
+         "gray_allowed": _Param("list", ["DeviceGray", "ICCBased", "Separation", "Indexed"],
+                                "Allowed for greyscale images", choices=_IMAGE_CS)})
+def _c_image_cs(ctx: _Ctx, p: dict) -> _Finding:
+    rows = []
+    for i in ctx.idx:
+        for im in ctx.scan(i).images:
+            if im["mask"] or im["bpc"] == 1:
+                continue
+            kind = "gray" if im["model"] == "gray" else "color"
+            allowed = set(p["gray_allowed"] if kind == "gray" else p["color_allowed"])
+            fam = im["cs"]
+            if fam not in allowed:
+                rows.append((i, f"{'greyscale' if kind == 'gray' else 'colour'} image {im['name']} "
+                                f"({im['width']}x{im['height']}) uses {fam}", im["bbox"]))
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} image(s) in a colour space that is not allowed",
+                    "All images use allowed colour spaces")
+
+
+@_check("image_16bit", "16-bit images", "Images with 16 bits per component (PDF 1.5+, rejected by older RIPs).",
+        "images", "warning")
+def _c_16bit(ctx: _Ctx, p: dict) -> _Finding:
+    rows = [(i, f"image {im['name']} ({im['width']}x{im['height']}) has 16 bits per component", im["bbox"])
+            for i in ctx.idx for im in ctx.scan(i).images if im["bpc"] == 16]
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} 16-bit image(s)", "No 16-bit images")
+
+
+@_check("jpx_used", "JPEG 2000 used", "Images compressed with JPEG 2000 (not allowed in PDF/X-1a and X-3, and "
+        "PDF/A-1).", "images", "warning")
+def _c_jpx(ctx: _Ctx, p: dict) -> _Finding:
+    rows = [(i, f"image {im['name']} ({im['width']}x{im['height']}) is JPEG 2000", im["bbox"])
+            for i in ctx.idx for im in ctx.scan(i).images if "JPXDecode" in im["filters"]]
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} JPEG 2000 image(s)", "No JPEG 2000")
+
+
+def _icc_streams(pdf: pikepdf.Pdf) -> list[tuple[Any, str, str]]:
+    """(stream, version 'major.minor', description) of every embedded ICC profile."""
+    out = []
+    for o in pdf.objects:
+        if not isinstance(o, pikepdf.Stream) or _get(o, "/N") is None or _get(o, "/Subtype") is not None:
+            continue
+        try:
+            data = o.read_bytes()
+        except Exception:  # noqa: BLE001
+            continue
+        if len(data) < 128 or data[36:40] != b"acsp":
+            continue
+        desc = data[16:20].decode("ascii", "replace").strip()
+        out.append((o, f"{data[8]}.{data[9] >> 4}", desc))
+    return out
+
+
+@_check("icc_version", "ICC profile version", "Embedded ICC profiles newer than the workflow supports (v4 needs "
+        "PDF 1.7 and PDF/X-4 or later).", "color", "warning",
+        {"max_version": _Param("str", "2", "Highest ICC major version", choices=("2", "4", "5"))},
+        page_level=False)
+def _c_icc_version(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    limit = int(p["max_version"])
+    for _o, ver, space in _icc_streams(ctx.pdf):
+        if int(ver.split(".")[0]) > limit:
+            hits.append(_hit(None, f"ICC profile version {ver} ({space}) is newer than v{limit}"))
+    return _Finding(hits, f"{len(hits)} ICC profile(s) newer than v{limit}", f"All ICC profiles are v{limit} or older")
+
+
+@_check("lab_used", "Lab colour used", "Objects in the CIE L*a*b* colour space.", "color", "info")
+def _c_lab(ctx: _Ctx, p: dict) -> _Finding:
+    rows = [(i, f"Lab {what}", bbox) for i in ctx.idx for what, fam, model, *_r, bbox in ctx.scan(i).objects
+            if model == "lab"]
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} object(s) in Lab", "No Lab colour")
+
+
+def _pdfx_claim(pdf: pikepdf.Pdf) -> str:
+    claim = ""
+    try:
+        claim = str(_get(pdf.docinfo, "/GTS_PDFXVersion", "") or "")
+        if not claim:
+            meta = pdf.open_metadata()
+            claim = str(meta.get("pdfxid:GTS_PDFXVersion") or meta.get("pdfx:GTS_PDFXVersion") or "")
+    except Exception:  # noqa: BLE001
+        pass
+    return claim
+
+
+@_check("transparency_pdfx", "Transparency in PDF/X-1a or X-3", "Transparency is not allowed in PDF/X-1a and PDF/X-3; "
+        "flatten it first.", "color", "error",
+        {"only_if_claimed": _Param("bool", False, "Only when the file claims PDF/X-1a or X-3")})
+def _c_transp_x(ctx: _Ctx, p: dict) -> _Finding:
+    claim = _pdfx_claim(ctx.pdf)
+    if p["only_if_claimed"] and not re.search(r"X-1|X-3", claim):
+        return _Finding([], "", "The file does not claim PDF/X-1a or PDF/X-3")
+    rows = []
+    for i in ctx.idx:
+        sc = ctx.scan(i)
+        boxes = [(r, b) for r, b in sc.transparency_boxes] + [(f"form {n} is a transparency group", b)
+                                                            for n, b, _k in sc.form_groups]
+        rows.extend((i, r, b) for r, b in boxes)
+        if not boxes:
+            rows.extend((i, r, None) for r in dict.fromkeys(sc.transparency) if not r.startswith("page has"))
+    msg = f"Transparency on {len({r[0] for r in rows})} page(s)" + (f" of a file claiming {claim}" if claim else "")
+    return _Finding(_scan_hits(ctx, rows), msg, "No transparency")
+
+
+@_check("ocg_used", "Layers (optional content)", "Optional content groups (not allowed in PDF/X-1a, X-3 and PDF/A-1).",
+        "document", "warning", page_level=False)
+def _c_ocg(ctx: _Ctx, p: dict) -> _Finding:
+    ocgs, off = _ocg_off(ctx.pdf)
+    hits = [_hit(None, f"layer '{_get(o, '/Name', '?')}'" + (" (hidden)" if k in off else ""))
+            for k, o in ocgs.items()]
+    return _Finding(hits, f"{len(hits)} layer(s) defined", "No layers")
+
+
+@_check("form_transparency_group", "Form XObjects with a transparency group",
+        "Forms drawn as transparency groups (isolated or knockout), which older RIPs flatten.", "graphics", "info")
+def _c_form_group(ctx: _Ctx, p: dict) -> _Finding:
+    rows = [(i, f"form {n} is a {'knockout ' if k else ''}transparency group", b)
+            for i in ctx.idx for n, b, k in ctx.scan(i).form_groups]
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} form XObject(s) with a transparency group",
+                    "No form transparency groups")
+
+
+@_check("annotations_in_trim", "Annotations inside the trim area", "Comments, fields and other annotations that "
+        "would print over the finished page.", "pages", "warning",
+        {"include_links": _Param("bool", False, "Include links"),
+         "printable_only": _Param("bool", True, "Only annotations with the Print flag")})
+def _c_annots_trim(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    skip = {"PrinterMark", "TrapNet", "Popup"} | (set() if p["include_links"] else {"Link"})
+    for i in ctx.idx:
+        po = ctx.pdf.pages[i].obj
+        trim = _pike_box(po, "/TrimBox") or _pike_box(po, "/CropBox") or _pike_box(po, "/MediaBox")
+        tm = ctx.tm(i)
+        for a in _get(po, "/Annots", []):
+            sub = _name(_get(a, "/Subtype", ""))
+            if sub in skip or (p["printable_only"] and not int(_f(_get(a, "/F"), 0)) & 4):
+                continue
+            r = _box(_get(a, "/Rect"))
+            if r is None or trim is None:
+                continue
+            if r[0] < trim[2] and trim[0] < r[2] and r[1] < trim[3] and trim[1] < r[3]:
+                hits.append(_hit(i, f"{sub} annotation inside the trim", _rect_out(r, tm)))
+    return _Finding(hits, f"{len(hits)} annotation(s) inside the trim area", "No annotations inside the trim")
+
+
+def _page_fonts(ctx: _Ctx) -> list[tuple[int, str, Any]]:
+    """(page, resource name, font dict) for fonts in the selected pages' resources (forms included)."""
+    out, seen = [], set()
+    for i in ctx.idx:
+        stack = [_inherited(ctx.pdf.pages[i].obj, "/Resources")]
+        depth = 0
+        while stack and depth < 500:
+            depth += 1
+            res = stack.pop()
+            fonts = _get(res, "/Font")
+            for k in list(fonts.keys()) if _is_dict(fonts) else []:
+                f = fonts[k]
+                key = _key(f) or id(f)
+                if key not in seen and _is_dict(f):
+                    seen.add(key)
+                    out.append((i, k, f))
+            xos = _get(res, "/XObject")
+            for k in list(xos.keys()) if _is_dict(xos) else []:
+                xo = xos[k]
+                if _name(_get(xo, "/Subtype", "")) == "Form" and (_key(xo) or id(xo)) not in seen:
+                    seen.add(_key(xo) or id(xo))
+                    stack.append(_get(xo, "/Resources"))
+    return out
+
+
+@_check("missing_glyphs", "Missing glyphs or Unicode", "Characters drawn with .notdef (missing glyph) or that cannot "
+        "be mapped to Unicode (no ToUnicode), so text cannot be searched or copied.", "fonts", "warning",
+        {"check_tounicode": _Param("bool", True, "Also flag fonts without a ToUnicode map")})
+def _c_missing_glyphs(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    for i in ctx.idx:
+        for s in ctx.trace(i):
+            chars = s.get("chars", ())
+            notdef = sum(1 for c in chars if len(c) > 1 and c[1] == 0 and c[0] not in (32, 160))
+            unmapped = sum(1 for c in chars if c[0] == 0xFFFD)
+            if notdef or unmapped:
+                what = []
+                if notdef:
+                    what.append(f"{notdef} missing glyph(s)")
+                if unmapped:
+                    what.append(f"{unmapped} character(s) without Unicode")
+                hits.append(_hit(i, f"{s.get('font', '?')}: {', '.join(what)}", _rect_out(s.get("bbox"))))
+    if p["check_tounicode"]:
+        for i, _k, f in _page_fonts(ctx):
+            st = _name(_get(f, "/Subtype", ""))
+            if _get(f, "/ToUnicode") is not None:
+                continue
+            desc = _get(f, "/FontDescriptor")
+            if st == "Type0":
+                d = _get(f, "/DescendantFonts")
+                desc = _get(d[0], "/FontDescriptor") if isinstance(d, Array) and len(d) else None
+                enc = _name(_get(f, "/Encoding", ""))
+                ordering = str(_get(_get(d[0] if isinstance(d, Array) and len(d) else None, "/CIDSystemInfo"),
+                                    "/Ordering", ""))
+                if enc.startswith("Identity") and ordering in ("Identity", ""):
+                    hits.append(_hit(i, f"{_name(_get(f, '/BaseFont', '?'))} (Type0, Identity) has no ToUnicode map"))
+            elif st == "Type3" or int(_f(_get(desc, "/Flags"), 0)) & 4:
+                if _get(f, "/Encoding") is None or st == "Type3":
+                    hits.append(_hit(i, f"{_name(_get(f, '/BaseFont', st))} ({st}, symbolic) has no ToUnicode map"))
+    return _Finding(hits, f"{len(hits)} missing-glyph or Unicode problem(s)", "Every glyph is present and mapped")
+
+
+@_check("invalid_fonts", "Invalid fonts", "Embedded font programs that are damaged, or font dictionaries with "
+        "inconsistent widths.", "fonts", "error")
+def _c_invalid_fonts(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    for f in ctx.fonts():
+        if not f["xref"] or f["ext"] in ("n/a", "", None) or f["type"] == "Type3":
+            continue
+        try:
+            _n, ext, _t, buf = ctx.doc.extract_font(f["xref"])
+        except Exception as e:  # noqa: BLE001
+            hits.append(_hit(min(f["pages"]), f"{f['name']}: font could not be read ({e})"))
+            continue
+        if not buf:
+            hits.append(_hit(min(f["pages"]), f"{f['name']}: embedded font program is empty"))
+            continue
+        try:
+            font = pymupdf.Font(fontbuffer=buf)
+            if font.glyph_count <= 1:
+                hits.append(_hit(min(f["pages"]), f"{f['name']}: embedded font has no glyphs"))
+        except Exception as e:  # noqa: BLE001
+            hits.append(_hit(min(f["pages"]), f"{f['name']} ({ext}): embedded font program is damaged ({e})"))
+    for i, _k, fd in _page_fonts(ctx):
+        st = _name(_get(fd, "/Subtype", ""))
+        if st in ("Type1", "TrueType", "MMType1") and _get(fd, "/Widths") is not None:
+            fc, lc = int(_f(_get(fd, "/FirstChar"), 0)), int(_f(_get(fd, "/LastChar"), -1))
+            n = len(_get(fd, "/Widths"))
+            if lc >= fc and n != lc - fc + 1:
+                hits.append(_hit(i, f"{_name(_get(fd, '/BaseFont', '?'))}: {n} widths for codes {fc}-{lc}"))
+    return _Finding(hits, f"{len(hits)} invalid font(s)", "All fonts are valid")
+
+
+@_check("type1_fonts", "Type 1 fonts", "PostScript Type 1 fonts: Adobe ended Type 1 support in 2023 and many "
+        "editing workflows reject them.", "fonts", "info",
+        {"include_cff": _Param("bool", False, "Also flag Type 1 fonts in CFF (Type1C) form")})
+def _c_type1(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    for f in ctx.fonts():
+        if f["type"] not in ("Type1", "MMType1"):
+            continue
+        if f["ext"] == "cff" and not p["include_cff"]:
+            continue
+        state = "not embedded" if f["ext"] in ("n/a", "", None) else f"embedded as {f['ext']}"
+        hits.append(_hit(min(f["pages"]), f"{f['name']} is a Type 1 font ({state})"))
+    return _Finding(hits, f"{len(hits)} Type 1 font(s)", "No Type 1 fonts")
+
+
+@_check("postscript_xobjects", "PostScript XObjects", "Embedded PostScript (PS XObjects or forms with Subtype2 /PS), "
+        "forbidden in PDF/A and PDF/X.", "graphics", "error", page_level=False)
+def _c_ps(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    for o in ctx.pdf.objects:
+        if not isinstance(o, pikepdf.Stream):
+            continue
+        if _name(_get(o, "/Subtype", "")) == "PS":
+            hits.append(_hit(None, f"PostScript XObject (object {o.objgen[0]})"))
+        elif _name(_get(o, "/Subtype2", "")) == "PS":
+            hits.append(_hit(None, f"form XObject with /Subtype2 /PS (object {o.objgen[0]})"))
+    return _Finding(hits, f"{len(hits)} PostScript XObject(s)", "No PostScript XObjects")
+
+
+@_check("weak_encryption", "Weak encryption", "Encryption below the minimum strength (RC4 and 40-bit keys are "
+        "broken; AES-256 is current).", "document", "warning",
+        {"minimum": _Param("str", "AES-256", "Minimum", choices=("AES-128", "AES-256"))}, page_level=False)
+def _c_weak_enc(ctx: _Ctx, p: dict) -> _Finding:
+    if not ctx.pdf.is_encrypted:
+        return _Finding([], "", "The file is not encrypted")
+    enc = ctx.pdf.encryption
+    method = str(getattr(enc, "stream_method", "")).lower()
+    bits = int(getattr(enc, "bits", 0) or 0)
+    label = "AES-256" if "aesv3" in method else ("AES-128" if "aes" in method else f"RC4 {bits}-bit")
+    weak = "rc4" in method or "none" in method or bits < 128 or (p["minimum"] == "AES-256" and label != "AES-256")
+    if not weak:
+        return _Finding([], "", f"Encrypted with {label}")
+    return _Finding([_hit(None, f"encrypted with {label} (minimum {p['minimum']})")], f"Weak encryption: {label}", "")
+
+
+_PDFA_FORBIDDEN_ACTIONS = {"Launch", "Sound", "Movie", "ResetForm", "ImportData", "JavaScript", "Hide",
+                           "SetOCGState", "Rendition", "Trans", "GoTo3DView"}
+_PDFA_NAMED_OK = {"NextPage", "PrevPage", "FirstPage", "LastPage"}
+
+
+@_check("pdfa_forbidden_actions", "PDF/A: forbidden actions", "Launch, sound, movie, JavaScript, reset/import form "
+        "and other actions PDF/A forbids, and named actions other than page navigation.", "pdfa", "error",
+        page_level=False)
+def _c_pdfa_actions(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    for o in ctx.pdf.objects:
+        if not isinstance(o, Dictionary) or _name(_get(o, "/Type", "Action")) != "Action":
+            continue
+        s = _get(o, "/S")
+        if not isinstance(s, Name):
+            continue
+        kind = _name(s)
+        if kind in _PDFA_FORBIDDEN_ACTIONS:
+            hits.append(_hit(None, f"{kind} action"))
+        elif kind == "Named" and _name(_get(o, "/N", "")) not in _PDFA_NAMED_OK:
+            hits.append(_hit(None, f"named action {_name(_get(o, '/N', ''))}"))
+    return _Finding(hits, f"{len(hits)} action(s) forbidden in PDF/A", "No forbidden actions")
+
+
+@_check("pdfa_annotation_flags", "PDF/A: annotation flags", "Annotations must have the Print flag and must not be "
+        "hidden, invisible or NoView.", "pdfa", "error")
+def _c_pdfa_flags(ctx: _Ctx, p: dict) -> _Finding:
+    hits = []
+    for i in ctx.idx:
+        tm = ctx.tm(i)
+        for a in _get(ctx.pdf.pages[i].obj, "/Annots", []):
+            sub = _name(_get(a, "/Subtype", ""))
+            if sub == "Popup":
+                continue
+            flags = int(_f(_get(a, "/F"), 0))
+            problems = []
+            if not flags & 4:
+                problems.append("no Print flag")
+            if flags & (1 | 2 | 32 | 256):
+                problems.append("hidden, invisible or NoView")
+            if problems:
+                hits.append(_hit(i, f"{sub} annotation: {', '.join(problems)}", _rect_out(_box(_get(a, "/Rect")), tm)))
+    return _Finding(hits, f"{len(hits)} annotation(s) with flags PDF/A forbids", "Annotation flags are valid")
+
+
+@_check("pdfa_interpolate", "PDF/A: image interpolation", "Images with /Interpolate true (forbidden in PDF/A).",
+        "pdfa", "error")
+def _c_pdfa_interp(ctx: _Ctx, p: dict) -> _Finding:
+    rows = [(i, f"image {im['name']} asks for interpolation", im["bbox"]) for i in ctx.idx
+            for im in ctx.scan(i).images if im.get("interpolate")]
+    return _Finding(_scan_hits(ctx, rows), f"{len(rows)} interpolated image(s)", "No interpolated images")
+
+
+@_check("pdfa_file_id", "PDF/A: file identifier", "The trailer /ID that PDF/A requires.", "pdfa", "error",
+        page_level=False)
+def _c_pdfa_id(ctx: _Ctx, p: dict) -> _Finding:
+    if _get(ctx.pdf.trailer, "/ID") is None:
+        return _Finding([_hit(None, "no /ID in the trailer")], "File identifier missing", "")
+    return _Finding([], "", "File identifier present")
+
+
+@_check("pdfa_lzw", "PDF/A: LZW compression", "Streams compressed with LZW (forbidden in PDF/A).", "pdfa", "error",
+        page_level=False)
+def _c_pdfa_lzw(ctx: _Ctx, p: dict) -> _Finding:
+    n = 0
+    for o in ctx.pdf.objects:
+        if isinstance(o, pikepdf.Stream):
+            flt = _get(o, "/Filter")
+            names = [_name(x) for x in flt] if isinstance(flt, Array) else ([_name(flt)] if flt is not None else [])
+            if "LZWDecode" in names or "LZW" in names:
+                n += 1
+    hits = [_hit(None, f"{n} stream(s) use LZWDecode")] if n else []
+    return _Finding(hits, f"{n} LZW-compressed stream(s)", "No LZW compression")
+
+
+@_check("pdfa_identification", "PDF/A: identification", "The XMP pdfaid:part and pdfaid:conformance properties a "
+        "PDF/A file must carry.", "pdfa", "error", page_level=False)
+def _c_pdfa_ident(ctx: _Ctx, p: dict) -> _Finding:
+    try:
+        meta = ctx.pdf.open_metadata()
+        part, conf = meta.get("pdfaid:part"), meta.get("pdfaid:conformance")
+    except Exception:  # noqa: BLE001
+        part = conf = None
+    if part and (conf or str(part) == "4"):
+        return _Finding([], "", f"Identifies as PDF/A-{part}{(conf or '').lower()}")
+    missing = "pdfaid:part" if not part else "pdfaid:conformance"
+    return _Finding([_hit(None, f"XMP {missing} is missing")], "No PDF/A identification", "")
+
+
+# ---- fixups linked to checks --------------------------------------------------------------------------------
+
+#: fixup id -> (label, description, function(check params) -> FixRequest fields)
+FIXUPS: dict[str, tuple[str, str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
+    "fix_hairlines": ("Thicken hairlines", "Raise strokes to the minimum width.",
+                      lambda p: {"fix_hairlines": True, "hairline_min_width_pt": p.get("min_width_pt", 0.25)}),
+    "remove_javascript": ("Remove JavaScript", "Delete every JavaScript action.",
+                          lambda p: {"remove_javascript": True}),
+    "remove_annotations": ("Remove annotations", "Delete comments and markups (links kept).",
+                           lambda p: {"remove_annotations": True, "keep_links": not p.get("include_links", False)}),
+    "flatten_form_fields": ("Flatten form fields", "Merge fields into the page.",
+                            lambda p: {"flatten_form_fields": True}),
+    "set_trim_from_crop": ("Set TrimBox from CropBox", "Add a missing TrimBox.",
+                           lambda p: {"set_trim_from_crop": True}),
+    "set_trim_from_media": ("Set TrimBox from MediaBox", "TrimBox = MediaBox minus N mm.",
+                            lambda p: {"set_trim_from_media": True,
+                                       "trim_inset_mm": float(p.get("trim_inset_mm", 0.0) or 0.0)}),
+    "set_bleed_from_trim": ("Set BleedBox from TrimBox", "BleedBox = TrimBox plus the bleed.",
+                            lambda p: {"set_bleed_from_trim": True, "bleed_mm": p.get("min_bleed_mm", 3.0)}),
+    "set_pdf_version": ("Set PDF version", "Lower the version number.",
+                        lambda p: {"set_pdf_version": p.get("max_version", "1.7")}),
+    "set_output_intent": ("Embed an output intent", "FOGRA39 (or generic CMYK) for print, sRGB for PDF/A.",
+                          lambda p: {"set_output_intent": "sRGB" if p.get("subtype") == "GTS_PDFA1" else "FOGRA39",
+                                     "output_intent_subtype": p.get("subtype") or ""}),
+    "embed_fonts": ("Embed fonts", "Re-distill with every font embedded (Ghostscript).",
+                    lambda p: {"embed_fonts": True}),
+    "set_document_title_from_filename": ("Set title", "Use the file name as the title.",
+                                         lambda p: {"set_document_title_from_filename": True}),
+    "remove_hidden_layers_content": ("Delete hidden layers", "Remove hidden layers and their content.",
+                                     lambda p: {"remove_hidden_layers_content": True}),
+    "downsample_images": ("Downsample images", "Downsample images over the maximum resolution.",
+                          lambda p: {"downsample_images": True,
+                                     "downsample_above_ppi": p.get("max_ppi", 450.0),
+                                     "downsample_target_ppi": max(72.0, min(p.get("max_ppi", 450.0), 300.0))}),
+    "recompress_images": ("Recompress images", "Re-encode JPEG 2000, LZW and JBIG2 images as JPEG or Flate.",
+                          lambda p: {"recompress_images": True}),
+    "flatten_transparency": ("Flatten transparency", "Rasterise only the transparent regions (high resolution).",
+                             lambda p: {"flatten_transparency": True}),
+    "convert_colors_cmyk": ("Convert colours to CMYK", "Convert RGB, grey and (optionally) spots to CMYK.",
+                            lambda p: {"convert_colors": "cmyk"}),
+    "convert_colors_gray": ("Convert colours to grey", "Convert every colour to greyscale.",
+                            lambda p: {"convert_colors": "gray"}),
+    "spots_to_process": ("Convert spots to process", "Convert spot colours to CMYK with their tint transforms.",
+                         lambda p: {"convert_colors": "cmyk", "convert_spots_to_process": True}),
+    "remove_white_overprint": ("Remove white overprint", "Switch overprint off for white objects.",
+                               lambda p: {"remove_white_overprint": True}),
+    "set_black_text_overprint": ("Overprint black text", "Set small 100% K text to overprint.",
+                                 lambda p: {"set_black_text_overprint": True,
+                                            "black_text_max_size_pt": p.get("max_size_pt", 12.0)}),
+    "convert_to_pdfx": ("Convert to PDF/X-4", "Write the PDF/X-4 identification and output intent.",
+                        lambda p: {"convert_to_pdfx": "x-4"}),
+    "remove_embedded_files": ("Remove embedded files", "Delete attachments.",
+                              lambda p: {"remove_embedded_files": True}),
+    "remove_metadata": ("Remove metadata", "Delete XMP metadata and document information.",
+                        lambda p: {"remove_metadata": True}),
+    "remove_interpolation": ("Remove image interpolation", "Clear /Interpolate on images.",
+                             lambda p: {"remove_interpolation": True}),
+}
+
+#: sensible default links (used when a profile does not choose its own)
+DEFAULT_FIXUPS: dict[str, list[str]] = {
+    "hairlines": ["fix_hairlines"], "javascript": ["remove_javascript"], "trim_box_missing": ["set_trim_from_crop"],
+    "bleed": ["set_bleed_from_trim"], "image_high_res": ["downsample_images"], "transparency": ["flatten_transparency"],
+    "transparency_pdfx": ["flatten_transparency"], "rgb_used": ["convert_colors_cmyk"],
+    "text_rgb_or_spot": ["convert_colors_cmyk"], "spot_colors": ["spots_to_process"],
+    "white_overprint": ["remove_white_overprint"], "black_text_not_overprinting": ["set_black_text_overprint"],
+    "embedded_files": ["remove_embedded_files"], "output_intent_missing": ["set_output_intent"],
+    "hidden_layers": ["remove_hidden_layers_content"], "title_missing": ["set_document_title_from_filename"],
+    "pdf_version": ["set_pdf_version"], "fonts_not_embedded": ["embed_fonts"], "pdfa_interpolate":
+        ["remove_interpolation"], "jpx_used": ["recompress_images"], "pdfa_lzw": ["recompress_images"],
+    "pdfa_forbidden_actions": ["remove_javascript"],
+}
+
+
 # ---- profiles -------------------------------------------------------------------------------------
 
 
@@ -1737,6 +2424,8 @@ class CheckSpec(BaseModel):
     check: str
     severity: Severity | None = None
     params: dict[str, Any] = Field(default_factory=dict)
+    #: fixups to run when this check fails ("Fix" on a profile); None = the check's default fixups
+    fixups: list[str] | None = None
 
 
 def _norm_param(cid: str, key: str, spec: _Param, value: Any) -> Any:
@@ -1795,7 +2484,12 @@ def _normalize(specs: list[CheckSpec] | list[dict]) -> list[dict[str, Any]]:
             raise HTTPException(status_code=422,
                                 detail=f"{spec.check}: unknown parameter(s) {', '.join(sorted(unknown))}")
         params = {k: _norm_param(spec.check, k, ps, spec.params.get(k, ps.default)) for k, ps in chk.params.items()}
-        out.append({"check": spec.check, "severity": spec.severity or chk.severity, "params": params})
+        fixups = DEFAULT_FIXUPS.get(spec.check, []) if spec.fixups is None else list(dict.fromkeys(spec.fixups))
+        bad = [f for f in fixups if f not in FIXUPS]
+        if bad:
+            raise HTTPException(status_code=422, detail=f"{spec.check}: unknown fixup(s) {', '.join(bad)}")
+        out.append({"check": spec.check, "severity": spec.severity or chk.severity, "params": params,
+                    "fixups": fixups})
     return out
 
 
@@ -1812,9 +2506,14 @@ def _catalog() -> list[dict[str, Any]]:
             "default_severity": c.severity, "scope": "page" if c.page_level else "document",
             "params": [{"key": k, "type": p.kind, "default": p.default, "label": p.label, "min": p.min, "max": p.max,
                         "choices": list(p.choices) if p.choices else None} for k, p in c.params.items()],
+            "default_fixups": DEFAULT_FIXUPS.get(c.id, []),
         }
         for c in CHECKS.values()
     ]
+
+
+def _fixup_catalog() -> list[dict[str, Any]]:
+    return [{"id": k, "label": v[0], "description": v[1]} for k, v in FIXUPS.items()]
 
 
 def _parse_checks_field(v: Any) -> Any:
@@ -2005,12 +2704,12 @@ def list_profiles(principal: Principal = Depends(get_principal), db: Session = D
     builtin = [_profile_out(pid, p["name"], p["description"], _normalize(p["checks"]), True)
                for pid, p in BUILTIN_PROFILES.items()]
     return {"profiles": builtin + [_row_out(r) for r in _own_profiles(db, principal.subject)],
-            "checks": _catalog(), "default": DEFAULT_PROFILE}
+            "checks": _catalog(), "fixups": _fixup_catalog(), "default": DEFAULT_PROFILE}
 
 
 @router.get("/checks")
 def list_checks():
-    return {"checks": _catalog()}
+    return {"checks": _catalog(), "fixups": _fixup_catalog()}
 
 
 def _checks_for_save(db: Session, owner: str, body: ProfileSave) -> list[dict[str, Any]]:
@@ -2507,6 +3206,922 @@ def _set_output_intent(pdf: pikepdf.Pdf, kind: str, subtype: str) -> None:
     pdf.Root.OutputIntents = Array([*existing, intent])
 
 
+class _OverprintFixer:
+    """Switches overprint off for white objects and/or on for small pure-black text.
+
+    Around each affected painting operation an ExtGState that sets ``/OP``/``/op`` is applied, and one
+    restoring the overprint state in force is applied straight after (``gs`` is allowed inside text
+    objects; for paths it goes before the path construction starts). Forms are rewritten once each.
+    """
+
+    def __init__(self, pdf: pikepdf.Pdf, white: bool, black_text: bool, max_size: float) -> None:
+        self.pdf, self.white, self.black_text, self.max_size = pdf, white, black_text, max_size
+        self.done: set = set()
+        self.cs_cache: dict = {}
+        self.white_fixed = self.black_fixed = 0
+        self._gs: dict[tuple, Any] = {}
+
+    def _gs_name(self, res: Any, op_fill: bool, op_stroke: bool, opm: bool) -> Name:
+        key = (op_fill, op_stroke, opm)
+        if key not in self._gs:
+            d = Dictionary(Type=Name.ExtGState, OP=op_stroke, op=op_fill)
+            if opm:
+                d.OPM = 1
+            self._gs[key] = self.pdf.make_indirect(d)
+        egs = _get(res, "/ExtGState")
+        if not _is_dict(egs):
+            res.ExtGState = egs = Dictionary()
+        name = f"/FolioOP{int(op_fill)}{int(op_stroke)}{int(opm)}"
+        egs[name] = self._gs[key]
+        return Name(name)
+
+    def process(self, instrs: list, res: Any, depth: int = 0) -> tuple[list, bool]:
+        out: list = []
+        changed = False
+        st = _GState()
+        stack: list[_GState] = []
+        path_start: int | None = None
+        tm = tlm = _IDENT
+        for ins in instrs:
+            if isinstance(ins, pikepdf.ContentStreamInlineImage):
+                out.append(ins)
+                continue
+            op, a = str(ins.operator), ins.operands
+            if op == "q":
+                stack.append(replace(st))
+            elif op == "Q" and stack:
+                st = stack.pop()
+            elif op == "cm" and len(a) == 6:
+                st.ctm = _mul(tuple(_f(v) for v in a), st.ctm)
+            elif op == "gs" and a:
+                gsd = _get(_get(res, "/ExtGState"), str(a[0]))
+                big, small = _get(gsd, "/OP"), _get(gsd, "/op")
+                if isinstance(big, bool):
+                    st.op_stroke = big
+                    if not isinstance(small, bool):
+                        st.op_fill = big
+                if isinstance(small, bool):
+                    st.op_fill = small
+            elif op in ("g", "rg", "k", "G", "RG", "K"):
+                cs = {"g": GRAY, "rg": RGB, "k": CMYK}[op.lower()]
+                vals = tuple(_f(v) for v in a)
+                if op.islower():
+                    st.fill, st.fill_vals = cs, vals
+                else:
+                    st.stroke, st.stroke_vals = cs, vals
+            elif op in ("cs", "CS") and a:
+                cs = _resolve_cs(a[0], res, self.cs_cache)
+                initial = (0.0, 0.0, 0.0, 1.0) if cs.model == "cmyk" else ((1.0,) if cs.model == "spot" else (0.0,))
+                if op == "cs":
+                    st.fill, st.fill_vals = cs, initial
+                else:
+                    st.stroke, st.stroke_vals = cs, initial
+            elif op in ("sc", "SC", "scn", "SCN") and a and not isinstance(a[-1], Name):
+                if op.islower():
+                    st.fill_vals = tuple(_f(v) for v in a)
+                else:
+                    st.stroke_vals = tuple(_f(v) for v in a)
+            elif op in ("m", "l", "c", "v", "y", "h", "re"):
+                if path_start is None:
+                    path_start = len(out)
+            elif op in _PAINT_OPS:
+                start, path_start = path_start, None
+                if self.white and op != "n" and start is not None:
+                    white_fill = op in _FILL_OPS and st.op_fill and _is_white_value(st.fill, st.fill_vals)
+                    white_stroke = op in _STROKE_OPS and st.op_stroke and _is_white_value(st.stroke, st.stroke_vals)
+                    if white_fill or white_stroke:
+                        off = self._gs_name(res, st.op_fill and not white_fill, st.op_stroke and not white_stroke,
+                                            False)
+                        back = self._gs_name(res, st.op_fill, st.op_stroke, False)
+                        out.insert(start, ([off], Operator("gs")))
+                        out.append(ins)
+                        out.append(([back], Operator("gs")))
+                        self.white_fixed += 1
+                        changed = True
+                        continue
+            elif op == "BT":
+                tm = tlm = _IDENT
+            elif op == "Tf" and len(a) >= 2:
+                st.fs = _f(a[1])
+            elif op in ("Td", "TD") and len(a) >= 2:
+                tlm = _mul((1, 0, 0, 1, _f(a[0]), _f(a[1])), tlm)
+                tm = tlm
+            elif op == "Tm" and len(a) == 6:
+                tlm = tm = tuple(_f(v) for v in a)
+            elif op == "Tr" and a:
+                st.tr = int(_f(a[0], 0))
+            elif op in _TEXT_SHOW:
+                fill_text = st.tr in (0, 2, 4, 6)
+                if self.white and st.op_fill and fill_text and _is_white_value(st.fill, st.fill_vals):
+                    out += [([self._gs_name(res, False, st.op_stroke, False)], Operator("gs")), ins,
+                            ([self._gs_name(res, st.op_fill, st.op_stroke, False)], Operator("gs"))]
+                    self.white_fixed += 1
+                    changed = True
+                    continue
+                trm = _mul(tm, st.ctm)
+                size = abs(st.fs) * math.sqrt(abs(trm[0] * trm[3] - trm[1] * trm[2]))
+                black = (st.fill.model == "cmyk" and not st.fill.spots and len(st.fill_vals) >= 4
+                         and st.fill_vals[3] >= 0.999 and max(st.fill_vals[:3]) <= 0.001) or (
+                    st.fill.family == "DeviceGray" and st.fill_vals and st.fill_vals[0] <= 0.001)
+                if self.black_text and fill_text and black and not st.op_fill and size <= self.max_size:
+                    out += [([self._gs_name(res, True, st.op_stroke, True)], Operator("gs")), ins,
+                            ([self._gs_name(res, st.op_fill, st.op_stroke, False)], Operator("gs"))]
+                    self.black_fixed += 1
+                    changed = True
+                    continue
+            elif op == "Do" and a and depth < 12:
+                xo = _get(_get(res, "/XObject"), str(a[0]))
+                if isinstance(xo, pikepdf.Stream) and _name(_get(xo, "/Subtype", "")) == "Form" and \
+                        _key(xo) not in self.done:
+                    self.done.add(_key(xo))
+                    sub = _parse(xo)
+                    if sub is not None:
+                        fres = _get(xo, "/Resources")
+                        if not _is_dict(fres):
+                            xo.Resources = fres = Dictionary({k: res[k] for k in res.keys()}) if _is_dict(res) \
+                                else Dictionary()
+                        new, ch = self.process(sub, fres, depth + 1)
+                        if ch:
+                            xo.write(pikepdf.unparse_content_stream(new))
+            out.append(ins)
+        return out, changed
+
+    def page(self, page: pikepdf.Page) -> None:
+        instrs = _parse(page)
+        if instrs is None:
+            return
+        res = _inherited(page.obj, "/Resources")
+        if not _is_dict(res):
+            page.obj.Resources = res = Dictionary()
+        elif "/Resources" not in page.obj:
+            page.obj.Resources = res = Dictionary({k: res[k] for k in res.keys()})
+        new, changed = self.process(instrs, res)
+        if changed:
+            _set_page_content(self.pdf, page, new)
+
+
+def _remove_embedded_files(pdf: pikepdf.Pdf) -> int:
+    n = 0
+    names = _get(pdf.Root, "/Names")
+    ef = _get(names, "/EmbeddedFiles")
+    if ef is not None:
+        n += max(_name_tree_count(ef), 1)
+        del names["/EmbeddedFiles"]
+    for key in ("/AF",):
+        if key in pdf.Root:
+            del pdf.Root[key]
+    for page in pdf.pages:
+        annots = _get(page.obj, "/Annots")
+        if isinstance(annots, Array):
+            keep = [a for a in annots if _name(_get(a, "/Subtype", "")) != "FileAttachment"]
+            if len(keep) != len(annots):
+                n += len(annots) - len(keep)
+                page.obj.Annots = Array(keep)
+        if "/AF" in page.obj:
+            del page.obj["/AF"]
+    return n
+
+
+def _remove_metadata(pdf: pikepdf.Pdf) -> int:
+    n = 0
+    if "/Metadata" in pdf.Root:
+        del pdf.Root["/Metadata"]
+        n += 1
+    info = pdf.trailer.get("/Info")
+    if info is not None:
+        n += len(list(info.keys()))
+        del pdf.trailer["/Info"]
+    for o in pdf.objects:
+        if isinstance(o, Dictionary | pikepdf.Stream):
+            for key in ("/Metadata", "/PieceInfo"):
+                if key in o:
+                    del o[key]
+                    n += 1
+    return n
+
+
+def _pdfx_intent(name: str) -> tuple[Any, dict[str, str], list[str]]:
+    """IccProfile + identification for convert_to_pdfx; generic CMYK when FOGRA39/SWOP is not installed."""
+    from . import standards
+
+    if name == "sRGB":
+        return standards.srgb_profile(), dict(standards.INTENT_PRESETS["sRGB"]), []
+    data, label, real = press_icc(name)
+    prof = standards.parse_icc(data)
+    if real:
+        return prof, dict(standards.INTENT_PRESETS[name]), []
+    prof.description = prof.description or label
+    return prof, {"identifier": "Custom", "condition": label, "info": label, "registry": ""}, [
+        f"No {name} ICC profile is installed (FOLIO_ICC_DIR), so the PDF/X output intent uses the generic CMYK "
+        "profile; replace it with your printer's profile before delivery."]
+
+
+# ---- ICC profiles: bundled-or-generated ----------------------------------------------------------------------
+
+
+def _s15(v: float) -> bytes:
+    return struct.pack(">i", int(round(v * 65536)))
+
+
+def _icc_tag_desc(text: str) -> bytes:
+    a = text.encode("ascii", "replace") + b"\0"
+    return b"desc\0\0\0\0" + struct.pack(">I", len(a)) + a + struct.pack(">IIHB", 0, 0, 0, 0) + b"\0" * 67
+
+
+def _icc_tag_text(text: str) -> bytes:
+    return b"text\0\0\0\0" + text.encode("ascii", "replace") + b"\0"
+
+
+def _icc_tag_xyz(x: float, y: float, z: float) -> bytes:
+    return b"XYZ \0\0\0\0" + _s15(x) + _s15(y) + _s15(z)
+
+
+def _icc_lut16(inp: int, out: int, grid: int, clut: Any) -> bytes:
+    head = b"mft2\0\0\0\0" + struct.pack(">BBBB", inp, out, grid, 0)
+    head += b"".join(_s15(v) for v in (1, 0, 0, 0, 1, 0, 0, 0, 1)) + struct.pack(">HH", 2, 2)
+    return head + struct.pack(">HH", 0, 65535) * inp + clut.astype(">u2").tobytes() + struct.pack(">HH", 0, 65535) * out
+
+
+def _icc_build(cls: bytes, space: bytes, pcs: bytes, tags: list[tuple[str, bytes]]) -> bytes:
+    entries, data = [], b""
+    offset = 128 + 4 + 12 * len(tags)
+    for sig, body in tags:
+        while (offset + len(data)) % 4:
+            data += b"\0"
+        entries.append((sig, offset + len(data), len(body)))
+        data += body
+    while len(data) % 4:
+        data += b"\0"
+    hdr = struct.pack(">I", offset + len(data)) + b"lcms" + struct.pack(">I", 0x02100000) + cls + space + pcs
+    hdr += struct.pack(">6H", 2026, 1, 1, 0, 0, 0) + b"acsp" + b"MSFT" + b"\0" * 20
+    hdr += struct.pack(">I", 0) + _s15(0.9642) + _s15(1.0) + _s15(0.8249) + b"lcms"
+    hdr += b"\0" * (128 - len(hdr))
+    table = struct.pack(">I", len(tags)) + b"".join(s.encode() + struct.pack(">II", o, n) for s, o, n in entries)
+    return hdr + table + data
+
+
+_ICC_CACHE: dict[str, bytes] = {}
+_PAPER_FLOOR = 0.06  # darkest printable value (paper and ink density) in the generic CMYK model
+
+
+def generic_cmyk_icc() -> bytes:
+    """A generated CMYK output profile (lut16 A2B0/B2A0 through sRGB, 320% total ink, GCR black).
+
+    Used when no FOGRA39/SWOP profile is installed. It is a plausible coated-paper model, not a
+    characterised printing condition; install FOGRA39 (FOLIO_ICC_FOGRA39 or FOLIO_ICC_DIR) for press.
+    """
+    if "cmyk" in _ICC_CACHE:
+        return _ICC_CACHE["cmyk"]
+    import numpy as np
+    from PIL import Image, ImageCms
+
+    srgb, lab = ImageCms.createProfile("sRGB"), ImageCms.createProfile("LAB")
+    to_lab = ImageCms.buildTransform(srgb, lab, "RGB", "LAB")
+    to_rgb = ImageCms.buildTransform(lab, srgb, "LAB", "RGB")
+    g = 9
+    lin = np.linspace(0, 1, g)
+    C, M, Y, K = (a.ravel() for a in np.meshgrid(lin, lin, lin, lin, indexing="ij"))
+    r = (1 - np.minimum(1, C + 0.08 * M)) * (1 - K)
+    gg = (1 - np.minimum(1, M + 0.12 * C + 0.05 * Y)) * (1 - K)
+    b = (1 - np.minimum(1, Y + 0.1 * M + 0.05 * C)) * (1 - K)
+    rgb = np.stack([_PAPER_FLOOR + (1 - _PAPER_FLOOR) * v for v in (r, gg, b)], -1)
+    img = Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8).reshape(1, -1, 3), "RGB")
+    labv = np.asarray(ImageCms.applyTransform(img, to_lab)).reshape(-1, 3).astype(np.float64)
+    a_, b_ = np.where(labv[:, 1] > 127, labv[:, 1] - 256, labv[:, 1]), np.where(labv[:, 2] > 127, labv[:, 2] - 256,
+                                                                                    labv[:, 2])
+    enc = np.stack([labv[:, 0] / 255 * 65280, (a_ + 128) * 256, (b_ + 128) * 256], -1)
+    a2b = np.clip(enc + 0.5, 0, 65535).astype(np.uint16)
+    g2 = 17
+    idx = np.linspace(0, 65535, g2)
+    Li, ai, bi = (x.ravel() for x in np.meshgrid(idx, idx, idx, indexing="ij"))
+    Lv, av, bv = np.clip(Li / 65280 * 100, 0, 100), ai / 256 - 128, bi / 256 - 128
+    lab8 = np.stack([Lv / 100 * 255, np.where(av < 0, av + 256, av), np.where(bv < 0, bv + 256, bv)], -1)
+    limg = Image.fromarray(np.clip(lab8 + 0.5, 0, 255).astype(np.uint8).reshape(1, -1, 3), "LAB")
+    rgb2 = np.asarray(ImageCms.applyTransform(limg, to_rgb)).reshape(-1, 3) / 255.0
+    rgb2 = np.clip((rgb2 - _PAPER_FLOOR) / (1 - _PAPER_FLOOR), 0, 1)
+    k = 1 - rgb2.max(axis=1)
+    d = np.where(k < 1, 1 - k, 1)
+    c, m, y = ((1 - rgb2[:, j] - k) / d for j in range(3))
+    tot = c + m + y
+    scale = np.where(tot + k > 3.2, (3.2 - k) / np.maximum(tot, 1e-6), 1)
+    b2a = (np.clip(np.stack([c * scale, m * scale, y * scale, k], -1), 0, 1) * 65535 + 0.5).astype(np.uint16)
+    tags = [("desc", _icc_tag_desc("Folio Generic CMYK (coated, 320% TAC)")),
+            ("cprt", _icc_tag_text("No copyright, generated by Folio PDF")),
+            ("wtpt", _icc_tag_xyz(0.9642, 1.0, 0.8249)), ("A2B0", _icc_lut16(4, 3, g, a2b)),
+            ("B2A0", _icc_lut16(3, 4, g2, b2a)), ("A2B1", _icc_lut16(4, 3, g, a2b)),
+            ("B2A1", _icc_lut16(3, 4, g2, b2a))]
+    _ICC_CACHE["cmyk"] = _icc_build(b"prtr", b"CMYK", b"Lab ", tags)
+    return _ICC_CACHE["cmyk"]
+
+
+def gray22_icc() -> bytes:
+    """Gray Gamma 2.2 (a D50 grey profile with a 2.2 tone curve)."""
+    if "gray" not in _ICC_CACHE:
+        tags = [("desc", _icc_tag_desc("Folio Gray Gamma 2.2")), ("cprt", _icc_tag_text("No copyright")),
+                ("wtpt", _icc_tag_xyz(0.9642, 1.0, 0.8249)),
+                ("kTRC", b"curv\0\0\0\0" + struct.pack(">IH", 1, int(round(2.2 * 256))))]
+        _ICC_CACHE["gray"] = _icc_build(b"mntr", b"GRAY", b"XYZ ", tags)
+    return _ICC_CACHE["gray"]
+
+
+def srgb_icc() -> bytes:
+    if "srgb" not in _ICC_CACHE:
+        from PIL import ImageCms
+
+        _ICC_CACHE["srgb"] = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    return _ICC_CACHE["srgb"]
+
+
+def press_icc(name: str) -> tuple[bytes, str, bool]:
+    """(profile bytes, label, is_real) for FOGRA39 or SWOP: the installed profile, else generic CMYK."""
+    from . import standards
+
+    path = standards._find_icc_file(name)
+    if path is None and name == "FOGRA39" and pfsettings.icc_fogra39 and Path(pfsettings.icc_fogra39).is_file():
+        path = Path(pfsettings.icc_fogra39)
+    if path is not None:
+        return path.read_bytes(), name, True
+    return generic_cmyk_icc(), "Folio Generic CMYK", False
+
+
+# ---- native colour conversion --------------------------------------------------------------------------------
+
+_INTENTS = {"perceptual": 0, "relative": 1, "saturation": 2, "absolute": 3}
+_MODEL_MODE = {"gray": "L", "rgb": "RGB", "cmyk": "CMYK"}
+_TARGET_NAME = {"gray": Name.DeviceGray, "rgb": Name.DeviceRGB, "cmyk": Name.DeviceCMYK}
+_SET_OPS = {"gray": ("g", "G"), "rgb": ("rg", "RG"), "cmyk": ("k", "K")}
+
+
+class _Cms:
+    """Colour transforms from the device spaces to one destination profile (PIL.ImageCms / LittleCMS)."""
+
+    def __init__(self, target: str, dest: bytes, intent: str, preserve_black: bool, cmyk_source: bytes) -> None:
+        from PIL import ImageCms
+
+        self.target, self.preserve_black = target, preserve_black
+        self.intent = _INTENTS.get(intent, 1)
+        self.dest = ImageCms.ImageCmsProfile(io.BytesIO(dest))
+        self.src = {"rgb": ImageCms.ImageCmsProfile(io.BytesIO(srgb_icc())),
+                    "gray": ImageCms.ImageCmsProfile(io.BytesIO(gray22_icc())),
+                    "cmyk": ImageCms.ImageCmsProfile(io.BytesIO(cmyk_source))}
+        self._tx: dict[str, Any] = {}
+        self._cache: dict[tuple, tuple[float, ...]] = {}
+
+    def transform(self, model: str) -> Any:
+        from PIL import ImageCms
+
+        if model not in self._tx:
+            self._tx[model] = ImageCms.buildTransform(self.src[model], self.dest, _MODEL_MODE[model],
+                                                      _MODEL_MODE[self.target], renderingIntent=self.intent)
+        return self._tx[model]
+
+    @staticmethod
+    def is_black(model: str, vals: tuple[float, ...]) -> bool:
+        if model == "gray":
+            return vals[0] <= 0.001
+        if model == "rgb":
+            return max(vals[:3]) <= 0.001
+        if model == "cmyk":
+            return vals[3] >= 0.999 and max(vals[:3]) <= 0.001
+        return False
+
+    def black(self) -> tuple[float, ...]:
+        return {"gray": (0.0,), "rgb": (0.0, 0.0, 0.0), "cmyk": (0.0, 0.0, 0.0, 1.0)}[self.target]
+
+    def color(self, model: str, vals: tuple[float, ...]) -> tuple[float, ...]:
+        from PIL import Image, ImageCms
+
+        n = {"gray": 1, "rgb": 3, "cmyk": 4}[model]
+        vals = tuple(min(1.0, max(0.0, _f(v))) for v in (tuple(vals) + (0.0,) * n)[:n])
+        if self.preserve_black and self.is_black(model, vals):
+            return self.black()
+        key = (model, tuple(round(v, 4) for v in vals))
+        if key not in self._cache:
+            px = tuple(int(round(v * 255)) for v in vals)
+            img = Image.new(_MODEL_MODE[model], (1, 1), px[0] if n == 1 else px)
+            out = ImageCms.applyTransform(img, self.transform(model)).getpixel((0, 0))
+            out = (out,) if isinstance(out, int) else tuple(out)
+            self._cache[key] = tuple(round(v / 255.0, 4) for v in out)
+        return self._cache[key]
+
+    def image(self, img: Any, model: str) -> Any:
+        from PIL import ImageCms
+
+        return ImageCms.applyTransform(img.convert(_MODEL_MODE[model]), self.transform(model))
+
+
+@dataclass(frozen=True)
+class _Side:
+    kind: str
+    csobj: Any
+    orig: list
+    conv: list | None
+    cs_converted: bool
+
+
+@dataclass
+class _ConvOpts:
+    target: str
+    text: bool = True
+    vector: bool = True
+    images: bool = True
+    shadings: bool = True
+    spots_to_process: bool = False
+    raster_dpi: int = 150
+
+
+class _NativeConverter:
+    """Rewrites colour operators, images and shadings of pages (and their forms, patterns and annotation
+    appearances) into the destination colour space."""
+
+    def __init__(self, pdf: pikepdf.Pdf, cms: _Cms, opts: _ConvOpts, mdoc: pymupdf.Document | None) -> None:
+        self.pdf, self.cms, self.o, self.mdoc = pdf, cms, opts, mdoc
+        self.done: set = set()
+        self.cs_cache: dict = {}
+        self.stats = Counter()
+        self.warnings: list[str] = []
+        self.page_index = 0
+
+    # -- colour spaces --
+    def _cs_info(self, obj: Any, res: Any) -> tuple[str, Any]:
+        """('gray'|'rgb'|'cmyk'|'spot'|'pattern'|'other', colour-space object)."""
+        if isinstance(obj, Name):
+            n = str(obj)
+            if n in ("/DeviceGray", "/G"):
+                return "gray", obj
+            if n in ("/DeviceRGB", "/RGB"):
+                return "rgb", obj
+            if n in ("/DeviceCMYK", "/CMYK"):
+                return "cmyk", obj
+            if n == "/Pattern":
+                return "pattern", obj
+            sub = _get(_get(res, "/ColorSpace"), n)
+            if sub is None or (isinstance(sub, Name) and str(sub) == n):
+                return "other", obj
+            return self._cs_info(sub, res)
+        if isinstance(obj, Array) and len(obj):
+            fam = _name(obj[0])
+            if fam == "ICCBased":
+                n = int(_f(_get(obj[1], "/N"), 3)) if len(obj) > 1 else 3
+                return {1: "gray", 3: "rgb", 4: "cmyk"}.get(n, "other"), obj
+            if fam in ("CalRGB", "CalGray"):
+                return ("rgb" if fam == "CalRGB" else "gray"), obj
+            if fam in ("Separation", "DeviceN"):
+                return "spot", obj
+            if fam == "Pattern":
+                return "pattern", obj
+            if fam in ("DeviceGray", "DeviceRGB", "DeviceCMYK"):
+                return self._cs_info(Name("/" + fam), res)
+        return "other", obj
+
+    def _spot_to_model(self, cs: Any, vals: tuple) -> tuple[str, tuple] | None:
+        from .production import _cs_family, make_function
+
+        try:
+            fn = make_function(cs[3])
+            alt_family, n = _cs_family(cs[2])
+            out = tuple(fn(list(vals)))
+        except Exception:  # noqa: BLE001
+            return None
+        model = {1: "gray", 3: "rgb", 4: "cmyk"}.get(n)
+        return (model, out) if model else None
+
+    # -- operators --
+    def _set_ops(self, model: str, vals: tuple, stroke: bool) -> list:
+        op = _SET_OPS[self.cms.target][1 if stroke else 0]
+        return [([_num(v) for v in vals], Operator(op))]
+
+    def _convert_set(self, kind: str, cs: Any, vals: tuple, stroke: bool) -> list | None:
+        """Converted colour-setting instructions, or None to keep the original."""
+        if kind in ("gray", "rgb", "cmyk"):
+            if kind == self.cms.target and isinstance(cs, Name):
+                return None
+            self.stats["colors"] += 1
+            return self._set_ops(kind, self.cms.color(kind, vals), stroke)
+        if kind == "spot" and self.o.spots_to_process:
+            conv = self._spot_to_model(cs, vals)
+            if conv is None:
+                return None
+            self.stats["spots"] += 1
+            return self._set_ops(conv[0], self.cms.color(*conv), stroke)
+        return None
+
+    def rewrite(self, instrs: list, res: Any, ctm: tuple, depth: int = 0) -> list:
+        """Rewrite one content stream. Each side (fill, stroke) remembers the original colour-setting
+        instructions and their converted form, so objects of an unselected type can be painted with their
+        original colour (restored before, converted colour re-applied after)."""
+        out: list = []
+        fill = _Side("gray", Name.DeviceGray, [([0], Operator("g"))], None, False)
+        stroke = _Side("gray", Name.DeviceGray, [([0], Operator("G"))], None, False)
+        stack: list = []
+        path_start: int | None = None
+        last_path: tuple | None = None
+        clip: tuple | None = None
+        target = self.cms.target
+        for ins in instrs:
+            if isinstance(ins, pikepdf.ContentStreamInlineImage):
+                self.stats["inline_images"] += 1
+                out.append(ins)
+                continue
+            op, a = str(ins.operator), list(ins.operands)
+            is_stroke = op.isupper() or op in ("CS", "SC", "SCN")
+            if op == "q":
+                stack.append((fill, stroke, ctm, clip))
+            elif op == "Q" and stack:
+                fill, stroke, ctm, clip = stack.pop()
+            elif op == "cm" and len(a) == 6:
+                ctm = _mul(tuple(_f(v) for v in a), ctm)
+            elif op in ("g", "rg", "k", "G", "RG", "K"):
+                kind = {"g": "gray", "rg": "rgb", "k": "cmyk"}[op.lower()]
+                conv = self._convert_set(kind, _TARGET_NAME[kind], tuple(_f(v) for v in a), is_stroke)
+                side = _Side(kind, _TARGET_NAME[kind], [ins], conv, False)
+                if is_stroke:
+                    stroke = side
+                else:
+                    fill = side
+                out.extend(conv if conv is not None else [ins])
+                continue
+            elif op in ("cs", "CS") and a:
+                kind, csobj = self._cs_info(a[0], res)
+                convert = (kind in ("gray", "rgb", "cmyk") and not (kind == target and isinstance(csobj, Name))) or (
+                    kind == "spot" and self.o.spots_to_process)
+                conv = [([_TARGET_NAME[target]], Operator(op))] if convert else None
+                side = _Side(kind, csobj, [ins], conv, convert)
+                if is_stroke:
+                    stroke = side
+                else:
+                    fill = side
+                out.extend(conv if conv is not None else [ins])
+                continue
+            elif op in ("sc", "scn", "SC", "SCN") and a and not isinstance(a[-1], Name):
+                side = stroke if is_stroke else fill
+                if side.cs_converted:
+                    vals = tuple(_f(v) for v in a)
+                    setter = self._convert_set(side.kind, side.csobj, vals, is_stroke)
+                    if setter is not None:
+                        sc = (setter[0][0], Operator("SC" if is_stroke else "sc"))
+                        side = _Side(side.kind, side.csobj, [side.orig[0], ins], [side.conv[0], sc], True)
+                        if is_stroke:
+                            stroke = side
+                        else:
+                            fill = side
+                        out.append(sc)
+                        continue
+                side = _Side(side.kind, side.csobj, [side.orig[0], ins], None if not side.conv else
+                             [side.conv[0], ins], side.cs_converted)
+                if is_stroke:
+                    stroke = side
+                else:
+                    fill = side
+            elif op in ("scn", "SCN") and a and isinstance(a[-1], Name):
+                self._pattern(_get(_get(res, "/Pattern"), str(a[-1])), res, depth)
+            elif op in ("m", "l", "c", "v", "y", "h", "re"):
+                if path_start is None:
+                    path_start = len(out)
+                if op == "re" and len(a) == 4:
+                    x, y, w, h = (_f(v) for v in a)
+                    pts = [_apply(ctm, px, py) for px, py in ((x, y), (x + w, y), (x, y + h), (x + w, y + h))]
+                    last_path = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts),
+                                 max(p[1] for p in pts))
+            elif op in ("W", "W*"):
+                if last_path is not None:
+                    clip = last_path
+            elif op in _PAINT_OPS:
+                start, path_start, last_path = path_start, None, None
+                if not self.o.vector and op != "n" and start is not None:
+                    restore = (fill.orig if op in _FILL_OPS and fill.conv else []) + (
+                        stroke.orig if op in _STROKE_OPS and stroke.conv else [])
+                    reapply = (fill.conv if op in _FILL_OPS and fill.conv else []) + (
+                        stroke.conv if op in _STROKE_OPS and stroke.conv else [])
+                    if restore:
+                        out[start:start] = restore
+                        out.append(ins)
+                        out.extend(reapply)
+                        continue
+            elif op in _TEXT_SHOW and not self.o.text and (fill.conv or stroke.conv):
+                out.extend((fill.orig if fill.conv else []) + (stroke.orig if stroke.conv else []))
+                out.append(ins)
+                out.extend((fill.conv or []) + (stroke.conv or []))
+                continue
+            elif op == "sh" and a:
+                sh = _get(_get(res, "/Shading"), str(a[0]))
+                if self.o.shadings and not self._shading(sh):
+                    repl = self._raster_shading(sh, ctm, clip)
+                    if repl is not None:
+                        out.extend(repl(res))
+                        continue
+            elif op == "Do" and a:
+                xo = _get(_get(res, "/XObject"), str(a[0]))
+                if isinstance(xo, pikepdf.Stream):
+                    sub = _name(_get(xo, "/Subtype", ""))
+                    if sub == "Image" and self.o.images:
+                        self._image(xo)
+                    elif sub == "Form" and depth < 12:
+                        self._form(xo, res, _mul(_matrix(_get(xo, "/Matrix", _IDENT)), ctm), depth + 1)
+            out.append(ins)
+        return out
+
+    # -- forms, patterns, annotations --
+    def _form(self, xo: Any, parent_res: Any, ctm: tuple, depth: int) -> None:
+        k = _key(xo)
+        if k in self.done:
+            return
+        self.done.add(k)
+        instrs = _parse(xo)
+        if instrs is None:
+            self.warnings.append("a form XObject could not be parsed and was left unchanged")
+            return
+        res = _get(xo, "/Resources", parent_res)
+        xo.write(pikepdf.unparse_content_stream(self.rewrite(instrs, res, ctm, depth)))
+        self.stats["forms"] += 1
+
+    def _pattern(self, pat: Any, res: Any, depth: int) -> None:
+        if not _is_dict(pat) or _key(pat) in self.done:
+            return
+        if int(_f(_get(pat, "/PatternType"), 1)) == 2:
+            self.done.add(_key(pat))
+            if self.o.shadings and not self._shading(_get(pat, "/Shading")):
+                self.stats["shadings_kept"] += 1
+                self.warnings.append("A shading pattern uses a function or mesh that cannot be converted exactly; it "
+                                     "kept its colours.")
+        elif isinstance(pat, pikepdf.Stream) and int(_f(_get(pat, "/PaintType"), 1)) == 1 and depth < 12:
+            self._form(pat, res, _IDENT, depth + 1)
+
+    # -- shadings --
+    def _convert_fn(self, fn: Any, model: str) -> bool:
+        ft = int(_f(_get(fn, "/FunctionType"), -1))
+        if ft == 2:
+            n = {"gray": 1, "rgb": 3, "cmyk": 4}[model]
+            c0 = tuple(_f(v) for v in _get(fn, "/C0", Array([0.0] * n)))
+            c1 = tuple(_f(v) for v in _get(fn, "/C1", Array([1.0] * n)))
+            fn.C0 = Array([_num(v) for v in self.cms.color(model, c0)])
+            fn.C1 = Array([_num(v) for v in self.cms.color(model, c1)])
+            return True
+        if ft == 3:
+            fns = _get(fn, "/Functions")
+            return isinstance(fns, Array) and all(self._convert_fn(f, model) for f in fns)
+        return False
+
+    def _shading(self, sh: Any) -> bool:
+        """Convert a shading in place (axial/radial/function types with exponential or stitching
+        functions). Returns False when it needs rasterising."""
+        if not _is_dict(sh):
+            return True
+        k = _key(sh)
+        if k in self.done:
+            return True
+        kind, _cs = self._cs_info(_get(sh, "/ColorSpace"), None)
+        if kind not in ("gray", "rgb", "cmyk") or kind == self.cms.target:
+            self.done.add(k)
+            return True
+        st = int(_f(_get(sh, "/ShadingType"), 0))
+        fn = _get(sh, "/Function")
+        if st not in (1, 2, 3) or fn is None or isinstance(fn, Array):
+            return False
+        try:
+            if not self._convert_fn(fn, kind):
+                return False
+        except Exception:  # noqa: BLE001
+            return False
+        sh.ColorSpace = _TARGET_NAME[self.cms.target]
+        bg = _get(sh, "/Background")
+        if isinstance(bg, Array):
+            sh.Background = Array([_num(v) for v in self.cms.color(kind, tuple(_f(v) for v in bg))])
+        self.done.add(k)
+        self.stats["shadings"] += 1
+        return True
+
+    def _raster_shading(self, sh: Any, ctm: tuple, clip: tuple | None) -> Callable[[Any], list] | None:
+        """Render one shading alone in the target colour space and return a builder of the replacement
+        instructions (an image covering the clip in force)."""
+        if not _is_dict(sh):
+            return None
+        page = self.pdf.pages[self.page_index]
+        media = _box(_inherited(page.obj, "/MediaBox")) or (0, 0, 612, 792)
+        bbox = clip
+        shb = _box(_get(sh, "/BBox"))
+        if shb is not None:
+            pts = [_apply(ctm, x, y) for x, y in ((shb[0], shb[1]), (shb[2], shb[1]), (shb[0], shb[3]),
+                                                  (shb[2], shb[3]))]
+            sbox = (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+            bbox = sbox if bbox is None else (max(bbox[0], sbox[0]), max(bbox[1], sbox[1]), min(bbox[2], sbox[2]),
+                                               min(bbox[3], sbox[3]))
+        if bbox is None:
+            bbox = media
+        bbox = (max(bbox[0], media[0]), max(bbox[1], media[1]), min(bbox[2], media[2]), min(bbox[3], media[3]))
+        if bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
+            return None
+        inv = _inv_matrix(ctm)
+        if inv is None:
+            return None
+        try:
+            tmp = pikepdf.new()
+            tp = tmp.add_blank_page(page_size=(media[2] - media[0], media[3] - media[1]))
+            tp.obj.MediaBox = Array([_num(v) for v in media])
+            src_sh = sh if sh.is_indirect else self.pdf.make_indirect(sh)
+            tp.obj.Resources = Dictionary(Shading=Dictionary(Sh0=tmp.copy_foreign(src_sh)))
+            tp.obj.Contents = tmp.make_stream(
+                b"q " + b" ".join(str(_num(v)).encode() for v in ctm) + b" cm /Sh0 sh Q")
+            buf = io.BytesIO()
+            tmp.save(buf)
+            with pymupdf.open(stream=buf.getvalue(), filetype="pdf") as d:
+                mp = d[0]
+                clip_r = pymupdf.Rect(bbox) * mp.transformation_matrix
+                clip_r.normalize()
+                csp = {"gray": pymupdf.csGRAY, "rgb": pymupdf.csRGB, "cmyk": pymupdf.csCMYK}[self.cms.target]
+                pix = mp.get_pixmap(dpi=self.o.raster_dpi, clip=clip_r, colorspace=csp, alpha=False)
+                zoom = self.o.raster_dpi / 72.0
+                cov = pymupdf.Rect(pix.x / zoom, pix.y / zoom, (pix.x + pix.width) / zoom,
+                                   (pix.y + pix.height) / zoom) * ~mp.transformation_matrix
+                cov.normalize()
+                data, w, h = zlib.compress(pix.samples, 6), pix.width, pix.height
+        except Exception as e:  # noqa: BLE001
+            self.warnings.append(f"A shading could not be rasterised ({e}); it kept its colours.")
+            return None
+        img = self.pdf.make_stream(data)
+        img.Type, img.Subtype, img.Width, img.Height = Name.XObject, Name.Image, w, h
+        img.BitsPerComponent, img.ColorSpace, img.Filter = 8, _TARGET_NAME[self.cms.target], Name.FlateDecode
+        self.stats["shadings_rasterized"] += 1
+
+        def build(res: Any) -> list:
+            xos = _get(res, "/XObject")
+            if not _is_dict(xos):
+                res.XObject = xos = Dictionary()
+            name = f"/FolioSh{self.stats['shadings_rasterized']}"
+            while name in xos:
+                name += "x"
+            xos[name] = img
+            return [([], Operator("q")), ([_num(v) for v in inv], Operator("cm")),
+                    ([_num(cov.width), 0, 0, _num(cov.height), _num(cov.x0), _num(cov.y0)], Operator("cm")),
+                    ([Name(name)], Operator("Do")), ([], Operator("Q"))]
+
+        return build
+
+    # -- images --
+    def _image(self, xo: Any) -> None:
+        from PIL import Image
+
+        k = _key(xo)
+        if k in self.done or _get(xo, "/ImageMask") is True:
+            return
+        self.done.add(k)
+        cs = _get(xo, "/ColorSpace")
+        kind, csobj = self._cs_info(cs, None) if cs is not None else ("other", None)
+        target = self.cms.target
+        try:
+            if isinstance(cs, Array) and _name(cs[0]) in ("Indexed", "I") and len(cs) >= 4:
+                base_kind, _b = self._cs_info(cs[1], None)
+                if base_kind not in ("gray", "rgb", "cmyk") or (base_kind == target and isinstance(cs[1], Name)):
+                    return
+                n = {"gray": 1, "rgb": 3, "cmyk": 4}[base_kind]
+                lut = cs[3]
+                raw = lut.read_bytes() if isinstance(lut, pikepdf.Stream) else bytes(lut)
+                entries = [tuple(raw[j:j + n]) for j in range(0, len(raw) - n + 1, n)]
+                pal = Image.new(_MODEL_MODE[base_kind], (len(entries), 1))
+                pal.putdata([e[0] if n == 1 else e for e in entries])
+                conv = self.cms.image(pal, base_kind)
+                xo.ColorSpace = Array([Name.Indexed, _TARGET_NAME[target], cs[2], pikepdf.String(conv.tobytes())])
+                self.stats["images"] += 1
+                return
+            if kind not in ("gray", "rgb", "cmyk") or (kind == target and isinstance(cs, Name)):
+                return
+            filters = _get(xo, "/Filter")
+            fl = [_name(f) for f in filters] if isinstance(filters, Array) else (
+                [_name(filters)] if filters is not None else [])
+            img = pikepdf.PdfImage(xo).as_pil_image()
+            if img.mode in ("RGBA", "LA", "PA", "P"):
+                img = img.convert("RGB" if kind != "gray" else "L")
+            if kind == "cmyk" and "DCTDecode" in fl and _get(xo, "/Decode") is not None:
+                return  # inverted Adobe CMYK JPEG: leave it
+            out = self.cms.image(img, kind)
+            buf = io.BytesIO()
+            if fl and fl[-1] == "DCTDecode":
+                out.save(buf, format="JPEG", quality=90)
+                xo.write(buf.getvalue(), filter=Name.DCTDecode)
+            else:
+                xo.write(zlib.compress(out.tobytes(), 6), filter=Name.FlateDecode)
+            for key in ("/DecodeParms", "/Decode"):
+                if key in xo:
+                    del xo[key]
+            xo.ColorSpace = _TARGET_NAME[target]
+            xo.BitsPerComponent = 8
+            xo.Width, xo.Height = out.width, out.height
+            self.stats["images"] += 1
+        except Exception as e:  # noqa: BLE001
+            self.stats["images_failed"] += 1
+            if self.stats["images_failed"] <= 3:
+                self.warnings.append(f"An image could not be converted and kept its colours ({str(e)[:120]}).")
+
+    # -- pages --
+    def page(self, i: int) -> None:
+        self.page_index = i
+        page = self.pdf.pages[i]
+        instrs = _parse(page)
+        if instrs is None:
+            self.warnings.append(f"Page {i + 1}: the content could not be parsed and was left unchanged")
+            return
+        res = _inherited(page.obj, "/Resources")
+        if not _is_dict(res):
+            page.obj.Resources = res = Dictionary()
+        elif "/Resources" not in page.obj:
+            page.obj.Resources = res = Dictionary({k: res[k] for k in res.keys()})
+        new = self.rewrite(instrs, res, _IDENT)
+        _set_page_content(self.pdf, page, new)
+        pats = _get(res, "/Pattern")
+        for k in list(pats.keys()) if _is_dict(pats) else []:
+            self._pattern(pats[k], res, 0)
+        for annot in _get(page.obj, "/Annots", []):
+            for ap in _appearance_streams(annot):
+                self._form(ap, res, _IDENT, 1)
+
+
+def _inv_matrix(m: tuple) -> tuple | None:
+    a, b, c, d, e, f = m
+    det = a * d - b * c
+    if abs(det) < 1e-12:
+        return None
+    ia, ib, ic, id_ = d / det, -b / det, -c / det, a / det
+    return (ia, ib, ic, id_, -(e * ia + f * ic), -(e * ib + f * id_))
+
+
+def _validate_icc(data: bytes, target: str, intent: str) -> None:
+    """Parse an uploaded destination profile and build every transform the converter needs, so a malformed
+    profile is a 422 here rather than a LittleCMS error halfway through the conversion."""
+    try:
+        cms = _Cms(target, data, intent, False, press_icc("FOGRA39")[0])
+        for model in ("rgb", "gray", "cmyk"):
+            cms.transform(model)
+    except Exception as e:  # noqa: BLE001 - PyCMSError, OSError, ValueError from a malformed profile
+        raise HTTPException(status_code=422,
+                            detail="The uploaded ICC profile could not be used as a destination "
+                                   "(it is damaged or not an output profile)") from e
+
+
+def _destination(req: Any) -> tuple[bytes, str, list[str]]:
+    """(ICC bytes, label, warnings) for a Convert Colors destination."""
+    warnings: list[str] = []
+    dest = (req.destination or "auto").lower()
+    if dest == "auto":
+        dest = {"cmyk": "fogra39", "gray": "gray22", "rgb": "srgb"}[req.target]
+    if dest == "custom":
+        if not req.icc_file_id:
+            raise HTTPException(status_code=422, detail="Upload an ICC profile (icc_file_id) for a custom destination")
+        data = store.get(req.icc_file_id).fs_path.read_bytes()
+        if len(data) < 132 or data[36:40] != b"acsp":
+            raise HTTPException(status_code=422, detail="The uploaded file is not an ICC profile")
+        space = data[16:20].decode("ascii", "replace").strip().upper()
+        want = {"cmyk": "CMYK", "gray": "GRAY", "rgb": "RGB"}[req.target]
+        if space != want:
+            raise HTTPException(status_code=422, detail=f"The ICC profile is {space}, but the target is {want}")
+        _validate_icc(data, req.target, getattr(req, "intent", "relative"))
+        return data, "custom ICC profile", warnings
+    if dest in ("fogra39", "swop"):
+        if req.target != "cmyk":
+            raise HTTPException(status_code=422, detail=f"{dest.upper()} is a CMYK destination; set target to cmyk")
+        data, label, real = press_icc(dest.upper())
+        if not real:
+            warnings.append(f"No {dest.upper()} ICC profile is installed (set FOLIO_ICC_DIR, or FOLIO_ICC_FOGRA39), so "
+                            "the built-in generic CMYK profile was used.")
+        return data, label, warnings
+    if dest == "srgb":
+        if req.target != "rgb":
+            raise HTTPException(status_code=422, detail="sRGB is an RGB destination; set target to rgb")
+        return srgb_icc(), "sRGB IEC61966-2.1", warnings
+    if dest == "gray22":
+        if req.target != "gray":
+            raise HTTPException(status_code=422, detail="Gray Gamma 2.2 is a grey destination; set target to gray")
+        return gray22_icc(), "Gray Gamma 2.2", warnings
+    raise HTTPException(status_code=422, detail=f"Unknown destination '{req.destination}'")
+
+
+def convert_native(src: Path, password: str | None, idx: list[int], target: str, dest_icc: bytes,
+                   intent: str = "relative", preserve_black: bool = True, spots_to_process: bool = False,
+                   text: bool = True, vector: bool = True, images: bool = True,
+                   shadings: bool = True) -> tuple[bytes, dict, list[str]]:
+    """Vector-preserving colour conversion without Ghostscript. Returns (pdf bytes, stats, warnings)."""
+    cmyk_src, _l, _r = press_icc("FOGRA39")
+    cms = _Cms(target, dest_icc, intent, preserve_black, cmyk_src)
+    opts = _ConvOpts(target, text, vector, images, shadings, spots_to_process)
+    try:
+        pdf = pikepdf.open(src, password=password or "")
+    except pikepdf.PasswordError as e:
+        raise HTTPException(status_code=401, detail="PDF is password protected") from e
+    mdoc = None
+    with pdf:
+        conv = _NativeConverter(pdf, cms, opts, mdoc)
+        for i in idx:
+            conv.page(i)
+        buf = io.BytesIO()
+        pdf.save(buf, encryption=False, compress_streams=True)
+    warnings = list(dict.fromkeys(conv.warnings))
+    if conv.stats["inline_images"]:
+        warnings.append(f"{conv.stats['inline_images']} inline image(s) kept their colours.")
+    if conv.stats["shadings_rasterized"]:
+        warnings.append(f"{conv.stats['shadings_rasterized']} shading(s) could not be converted as vectors and were "
+                        f"rasterised at {opts.raster_dpi} dpi in {target.upper()}.")
+    return buf.getvalue(), dict(conv.stats), warnings
+
+
 class FixRequest(_FileReq):
     fix_hairlines: bool = False
     hairline_min_width_pt: float = Field(default=0.25, gt=0, le=2.0)
@@ -2524,6 +4139,26 @@ class FixRequest(_FileReq):
     set_document_title_from_filename: bool = False
     set_language: str | None = None
     remove_hidden_layers_content: bool = False
+    set_trim_from_media: bool = False
+    trim_inset_mm: float = Field(default=0.0, ge=0, le=100, description="TrimBox = MediaBox minus this on each side")
+    downsample_images: bool = False
+    downsample_above_ppi: float = Field(default=450.0, ge=9, le=9600)
+    downsample_target_ppi: float = Field(default=300.0, ge=9, le=4800)
+    image_quality: int = Field(default=85, ge=1, le=100)
+    recompress_images: bool = False  # JPEG 2000 -> JPEG (LZW streams are recompressed with Flate on save)
+    flatten_transparency: bool = False
+    flatten_preset: Literal["low", "medium", "high"] = "high"
+    convert_colors: Literal["", "cmyk", "gray", "rgb"] | None = None
+    convert_spots_to_process: bool = False
+    color_destination: Literal["auto", "fogra39", "swop", "srgb", "gray22"] = "auto"
+    remove_white_overprint: bool = False
+    set_black_text_overprint: bool = False
+    black_text_max_size_pt: float = Field(default=12.0, ge=1, le=500)
+    convert_to_pdfx: Literal["", "x-1a", "x-3", "x-4"] | None = None
+    pdfx_intent: Literal["FOGRA39", "SWOP", "sRGB"] = "FOGRA39"
+    remove_embedded_files: bool = False
+    remove_metadata: bool = False
+    remove_interpolation: bool = False
     # which checks to re-run afterwards (default: the checks the chosen fixups address)
     profile_id: str | None = None
     profile_name: str | None = None
@@ -2562,6 +4197,30 @@ def _verification_checks(req: FixRequest) -> list[dict[str, Any]]:
         specs.append(_c("language_missing", "error"))
     if req.remove_hidden_layers_content:
         specs.append(_c("hidden_layers", "error"))
+    if req.set_trim_from_media:
+        specs.append(_c("trim_box_missing", "error"))
+    if req.downsample_images:
+        specs.append(_c("image_high_res", "error", max_ppi=req.downsample_above_ppi))
+    if req.recompress_images:
+        specs.append(_c("jpx_used", "error"))
+    if req.flatten_transparency:
+        specs.append(_c("transparency", "error"))
+    if req.convert_colors == "cmyk":
+        specs.append(_c("rgb_used", "error"))
+    if req.remove_white_overprint:
+        specs.append(_c("white_overprint", "error"))
+    if req.set_black_text_overprint:
+        specs.append(_c("black_text_not_overprinting", "error", max_size_pt=req.black_text_max_size_pt))
+    if req.convert_to_pdfx:
+        specs.append(_c("output_intent_missing", "error", subtype="GTS_PDFX"))
+        if req.convert_to_pdfx in ("x-1a", "x-3"):
+            specs.append(_c("transparency_pdfx", "error"))
+    if req.remove_embedded_files:
+        specs.append(_c("embedded_files", "error"))
+    if req.remove_interpolation:
+        specs.append(_c("pdfa_interpolate", "error"))
+    for sp in specs:
+        sp["fixups"] = []
     return _normalize(specs)
 
 
@@ -2586,7 +4245,10 @@ def fix(req: FixRequest, principal: Principal = Depends(get_principal), db: Sess
     flags = [req.fix_hairlines, req.remove_javascript, req.remove_annotations, req.flatten_form_fields,
              req.set_trim_from_crop, req.set_bleed_from_trim, bool(req.set_pdf_version), bool(req.set_output_intent),
              req.embed_fonts, req.set_document_title_from_filename, bool(req.set_language),
-             req.remove_hidden_layers_content]
+             req.remove_hidden_layers_content, req.set_trim_from_media, req.downsample_images, req.recompress_images,
+             req.flatten_transparency, bool(req.convert_colors), req.remove_white_overprint,
+             req.set_black_text_overprint, bool(req.convert_to_pdfx), req.remove_embedded_files, req.remove_metadata,
+             req.remove_interpolation]
     if not any(flags):
         raise HTTPException(status_code=400, detail="Choose at least one fixup")
     if req.profile_id or req.profile_name:
@@ -2609,6 +4271,42 @@ def fix(req: FixRequest, principal: Principal = Depends(get_principal), db: Sess
                 _embed_fonts_gs(gs, src, dst, password)
                 src, password = dst, None
                 applied.append({"fixup": "embed_fonts", "changed": 1, "detail": "re-distilled with all fonts embedded"})
+        if req.flatten_transparency or req.convert_colors:
+            try:
+                with pikepdf.open(src, password=password or "") as pk:
+                    n_pages = len(pk.pages)
+            except pikepdf.PasswordError as e:
+                raise HTTPException(status_code=401, detail="PDF is password protected") from e
+            sel = _pages(req.pages, n_pages)
+        if req.flatten_transparency:
+            from ..flattener import flatten_file, preset_options
+
+            dst = Path(tmp) / "flattened.pdf"
+            # render the flattened regions in CMYK when the document is being converted to CMYK anyway
+            space = {"raster_colorspace": "cmyk"} if req.convert_colors == "cmyk" else None
+            rep_f = flatten_file(src, password, dst, preset_options(req.flatten_preset, space), pages=sel)
+            src, password = dst, None
+            done_pages = [r for r in rep_f["pages"] if r["mode"] in ("regions", "full-page")]
+            applied.append({"fixup": "flatten_transparency", "changed": len(done_pages),
+                            "detail": f"{len(done_pages)} page(s) flattened ({req.flatten_preset} resolution); "
+                                      f"{sum(r['regions'] for r in done_pages)} region(s) rasterised"})
+            warnings.extend(rep_f["warnings"])
+        if req.convert_colors:
+            dest_req = ConvertColorsRequest(file_id=req.file_id, target=req.convert_colors,
+                                            destination=req.color_destination
+                                            if req.color_destination != "auto" else "auto")
+            dest_icc, dest_label, w = _destination(dest_req)
+            warnings.extend(w)
+            data_c, stats_c, w = convert_native(src, password, sel, req.convert_colors, dest_icc,
+                                                spots_to_process=req.convert_spots_to_process)
+            warnings.extend(w)
+            dst = Path(tmp) / "colors.pdf"
+            dst.write_bytes(data_c)
+            src, password = dst, None
+            applied.append({"fixup": "convert_colors", "changed": stats_c.get("colors", 0) + stats_c.get("images", 0),
+                            "detail": f"to {req.convert_colors.upper()} ({dest_label}): {stats_c.get('colors', 0)} "
+                                      f"colour(s), {stats_c.get('images', 0)} image(s), "
+                                      f"{stats_c.get('shadings', 0)} shading(s)"})
         # stage 2: PyMuPDF for form flattening
         if req.flatten_form_fields:
             doc = pymupdf.open(src)
@@ -2625,6 +4323,11 @@ def fix(req: FixRequest, principal: Principal = Depends(get_principal), db: Sess
             applied.append({"fixup": "flatten_form_fields", "changed": n,
                             "detail": f"{n} form field widget(s) merged into the page content"})
         # stage 3: pikepdf for everything structural
+        dpis: dict[int, float] = {}
+        if req.downsample_images or req.recompress_images:
+            from . import optimizer as opt
+
+            dpis = opt._display_dpi(src, password)
         try:
             pdf = pikepdf.open(src, password=password or "")
         except pikepdf.PasswordError as e:
@@ -2700,6 +4403,78 @@ def fix(req: FixRequest, principal: Principal = Depends(get_principal), db: Sess
                     _set_output_intent(pdf, req.set_output_intent, subtype)
                     applied.append({"fixup": "set_output_intent", "changed": 1,
                                     "detail": f"{req.set_output_intent} output intent ({subtype}) embedded"})
+            if req.set_trim_from_media:
+                n = 0
+                d = req.trim_inset_mm * PT_PER_MM
+                for i in idx:
+                    po = pdf.pages[i].obj
+                    media = _pike_box(po, "/MediaBox")
+                    if media is None or media[2] - media[0] <= 2 * d or media[3] - media[1] <= 2 * d:
+                        continue
+                    po.TrimBox = Array([_num(v) for v in (media[0] + d, media[1] + d, media[2] - d, media[3] - d)])
+                    n += 1
+                applied.append({"fixup": "set_trim_from_media", "changed": n,
+                                "detail": f"TrimBox = MediaBox - {req.trim_inset_mm:g} mm on {n} page(s)"})
+            if req.downsample_images or req.recompress_images:
+                from . import optimizer as opt
+
+                olog = opt._Log()
+                total_down = total_re = 0
+                if req.downsample_images:
+                    tgt = int(req.downsample_target_ppi)
+                    above = int(req.downsample_above_ppi)
+                    io_ = opt.ImageOptions(color_dpi=tgt, gray_dpi=tgt, mono_dpi=None, color_above_dpi=above,
+                                           gray_above_dpi=int(req.downsample_above_ppi), color_compression="keep",
+                                           jpeg_quality=req.image_quality, mono_compression="keep")
+                    st_ = opt._process_images(pdf, dpis, io_, olog, lambda f, m: None)
+                    total_down = st_.downsampled
+                    applied.append({"fixup": "downsample_images", "changed": st_.downsampled,
+                                    "detail": f"{st_.downsampled} image(s) above {req.downsample_above_ppi:g} ppi "
+                                              f"downsampled to {req.downsample_target_ppi:g} ppi"})
+                if req.recompress_images:
+                    jpx = {}
+                    for xref, eff in dpis.items():
+                        try:
+                            o = pdf.get_object((xref, 0))
+                        except Exception:  # noqa: BLE001
+                            continue
+                        flt = _get(o, "/Filter")
+                        names = [_name(x) for x in flt] if isinstance(flt, Array) else [_name(flt)] if flt else []
+                        if "JPXDecode" in names:
+                            jpx[xref] = eff
+                    io_ = opt.ImageOptions(color_dpi=None, gray_dpi=None, mono_dpi=None, color_compression="jpeg",
+                                           jpeg_quality=req.image_quality, mono_compression="keep",
+                                           skip_if_larger=False)
+                    st_ = opt._process_images(pdf, jpx, io_, olog, lambda f, m: None)
+                    total_re = st_.recompressed + st_.downsampled
+                    applied.append({"fixup": "recompress_images", "changed": total_re,
+                                    "detail": f"{total_re} JPEG 2000 image(s) re-encoded as JPEG; LZW streams "
+                                              "recompressed with Flate"})
+                warnings.extend(olog.warnings)
+                del total_down
+            if req.remove_white_overprint or req.set_black_text_overprint:
+                ofx = _OverprintFixer(pdf, req.remove_white_overprint, req.set_black_text_overprint,
+                                      req.black_text_max_size_pt)
+                for i in idx:
+                    ofx.page(pdf.pages[i])
+                if req.remove_white_overprint:
+                    applied.append({"fixup": "remove_white_overprint", "changed": ofx.white_fixed,
+                                    "detail": f"overprint switched off for {ofx.white_fixed} white object(s)"})
+                if req.set_black_text_overprint:
+                    applied.append({"fixup": "set_black_text_overprint", "changed": ofx.black_fixed,
+                                    "detail": f"{ofx.black_fixed} black text run(s) up to "
+                                              f"{req.black_text_max_size_pt:g} pt set to overprint"})
+            if req.remove_embedded_files:
+                n = _remove_embedded_files(pdf)
+                applied.append({"fixup": "remove_embedded_files", "changed": n, "detail": f"{n} attachment(s) removed"})
+            if req.remove_interpolation:
+                n = 0
+                for o in pdf.objects:
+                    if isinstance(o, pikepdf.Stream) and _get(o, "/Interpolate") is True:
+                        del o["/Interpolate"]
+                        n += 1
+                applied.append({"fixup": "remove_interpolation", "changed": n,
+                                "detail": f"interpolation removed from {n} image(s)"})
             if req.set_document_title_from_filename:
                 title = Path(sf.name).stem.replace("_", " ").strip() or sf.name
                 pdf.docinfo["/Title"] = pikepdf.String(title)
@@ -2727,11 +4502,31 @@ def fix(req: FixRequest, principal: Principal = Depends(get_principal), db: Sess
                     warnings.append(f"The version number was lowered to {v}; features newer than PDF {v} (e.g. "
                                     "transparency or JPEG 2000) are not removed by this.")
                 applied.append({"fixup": "set_pdf_version", "changed": 1, "detail": f"PDF {pdf.pdf_version} -> {v}"})
+            if req.remove_metadata:
+                n = _remove_metadata(pdf)
+                applied.append({"fixup": "remove_metadata", "changed": n,
+                                "detail": f"{n} metadata entr{'y' if n == 1 else 'ies'} removed (XMP, document "
+                                          "information, private application data)"})
             if pdf.is_encrypted:
                 save_kw["encryption"] = False
                 warnings.append("The output is not encrypted (encryption was removed when the file was rewritten).")
             file_id, out_path = store.output_path(with_suffix(sf.name, "-fixed"))
-            pdf.save(out_path, **save_kw)
+            pdf.save(Path(tmp) / "pre-x.pdf" if req.convert_to_pdfx else out_path, **save_kw)
+        if req.convert_to_pdfx:
+            from . import standards
+
+            prof, ident, w = _pdfx_intent(req.pdfx_intent)
+            if req.convert_to_pdfx in ("x-1a", "x-3") and prof.n != 4:
+                raise HTTPException(status_code=422, detail="PDF/X-1a and X-3 need a CMYK output intent")
+            warnings.extend(w)
+            warnings.extend(standards.apply_pdfx(Path(tmp) / "pre-x.pdf", out_path, req.convert_to_pdfx, prof, ident,
+                                                 None, False))
+            applied.append({"fixup": "convert_to_pdfx", "changed": 1,
+                            "detail": f"{standards.PDFX_VERSION[req.convert_to_pdfx]} identification and "
+                                      f"{ident.get('condition') or ident.get('identifier')} output intent written"})
+            if req.convert_to_pdfx in ("x-1a", "x-3") and not (req.flatten_transparency and req.convert_colors):
+                warnings.append("PDF/X-1a and X-3 also need flattened transparency and CMYK-only colour; run "
+                                "'Flatten transparency' and 'Convert colours' too, or check the re-run results.")
         out = store.register_output(file_id, out_path, "application/pdf")
 
     data = {
@@ -2739,6 +4534,64 @@ def fix(req: FixRequest, principal: Principal = Depends(get_principal), db: Sess
         "preflight": _preflight_path(out.fs_path, out.name, None, req.pages, rerun, rerun_profile) if rerun else None,
     }
     return ToolResult(outputs=[file_out(out)], data=data, warnings=warnings)
+
+
+class FixProfileRequest(_FileReq):
+    profile_id: str | None = None
+    profile_name: str | None = None
+    checks: list[CheckSpec] | None = None
+    include_warnings: bool = Field(default=True, description="Also fix checks that only warn")
+
+    @field_validator("checks", mode="before")
+    @classmethod
+    def _checks(cls, v: Any) -> Any:
+        return _parse_checks_field(v)
+
+
+_MAX_KEYS = {"hairline_min_width_pt", "downsample_target_ppi", "bleed_mm"}
+_MIN_KEYS = {"downsample_above_ppi", "black_text_max_size_pt"}
+
+
+@router.post("/fix-profile", response_model=ToolResult)
+def fix_profile(req: FixProfileRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Preflight with a profile, then run only the fixups linked to the checks that failed (and warned),
+    and re-check with the same profile."""
+    sf = require_pdf(req.file_id)
+    profile, checks = _resolve_profile(db, principal.subject, req.profile_id, req.profile_name, req.checks)
+    if not checks:
+        raise HTTPException(status_code=400, detail="The profile has no checks")
+    before = _preflight_path(sf.fs_path, sf.name, req.password, req.pages, checks, profile)
+    bad = {"fail", "warn"} if req.include_warnings else {"fail"}
+    failing = {r["check"] for r in before["results"] if r["status"] in bad}
+    fields: dict[str, Any] = {}
+    linked: list[dict[str, str]] = []
+    for spec in checks:
+        if spec["check"] not in failing:
+            continue
+        for fx in spec.get("fixups") or []:
+            for k, v in FIXUPS[fx][2](spec["params"]).items():
+                if k in fields and k in _MAX_KEYS:
+                    fields[k] = max(fields[k], v)
+                elif k in fields and k in _MIN_KEYS:
+                    fields[k] = min(fields[k], v)
+                elif isinstance(v, bool):
+                    fields[k] = fields.get(k, False) or v
+                else:
+                    fields.setdefault(k, v)
+            linked.append({"check": spec["check"], "fixup": fx, "label": FIXUPS[fx][0]})
+    if not fields:
+        msg = ("No failing check has a linked fixup." if failing else "Every check passed; nothing to fix.")
+        return ToolResult(outputs=[], data={"before": before, "linked": [], "fixes": [], "preflight": before},
+                          warnings=[msg])
+    recheck = {} if profile["id"] == "inline" else {"profile_id": profile["id"]}
+    try:
+        fr = FixRequest(file_id=req.file_id, password=req.password, pages=req.pages, **recheck, **fields)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=f"Linked fixups could not be combined: {e}") from e
+    res = fix(fr, principal, db)
+    data = dict(res.data or {})
+    data.update(before=before, linked=linked)
+    return ToolResult(outputs=res.outputs, data=data, warnings=res.warnings)
 
 
 class FixHairlinesRequest(_FileReq):
@@ -2759,10 +4612,19 @@ def fix_hairlines(req: FixHairlinesRequest, principal: Principal = Depends(get_p
 
 class ConvertColorsRequest(_FileReq):
     target: Literal["gray", "cmyk", "rgb"] = "gray"
-    method: Literal["auto", "ghostscript", "rasterize"] = "auto"
+    method: Literal["auto", "ghostscript", "native", "rasterize"] = "auto"
     preserve_black: bool = True
     dpi: int = Field(default=200, ge=50, le=600)
     flatten_annotations: bool = False  # rasterize method: convert annotations/fields into the page image
+    # native method (vector-preserving, no Ghostscript)
+    destination: Literal["auto", "fogra39", "swop", "srgb", "gray22", "custom"] = "auto"
+    icc_file_id: str | None = None
+    intent: Literal["perceptual", "relative", "saturation", "absolute"] = "relative"
+    convert_text: bool = True
+    convert_vector: bool = True
+    convert_images: bool = True
+    convert_shadings: bool = True
+    spots_to_process: bool = False
 
 
 class _TextOnly:
@@ -2988,11 +4850,28 @@ def convert_colors(req: ConvertColorsRequest):
         raise HTTPException(status_code=501, detail="Colour conversion with Ghostscript requires Ghostscript; "
                                                     "install it and set FOLIO_GS_BIN (or use method 'rasterize').")
     if method == "auto":
-        method = "ghostscript" if gs else "rasterize"
-        if gs is None:
-            warnings.append(f"Ghostscript is not installed, so pages were rasterised at {req.dpi} dpi in "
-                            f"{req.target.upper()}: vector art and text became an image (the text is kept as an "
-                            "invisible, searchable layer). Install Ghostscript for a vector-preserving conversion.")
+        custom = (req.destination not in ("auto",) or not (req.convert_text and req.convert_vector
+                                                            and req.convert_images and req.convert_shadings)
+                  or req.spots_to_process)
+        method = "ghostscript" if gs and not custom else "native"
+    if method == "native":
+        dest_icc, dest_label, w = _destination(req)
+        warnings.extend(w)
+        data, stats, w = convert_native(sf.fs_path, req.password, idx, req.target, dest_icc, req.intent,
+                                        req.preserve_black, req.spots_to_process, req.convert_text,
+                                        req.convert_vector, req.convert_images, req.convert_shadings)
+        warnings.extend(w)
+        out = store.save_bytes(data, with_suffix(sf.name, f"-{req.target}"), "application/pdf")
+        return ToolResult(
+            outputs=[file_out(out, n)],
+            data={"target": req.target, "method": "native", "pages_converted": len(idx), "destination": dest_label,
+                  "intent": req.intent, "preserve_black": req.preserve_black, "spots_to_process": req.spots_to_process,
+                  "converted": {"colors": stats.get("colors", 0), "spots": stats.get("spots", 0),
+                                "images": stats.get("images", 0), "shadings": stats.get("shadings", 0),
+                                "shadings_rasterized": stats.get("shadings_rasterized", 0),
+                                "forms": stats.get("forms", 0)}},
+            warnings=warnings,
+        )
     if method == "ghostscript":
         assert gs is not None
         with tempfile.TemporaryDirectory(prefix="folio-colors-") as tmp:

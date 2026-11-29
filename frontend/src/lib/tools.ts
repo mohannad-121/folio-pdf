@@ -50,6 +50,7 @@ export type OptionField =
   | { type: 'color'; key: string; label: string; default?: string }
   | { type: 'password'; key: string; label: string; help?: string }
   | { type: 'file'; key: string; label: string; accept?: string; help?: string } // extra single upload -> file_id
+  | { type: 'font'; key: string; label: string; default?: string; help?: string } // standard PDF font or a downloaded 'gf-<id>' family
 
 export interface ToolDef {
   id: string
@@ -76,6 +77,27 @@ export interface ToolDef {
 const FEATURE_MODULES = import.meta.glob<{ TOOLS?: ToolDef[]; TOOL_ORDER?: string[] }>('./tools/*.ts', { eager: true })
 const FEATURE_TOOLS: ToolDef[] = Object.values(FEATURE_MODULES).flatMap((m) => m.TOOLS ?? [])
 const FEATURE_ORDER: string[] = Object.values(FEATURE_MODULES).flatMap((m) => m.TOOL_ORDER ?? [])
+
+/** LibreOffice PDF export options shared by the Word, Excel and PowerPoint tools (OfficeRequest). */
+const OFFICE_PDFA: OptionField = {
+  type: 'select',
+  key: 'pdfa',
+  label: 'PDF/A archive format',
+  default: 'none',
+  options: [
+    { value: 'none', label: 'None (regular PDF)' },
+    { value: '1', label: 'PDF/A-1b' },
+    { value: '2', label: 'PDF/A-2b (recommended for archiving)' },
+    { value: '3', label: 'PDF/A-3b' },
+  ],
+}
+const officeOptions = (bookmarksLabel: string, extra: OptionField[] = []): OptionField[] => [
+  { type: 'checkbox', key: 'tagged', label: 'Tagged PDF (accessible)', default: true, help: 'Keeps headings, lists, tables and reading order for screen readers and reflow.' },
+  { type: 'checkbox', key: 'bookmarks', label: bookmarksLabel, default: true },
+  { type: 'checkbox', key: 'export_comments', label: 'Export comments as PDF comments', default: false },
+  ...extra,
+  OFFICE_PDFA,
+]
 
 const CORE_TOOLS: ToolDef[] = [
   // ---- Organize ----------------------------------------------------------
@@ -239,6 +261,7 @@ const CORE_TOOLS: ToolDef[] = [
     input: { kind: 'office' },
     endpoint: '/api/convert/office-to-pdf',
     featured: true,
+    options: officeOptions('Headings become bookmarks'),
   },
   {
     id: 'excel-to-pdf',
@@ -248,6 +271,7 @@ const CORE_TOOLS: ToolDef[] = [
     icon: 'Table',
     input: { kind: 'office' },
     endpoint: '/api/convert/office-to-pdf',
+    options: officeOptions('Sheet names become bookmarks'),
   },
   {
     id: 'powerpoint-to-pdf',
@@ -257,6 +281,7 @@ const CORE_TOOLS: ToolDef[] = [
     icon: 'Presentation',
     input: { kind: 'office' },
     endpoint: '/api/convert/office-to-pdf',
+    options: officeOptions('Slide titles become bookmarks', [{ type: 'checkbox', key: 'hidden_slides', label: 'Include hidden slides', default: false }]),
   },
   {
     id: 'images-to-pdf',
@@ -444,6 +469,7 @@ const CORE_TOOLS: ToolDef[] = [
       { type: 'number', key: 'opacity', label: 'Opacity', min: 0, max: 1, step: 0.05, default: 0.3 },
       { type: 'number', key: 'rotation', label: 'Rotation (°)', min: -180, max: 180, default: 45 },
       { type: 'number', key: 'font_size', label: 'Font size', min: 6, max: 300, default: 60 },
+      { type: 'font', key: 'font', label: 'Font', default: 'helv', help: 'A standard font, or one you downloaded from the font library (embedded in the PDF).' },
       { type: 'color', key: 'color', label: 'Color', default: '#ff0000' },
       { type: 'select', key: 'position', label: 'Position', default: 'center', options: [{ value: 'center', label: 'Center' }, { value: 'tile', label: 'Tiled' }, { value: 'top', label: 'Top' }, { value: 'bottom', label: 'Bottom' }] },
       { type: 'checkbox', key: 'under', label: 'Place under content', default: false },
@@ -466,6 +492,7 @@ const CORE_TOOLS: ToolDef[] = [
       { type: 'text', key: 'format', label: 'Format', default: '{n}', help: 'Use {n} for the number and {total} for the page count, e.g. "Page {n} of {total}".' },
       { type: 'number', key: 'start', label: 'Start at', min: 1, default: 1 },
       { type: 'number', key: 'font_size', label: 'Font size', min: 6, max: 72, default: 11 },
+      { type: 'font', key: 'font', label: 'Font', default: 'helv', help: 'A standard font, or one you downloaded from the font library (embedded in the PDF).' },
       { type: 'pages', key: 'pages', label: 'Pages', default: 'all' },
     ],
   },
@@ -485,6 +512,7 @@ const CORE_TOOLS: ToolDef[] = [
       { type: 'text', key: 'footer_center', label: 'Footer center', default: '{n}' },
       { type: 'text', key: 'footer_right', label: 'Footer right' },
       { type: 'number', key: 'font_size', label: 'Font size', min: 6, max: 48, default: 10 },
+      { type: 'font', key: 'font', label: 'Font', default: 'helv', help: 'A standard font, or one you downloaded from the font library (embedded in the PDF).' },
       { type: 'number', key: 'bates_start', label: 'Bates start', min: 0, help: 'Use {bates} in any slot. Leave empty to disable.' },
     ],
   },

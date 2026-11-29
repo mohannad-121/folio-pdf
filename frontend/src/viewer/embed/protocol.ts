@@ -1,24 +1,38 @@
 /**
  * Embeddable viewer: URL options, the postMessage protocol and snippet builders.
  *
- * The bare route /embed/:fileId renders a read-only viewer meant for an <iframe>. Options come
- * from the query string (every one optional):
+ * Bare routes meant for an <iframe>:
+ *
+ *   /embed/:fileId            an uploaded file (expires with the upload store)
+ *   /embed/share/:token       a share link: honours its download / print permissions and password
+ *   /embed/library/:docId     a library document of the signed-in user
+ *
+ * Options come from the query string (every one optional):
  *
  *   toolbar=0      hide the toolbar          download=0   hide the download button
  *   print=0        hide the print button     search=0     hide the search box
  *   open=0         hide "Open in Folio"      page=3       start on page 3
  *   zoom=width|page|125                      theme=auto|light|dark
  *   q=invoice      run a search on load      origin=https://host.example  (postMessage target)
+ *   annotations=1  comment tool: click the page to add notes (sent to the host, never saved)
+ *
+ * A share link's own permissions always win: download=1 cannot re-enable a download the owner
+ * turned off.
  *
  * Messages (window.postMessage, JSON objects):
  *   host -> viewer   {type:'goto', page} · {type:'search', q} · {type:'zoom', zoom}
+ *                    {type:'loadAnnotations', annotations: EmbedAnnotation[] | JSON string}
  *   viewer -> host   {source:'folio-embed', type:'ready', pageCount, page}
+ *                    {source:'folio-embed', type:'open', kind, name, pageCount}
  *                    {source:'folio-embed', type:'page', page, pageCount}
+ *                    {source:'folio-embed', type:'pageview', page, ms}   time spent on a page
  *                    {source:'folio-embed', type:'selection', text, page}
- *                    {source:'folio-embed', type:'searchresults', q, count}
+ *                    {source:'folio-embed', type:'search', q, count}  (also 'searchresults')
+ *                    {source:'folio-embed', type:'download'} · {type:'print'}
+ *                    {source:'folio-embed', type:'annotationsChanged', annotations, json}
  *                    {source:'folio-embed', type:'error', message}
  *
- * public/embed.js wraps all of this as window.FolioEmbed.create(el, {fileId, ...}).
+ * public/embed.js wraps all of this as window.FolioEmbed.create(el, {fileId | shareToken | docId, ...}).
  */
 
 export type EmbedTheme = 'auto' | 'light' | 'dark'
@@ -37,6 +51,8 @@ export interface EmbedOptions {
   q: string
   /** Origin of the host page; when set, events are only posted to (and accepted from) it. */
   origin: string | null
+  /** Comment tool layer (notes are reported to the host with annotationsChanged). */
+  annotations: boolean
 }
 
 export const EMBED_DEFAULTS: EmbedOptions = {
@@ -50,6 +66,7 @@ export const EMBED_DEFAULTS: EmbedOptions = {
   theme: 'auto',
   q: '',
   origin: null,
+  annotations: false,
 }
 
 export const ZOOM_MIN = 10
@@ -94,6 +111,7 @@ export function parseEmbedOptions(sp: URLSearchParams): EmbedOptions {
     theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
     q: (sp.get('q') ?? '').slice(0, 200),
     origin: parseOrigin(sp.get('origin')),
+    annotations: flag(sp, 'annotations', false),
   }
 }
 
@@ -108,8 +126,17 @@ export function embedQuery(o: Partial<EmbedOptions>): string {
   if (o.theme && o.theme !== 'auto') sp.set('theme', o.theme)
   if (o.q) sp.set('q', o.q)
   if (o.origin) sp.set('origin', o.origin)
+  if (o.annotations) sp.set('annotations', '1')
   const s = sp.toString()
   return s ? `?${s}` : ''
+}
+
+export function embedShareUrl(base: string, token: string, o: Partial<EmbedOptions> = {}): string {
+  return `${base.replace(/\/+$/, '')}/embed/share/${encodeURIComponent(token)}${embedQuery(o)}`
+}
+
+export function embedLibraryUrl(base: string, docId: string, o: Partial<EmbedOptions> = {}): string {
+  return `${base.replace(/\/+$/, '')}/embed/library/${encodeURIComponent(docId)}${embedQuery(o)}`
 }
 
 export function embedUrl(base: string, fileId: string, o: Partial<EmbedOptions> = {}): string {
@@ -162,13 +189,70 @@ export function scriptSnippet(base: string, fileId: string, o: Partial<EmbedOpti
 
 // ---- messages ---------------------------------------------------------------------------------
 
-export type HostMessage = { type: 'goto'; page: number } | { type: 'search'; q: string } | { type: 'zoom'; zoom: EmbedZoom }
+/** A note placed with the comment tool. `x` / `y` are fractions (0..1) of the page box. */
+export interface EmbedAnnotation {
+  id: string
+  page: number
+  x: number
+  y: number
+  text: string
+  author?: string
+  color?: string
+  created: string
+  updated?: string
+}
+
+export const MAX_ANNOTATIONS = 1000
+const COLOR = /^#[0-9a-f]{6}$/i
+
+export function sanitizeAnnotations(raw: unknown, pageCount = Number.MAX_SAFE_INTEGER): EmbedAnnotation[] {
+  if (!Array.isArray(raw)) return []
+  const out: EmbedAnnotation[] = []
+  const seen = new Set<string>()
+  for (const a of raw.slice(0, MAX_ANNOTATIONS)) {
+    if (!a || typeof a !== 'object') continue
+    const r = a as Record<string, unknown>
+    const page = Math.floor(Number(r.page))
+    const x = Number(r.x)
+    const y = Number(r.y)
+    if (!Number.isFinite(page) || page < 1 || page > pageCount || !Number.isFinite(x) || !Number.isFinite(y)) continue
+    let id = typeof r.id === 'string' && r.id.length <= 64 ? r.id : ''
+    if (!id || seen.has(id)) id = `a${Math.random().toString(36).slice(2, 10)}`
+    seen.add(id)
+    out.push({
+      id,
+      page,
+      x: Math.min(1, Math.max(0, x)),
+      y: Math.min(1, Math.max(0, y)),
+      text: typeof r.text === 'string' ? r.text.slice(0, 5000) : '',
+      author: typeof r.author === 'string' ? r.author.slice(0, 100) : undefined,
+      color: typeof r.color === 'string' && COLOR.test(r.color) ? r.color : undefined,
+      created: typeof r.created === 'string' ? r.created.slice(0, 40) : new Date().toISOString(),
+      updated: typeof r.updated === 'string' ? r.updated.slice(0, 40) : undefined,
+    })
+  }
+  return out
+}
+
+export type HostMessage =
+  | { type: 'goto'; page: number }
+  | { type: 'search'; q: string }
+  | { type: 'zoom'; zoom: EmbedZoom }
+  | { type: 'loadAnnotations'; annotations: EmbedAnnotation[] }
+
+export type EmbedSourceKind = 'file' | 'share' | 'library'
 
 export type EmbedEvent =
   | { type: 'ready'; pageCount: number; page: number }
+  | { type: 'open'; kind: EmbedSourceKind; name: string; pageCount: number }
   | { type: 'page'; page: number; pageCount: number }
+  | { type: 'pageview'; page: number; ms: number }
   | { type: 'selection'; text: string; page: number | null }
+  | { type: 'search'; q: string; count: number }
   | { type: 'searchresults'; q: string; count: number }
+  | { type: 'download' }
+  | { type: 'print' }
+  | { type: 'annotationsChanged'; annotations: EmbedAnnotation[]; json: string }
   | { type: 'error'; message: string }
 
 export function parseHostMessage(data: unknown): HostMessage | null {
@@ -182,6 +266,18 @@ export function parseHostMessage(data: unknown): HostMessage | null {
   if (d.type === 'zoom') {
     const zoom = parseZoom(d.zoom)
     return zoom === null ? null : { type: 'zoom', zoom }
+  }
+  if (d.type === 'loadAnnotations') {
+    let list: unknown = d.annotations
+    if (typeof list === 'string') {
+      if (list.length > 2_000_000) return null
+      try {
+        list = JSON.parse(list)
+      } catch {
+        return null
+      }
+    }
+    return Array.isArray(list) ? { type: 'loadAnnotations', annotations: sanitizeAnnotations(list) } : null
   }
   return null
 }

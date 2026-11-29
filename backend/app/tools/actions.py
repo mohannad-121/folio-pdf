@@ -15,6 +15,14 @@ state (and the caller's ``Authorization`` / ``X-Forwarded-For`` headers forwarde
 batch rules and daily usage apply to every step exactly as if the user had called the tool. Tools
 that answer with a job are polled until they finish.
 
+Every finished run (saved, ad hoc, resumed or from a watched folder) fires the ``watch.run.completed``
+webhook event for its owner.
+
+Steps may also be *instructions*: a message shown while a step-wise run (``pause_at_instructions``)
+waits for the person to continue (``POST /runs/resume``); unattended runs skip them. Steps marked
+``prompt_user`` have their options asked before each run (sent back as ``overrides``). Actions shared
+with an organization (``teams.shared_refs``) are listed read-only and can be run or duplicated.
+
 Watched folders (self-hosted / desktop) poll a directory, wait until a new file's size is stable for
 two polls, copy it into the store, run the folder's action and write the outputs to ``output_path``.
 They are configured with ``FOLIO_WATCH_FOLDERS`` (a JSON list) or, when that is empty, from the UI
@@ -25,9 +33,12 @@ from __future__ import annotations
 
 import asyncio
 import fnmatch
+import hashlib
+import hmac
 import json
 import logging
 import re
+import secrets
 import shutil
 import threading
 import time
@@ -43,7 +54,7 @@ from typing import Any, Literal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -76,6 +87,8 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/actions/import"): "action-wizard",
     ("POST", "/api/actions/{action_id}/run"): "run-action",
     ("POST", "/api/actions/run-adhoc"): "run-action",
+    ("POST", "/api/actions/runs/resume"): "run-action",
+    ("POST", "/api/actions/runs/discard"): "run-action",
     ("POST", "/api/actions/watch/folders"): "watch-folders",
     ("PUT", "/api/actions/watch/folders/{folder_id}"): "watch-folders",
     ("DELETE", "/api/actions/watch/folders/{folder_id}"): "watch-folders",
@@ -195,19 +208,26 @@ def _check_template(template: str) -> str:
 
 
 class StepIn(BaseModel):
-    """One step of an action."""
+    """One step of an action: a tool call, or an instruction shown to the person running it."""
 
-    endpoint: str = Field(min_length=6, max_length=200, description="Tool endpoint, e.g. /api/organize/rotate")
+    kind: Literal["tool", "instruction"] = "tool"
+    endpoint: str = Field(default="", max_length=200, description="Tool endpoint, e.g. /api/organize/rotate")
     options: dict[str, Any] = Field(default_factory=dict)
     input_mode: Literal["each", "all"] = "each"
     stop_on_error: bool = True
     label: str | None = Field(default=None, max_length=120)
     enabled: bool = True
+    # Ask for this step's options before every run (pre-filled with the saved ones).
+    prompt_user: bool = False
+    # Instruction steps: the message shown while the run pauses (skipped in watched folders).
+    message: str = Field(default="", max_length=4000)
 
     @field_validator("endpoint")
     @classmethod
     def _endpoint(cls, v: str) -> str:
         v = v.strip().rstrip("/")
+        if not v:
+            return v
         if not _ENDPOINT_RE.fullmatch(v):
             raise ValueError("endpoint must be a Folio tool path such as /api/organize/rotate")
         if any(v == p or v.startswith(p + "/") for p in _RESERVED_PREFIXES):
@@ -221,6 +241,17 @@ class StepIn(BaseModel):
         if len(json.dumps(clean, default=str)) > 64_000:
             raise ValueError("step options are too large")
         return clean
+
+    @model_validator(mode="after")
+    def _by_kind(self) -> StepIn:
+        if self.kind == "instruction":
+            self.message = self.message.strip()
+            if not self.message:
+                raise ValueError("an instruction step needs a message")
+            self.endpoint, self.options, self.prompt_user = "", {}, False
+        elif len(self.endpoint) < 6:
+            raise ValueError("endpoint is required for a tool step, e.g. /api/organize/rotate")
+        return self
 
 
 class OutputSpec(BaseModel):
@@ -265,6 +296,9 @@ class ActionOut(BaseModel):
     created: str | None = None
     updated: str | None = None
     warnings: list[str] = Field(default_factory=list)
+    # Set for an action shared with one of the caller's organizations (read-only for them).
+    shared: dict[str, Any] | None = None
+    read_only: bool = False
 
 
 class _FilesIn(BaseModel):
@@ -289,6 +323,13 @@ class _FilesIn(BaseModel):
 class RunRequest(_FilesIn):
     # step index -> options merged over that step's saved options for this run only
     overrides: dict[int, dict[str, Any]] = Field(default_factory=dict)
+    # Stop at each enabled instruction step and return a resume token (step-wise run). When False,
+    # instruction steps are skipped (as in watched folders).
+    pause_at_instructions: bool = False
+
+
+class ResumeRequest(BaseModel):
+    resume_token: str = Field(min_length=20, max_length=200)
 
 
 class AdhocRunRequest(RunRequest):
@@ -430,6 +471,8 @@ def build_catalog(app: Any) -> dict[str, dict[str, Any]]:
 def _step_warnings(steps: list[StepIn], catalog: dict[str, dict[str, Any]]) -> list[str]:
     warnings: list[str] = []
     for i, s in enumerate(steps, 1):
+        if s.kind == "instruction":
+            continue
         entry = catalog.get(s.endpoint)
         if entry is None:
             warnings.append(f"Step {i}: {s.endpoint} is not available on this server")
@@ -590,19 +633,63 @@ class _Runner:
             body["file_ids"] = ids
         return body
 
-    async def run(self, steps: list[StepIn], items: list[_Item], overrides: dict[int, dict[str, Any]]) -> tuple:
+    async def run(
+        self,
+        steps: list[StepIn],
+        items: list[_Item],
+        overrides: dict[int, dict[str, Any]],
+        *,
+        start: int = 0,
+        state: _Run | None = None,
+        per_file_errors: dict[int, list[str]] | None = None,
+        pause: bool = False,
+    ) -> tuple:
+        """Run ``steps[start:]``. Returns ``(items, state, per_file_errors, paused_index)``.
+
+        With ``pause`` the run stops *at* the next enabled instruction step (``paused_index`` is its
+        index and its record has status ``paused``); otherwise instruction steps are skipped.
+        """
         transport = httpx.ASGITransport(
             app=_as_principal_app(self.app, self.principal),
             raise_app_exceptions=False,
             client=((self.principal.ip if self.principal else None) or "127.0.0.1", 0),
         )
-        state = _Run()
-        per_file_errors: dict[int, list[str]] = {}
+        state = state or _Run()
+        per_file_errors = per_file_errors if per_file_errors is not None else {}
         n = len(steps)
         async with httpx.AsyncClient(
             transport=transport, base_url="http://folio.internal", headers=self.headers, timeout=None
         ) as client:
-            for idx, step in enumerate(steps):
+            for idx in range(start, n):
+                step = steps[idx]
+                if step.kind == "instruction":
+                    rec_i: dict[str, Any] = {
+                        "index": idx + 1,
+                        "step": step.label or "Instruction",
+                        "endpoint": "",
+                        "kind": "instruction",
+                        "mode": step.input_mode,
+                        "status": "skipped",
+                        "duration_ms": 0,
+                        "calls": 0,
+                        "outputs": [],
+                        "error": None,
+                        "message": step.message,
+                    }
+                    state.steps.append(rec_i)
+                    if state.aborted:
+                        rec_i["error"] = "Not run: an earlier step failed"
+                    elif not step.enabled:
+                        rec_i["error"] = "Step disabled"
+                    elif not items:
+                        rec_i["error"] = "No files left to process"
+                    elif not pause:
+                        rec_i["error"] = "Instruction skipped (unattended run)"
+                    else:
+                        rec_i["status"] = "paused"
+                        self.progress(min(0.99, idx / n), f"Step {idx + 1}/{n}: waiting for you to continue")
+                        return items, state, per_file_errors, idx
+                    continue
                 label = step.label or (self.catalog.get(step.endpoint) or {}).get("label") or step.endpoint
                 rec: dict[str, Any] = {
                     "index": idx + 1,
@@ -690,7 +777,7 @@ class _Runner:
                     items = []  # the remaining steps are reported as skipped
                     continue
                 items = new_items
-        return items, state, per_file_errors
+        return items, state, per_file_errors, None
 
 
 def _slug(text: str) -> str:
@@ -786,24 +873,134 @@ def _finalize(
     return outputs, files, names_by_source
 
 
-def execute(
+@dataclass
+class _PausedRun:
+    """A step-wise run waiting at an instruction step (kept in memory; see :func:`_park`)."""
+
+    owner: str
+    definition: ActionIn
+    inputs: list[_Item]
+    items: list[_Item]
+    state: _Run
+    per_file_errors: dict[int, list[str]]
+    overrides: dict[int, dict[str, Any]]
+    index: int
+    elapsed_ms: int
+    created: float = field(default_factory=time.monotonic)
+
+
+# Paused runs live in this process's memory (they hold live upload-store items and closures). This
+# matches the rest of the run machinery (the watcher poller is per process too): Folio's server is
+# one uvicorn worker. Behind several workers, resume must be routed to the same worker (sticky
+# sessions); otherwise POST /runs/resume answers 404 and the client restarts the run.
+PAUSE_TTL_SECONDS = 3600
+MAX_PAUSED_RUNS = 500
+_paused: dict[str, _PausedRun] = {}
+_paused_lock = threading.Lock()
+
+
+def _token_key(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _park(run: _PausedRun) -> str:
+    """Store a paused run under a fresh unguessable token (only its sha256 is kept)."""
+    token = secrets.token_urlsafe(32)
+    now = time.monotonic()
+    with _paused_lock:
+        for k in [k for k, r in _paused.items() if now - r.created > PAUSE_TTL_SECONDS]:
+            _paused.pop(k, None)
+        while len(_paused) >= MAX_PAUSED_RUNS:
+            _paused.pop(min(_paused, key=lambda k: _paused[k].created), None)
+        _paused[_token_key(token)] = run
+    return token
+
+
+def _take(token: str, owner: str) -> _PausedRun:
+    """Remove and return the paused run for ``token`` if ``owner`` started it (404 otherwise)."""
+    key = _token_key(token)
+    with _paused_lock:
+        run = _paused.get(key)
+        if run is None or not hmac.compare_digest(run.owner.encode(), owner.encode()):
+            raise HTTPException(status_code=404, detail="This paused run was not found; start the action again")
+        _paused.pop(key, None)
+    if time.monotonic() - run.created > PAUSE_TTL_SECONDS:
+        raise HTTPException(status_code=410, detail="This paused run expired; start the action again")
+    return run
+
+
+def _segment(
     definition: ActionIn,
-    file_ids: list[str],
+    inputs: list[_Item],
+    items: list[_Item],
     *,
     principal: Principal | None,
-    headers: dict[str, str] | None = None,
-    progress: ProgressFn | None = None,
-    overrides: dict[int, dict[str, Any]] | None = None,
-    app: Any = None,
+    headers: dict[str, str] | None,
+    progress: ProgressFn | None,
+    overrides: dict[int, dict[str, Any]],
+    app: Any,
+    start: int = 0,
+    state: _Run | None = None,
+    per_file_errors: dict[int, list[str]] | None = None,
+    elapsed_ms: int = 0,
+    pause: bool = False,
 ) -> ToolResult:
-    """Run ``definition`` over ``file_ids`` (blocking; call from a worker thread)."""
     app = app or _the_app()
     progress = progress or (lambda _f, _m: None)
     catalog = build_catalog(app)
-    inputs = [_Item(fid, store.get(fid).name, i) for i, fid in enumerate(file_ids)]
     runner = _Runner(app, principal, headers or {}, progress, catalog)
     t0 = time.perf_counter()
-    items, state, per_file_errors = asyncio.run(runner.run(definition.steps, list(inputs), overrides or {}))
+    items, state, per_file_errors, paused = asyncio.run(
+        runner.run(
+            definition.steps,
+            list(items),
+            overrides,
+            start=start,
+            state=state,
+            per_file_errors=per_file_errors,
+            pause=pause,
+        )
+    )
+    elapsed = elapsed_ms + int((time.perf_counter() - t0) * 1000)
+    if paused is not None:
+        step = definition.steps[paused]
+        token = _park(
+            _PausedRun(
+                owner=principal.subject if principal else "",
+                definition=definition,
+                inputs=inputs,
+                items=items,
+                state=state,
+                per_file_errors=per_file_errors,
+                overrides=overrides,
+                index=paused,
+                elapsed_ms=elapsed,
+            )
+        )
+        current = []
+        for it in items:
+            with suppress(HTTPException):
+                current.append(file_out(store.get(it.file_id)).model_dump())
+        data = {
+            "action": definition.name,
+            "status": "paused",
+            "paused_at": paused,
+            "step_number": paused + 1,
+            "step_count": len(definition.steps),
+            "label": step.label or "Instruction",
+            "instruction": step.message,
+            "resume_token": token,
+            "expires_in": PAUSE_TTL_SECONDS,
+            "files_in": len(inputs),
+            "files_out": 0,
+            "duration_ms": elapsed,
+            "zipped": False,
+            "steps": state.steps,
+            "per_file": [],
+            "files": [],
+            "current": current,
+        }
+        return ToolResult(outputs=[], data=data, warnings=list(state.warnings))
     progress(0.99, "Writing outputs")
     outputs, files, names_by_source = _finalize(items, inputs, definition)
     per_file: list[dict[str, Any]] = []
@@ -833,13 +1030,73 @@ def execute(
         "status": status,
         "files_in": len(inputs),
         "files_out": len(files),
-        "duration_ms": int((time.perf_counter() - t0) * 1000),
+        "duration_ms": elapsed,
         "zipped": bool(definition.output.zip and files),
         "steps": state.steps,
         "per_file": per_file,
         "files": files,
     }
     return ToolResult(outputs=outputs, data=data, warnings=warnings)
+
+
+def execute(
+    definition: ActionIn,
+    file_ids: list[str],
+    *,
+    principal: Principal | None,
+    headers: dict[str, str] | None = None,
+    progress: ProgressFn | None = None,
+    overrides: dict[int, dict[str, Any]] | None = None,
+    app: Any = None,
+    pause_at_instructions: bool = False,
+) -> ToolResult:
+    """Run ``definition`` over ``file_ids`` (blocking; call from a worker thread).
+
+    With ``pause_at_instructions`` the run stops at the first enabled instruction step and the result
+    has ``data.status == "paused"`` with a ``resume_token`` for :func:`resume`; without it (watched
+    folders, AI actions) instruction steps are skipped.
+    """
+    inputs = [_Item(fid, store.get(fid).name, i) for i, fid in enumerate(file_ids)]
+    return _segment(
+        definition,
+        inputs,
+        list(inputs),
+        principal=principal,
+        headers=headers,
+        progress=progress,
+        overrides=overrides or {},
+        app=app,
+        pause=pause_at_instructions,
+    )
+
+
+def resume(
+    run: _PausedRun,
+    *,
+    principal: Principal | None,
+    headers: dict[str, str] | None = None,
+    progress: ProgressFn | None = None,
+    app: Any = None,
+) -> ToolResult:
+    """Confirm the instruction ``run`` waits at and run on to the next one (or the end)."""
+    rec = next((r for r in run.state.steps if r.get("index") == run.index + 1 and r.get("status") == "paused"), None)
+    if rec is not None:
+        rec["status"], rec["error"], rec["confirmed"] = "pass", None, True
+    return _segment(
+        run.definition,
+        run.inputs,
+        run.items,
+        principal=principal,
+        headers=headers,
+        progress=progress,
+        overrides=run.overrides,
+        app=app,
+        start=run.index + 1,
+        state=run.state,
+        per_file_errors=run.per_file_errors,
+        elapsed_ms=run.elapsed_ms,
+        pause=True,
+    )
 
 
 def _forward_headers(request: Request) -> dict[str, str]:
@@ -861,18 +1118,74 @@ def _check_overrides(overrides: dict[int, dict[str, Any]], n_steps: int) -> None
         )
 
 
+def _webhook_owner(subject: str | None) -> str | None:
+    """The webhook owner for a principal subject (mirrors ``webhooks.owner_of``)."""
+    if subject and not subject.startswith("ip:"):
+        return subject
+    return "local" if not settings.accounts_enabled else subject
+
+
+def emit_run_completed(subject: str | None, data: dict[str, Any]) -> None:
+    """Fire ``watch.run.completed`` to the owner's webhooks (best effort; never raises)."""
+    owner = _webhook_owner(subject)
+    if not owner:
+        return
+    try:
+        from . import webhooks  # noqa: PLC0415 - optional module, read-only use
+
+        webhooks.emit(owner, "watch.run.completed", data)
+    except Exception:  # noqa: BLE001
+        log.debug("Could not emit watch.run.completed", exc_info=True)
+
+
+def _run_summary(result: ToolResult, source: str, **extra: Any) -> dict[str, Any]:
+    d = result.data or {}
+    return {
+        "source": source,
+        "action": d.get("action"),
+        "status": d.get("status"),
+        "files_in": d.get("files_in"),
+        "files_out": d.get("files_out"),
+        "duration_ms": d.get("duration_ms"),
+        "outputs": [{"name": o.name, "file_id": o.file_id, "size": o.size} for o in result.outputs],
+        **extra,
+    }
+
+
+def _check_override_steps(overrides: dict[int, dict[str, Any]], definition: ActionIn) -> None:
+    for i in overrides:
+        if definition.steps[i].kind == "instruction":
+            raise HTTPException(status_code=422, detail=f"Step {i + 1} is an instruction; it has no options")
+
+
 def _submit_run(
-    request: Request, principal: Principal, definition: ActionIn, ids: list[str], overrides: dict[int, dict[str, Any]]
+    request: Request,
+    principal: Principal,
+    definition: ActionIn,
+    ids: list[str],
+    overrides: dict[int, dict[str, Any]],
+    pause: bool = False,
 ) -> JobOut:
     _check_overrides(overrides, len(definition.steps))
+    _check_override_steps(overrides, definition)
     app = _the_app(request)
     headers = _forward_headers(request)
 
     def work(progress: ProgressFn) -> ToolResult:
         progress(0.0, f"Starting {definition.name}")
-        return execute(
-            definition, ids, principal=principal, headers=headers, progress=progress, overrides=overrides, app=app
+        result = execute(
+            definition,
+            ids,
+            principal=principal,
+            headers=headers,
+            progress=progress,
+            overrides=overrides,
+            app=app,
+            pause_at_instructions=pause,
         )
+        if (result.data or {}).get("status") != "paused":
+            emit_run_completed(principal.subject, _run_summary(result, "run"))
+        return result
 
     return _run_jobs.submit(work)
 
@@ -1014,6 +1327,97 @@ def _owned(db: Session, action_id: str, principal: Principal) -> SavedAction:
     if row is None or row.owner != principal.subject:
         raise HTTPException(status_code=404, detail="Action not found")
     return row
+
+
+def _org_refs(db: Session, principal: Principal) -> list[dict[str, Any]]:
+    """Actions shared with the caller's organizations (``teams.shared_refs``; [] without teams)."""
+    if principal.user is None or not settings.accounts_enabled:
+        return []
+    try:
+        from . import teams  # noqa: PLC0415 - optional module; read-only use
+    except Exception:  # noqa: BLE001
+        return []
+    try:
+        return list(teams.shared_refs(db, principal.user, "action"))
+    except Exception as e:  # noqa: BLE001 - a broken teams module must not hide the user's own actions
+        log.warning("Could not read organization-shared actions: %s", e)
+        return []
+
+
+def _shared_info(ref: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "org_id": ref.get("org_id"),
+        "org_name": ref.get("org_name"),
+        "shared_by": str(ref.get("shared_by") or ""),
+        "label": ref.get("label"),
+    }
+
+
+def _same_user(a: Any, b: Any) -> bool:
+    """User ids may come back as uuid strings with or without dashes (SQLite CHAR(32))."""
+    na, nb = valid_uuid(str(a or "")), valid_uuid(str(b or ""))
+    return bool(na and nb and na == nb)
+
+
+def _shared_row(db: Session, action_id: str, principal: Principal) -> tuple[SavedAction, dict[str, Any]] | None:
+    """The action if it is shared with one of the caller's orgs and still belongs to its sharer."""
+    if not valid_uuid(action_id):
+        return None
+    for ref in _org_refs(db, principal):
+        if str(ref.get("ref_id")) != action_id:
+            continue
+        row = db.get(SavedAction, action_id)
+        if row is not None and _share_still_valid(db, principal, row, ref):
+            return row, ref
+    return None
+
+
+def _share_still_valid(db: Session, principal: Principal, row: SavedAction, ref: dict[str, Any]) -> bool:
+    """Whether an org share of ``row`` still grants the caller access.
+
+    The sharer must still own the action (it may have been deleted or reassigned) and must still be
+    a member of the organization it was shared with. ``teams.can_use_shared`` checks both; the local
+    owner check is kept as a second guard (and as the whole check if teams lacks the helper).
+    """
+    if not _same_user(row.owner, ref.get("shared_by")):
+        return False
+    try:
+        from . import teams  # noqa: PLC0415 - optional module; read-only use
+    except Exception:  # noqa: BLE001
+        return False
+    check = getattr(teams, "can_use_shared", None)
+    if check is None:
+        return True
+    try:
+        share = check(db, principal.user, "action", row.id)
+    except Exception as e:  # noqa: BLE001 - fail closed
+        log.warning("Could not verify an organization share: %s", e)
+        return False
+    if share is None:
+        return False
+    # can_use_shared returns one valid share; accept this ref only if it is for that org (another
+    # ref of the same action, for an org the sharer is still in, is checked on its own turn).
+    org = str(ref.get("org_id") or "")
+    return not org or str(getattr(share, "org_id", "")) == org
+
+
+def _readable(db: Session, action_id: str, principal: Principal) -> tuple[SavedAction, dict[str, Any] | None]:
+    """An action the caller owns, or one shared with their organization (read-only). 404 otherwise."""
+    row = db.get(SavedAction, action_id) if valid_uuid(action_id) else None
+    if row is not None and row.owner == principal.subject:
+        return row, None
+    shared = _shared_row(db, action_id, principal)
+    if shared is None:
+        raise HTTPException(status_code=404, detail="Action not found")
+    return shared
+
+
+def _out_shared(row: SavedAction, ref: dict[str, Any] | None) -> ActionOut:
+    out = _out(row)
+    if ref is not None:
+        out.shared = _shared_info(ref)
+        out.read_only = True
+    return out
 
 
 def _definition(row: SavedAction) -> ActionIn:
@@ -1164,7 +1568,7 @@ def run_adhoc(
 ):
     """Run steps (or a saved action by ``action_id``) without saving anything. Returns a job."""
     if req.action_id:
-        definition = _definition(_owned(db, req.action_id, principal))
+        definition = _definition(_readable(db, req.action_id, principal)[0])
     else:
         raw_steps: Any = req.steps
         if isinstance(raw_steps, str):
@@ -1200,7 +1604,31 @@ def run_adhoc(
         if set_zip and req.zip is not None:
             out.zip = req.zip
         definition = definition.model_copy(update={"output": out})
-    return _submit_run(request, principal, definition, req.ids(), req.overrides)
+    return _submit_run(request, principal, definition, req.ids(), req.overrides, req.pause_at_instructions)
+
+
+@router.post("/runs/resume", response_model=JobOut)
+def resume_run(req: ResumeRequest, request: Request, principal: Principal = Depends(get_principal)):
+    """Continue a step-wise run past the instruction it paused at. Returns a job like ``/run``."""
+    run = _take(req.resume_token, principal.subject)
+    app = _the_app(request)
+    headers = _forward_headers(request)
+
+    def work(progress: ProgressFn) -> ToolResult:
+        progress(run.index / max(1, len(run.definition.steps)), f"Continuing {run.definition.name}")
+        result = resume(run, principal=principal, headers=headers, progress=progress, app=app)
+        if (result.data or {}).get("status") != "paused":
+            emit_run_completed(principal.subject, _run_summary(result, "run"))
+        return result
+
+    return _run_jobs.submit(work)
+
+
+@router.post("/runs/discard")
+def discard_run(req: ResumeRequest, principal: Principal = Depends(get_principal)):
+    """Stop a paused run (its intermediate files expire with the file store)."""
+    _take(req.resume_token, principal.subject)
+    return {"discarded": True}
 
 
 # ---- routes: watched folders ------------------------------------------------------------------
@@ -1336,7 +1764,13 @@ class _Watcher:
         self.last_scan: dict[str, float] = {}
         self.errors: dict[str, str] = {}
         self._processed: dict[str, dict[str, str]] | None = None
-        self.running = False
+        # Number of live poller tasks. Several app lifespans can overlap (e.g. two TestClients, or an
+        # app restarted in-process); the poller counts as running while any of them is alive.
+        self.pollers = 0
+
+    @property
+    def running(self) -> bool:
+        return self.pollers > 0
 
     # -- persistence --
     @property
@@ -1495,6 +1929,10 @@ class _Watcher:
                 duration_ms=int((time.perf_counter() - t0) * 1000),
                 error="; ".join(str(s.get("error")) for s in failed) or None,
             )
+            emit_run_completed(
+                f.owner,
+                _run_summary(result, "watch", folder_id=f.id, file=entry.name, written=written, error=event["error"]),
+            )
         except Exception as e:  # noqa: BLE001
             detail = e.detail if isinstance(e, HTTPException) else f"{type(e).__name__}: {e}"
             event = self._event(
@@ -1535,7 +1973,7 @@ def _folder_principal(owner: str | None) -> Principal:
 
 
 async def _poller() -> None:
-    watcher.running = True
+    watcher.pollers += 1
     try:
         while True:
             tick = 30.0
@@ -1551,7 +1989,7 @@ async def _poller() -> None:
                 log.exception("Watched-folder scan failed")
             await asyncio.sleep(tick)
     finally:
-        watcher.running = False
+        watcher.pollers = max(0, watcher.pollers - 1)
 
 
 def _visible(f: _Folder, principal: Principal) -> bool:
@@ -1659,10 +2097,26 @@ def scan_now(principal: Principal = Depends(get_principal)):
 
 @router.get("")
 def list_actions(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """The caller's actions, then actions shared with their organizations (tagged ``shared``)."""
     rows = db.scalars(
         select(SavedAction).where(SavedAction.owner == principal.subject).order_by(SavedAction.updated_at.desc())
     ).all()
-    return {"actions": [_out(r) for r in rows]}
+    own_ids = {r.id for r in rows}
+    shared: list[ActionOut] = []
+    seen: set[str] = set()
+    for ref in _org_refs(db, principal):
+        rid = str(ref.get("ref_id") or "")
+        if rid in own_ids or rid in seen or not valid_uuid(rid):
+            continue
+        row = db.get(SavedAction, rid)
+        if row is None or not _share_still_valid(db, principal, row, ref):
+            continue
+        seen.add(rid)
+        try:
+            shared.append(_out_shared(row, ref))
+        except ValidationError:  # a stored action that no longer validates is skipped, not fatal
+            continue
+    return {"actions": [_out(r) for r in rows] + shared, "shared_count": len(shared)}
 
 
 @router.post("", response_model=ActionOut)
@@ -1675,7 +2129,8 @@ def create_action(
 
 @router.get("/{action_id}", response_model=ActionOut)
 def get_action(action_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    return _out(_owned(db, action_id, principal))
+    row, ref = _readable(db, action_id, principal)
+    return _out_shared(row, ref)
 
 
 @router.put("/{action_id}", response_model=ActionOut)
@@ -1707,16 +2162,18 @@ def delete_action(action_id: str, principal: Principal = Depends(get_principal),
 
 @router.post("/{action_id}/duplicate", response_model=ActionOut)
 def duplicate_action(action_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    src = _owned(db, action_id, principal)
+    """Copy one of your actions, or an organization-shared one into your own actions ("Duplicate to mine")."""
+    src, ref = _readable(db, action_id, principal)
     definition = _definition(src)
-    copy = definition.model_copy(update={"name": f"{definition.name} (copy)"[:120]})
+    name = definition.name if ref is not None else f"{definition.name} (copy)"
+    copy = definition.model_copy(update={"name": name[:120]})
     return _out(_save_new(db, principal.subject, copy, source=src.source))
 
 
 @router.get("/{action_id}/export")
 def export_action(action_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Download the action as JSON (Folio's equivalent of an Acrobat ``.sequ`` file)."""
-    row = _owned(db, action_id, principal)
+    row, _ref = _readable(db, action_id, principal)
     definition = _definition(row)
     doc = {
         "format": _EXPORT_FORMAT,
@@ -1740,6 +2197,11 @@ def run_action(
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ):
-    """Run a saved action over ``file_ids``. Returns a job; poll ``GET /api/jobs/{job_id}``."""
-    definition = _definition(_owned(db, action_id, principal))
-    return _submit_run(request, principal, definition, req.ids(), req.overrides)
+    """Run a saved (or organization-shared) action over ``file_ids``. Returns a job; poll ``GET /api/jobs/{id}``.
+
+    ``overrides`` replaces options of single steps for this run (the answers to prompt steps);
+    ``pause_at_instructions`` stops at instruction steps (continue with ``POST /runs/resume``).
+    """
+    row, _ref = _readable(db, action_id, principal)
+    definition = _definition(row)
+    return _submit_run(request, principal, definition, req.ids(), req.overrides, req.pause_at_instructions)

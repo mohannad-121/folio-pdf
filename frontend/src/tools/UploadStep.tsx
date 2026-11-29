@@ -47,7 +47,7 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder, on
           const f = files.find((x) => x.slot === slot)
           const label = t(pair.name)
           return (
-            <section key={pair.name} aria-label={`${label} PDF`}>
+            <section key={pair.name} aria-label={t('tools.uploadStep.labelPdf', { label })}>
               <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-muted">
                 <span className={clsx('inline-grid size-5 place-items-center rounded-full text-[11px] font-semibold text-white', slot === 0 ? 'bg-[var(--accent,var(--color-brand-600))]' : 'bg-cat-review-500')}>{slot + 1}</span>
                 {label}

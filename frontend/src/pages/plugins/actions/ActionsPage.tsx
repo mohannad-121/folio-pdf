@@ -1,9 +1,10 @@
 /**
- * Action Wizard page (/actions and /tools/run-action): saved actions and samples, the step builder,
+ * Action Wizard page (/actions and /tools/run-action): saved actions, actions shared by your
+ * organization (read-only; run them or duplicate them into your own), samples, the step builder,
  * runs over dropped files with live progress, import/export and watched folders.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, FolderSync, Package, Plus, Upload, Workflow } from 'lucide-react'
+import { Building, Copy, Download, FolderSync, MessageSquareText, Package, Plus, Upload, Workflow } from 'lucide-react'
 import clsx from 'clsx'
 import { apiErrorFrom, apiFetch, uploadFiles } from '../../../lib/api'
 import { handleGatingError } from '../../../lib/upgrade'
@@ -25,10 +26,12 @@ import {
   installSample,
   listActions,
   updateAction,
+  isInstruction,
   type CatalogEntry,
   type Sample,
   type SavedAction,
 } from './api'
+import { useT } from '../../../lib/i18n'
 
 type Tab = 'actions' | 'watch'
 
@@ -36,12 +39,14 @@ const blankDraft = (): Draft => ({ name: 'New action', description: '', steps: [
 const snapshot = (d: Draft) => JSON.stringify(cleanAction(fromDraft(d)))
 
 export default function ActionsPage() {
+  const t = useT()
   const [tab, setTab] = useState<Tab>('actions')
   const [actions, setActions] = useState<SavedAction[] | null>(null)
   const [catalog, setCatalog] = useState<CatalogEntry[]>([])
   const [samples, setSamples] = useState<Sample[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selected, setSelected] = useState<string | null>(null) // saved id, or null for a new draft
+  const [sharedView, setSharedView] = useState<SavedAction | null>(null) // an org-shared action (read-only)
   const [draft, setDraft] = useState<Draft>(blankDraft)
   const [baseline, setBaseline] = useState<string>('')
   const [warnings, setWarnings] = useState<string[]>([])
@@ -84,12 +89,27 @@ export default function ActionsPage() {
   }, [])
 
   const catalogMap = useMemo(() => new Map(catalog.map((c) => [c.endpoint, c])), [catalog])
+  const mine = useMemo(() => (actions ?? []).filter((a) => !a.read_only), [actions])
+  const shared = useMemo(() => (actions ?? []).filter((a) => a.read_only), [actions])
+  const sharedByOrg = useMemo(() => {
+    const out = new Map<string, SavedAction[]>()
+    for (const a of shared) {
+      const key = a.shared?.org_name || 'Organization'
+      out.set(key, [...(out.get(key) ?? []), a])
+    }
+    return [...out.entries()].sort(([x], [y]) => x.localeCompare(y))
+  }, [shared])
   const dirty = snapshot(draft) !== baseline
 
-  const confirmDiscard = () => !dirty || window.confirm('Discard unsaved changes to this action?')
+  const confirmDiscard = () => !dirty || window.confirm(t('actions.actionsPage.discardUnsavedChangesToThis'))
 
   const open = (a: SavedAction) => {
     if (!confirmDiscard()) return
+    if (a.read_only) {
+      setSharedView(a)
+      return
+    }
+    setSharedView(null)
     const d = toDraft(a)
     setSelected(a.id)
     setDraft(d)
@@ -99,6 +119,7 @@ export default function ActionsPage() {
 
   const startNew = () => {
     if (!confirmDiscard()) return
+    setSharedView(null)
     setSelected(null)
     setDraft(blankDraft())
     setBaseline('')
@@ -121,7 +142,7 @@ export default function ActionsPage() {
       setDraft(d)
       setBaseline(snapshot(d))
       setWarnings(saved.warnings ?? [])
-      toast.success('Action saved', saved.name)
+      toast.success(t('actions.actionsPage.actionSaved'), saved.name)
     } catch (e) {
       guard(e, 'Could not save the action')
     } finally {
@@ -138,14 +159,14 @@ export default function ActionsPage() {
       setDraft(d)
       setBaseline(snapshot(d))
       setWarnings(a.warnings ?? [])
-      toast.success('Sample added to your actions', a.name)
+      toast.success(t('actions.actionsPage.sampleAddedToYourActions'), a.name)
     } catch (e) {
       guard(e, 'Could not install the sample')
     }
   }
 
   const onDelete = async (a: SavedAction) => {
-    if (!window.confirm(`Delete "${a.name}"?`)) return
+    if (!window.confirm(t('actions.actionsPage.deleteName', { name: a.name }))) return
     try {
       await deleteAction(a.id)
       if (selected === a.id) {
@@ -162,8 +183,18 @@ export default function ActionsPage() {
   const onDuplicate = async (a: SavedAction) => {
     try {
       const copy = await duplicateAction(a.id)
-      await reload()
-      toast.success('Action duplicated', copy.name)
+      const list = await reload()
+      if (a.read_only) {
+        // "Duplicate to mine": open the editable copy
+        const fresh = list.find((x) => x.id === copy.id) ?? copy
+        setSharedView(null)
+        const d = toDraft(fresh)
+        setSelected(fresh.id)
+        setDraft(d)
+        setBaseline(snapshot(d))
+        setWarnings(fresh.warnings ?? [])
+        toast.success(t('actions.actionsPage.copiedToYourActions'), copy.name)
+      } else toast.success(t('actions.actionsPage.actionDuplicated'), copy.name)
     } catch (e) {
       guard(e, 'Could not duplicate the action')
     }
@@ -174,7 +205,7 @@ export default function ActionsPage() {
       const [up] = await uploadFiles([file])
       const r = await importActions(up.file_id)
       await reload()
-      toast.success(`Imported ${r.count} action${r.count === 1 ? '' : 's'}`)
+      toast.success(t('actions.actionsPage.importedCountActionValue', { count: r.count, value: r.count === 1 ? '' : 's' }))
       if (r.imported[0]) open(r.imported[0])
     } catch (e) {
       guard(e, 'Import failed')
@@ -204,16 +235,16 @@ export default function ActionsPage() {
           <Workflow size={24} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-title text-2xl">Action Wizard</h1>
-          <p className="text-sm text-muted">Chain tools into reusable actions and run them over many files at once, or automatically on a watched folder.</p>
+          <h1 className="text-title text-2xl">{t('actions.actionsPage.actionWizard')}</h1>
+          <p className="text-sm text-muted">{t('actions.actionsPage.chainToolsIntoReusableActions')}</p>
         </div>
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
-          aria-label="Section"
+          aria-label={t('common.section')}
           options={[
-            { value: 'actions', label: 'Actions', icon: <Workflow size={14} /> },
-            { value: 'watch', label: 'Watched folders', icon: <FolderSync size={14} /> },
+            { value: 'actions', label: t('common.actions'), icon: <Workflow size={14} /> },
+            { value: 'watch', label: t('actions.actionsPage.watchedFolders'), icon: <FolderSync size={14} /> },
           ]}
         />
       </header>
@@ -222,24 +253,24 @@ export default function ActionsPage() {
 
       {tab === 'watch' ? (
         <Card>
-          <WatchFolders actions={actions ?? []} samples={samples} />
+          <WatchFolders actions={mine} samples={samples} />
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
           <aside className="space-y-5">
             <div className="flex gap-2">
               <Button size="sm" leftIcon={<Plus />} onClick={startNew} block>
-                New action
+                {t('actions.actionsPage.newAction')}
               </Button>
-              <Button size="sm" variant="secondary" leftIcon={<Upload />} onClick={() => importInput.current?.click()} title="Import a .json action file">
-                Import
+              <Button size="sm" variant="secondary" leftIcon={<Upload />} onClick={() => importInput.current?.click()} title={t('actions.actionsPage.importAJsonActionFile')}>
+                {t('common.import')}
               </Button>
               <input
                 ref={importInput}
                 type="file"
                 accept=".json,application/json"
                 className="sr-only"
-                aria-label="Import action file"
+                aria-label={t('actions.actionsPage.importActionFile')}
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   e.target.value = ''
@@ -249,35 +280,35 @@ export default function ActionsPage() {
             </div>
 
             <section>
-              <h2 className="text-eyebrow mb-2 text-muted">My actions</h2>
+              <h2 className="text-eyebrow mb-2 text-muted">{t('actions.actionsPage.myActions')}</h2>
               {actions === null ? (
                 <div className="space-y-2">
                   <Skeleton className="h-14 rounded-xl" />
                   <Skeleton className="h-14 rounded-xl" />
                 </div>
-              ) : actions.length === 0 ? (
-                <p className="text-sm text-muted">No saved actions yet. Build one, or install a sample below.</p>
+              ) : mine.length === 0 ? (
+                <p className="text-sm text-muted">{t('actions.actionsPage.noSavedActionsYetBuild')}</p>
               ) : (
                 <ul className="space-y-1.5">
-                  {actions.map((a) => (
+                  {mine.map((a) => (
                     <li key={a.id}>
                       <div className={clsx('group rounded-xl border p-2.5 transition-colors', selected === a.id ? 'border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_7%,var(--color-surface))]' : 'border-border bg-surface hover:bg-surface-2')}>
                         <button type="button" className="block w-full text-left" onClick={() => open(a)}>
                           <span className="block truncate text-sm font-medium">{a.name}</span>
                           <span className="block text-xs text-muted">
-                            {a.steps.length} step{a.steps.length === 1 ? '' : 's'}
-                            {a.output.zip ? ' · ZIP' : ''}
+                            {t('actions.actionsPage.lengthStepValue', { length: a.steps.length, value: a.steps.length === 1 ? '' : 's' })}
+                            {a.output.zip ? t('actions.actionsPage.zip') : ''}
                           </span>
                         </button>
                         <div className="mt-1.5 flex gap-1">
-                          <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-fg" title="Export as JSON" onClick={() => void onExport(a)}>
-                            <Download size={13} aria-hidden="true" /> Export
+                          <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-fg" title={t('actions.actionsPage.exportAsJson')} onClick={() => void onExport(a)}>
+                            <Download size={13} aria-hidden="true" /> {t('common.export')}
                           </button>
                           <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-fg" onClick={() => void onDuplicate(a)}>
-                            <Copy size={13} aria-hidden="true" /> Duplicate
+                            <Copy size={13} aria-hidden="true" /> {t('common.duplicate')}
                           </button>
                           <button type="button" className="ml-auto inline-flex h-7 items-center rounded-md px-2 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10" onClick={() => void onDelete(a)}>
-                            Delete
+                            {t('common.delete')}
                           </button>
                         </div>
                       </div>
@@ -287,8 +318,45 @@ export default function ActionsPage() {
               )}
             </section>
 
+            {sharedByOrg.length > 0 && (
+              <section aria-labelledby="org-actions">
+                <h2 id="org-actions" className="text-eyebrow mb-2 flex items-center gap-1.5 text-muted">
+                  <Building size={13} aria-hidden="true" /> {t('common.organization')}
+                </h2>
+                <div className="space-y-3">
+                  {sharedByOrg.map(([org, list]) => (
+                    <div key={org}>
+                      {sharedByOrg.length > 1 && <p className="mb-1 px-1 text-xs font-medium text-muted">{org}</p>}
+                      <ul className="space-y-1.5">
+                        {list.map((a) => (
+                          <li key={a.id}>
+                            <div className={clsx('rounded-xl border p-2.5 transition-colors', sharedView?.id === a.id ? 'border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_7%,var(--color-surface))]' : 'border-border bg-surface hover:bg-surface-2')}>
+                              <button type="button" className="block w-full text-left" onClick={() => open(a)}>
+                                <span className="block truncate text-sm font-medium">{a.name}</span>
+                                <span className="block text-xs text-muted">
+                                  {t('actions.actionsPage.lengthStepValueSharedBy', { length: a.steps.length, value: a.steps.length === 1 ? '' : 's' })} {a.shared?.org_name ?? t('actions.actionsPage.yourOrganization')}
+                                </span>
+                              </button>
+                              <div className="mt-1.5 flex gap-1">
+                                <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-fg" onClick={() => void onDuplicate(a)}>
+                                  <Copy size={13} aria-hidden="true" /> {t('common.duplicateToMine')}
+                                </button>
+                                <button type="button" className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-fg" title={t('actions.actionsPage.exportAsJson')} onClick={() => void onExport(a)}>
+                                  <Download size={13} aria-hidden="true" /> {t('common.export')}
+                                </button>
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <section>
-              <h2 className="text-eyebrow mb-2 text-muted">Samples</h2>
+              <h2 className="text-eyebrow mb-2 text-muted">{t('actions.actionsPage.samples')}</h2>
               <ul className="space-y-1.5">
                 {samples.map((s) => (
                   <li key={s.id} className="rounded-xl border border-border bg-surface p-2.5">
@@ -299,13 +367,13 @@ export default function ActionsPage() {
                         <span className="block text-xs text-muted">{s.description}</span>
                         {!s.available && (
                           <Badge tone="warning" className="mt-1">
-                            Some steps unavailable here
+                            {t('actions.actionsPage.someStepsUnavailableHere')}
                           </Badge>
                         )}
                       </div>
                     </div>
                     <Button size="xs" variant="secondary" className="mt-2" onClick={() => void onInstall(s)}>
-                      Add to my actions
+                      {t('actions.actionsPage.addToMyActions')}
                     </Button>
                   </li>
                 ))}
@@ -313,6 +381,17 @@ export default function ActionsPage() {
             </section>
           </aside>
 
+          {sharedView ? (
+            <div className="min-w-0 space-y-6">
+              <Card>
+                <SharedActionView action={sharedView} catalog={catalogMap} onDuplicate={() => void onDuplicate(sharedView)} />
+              </Card>
+              <Card>
+                <h2 className="mb-3 text-base font-semibold">{t('common.run')}</h2>
+                <RunPanel action={sharedView} savedId={sharedView.id} catalog={catalogMap} />
+              </Card>
+            </div>
+          ) : (
           <div className="min-w-0 space-y-6">
             <Card>
               {catalog.length === 0 && !loadError ? (
@@ -325,16 +404,56 @@ export default function ActionsPage() {
               )}
             </Card>
             <Card>
-              <h2 className="mb-3 text-base font-semibold">Run</h2>
+              <h2 className="mb-3 text-base font-semibold">{t('common.run')}</h2>
               {draft.steps.length === 0 ? (
-                <EmptyState compact icon={<Workflow />} title="Add steps to run this action" description="Pick tools above; then drop files here to run them in order." />
+                <EmptyState compact icon={<Workflow />} title={t('actions.actionsPage.addStepsToRunThis')} description={t('actions.actionsPage.pickToolsAboveThenDrop')} />
               ) : (
-                <RunPanel action={cleanAction(fromDraft(draft))} savedId={selected && !dirty ? selected : null} />
+                <RunPanel action={cleanAction(fromDraft(draft))} savedId={selected && !dirty ? selected : null} catalog={catalogMap} />
               )}
             </Card>
           </div>
+          )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Read-only view of an action shared by your organization. */
+function SharedActionView({ action, catalog, onDuplicate }: { action: SavedAction; catalog: Map<string, CatalogEntry>; onDuplicate: () => void }) {
+  const t = useT()
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold">{action.name}</h2>
+          {action.description && <p className="text-sm text-muted">{action.description}</p>}
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+            <Building size={13} aria-hidden="true" /> {t('actions.actionsPage.sharedBy')} {action.shared?.org_name ?? t('actions.actionsPage.yourOrganization')} {t('actions.actionsPage.readOnly')}
+          </p>
+        </div>
+        <Button leftIcon={<Copy />} onClick={onDuplicate}>
+          {t('common.duplicateToMine')}
+        </Button>
+      </div>
+      <ol className="space-y-2">
+        {action.steps.map((s, i) => {
+          const instruction = isInstruction(s)
+          const entry = instruction ? undefined : catalog.get(s.endpoint)
+          return (
+            <li key={i} className={clsx('flex items-start gap-3 rounded-xl border p-3', s.enabled ? 'border-border' : 'border-dashed border-border opacity-70')}>
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold tabular">{instruction ? <MessageSquareText size={14} aria-label={t('common.instruction')} /> : i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">{s.label || (instruction ? t('common.instruction') : entry?.label || s.endpoint)}</span>
+                <span className="block text-xs text-muted">{instruction ? s.message : `${s.endpoint} · ${s.input_mode === 'all' ? t('actions.actionsPage.allFilesAtOnce') : t('actions.actionsPage.eachFile')}`}</span>
+              </div>
+              {s.prompt_user && <Badge tone="info">{t('actions.actionsPage.asks')}</Badge>}
+              {instruction && <Badge tone="warning">{t('actions.actionsPage.pauses')}</Badge>}
+              {!instruction && !entry && <Badge tone="warning">{t('actions.actionsPage.unavailable')}</Badge>}
+            </li>
+          )
+        })}
+      </ol>
     </div>
   )
 }

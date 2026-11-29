@@ -11,6 +11,7 @@ import { pop } from '../../lib/motion'
 import { Badge, Button, Dialog, OtpInput, Skeleton, toast } from '../ui'
 import { ErrorNote, PasswordField, ResendButton } from './AuthBits'
 import TotpSetup from './TotpSetup'
+import { translate, useT } from '../../lib/i18n'
 
 /** Wall-clock ms (kept out of render bodies). */
 const timestamp = () => Date.now()
@@ -62,10 +63,12 @@ export default function SecurityTab() {
 // ---------------------------------------------------------------------------
 
 function TwoFactorCard() {
+  const t = useT()
   const reduce = useReducedMotion()
   const listFactors = useAuth((s) => s.listFactors)
   const unenroll = useAuth((s) => s.unenroll)
   const aal = useAuth((s) => s.aal)
+  const orgRequired = useAuth((s) => !!s.me?.org_requires_mfa)
   const [factors, setFactors] = useState<TotpFactor[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [setupOpen, setSetupOpen] = useState(false)
@@ -88,6 +91,8 @@ function TwoFactorCard() {
 
   const verified = (factors ?? []).filter((f) => f.status === 'verified')
   const on = verified.length > 0
+  // An organization policy keeps at least one authenticator on the account.
+  const lastRequired = orgRequired && verified.length <= 1
 
   const remove = async () => {
     if (!removing) return
@@ -95,15 +100,15 @@ function TwoFactorCard() {
     try {
       // Removing a factor needs a fresh second factor (aal2).
       if (useAuth.getState().aal !== 'aal2') {
-        const ok = await requestMfa('Confirm it’s you before removing an authenticator.')
+        const ok = await requestMfa(t('cmp.auth.securityTab.confirmItsYouBeforeRemoving'))
         if (!ok) return
       }
       await unenroll(removing.id)
-      toast.success('Authenticator removed', verified.length > 1 ? undefined : 'Two-factor authentication is now off.')
+      toast.success(t('cmp.auth.securityTab.authenticatorRemoved'), verified.length > 1 ? undefined : t('cmp.auth.securityTab.twoFactorAuthenticationIsNow'))
       setRemoving(null)
       load()
     } catch (e) {
-      toast.error('Could not remove the authenticator', authError(e).message)
+      toast.error(t('cmp.auth.securityTab.couldNotRemoveTheAuthenticator'), authError(e).message)
     } finally {
       setBusy(false)
     }
@@ -113,10 +118,15 @@ function TwoFactorCard() {
     <Card
       icon={on ? <ShieldCheck /> : <ShieldOff />}
       tone={on ? 'success' : 'brand'}
-      title="Two-factor authentication"
-      description="Ask for a 6-digit code from an authenticator app when you sign in and before billing or account changes."
-      aside={factors === null ? <Skeleton className="h-5 w-12 rounded-full" /> : on ? <Badge tone="success" dot size="md">On</Badge> : <Badge tone="neutral" size="md">Off</Badge>}
+      title={t('cmp.auth.securityTab.twoFactorAuthentication')}
+      description={t('cmp.auth.securityTab.askForA6Digit')}
+      aside={factors === null ? <Skeleton className="h-5 w-12 rounded-full" /> : on ? <Badge tone="success" dot size="md">{t('common.on')}</Badge> : <Badge tone="neutral" size="md">{t('common.off')}</Badge>}
     >
+      {orgRequired && (
+        <p role="note" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          {on ? t('cmp.auth.securityTab.yourOrganizationRequiresTwoStep') : t('cmp.auth.securityTab.yourOrganizationRequiresTwoStep2')}
+        </p>
+      )}
       {factors === null ? (
         <div className="space-y-2">
           <Skeleton className="h-14 rounded-xl" />
@@ -131,20 +141,20 @@ function TwoFactorCard() {
                     <Smartphone size={16} aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{f.friendly_name || 'Authenticator app'}</div>
-                    <div className="text-xs text-muted">Added {fmtDate(f.created_at)} · TOTP</div>
+                    <div className="truncate text-sm font-medium">{f.friendly_name || t('cmp.auth.securityTab.authenticatorApp')}</div>
+                    <div className="text-xs text-muted">{t('cmp.auth.securityTab.addedDateTotp', { date: fmtDate(f.created_at) })}</div>
                   </div>
-                  <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" leftIcon={<Trash2 />} onClick={() => setRemoving(f)}>
-                    Remove
+                  <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" leftIcon={<Trash2 />} onClick={() => setRemoving(f)} disabled={lastRequired} title={lastRequired ? t('cmp.auth.securityTab.yourOrganizationRequiresTwoStep3') : undefined}>
+                    {t('common.remove')}
                   </Button>
                 </motion.li>
               ))}
             </AnimatePresence>
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted">{aal === 'aal2' ? 'This session is verified with your authenticator.' : 'This session hasn’t been verified with your authenticator yet.'}</p>
+            <p className="text-xs text-muted">{aal === 'aal2' ? t('cmp.auth.securityTab.thisSessionIsVerifiedWith') : t('cmp.auth.securityTab.thisSessionHasntBeenVerified')}</p>
             <Button variant="secondary" size="sm" leftIcon={<Plus />} onClick={() => setSetupOpen(true)}>
-              Add another app
+              {t('cmp.auth.securityTab.addAnotherApp')}
             </Button>
           </div>
         </div>
@@ -152,17 +162,17 @@ function TwoFactorCard() {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <p className="text-sm text-muted">
-              Even if someone learns your password, they can’t get in without your phone. Works with <span className="font-medium text-fg">Google Authenticator</span>, <span className="font-medium text-fg">Microsoft Authenticator</span>, <span className="font-medium text-fg">Authy</span> and <span className="font-medium text-fg">1Password</span>.
+              {t('cmp.auth.securityTab.evenIfSomeoneLearnsYour')} <span className="font-medium text-fg">{t('cmp.auth.securityTab.googleAuthenticator')}</span>, <span className="font-medium text-fg">{t('cmp.auth.securityTab.microsoftAuthenticator')}</span>, <span className="font-medium text-fg">{t('cmp.auth.securityTab.authy')}</span> {t('cmp.auth.securityTab.and')} <span className="font-medium text-fg">{t('cmp.auth.securityTab.n1password')}</span>.
             </p>
             {loadError && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{loadError}</p>}
           </div>
           <Button variant="accent" className="shrink-0 from-brand-600 to-cat-organize-600" leftIcon={<ShieldPlus />} onClick={() => setSetupOpen(true)}>
-            Set up authenticator app
+            {t('cmp.auth.securityTab.setUpAuthenticatorApp')}
           </Button>
         </div>
       )}
 
-      <Dialog open={setupOpen} onClose={() => setSetupOpen(false)} size="md" title="Set up an authenticator app" description="Scan the QR code, then enter the code your app shows.">
+      <Dialog open={setupOpen} onClose={() => setSetupOpen(false)} size="md" title={t('cmp.auth.securityTab.setUpAnAuthenticatorApp')} description={t('cmp.auth.securityTab.scanTheQrCodeThen')}>
         <div className="p-5">
           <TotpSetup
             onCancel={() => setSetupOpen(false)}
@@ -174,13 +184,13 @@ function TwoFactorCard() {
         </div>
       </Dialog>
 
-      <Dialog open={!!removing} onClose={() => !busy && setRemoving(null)} size="sm" title="Remove this authenticator?" description={verified.length > 1 ? 'You can still sign in with your other authenticator apps.' : 'Two-factor authentication turns off: only your password will protect your account.'}>
+      <Dialog open={!!removing} onClose={() => !busy && setRemoving(null)} size="sm" title={t('cmp.auth.securityTab.removeThisAuthenticator')} description={verified.length > 1 ? t('cmp.auth.securityTab.youCanStillSignIn') : t('cmp.auth.securityTab.twoFactorAuthenticationTurnsOff')}>
         <div className="flex justify-end gap-2 p-5">
           <Button variant="ghost" onClick={() => setRemoving(null)} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant="danger" loading={busy} onClick={() => void remove()}>
-            Remove
+            {t('common.remove')}
           </Button>
         </div>
       </Dialog>
@@ -193,6 +203,7 @@ function TwoFactorCard() {
 // ---------------------------------------------------------------------------
 
 function ChangePasswordCard() {
+  const t = useT()
   const updatePassword = useAuth((s) => s.updatePassword)
   const reauthenticate = useAuth((s) => s.reauthenticate)
   const email = useAuth((s) => s.user?.email ?? s.me?.user?.email ?? '')
@@ -219,13 +230,13 @@ function ChangePasswordCard() {
   const attempt = async (withNonce?: string): Promise<void> => {
     try {
       await updatePassword(next, withNonce)
-      toast.success('Password changed', 'Use your new password next time you sign in.')
+      toast.success(t('cmp.auth.securityTab.passwordChanged'), t('cmp.auth.securityTab.useYourNewPasswordNext'))
       reset()
     } catch (e) {
       const info = authError(e)
       if (info.code === 'insufficient_aal') {
-        if (await requestMfa('Confirm it’s you before changing your password.')) return attempt(withNonce)
-        setError('Enter your authenticator code to change your password.')
+        if (await requestMfa(t('cmp.auth.securityTab.confirmItsYouBeforeChanging'))) return attempt(withNonce)
+        setError(t('cmp.auth.securityTab.enterYourAuthenticatorCodeTo'))
       } else if ((info.code === 'reauthentication_needed' || info.code === 'reauth_nonce_missing') && !withNonce) {
         await reauthenticate()
         setNonceSentAt(timestamp())
@@ -262,10 +273,10 @@ function ChangePasswordCard() {
   }
 
   return (
-    <Card icon={<KeyRound />} title="Password" description="Use a long, unique password you don’t use anywhere else.">
+    <Card icon={<KeyRound />} title={t('common.password')} description={t('cmp.auth.securityTab.useALongUniquePassword')}>
       <form onSubmit={submit} noValidate className="space-y-4">
-        <PasswordField label="New password" value={next} onChange={setNext} meter autoComplete="new-password" error={touched && next.length < 8 ? 'Use at least 8 characters.' : null} />
-        <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" error={mismatch ? 'The passwords don’t match.' : null} />
+        <PasswordField label={t('common.newPassword')} value={next} onChange={setNext} meter autoComplete="new-password" error={touched && next.length < 8 ? t('cmp.auth.securityTab.useAtLeast8Characters') : null} />
+        <PasswordField label={t('common.confirmNewPassword')} value={confirm} onChange={setConfirm} autoComplete="new-password" error={mismatch ? t('cmp.auth.securityTab.thePasswordsDontMatch') : null} />
         <AnimatePresence initial={false}>
           {nonceSentAt && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
@@ -273,10 +284,10 @@ function ChangePasswordCard() {
                 <p className="flex items-start gap-2 text-sm text-muted">
                   <MailCheck size={16} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
                   <span>
-                    For your security, enter the 6-digit code we just emailed to <span className="font-medium text-fg">{email}</span>.
+                    {t('cmp.auth.securityTab.forYourSecurityEnterThe')} <span className="font-medium text-fg">{email}</span>.
                   </span>
                 </p>
-                <OtpInput value={nonce} onChange={setNonce} onComplete={() => void submit()} disabled={busy} error={error ? shake : undefined} autoFocus aria-label="Confirmation code" />
+                <OtpInput value={nonce} onChange={setNonce} onComplete={() => void submit()} disabled={busy} error={error ? shake : undefined} autoFocus aria-label={t('cmp.auth.securityTab.confirmationCode')} />
                 <div className="text-center">
                   <ResendButton onResend={resendNonce} startedAt={nonceSentAt} />
                 </div>
@@ -286,7 +297,7 @@ function ChangePasswordCard() {
         </AnimatePresence>
         <ErrorNote error={error} />
         <Button type="submit" variant="secondary" loading={busy} disabled={!next || !confirm || (!!nonceSentAt && nonce.length !== 6)}>
-          {nonceSentAt ? 'Confirm and update password' : 'Update password'}
+          {nonceSentAt ? t('cmp.auth.securityTab.confirmAndUpdatePassword') : t('cmp.auth.securityTab.updatePassword')}
         </Button>
       </form>
     </Card>
@@ -301,10 +312,11 @@ function deviceLabel(): string {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
   const os = /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : ''
-  return os ? `${browser} on ${os}` : browser
+  return os ? translate('cmp.auth.securityTab.browserOnOs', { browser, os }) : browser
 }
 
 function SessionsCard() {
+  const t = useT()
   const navigate = useNavigate()
   const signOut = useAuth((s) => s.signOut)
   const aal = useAuth((s) => s.aal)
@@ -316,18 +328,18 @@ function SessionsCard() {
     setBusy(true)
     try {
       await signOut('global')
-      toast.info('Signed out everywhere', 'Every device, including this one, needs to sign in again.')
+      toast.info(t('cmp.auth.securityTab.signedOutEverywhere'), t('cmp.auth.securityTab.everyDeviceIncludingThisOne'))
       setConfirmOpen(false)
       navigate('/login')
     } catch (e) {
-      toast.error('Could not sign out everywhere', authError(e).message)
+      toast.error(t('cmp.auth.securityTab.couldNotSignOutEverywhere'), authError(e).message)
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Card icon={<MonitorSmartphone />} tone="neutral" title="Sessions" description="Where you’re signed in to Folio.">
+    <Card icon={<MonitorSmartphone />} tone="neutral" title={t('cmp.auth.securityTab.sessions')} description={t('cmp.auth.securityTab.whereYoureSignedInTo')}>
       <div className="flex items-center gap-3 rounded-xl border border-border px-4 py-3">
         <span className="relative grid size-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted ring-1 ring-inset ring-border">
           <MonitorSmartphone size={16} aria-hidden="true" />
@@ -335,27 +347,27 @@ function SessionsCard() {
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            {deviceLabel()} <Badge tone="brand">This device</Badge>
+            {deviceLabel()} <Badge tone="brand">{t('cmp.auth.securityTab.thisDevice')}</Badge>
           </div>
           <div className="text-xs text-muted">
-            {lastSignIn ? `Signed in ${fmtDate(lastSignIn)}` : 'Signed in'} · {aal === 'aal2' ? 'verified with authenticator' : 'password or email code'}
+            {lastSignIn ? t('cmp.auth.securityTab.signedInDate', { date: fmtDate(lastSignIn) }) : t('cmp.auth.securityTab.signedIn')} · {aal === 'aal2' ? t('cmp.auth.securityTab.verifiedWithAuthenticator') : t('cmp.auth.securityTab.passwordOrEmailCode')}
           </div>
         </div>
       </div>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted">Lost a device or signed in somewhere public? Sign out of every session at once.</p>
+        <p className="text-sm text-muted">{t('cmp.auth.securityTab.lostADeviceOrSigned')}</p>
         <Button variant="secondary" className="shrink-0" leftIcon={<LogOut />} onClick={() => setConfirmOpen(true)}>
-          Sign out of all devices
+          {t('cmp.auth.securityTab.signOutOfAllDevices')}
         </Button>
       </div>
 
-      <Dialog open={confirmOpen} onClose={() => !busy && setConfirmOpen(false)} size="sm" title="Sign out of all devices?" description="Every browser and app signed in to your account is signed out, including this one.">
+      <Dialog open={confirmOpen} onClose={() => !busy && setConfirmOpen(false)} size="sm" title={t('cmp.auth.securityTab.signOutOfAllDevices2')} description={t('cmp.auth.securityTab.everyBrowserAndAppSigned')}>
         <div className="flex justify-end gap-2 p-5">
           <Button variant="ghost" onClick={() => setConfirmOpen(false)} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant="danger" loading={busy} onClick={() => void signOutEverywhere()} leftIcon={<LogOut />}>
-            Sign out everywhere
+            {t('cmp.auth.securityTab.signOutEverywhere')}
           </Button>
         </div>
       </Dialog>

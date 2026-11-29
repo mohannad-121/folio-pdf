@@ -4,10 +4,12 @@ import { Badge, Button, Card, EmptyState, Skeleton, toast } from '../../../compo
 import { useAuth } from '../../../lib/auth'
 import { ErrorNote } from './TeamsPage'
 import { addShared, errorMessage, fmtDate, isAdmin, listShareable, listShared, removeShared, SHARE_KINDS, type Org, type ShareableResponse, type ShareKind, type SharedItem } from './teamsApi'
+import { useT } from '../../../lib/i18n'
 
 const KIND_LABEL = Object.fromEntries(SHARE_KINDS.map((k) => [k.value, k.label])) as Record<ShareKind, string>
 
 export function SharedPanel({ org }: { org: Org }) {
+  const t = useT()
   const myId = useAuth((s) => s.me?.user?.id)
   const admin = isAdmin(org.role)
   const [items, setItems] = useState<SharedItem[] | null>(null)
@@ -35,9 +37,9 @@ export function SharedPanel({ org }: { org: Org }) {
     try {
       await removeShared(org.id, it.id)
       setItems((l) => (l ? l.filter((x) => x.id !== it.id) : l))
-      toast.success('No longer shared', it.label || it.ref_id)
+      toast.success(t('teams.sharedPanel.noLongerShared'), it.label || it.ref_id)
     } catch (e) {
-      toast.error('Could not remove', errorMessage(e))
+      toast.error(t('common.couldNotRemove'), errorMessage(e))
     } finally {
       setBusy(null)
     }
@@ -48,15 +50,15 @@ export function SharedPanel({ org }: { org: Org }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Resources shared here appear for every member in the matching tool (templates, stamps, actions, security policies and redaction code sets).
+        {t('teams.sharedPanel.resourcesSharedHereAppearFor')}
       </p>
       {admin && <AddShared org={org} onAdded={(it) => setItems((l) => [it, ...(l ?? []).filter((x) => x.id !== it.id)])} />}
       {error && <ErrorNote message={error} onRetry={() => void load()} />}
       <Card padding="none">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
-          <h2 className="text-base font-semibold text-fg">Shared with the organization</h2>
-          <select className="field h-9 w-auto" value={filter} onChange={(e) => setFilter(e.target.value as ShareKind | '')} aria-label="Filter by type">
-            <option value="">All types</option>
+          <h2 className="text-base font-semibold text-fg">{t('teams.sharedPanel.sharedWithTheOrganization')}</h2>
+          <select className="field h-9 w-auto" value={filter} onChange={(e) => setFilter(e.target.value as ShareKind | '')} aria-label={t('teams.sharedPanel.filterByType')}>
+            <option value="">{t('teams.sharedPanel.allTypes')}</option>
             {SHARE_KINDS.map((k) => (
               <option key={k.value} value={k.value}>
                 {k.label}
@@ -70,7 +72,7 @@ export function SharedPanel({ org }: { org: Org }) {
             <Skeleton className="h-10" />
           </div>
         ) : shown.length === 0 ? (
-          <EmptyState compact icon={<Share2 />} title="Nothing shared yet" description={admin ? 'Pick one of your templates, stamps, actions, policies or redaction code sets above.' : 'Admins can share templates, stamps and policies with everyone.'} />
+          <EmptyState compact icon={<Share2 />} title={t('teams.sharedPanel.nothingSharedYet')} description={admin ? t('teams.sharedPanel.pickOneOfYourTemplates') : t('teams.sharedPanel.adminsCanShareTemplatesStamps')} />
         ) : (
           <ul className="divide-y divide-border">
             {shown.map((it) => (
@@ -79,12 +81,12 @@ export function SharedPanel({ org }: { org: Org }) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium text-fg">{it.label || it.ref_id}</div>
                   <div className="truncate text-xs text-muted">
-                    <code className="font-mono">{it.ref_id}</code> · shared by {it.shared_by.name || it.shared_by.email || 'a former member'} on {fmtDate(it.created)}
+                    <code className="font-mono">{it.ref_id}</code> {t('teams.sharedPanel.sharedBy')} {it.shared_by.name || it.shared_by.email || t('teams.sharedPanel.aFormerMember')} {t('teams.sharedPanel.onDate', { date: fmtDate(it.created) })}
                   </div>
                 </div>
                 {(admin || it.shared_by.id === myId) && (
-                  <Button size="xs" variant="ghost" leftIcon={<X />} loading={busy === it.id} onClick={() => void remove(it)} aria-label={`Stop sharing ${it.label || it.ref_id}`}>
-                    Unshare
+                  <Button size="xs" variant="ghost" leftIcon={<X />} loading={busy === it.id} onClick={() => void remove(it)} aria-label={t('teams.sharedPanel.stopSharingLabel', { label: it.label || it.ref_id })}>
+                    {t('teams.sharedPanel.unshare')}
                   </Button>
                 )}
               </li>
@@ -97,6 +99,7 @@ export function SharedPanel({ org }: { org: Org }) {
 }
 
 function AddShared({ org, onAdded }: { org: Org; onAdded: (it: SharedItem) => void }) {
+  const t = useT()
   const id = useId()
   const [kind, setKind] = useState<ShareKind>('template')
   const [options, setOptions] = useState<ShareableResponse | null>(null)
@@ -140,9 +143,9 @@ function AddShared({ org, onAdded }: { org: Org; onAdded: (it: SharedItem) => vo
       setOptions((o) => (o ? { ...o, items: o.items.map((x) => (x.ref_id === it.ref_id ? { ...x, shared: true } : x)) } : o))
       setRef('')
       setLabel('')
-      toast.success('Shared with the organization', it.label || undefined)
+      toast.success(t('teams.sharedPanel.sharedWithTheOrganization'), it.label || undefined)
     } catch (err) {
-      toast.error('Could not share', errorMessage(err))
+      toast.error(t('teams.sharedPanel.couldNotShare'), errorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -153,7 +156,7 @@ function AddShared({ org, onAdded }: { org: Org; onAdded: (it: SharedItem) => vo
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[10rem_1fr_1fr_auto] sm:items-end">
         <div>
           <label htmlFor={`${id}-kind`} className="mb-1.5 block text-xs font-medium text-muted">
-            Type
+            {t('common.type')}
           </label>
           <select id={`${id}-kind`} className="field h-10" value={kind} onChange={(e) => changeKind(e.target.value as ShareKind)}>
             {SHARE_KINDS.map((k) => (
@@ -165,7 +168,7 @@ function AddShared({ org, onAdded }: { org: Org; onAdded: (it: SharedItem) => vo
         </div>
         <div>
           <label htmlFor={`${id}-ref`} className="mb-1.5 block text-xs font-medium text-muted">
-            {manual ? 'Resource id' : `Your ${KIND_LABEL[kind].toLowerCase()}`}
+            {manual ? t('teams.sharedPanel.resourceId') : t('teams.sharedPanel.yourValue', { value: KIND_LABEL[kind].toLowerCase() })}
           </label>
           {manual ? (
             <input id={`${id}-ref`} className="field h-10 font-mono" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. 3f2a…" maxLength={128} aria-invalid={ref !== '' && !valid} />
@@ -173,7 +176,7 @@ function AddShared({ org, onAdded }: { org: Org; onAdded: (it: SharedItem) => vo
             <Skeleton className="h-10" />
           ) : (
             <select id={`${id}-ref`} className="field h-10" value={ref} onChange={(e) => setRef(e.target.value)} disabled={!!loadError || choices.length === 0} aria-describedby={`${id}-hint`}>
-              <option value="">{loadError ? 'Could not load' : choices.length === 0 ? 'Nothing left to share' : 'Choose…'}</option>
+              <option value="">{loadError ? t('teams.sharedPanel.couldNotLoad') : choices.length === 0 ? t('teams.sharedPanel.nothingLeftToShare') : t('teams.sharedPanel.choose')}</option>
               {choices.map((c) => (
                 <option key={c.ref_id} value={c.ref_id}>
                   {c.label || c.ref_id}
@@ -184,21 +187,21 @@ function AddShared({ org, onAdded }: { org: Org; onAdded: (it: SharedItem) => vo
         </div>
         <div>
           <label htmlFor={`${id}-label`} className="mb-1.5 block text-xs font-medium text-muted">
-            Display name (optional)
+            {t('teams.sharedPanel.displayNameOptional')}
           </label>
-          <input id={`${id}-label`} className="field h-10" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Defaults to its name" maxLength={200} />
+          <input id={`${id}-label`} className="field h-10" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('teams.sharedPanel.defaultsToItsName')} maxLength={200} />
         </div>
         <Button type="submit" leftIcon={<Plus />} loading={busy} disabled={!valid}>
-          Share
+          {t('common.share')}
         </Button>
         <p id={`${id}-hint`} className="text-xs text-muted sm:col-span-4" role={loadError ? 'alert' : undefined}>
           {loadError
             ? loadError
             : manual
-              ? 'This server does not have the tool that owns this type, so enter the resource id.'
+              ? t('teams.sharedPanel.thisServerDoesNotHave')
               : options && options.items.length === 0
-                ? `You have no ${KIND_LABEL[kind].toLowerCase()} yet. Create one in its tool, then share it here.`
-                : 'You can share resources you own. Members see them in the matching tool.'}
+                ? t('teams.sharedPanel.youHaveNoValueYet', { value: KIND_LABEL[kind].toLowerCase() })
+                : t('teams.sharedPanel.youCanShareResourcesYou')}
         </p>
       </form>
     </Card>

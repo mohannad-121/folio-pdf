@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import Principal, get_principal
 from ..db import get_db, iso
-from ..models.production import TrapPreset
+from ..models.production import FlattenerPreset, TrapPreset
 from ..pdfutil import file_out, open_pdf, run, save_doc, with_suffix
 from ..schemas import ToolResult, parse_page_spec
 from ..storage import store
@@ -62,6 +62,9 @@ TOOL_TIERS: dict[str, str] = {
     "ink-remap": "pro",
     "trap-presets": "pro",
     "trap-presets-save": "pro",
+    "flattener-preview": "pro",
+    "flattener-presets": "pro",
+    "flatten-transparency": "pro",
 }
 TOOL_LABELS: dict[str, str] = {
     "page-boxes": "Page boxes (trim, bleed, art)",
@@ -72,6 +75,9 @@ TOOL_LABELS: dict[str, str] = {
     "ink-remap": "Spot to process conversion",
     "trap-presets": "Trap presets",
     "trap-presets-save": "Trap presets",
+    "flattener-preview": "Flattener Preview",
+    "flattener-presets": "Flattener presets",
+    "flatten-transparency": "Flatten transparency",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/production/boxes"): "page-boxes",
@@ -82,6 +88,12 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/production/inks/remap"): "ink-remap",
     ("POST", "/api/production/trap-presets"): "trap-presets-save",
     ("POST", "/api/production/trap-presets/assign"): "trap-presets",
+    ("POST", "/api/production/colorspace-objects"): "output-preview",
+    ("POST", "/api/production/flattener-preview"): "flattener-preview",
+    ("POST", "/api/production/flattener-presets"): "flattener-presets",
+    ("POST", "/api/production/flattener-presets/apply"): "flatten-transparency",
+    ("GET", "/api/production/flattener-presets"): "flattener-presets",
+    ("DELETE", "/api/production/flattener-presets/{preset_id}"): "flattener-presets",
     # Read-only and housekeeping routes of this pro feature are gated too (they never count as tasks).
     ("GET", "/api/production/boxes/{file_id}"): "page-boxes",
     ("GET", "/api/production/inks/{file_id}"): "ink-manager",
@@ -89,10 +101,14 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/production/trap-presets/{preset_id}"): "trap-presets-save",
 }
 MULTI_INPUT_TOOLS: set[str] = set()
-NON_TASK_TOOLS: set[str] = {"output-preview", "object-inspector", "ink-manager", "trap-presets-save"}
+NON_TASK_TOOLS: set[str] = {
+    "output-preview", "object-inspector", "ink-manager", "trap-presets-save", "flattener-preview", "flattener-presets",
+}
 FEATURES: dict[str, list[str]] = {
     "pro": [
         "Print production: page boxes, printer's marks, separations preview, ink manager and trap presets",
+        "Output Preview with plate toggles, ink readout, rich-black and total-ink warnings, overprint simulation; "
+        "Flattener Preview and region-only transparency flattening",
     ],
 }
 
@@ -1157,10 +1173,12 @@ def _spot_from_cs(cs: pikepdf.Object, where: str) -> list[dict[str, Any]]:
         if nm in ("None",):
             continue
         preview = None
+        cmyk = None
         if fn is not None:
             try:
                 inputs = [1.0] if fam == "/Separation" else [1.0 if j == k else 0.0 for j in range(len(names))]
-                preview = _cmyk_hex(_to_cmyk(fn(inputs), alt_family, alt_n))
+                cmyk = _to_cmyk(fn(inputs), alt_family, alt_n)
+                preview = _cmyk_hex(cmyk)
             except Exception:  # noqa: BLE001
                 preview = None
         out.append(
@@ -1172,6 +1190,7 @@ def _spot_from_cs(cs: pikepdf.Object, where: str) -> list[dict[str, Any]]:
                     fn_type, "unknown"
                 ),
                 "preview": preview,
+                "cmyk": [round(v * 100, 1) for v in cmyk] if cmyk else None,
                 "where": where,
             }
         )
@@ -1290,6 +1309,9 @@ def _spot_inks_in_doc(path: Path, password: str | None, pages: list[int] | None 
 class SeparationsRequest(_Base):
     page: int = Field(default=1, ge=1)
     dpi: int = Field(default=72, ge=18, le=150)
+    simulate_overprint: bool = Field(
+        default=False, description="Simulate overprint on the plates (needs Ghostscript: -dOverprint=/simulate)"
+    )
     simulate: Literal["cmyk"] = "cmyk"
     tac_threshold: float = Field(default=300.0, ge=100, le=400, description="Total area coverage limit in percent")
     inline_png: bool = Field(
@@ -1328,7 +1350,8 @@ def _plates_mupdf(page: pymupdf.Page, dpi: int):
     return plates, pix.width, pix.height
 
 
-def _plates_ghostscript(gs: str, path: Path, pno: int, dpi: int, workdir: Path, password: str | None = None):
+def _plates_ghostscript(gs: str, path: Path, pno: int, dpi: int, workdir: Path, password: str | None = None,
+                        overprint: bool = False):
     """Real separations with Ghostscript's tiffsep device: one TIFF per colorant, spots included."""
     import numpy as np
     from PIL import Image
@@ -1347,6 +1370,8 @@ def _plates_ghostscript(gs: str, path: Path, pno: int, dpi: int, workdir: Path, 
         "-dMaxSpots=28",
         f"-sOutputFile={out}",
     ]
+    if overprint:
+        cmd.insert(5, "-dOverprint=/simulate")
     if password:
         cmd.append(f"-sPDFPassword={password}")
     cmd.append(str(path))
@@ -1380,7 +1405,11 @@ def separations(req: SeparationsRequest):
         page = _page(doc, req.page)
         spots = _spot_inks_in_doc(path, req.password, [req.page - 1])
         gs = ghostscript_bin()
-        use_gs = req.engine == "ghostscript" or (req.engine == "auto" and gs is not None and bool(spots))
+        use_gs = req.engine == "ghostscript" or (
+            req.engine == "auto" and gs is not None and (bool(spots) or req.simulate_overprint))
+        if req.simulate_overprint and gs is None:
+            warnings.append("Overprint simulation needs Ghostscript (install it or set FOLIO_GS_BIN); the plates "
+                            "show the knockout result instead.")
         if req.engine == "ghostscript" and gs is None:
             raise HTTPException(
                 status_code=501,
@@ -1393,7 +1422,8 @@ def separations(req: SeparationsRequest):
 
             with tempfile.TemporaryDirectory(prefix="folio-sep-") as td:
                 try:
-                    plates, width, height = _plates_ghostscript(gs, path, req.page - 1, req.dpi, Path(td), req.password)
+                    plates, width, height = _plates_ghostscript(gs, path, req.page - 1, req.dpi, Path(td), req.password,
+                                                                overprint=req.simulate_overprint)
                     engine = "ghostscript"
                 except Exception as e:  # noqa: BLE001 - fall back to the MuPDF render
                     warnings.append(f"Ghostscript separations failed ({e}); showing a DeviceCMYK simulation instead.")
@@ -1405,11 +1435,13 @@ def separations(req: SeparationsRequest):
                     "install Ghostscript for true spot plates."
                 )
         page_rect = page.rect
+        boxes = _preview_boxes(page)
     finally:
         doc.close()
 
     outputs = []
     rows = []
+    spot_info = {s["name"]: s for s in spots}
     tac = np.zeros((height, width), dtype=np.float32)
     for name, ink in plates.items():
         ink_f = ink.astype(np.float32)
@@ -1424,6 +1456,8 @@ def separations(req: SeparationsRequest):
             "coverage_percent": round(coverage, 2),
             "solid_percent": round(float((ink >= 250).mean() * 100.0), 2),
             "file": sf.name,
+            "cmyk": list(PROCESS_CMYK[name]) if name in PROCESS_CMYK else (spot_info.get(name) or {}).get("cmyk"),
+            "rgb": PROCESS_RGB.get(name) or (spot_info.get(name) or {}).get("preview") or "#808080",
         }
         if req.inline_png:
             row["png"] = _png_data_url(png)
@@ -1456,8 +1490,80 @@ def separations(req: SeparationsRequest):
         "plates": rows,
         "tac": tac_data,
         "spot_colors": [{k: v for k, v in s.items() if k != "pages"} for s in spots],
+        "boxes": boxes,
+        "overprint_simulated": bool(req.simulate_overprint and engine == "ghostscript"),
     }
     return ToolResult(outputs=outputs, data=data, warnings=warnings)
+
+
+PROCESS_CMYK: dict[str, tuple[float, float, float, float]] = {
+    "Cyan": (100.0, 0.0, 0.0, 0.0), "Magenta": (0.0, 100.0, 0.0, 0.0), "Yellow": (0.0, 0.0, 100.0, 0.0),
+    "Black": (0.0, 0.0, 0.0, 100.0),
+}
+PROCESS_RGB: dict[str, str] = {"Cyan": "#00aeef", "Magenta": "#ec008c", "Yellow": "#fff200", "Black": "#231f20"}
+
+
+def _preview_boxes(page: pymupdf.Page) -> dict[str, list[float] | None]:
+    """Media/crop/bleed/trim/art boxes in the displayed (rotated) page coordinates, for overlays."""
+    out: dict[str, list[float] | None] = {}
+    rm = page.rotation_matrix
+    for key in ("mediabox", "cropbox", "bleedbox", "trimbox", "artbox"):
+        try:
+            r = getattr(page, key)
+        except Exception:  # noqa: BLE001
+            r = None
+        if r is None or r.is_empty:
+            out[key.replace("box", "")] = None
+            continue
+        rr = (pymupdf.Rect(r) - (page.cropbox.x0, page.cropbox.y0, page.cropbox.x0, page.cropbox.y0)) * rm
+        rr.normalize()
+        out[key.replace("box", "")] = [round(v, 2) for v in rr]
+    return out
+
+
+# ---- colour-space objects (Output Preview object filter) --------------------------------------------
+
+
+class ColorspaceObjectsRequest(_Base):
+    page: int = Field(default=1, ge=1)
+    limit: int = Field(default=3000, ge=1, le=20000)
+
+
+@router.post("/colorspace-objects", response_model=ToolResult)
+def colorspace_objects(req: ColorspaceObjectsRequest):
+    """Objects of one page grouped by colour space (DeviceRGB, DeviceCMYK, DeviceGray, Spot, ICC, Lab),
+    with boxes in the displayed page's coordinates, from the preflight content scan (forms included)."""
+    from . import preflight
+
+    doc = open_pdf(req.file_id, req.password)
+    path = store.path(req.file_id)
+    try:
+        page = _page(doc, req.page)
+        tm = page.transformation_matrix
+        rect = page.rect
+        with _open_pike(path, req.password) as pdf:
+            scan = preflight._Scanner().scan_page(pdf.pages[req.page - 1])
+    finally:
+        doc.close()
+    groups: dict[str, int] = {}
+    items: list[dict[str, Any]] = []
+    for what, family, model, calibrated, spots, bbox in scan.objects:
+        cat = preflight.colorspace_category(family, model, calibrated)
+        groups[cat] = groups.get(cat, 0) + 1
+        if bbox is None or len(items) >= req.limit:
+            continue
+        r = pymupdf.Rect(bbox) * tm
+        r.normalize()
+        r &= rect
+        if r.is_empty:
+            continue
+        items.append({"kind": what, "colorspace": cat, "family": family, "spots": list(spots),
+                      "bbox": [round(v, 2) for v in r]})
+    data = {"page": req.page, "page_size_pt": [round(rect.width, 2), round(rect.height, 2)], "counts": groups,
+            "objects": items, "truncated": sum(groups.values()) > len(items)}
+    if scan.errors:
+        data["notes"] = scan.errors[:10]
+    return ToolResult(outputs=[], data=data)
 
 
 # ---- object inspector ------------------------------------------------------------------------
@@ -2447,3 +2553,197 @@ def assign_trap_preset(
         "note": "Actual trapping is performed by the RIP at output; this records the parameters it should use.",
     }
     return ToolResult(outputs=[file_out(sf, n)], data=data)
+
+
+# ---- transparency flattener: presets, preview and apply --------------------------------------------
+
+
+class FlattenSettings(_Finite):
+    """Flattener settings (Acrobat's Flattener Preview panel); see app.flattener."""
+
+    raster_dpi: int = Field(default=300, ge=36, le=1200, description="Raster / image regions (ppi)")
+    line_art_dpi: int = Field(default=1200, ge=72, le=2400, description="Regions with line art and text (ppi)")
+    gradient_dpi: int = Field(default=300, ge=36, le=1200, description="Regions with gradients and meshes (ppi)")
+    convert_text_to_outlines: bool = Field(default=False, description="Text in flattened regions becomes artwork")
+    clip_complex_regions: bool = Field(default=True, description="Separate regions per cluster (False: one box)")
+    raster_colorspace: Literal["auto", "rgb", "cmyk"] = Field(
+        default="auto", description="auto: the page blending space (group /CS, CMYK output intent or CMYK-only)")
+
+
+def _builtin_flatten(preset: str) -> FlattenSettings:
+    from ..flattener import FLATTENER_PRESETS
+
+    return FlattenSettings(**FLATTENER_PRESETS[preset]["settings"])
+
+
+def _flatten_owner(principal: Principal) -> str:
+    """The user, or one local owner on a server without accounts (anonymous visitors by address)."""
+    if principal.user is not None:
+        return principal.user.id
+    from ..config import settings as app_settings
+
+    return "local" if not app_settings.accounts_enabled else principal.subject
+
+
+def _flatten_preset_out(row: FlattenerPreset) -> dict[str, Any]:
+    try:
+        cfg = FlattenSettings(**json.loads(row.settings or "{}")).model_dump()
+    except Exception:  # noqa: BLE001 - an old row with invalid values still lists
+        cfg = FlattenSettings().model_dump()
+    return {"id": row.id, "name": row.name, "builtin": False, "settings": cfg,
+            "created_at": iso(row.created_at), "updated_at": iso(row.updated_at)}
+
+
+def _resolve_flatten(db: Session, principal: Principal, preset: str | None,
+                     overrides: FlattenSettings | None) -> tuple[FlattenSettings, str]:
+    from ..flattener import FLATTENER_PRESETS
+
+    pid = (preset or "high").strip()
+    if pid in FLATTENER_PRESETS:
+        base, label = _builtin_flatten(pid), FLATTENER_PRESETS[pid]["name"]
+    else:
+        row = db.get(FlattenerPreset, pid)
+        if row is None or row.owner != _flatten_owner(principal):
+            raise HTTPException(status_code=404, detail="Flattener preset not found")
+        base, label = FlattenSettings(**json.loads(row.settings or "{}")), row.name
+    if overrides is not None:
+        base = base.model_copy(update=overrides.model_dump(exclude_unset=True))
+    return base, label
+
+
+@router.get("/flattener-presets")
+def list_flattener_presets(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Built-in (low, medium, high) and the caller's saved flattener presets."""
+    from ..flattener import FLATTENER_PRESETS
+
+    builtin = [{"id": k, "name": v["name"], "description": v["description"], "builtin": True,
+                "settings": _builtin_flatten(k).model_dump()} for k, v in FLATTENER_PRESETS.items()]
+    owner = _flatten_owner(principal)
+    rows = db.scalars(select(FlattenerPreset).where(FlattenerPreset.owner == owner).order_by(FlattenerPreset.name))
+    return {"presets": builtin + [_flatten_preset_out(r) for r in rows], "default": "high"}
+
+
+class FlattenerPresetSave(FlattenSettings):
+    id: str | None = None
+    name: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/flattener-presets", status_code=201)
+def save_flattener_preset(body: FlattenerPresetSave, principal: Principal = Depends(get_principal),
+                          db: Session = Depends(get_db)):
+    """Create a preset, or update it when ``id`` (or an existing ``name``) is given."""
+    from ..flattener import FLATTENER_PRESETS
+
+    owner = _flatten_owner(principal)
+    name = body.name.strip()
+    reserved = {k.lower() for k in FLATTENER_PRESETS} | {v["name"].strip().lower() for v in FLATTENER_PRESETS.values()}
+    if not name or name.lower() in reserved:
+        raise HTTPException(status_code=422, detail="Choose a name that differs from the built-in presets")
+    if body.id:
+        row = db.get(FlattenerPreset, body.id)
+        if row is None or row.owner != owner:
+            raise HTTPException(status_code=404, detail="Flattener preset not found")
+    else:
+        row = db.scalar(select(FlattenerPreset).where(FlattenerPreset.owner == owner, FlattenerPreset.name == name))
+    if row is None:
+        count = len(list(db.scalars(select(FlattenerPreset.id).where(FlattenerPreset.owner == owner))))
+        if count >= 100:
+            raise HTTPException(status_code=400, detail="Too many flattener presets (limit 100); delete one first")
+        row = FlattenerPreset(id=str(uuid.uuid4()), owner=owner)
+        db.add(row)
+    row.name = name
+    fields = set(FlattenSettings.model_fields)
+    row.settings = json.dumps(FlattenSettings(**body.model_dump(include=fields)).model_dump())
+    db.flush()
+    db.refresh(row)
+    return _flatten_preset_out(row)
+
+
+@router.delete("/flattener-presets/{preset_id}", status_code=204)
+def delete_flattener_preset(preset_id: str, principal: Principal = Depends(get_principal),
+                            db: Session = Depends(get_db)):
+    row = db.get(FlattenerPreset, preset_id)
+    if row is None or row.owner != _flatten_owner(principal):
+        raise HTTPException(status_code=404, detail="Flattener preset not found")
+    db.delete(row)
+    return None
+
+
+class FlattenerPreviewRequest(_Base):
+    page: int = Field(default=1, ge=1)
+    preset: str = "high"
+    settings: FlattenSettings | None = Field(default=None, description="Overrides on top of the preset")
+    highlight: Literal["transparent-objects", "affected-objects", "rasterized-regions", "text-outlined"] = (
+        "transparent-objects")
+    dpi: int = Field(default=96, ge=24, le=200)
+    inline_png: bool = True
+
+
+@router.post("/flattener-preview", response_model=ToolResult)
+def flattener_preview(req: FlattenerPreviewRequest, principal: Principal = Depends(get_principal),
+                      db: Session = Depends(get_db)):
+    """Flattener Preview: the page with transparent objects, affected objects, rasterised regions or
+    outlined text highlighted, plus the count of each."""
+    from ..flattener import FlattenOptions, preview_page
+
+    doc = open_pdf(req.file_id, req.password)
+    try:
+        _page(doc, req.page)
+    finally:
+        doc.close()
+    cfg, label = _resolve_flatten(db, principal, req.preset, req.settings)
+    sf = store.get(req.file_id)
+    try:
+        png, info = preview_page(sf.fs_path, req.password, req.page, FlattenOptions.from_dict(cfg.model_dump()),
+                                 req.highlight, req.dpi)
+    except pikepdf.PasswordError as e:
+        raise HTTPException(status_code=401, detail="PDF is password protected") from e
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    out = store.save_bytes(png, f"{Path(sf.name).stem}-p{req.page}-flattener-{req.highlight}.png", "image/png")
+    data: dict[str, Any] = {**info, "highlight": req.highlight, "preset": label, "settings": cfg.model_dump()}
+    if req.inline_png:
+        data["png"] = _png_data_url(png)
+    warnings = []
+    if not info["analysis_ok"]:
+        warnings.append(f"Region detection failed ({info['note']}); flattening would rasterise the whole page.")
+    return ToolResult(outputs=[file_out(out)], data=data, warnings=warnings)
+
+
+class FlattenApplyRequest(_Base):
+    preset: str = "high"
+    settings: FlattenSettings | None = None
+    pages: str = "all"
+
+
+@router.post("/flattener-presets/apply", response_model=ToolResult)
+def apply_flattener(req: FlattenApplyRequest, principal: Principal = Depends(get_principal),
+                    db: Session = Depends(get_db)):
+    """Flatten transparency on the chosen pages with a flattener preset ('Apply to pages')."""
+    import tempfile
+
+    from ..flattener import FlattenOptions, flatten_file
+
+    doc = open_pdf(req.file_id, req.password)
+    try:
+        idx = _pages(req.pages, doc.page_count)
+        n = doc.page_count
+    finally:
+        doc.close()
+    cfg, label = _resolve_flatten(db, principal, req.preset, req.settings)
+    beyond = [int(x) for x in re.findall(r"\d+", req.pages or "") if int(x) > n]
+    sf = store.get(req.file_id)
+    with tempfile.TemporaryDirectory(prefix="folio-flatten-") as td:
+        dst = Path(td) / "flat.pdf"
+        try:
+            rep = flatten_file(sf.fs_path, req.password, dst, FlattenOptions.from_dict(cfg.model_dump()), pages=idx)
+        except pikepdf.PasswordError as e:
+            raise HTTPException(status_code=401, detail="PDF is password protected") from e
+        out = store.save_bytes(dst.read_bytes(), with_suffix(sf.name, "-flattened"), "application/pdf")
+    warnings = list(rep["warnings"])
+    if beyond:
+        warnings.append(f"The document has {n} page(s); page numbers beyond {n} in '{req.pages}' were ignored.")
+    if not rep["flattened"]:
+        warnings.append("No transparency was found on the chosen pages; the file is unchanged apart from clean-up.")
+    data = {"preset": label, "settings": cfg.model_dump(), "pages": rep["pages"], "flattened": rep["flattened"]}
+    return ToolResult(outputs=[file_out(out, n)], data=data, warnings=warnings)

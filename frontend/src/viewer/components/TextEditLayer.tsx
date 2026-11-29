@@ -1,21 +1,26 @@
 /**
  * "Edit existing text" layer. Line mode: hover a line and click to retype it. Block mode: click a
  * paragraph to edit it as a whole in a multi-line editor (line breaks kept, list markers continued
- * on Enter, alignment switchable). Both commit one `replace_text` op.
+ * on Enter, alignment switchable). Both commit one `replace_text` op. Both editors offer "Rewrite
+ * with AI" (when the server has AI on): the chosen alternative becomes the `replace_text` op.
  */
 import clsx from 'clsx'
 import { AlignCenter, AlignLeft, AlignRight, Check, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getTextSpans } from '../api'
+import { applyRewrite } from '../editing'
 import { pdfRectToCss, type PageGeom } from '../coords'
 import { fontCss, guessFont } from '../fonts'
 import { useViewer } from '../store'
 import { blockText, continueList, firstSpan, guessAlign, lineHeightFactor, lineText, rectInside, rectKey, replaceOpForBlock, replaceOpForLine, textLines } from '../textedit'
 import type { Align, RectT, TextBlock, TextLine } from '../types'
+import AiRewritePopover, { AiRewriteButton } from './AiRewritePopover'
+import { useT } from '../../lib/i18n'
 
 type Editing = { kind: 'line'; line: TextLine; value: string } | { kind: 'block'; block: TextBlock; value: string; align: Align; original: string; originalAlign: Align }
 
 export default function TextEditLayer({ page, geom }: { page: number; geom: PageGeom }) {
+  const t = useT()
   const fileId = useViewer((s) => s.fileId)
   const spans = useViewer((s) => s.textSpans[page])
   const ops = useViewer((s) => s.ops)
@@ -73,7 +78,7 @@ export default function TextEditLayer({ page, geom }: { page: number; geom: Page
     else commitBlock(e)
   }
 
-  if (error) return <div className="absolute left-2 top-8 z-10 rounded bg-red-600/90 px-2 py-1 text-xs text-white">Text spans unavailable: {error}</div>
+  if (error) return <div className="absolute left-2 top-8 z-10 rounded bg-red-600/90 px-2 py-1 text-xs text-white">{t('viewer.textEditLayer.textSpansUnavailableError', { error })}</div>
 
   const startLine = (line: TextLine) => setEditing({ kind: 'line', line, value: lineText(line) })
   const startBlock = (block: TextBlock) => {
@@ -98,24 +103,17 @@ export default function TextEditLayer({ page, geom }: { page: number; geom: Page
           if (editing?.kind === 'line' && editing.line === line) {
             const first = firstSpan(line)
             return (
-              <textarea
+              <LineEditor
                 key={i}
-                autoFocus
-                spellCheck
-                aria-label="Edit line"
                 value={editing.value}
-                onChange={(e) => setEditing({ kind: 'line', line, value: e.target.value })}
-                onBlur={commit}
-                onKeyDown={(e) => {
-                  e.stopPropagation()
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    commit()
-                  }
-                  if (e.key === 'Escape') setEditing(null)
+                original={lineText(line)}
+                onChange={(value) => setEditing({ kind: 'line', line, value })}
+                onCommit={commit}
+                onCancel={() => setEditing(null)}
+                onRewrite={(text) => {
+                  setEditing(null)
+                  applyRewrite({ kind: 'line', page, line }, text)
                 }}
-                onFocus={(e) => e.target.select()}
-                className="absolute z-10 resize-none overflow-hidden whitespace-pre bg-white text-black outline-none ring-2 ring-brand-500"
                 style={{
                   left: css.left - 2,
                   top: css.top - 2,
@@ -135,10 +133,10 @@ export default function TextEditLayer({ page, geom }: { page: number; geom: Page
               key={i}
               role="button"
               tabIndex={0}
-              aria-label={`Edit line: ${lineText(line).slice(0, 60)}`}
+              aria-label={t('viewer.textEditLayer.editLineSlice', { slice: lineText(line).slice(0, 60) })}
               className="v-line-box"
               style={{ left: css.left - 1, top: css.top - 1, width: css.width + 2, height: css.height + 2 }}
-              title="Click to edit this line"
+              title={t('viewer.textEditLayer.clickToEditThisLine')}
               onKeyDown={(e) => activate(e, () => startLine(line))}
               onClick={(e) => {
                 e.stopPropagation()
@@ -151,16 +149,30 @@ export default function TextEditLayer({ page, geom }: { page: number; geom: Page
         blocks.map((block, i) => {
           if (covered(block.bbox)) return null
           const css = pdfRectToCss(geom, block.bbox)
-          if (editing?.kind === 'block' && editing.block === block) return <BlockEditor key={i} editing={editing} geom={geom} onChange={setEditing} onCommit={commit} onCancel={() => setEditing(null)} />
+          if (editing?.kind === 'block' && editing.block === block)
+            return (
+              <BlockEditor
+                key={i}
+                editing={editing}
+                geom={geom}
+                onChange={setEditing}
+                onCommit={commit}
+                onCancel={() => setEditing(null)}
+                onRewrite={(text) => {
+                  setEditing(null)
+                  applyRewrite({ kind: 'block', page, block, align: editing.align }, text)
+                }}
+              />
+            )
           return (
             <div
               key={i}
               role="button"
               tabIndex={0}
-              aria-label={`Edit paragraph: ${blockText(block).slice(0, 60)}`}
+              aria-label={t('viewer.textEditLayer.editParagraphSlice', { slice: blockText(block).slice(0, 60) })}
               className="v-line-box v-block-box"
               style={{ left: css.left - 2, top: css.top - 2, width: css.width + 4, height: css.height + 4 }}
-              title="Click to edit this paragraph"
+              title={t('viewer.textEditLayer.clickToEditThisParagraph')}
               onKeyDown={(e) => activate(e, () => startBlock(block))}
               onClick={(e) => {
                 e.stopPropagation()
@@ -169,7 +181,64 @@ export default function TextEditLayer({ page, geom }: { page: number; geom: Page
             />
           )
         })}
-      {!spans && !error && <div className="absolute left-2 top-8 z-10 rounded bg-neutral-900/70 px-2 py-1 text-xs text-white">Loading text…</div>}
+      {!spans && !error && <div className="absolute left-2 top-8 z-10 rounded bg-neutral-900/70 px-2 py-1 text-xs text-white">{t('viewer.textEditLayer.loadingText')}</div>}
+    </div>
+  )
+}
+
+/** One-line editor with a small toolbar (Rewrite with AI); leaving it commits. */
+function LineEditor({
+  value,
+  original,
+  onChange,
+  onCommit,
+  onCancel,
+  onRewrite,
+  style,
+}: {
+  value: string
+  original: string
+  onChange: (v: string) => void
+  onCommit: () => void
+  onCancel: () => void
+  onRewrite: (text: string) => void
+  style: React.CSSProperties
+}) {
+  const t = useT()
+  const [ai, setAi] = useState(false)
+  const { left, top, width, ...areaStyle } = style
+  return (
+    <div
+      className="absolute z-10"
+      style={{ left, top, width }}
+      onBlur={(e) => {
+        // leaving the editor (not moving into its own toolbar / AI panel) commits
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit()
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div data-selection-popover className="absolute -top-9 left-0 flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-white p-0.5 shadow-lg empty:hidden dark:border-neutral-700 dark:bg-neutral-900">
+        <AiRewriteButton active={ai} onClick={() => setAi((v) => !v)} />
+      </div>
+      <textarea
+        autoFocus
+        spellCheck
+        aria-label={t('viewer.textEditLayer.editLine')}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            onCommit()
+          }
+          if (e.key === 'Escape') onCancel()
+        }}
+        onFocus={(e) => e.target.select()}
+        className="block w-full resize-none overflow-hidden whitespace-pre bg-white text-black outline-none ring-2 ring-brand-500"
+        style={areaStyle}
+      />
+      {ai && <AiRewritePopover className="absolute left-0 top-full mt-1" text={value.trim() ? value : original} onUse={onRewrite} onClose={() => setAi(false)} />}
     </div>
   )
 }
@@ -180,13 +249,17 @@ function BlockEditor({
   onChange,
   onCommit,
   onCancel,
+  onRewrite,
 }: {
   editing: Extract<Editing, { kind: 'block' }>
   geom: PageGeom
   onChange: (e: Editing) => void
   onCommit: () => void
   onCancel: () => void
+  onRewrite: (text: string) => void
 }) {
+  const t = useT()
+  const [ai, setAi] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const caretRef = useRef<number | null>(null)
   const { block } = editing
@@ -235,11 +308,12 @@ function BlockEditor({
             {icon}
           </button>
         ))}
+        <AiRewriteButton active={ai} onClick={() => setAi((v) => !v)} />
         <span className="mx-1 h-5 w-px bg-neutral-200 dark:bg-neutral-700" aria-hidden />
-        <button type="button" aria-label="Cancel (Esc)" title="Cancel (Esc)" onMouseDown={(e) => e.preventDefault()} onClick={onCancel} className="grid h-7 w-7 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
+        <button type="button" aria-label={t('viewer.textEditLayer.cancelEsc')} title={t('viewer.textEditLayer.cancelEsc')} onMouseDown={(e) => e.preventDefault()} onClick={onCancel} className="grid h-7 w-7 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
           <X size={14} />
         </button>
-        <button type="button" aria-label="Done (Ctrl+Enter)" title="Done (Ctrl+Enter)" onMouseDown={(e) => e.preventDefault()} onClick={onCommit} className="grid h-7 w-7 place-items-center rounded-md bg-brand-600 text-white hover:bg-brand-700">
+        <button type="button" aria-label={t('viewer.textEditLayer.doneCtrlEnter')} title={t('viewer.textEditLayer.doneCtrlEnter')} onMouseDown={(e) => e.preventDefault()} onClick={onCommit} className="grid h-7 w-7 place-items-center rounded-md bg-brand-600 text-white hover:bg-brand-700">
           <Check size={14} />
         </button>
       </div>
@@ -247,7 +321,7 @@ function BlockEditor({
         ref={ref}
         autoFocus
         spellCheck
-        aria-label="Edit paragraph"
+        aria-label={t('viewer.textEditLayer.editParagraph')}
         value={editing.value}
         onChange={(e) => onChange({ ...editing, value: e.target.value })}
         onKeyDown={(e) => {
@@ -283,6 +357,7 @@ function BlockEditor({
           color: first?.color ?? '#000',
         }}
       />
+      {ai && <AiRewritePopover className="absolute left-0 top-full mt-1" text={editing.value.trim() ? editing.value : editing.original} onUse={onRewrite} onClose={() => setAi(false)} />}
     </div>
   )
 }

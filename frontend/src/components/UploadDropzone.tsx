@@ -75,7 +75,7 @@ export default function UploadDropzone({ onFiles, accept, multiple = true, disab
         {hint && <div className="max-w-md text-sm text-muted text-pretty">{hint}</div>}
         {rejected > 0 && (
           <div className="mt-1 text-sm text-red-600 dark:text-red-400" role="alert">
-            {rejected} file{rejected === 1 ? ' was' : 's were'} skipped: unsupported type.
+            {t('cmp.uploadDropzone.rejectedFile', { rejected })}{rejected === 1 ? ' was' : t('cmp.uploadDropzone.sWere')} {t('cmp.uploadDropzone.skippedUnsupportedType')}
           </div>
         )}
       </div>

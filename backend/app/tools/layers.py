@@ -16,6 +16,7 @@ layer); pikepdf does the raw dictionary and content-stream surgery.
 
 from __future__ import annotations
 
+import io
 import re
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -49,6 +50,8 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/layers/move-page-content"): "layers",
     ("POST", "/api/layers/merge"): "layers",
     ("POST", "/api/layers/flatten"): "layers",
+    ("POST", "/api/layers/group"): "layers",
+    ("POST", "/api/layers/properties"): "layers",
 }
 MULTI_INPUT_TOOLS: set[str] = set()
 NON_TASK_TOOLS: set[str] = set()
@@ -69,12 +72,37 @@ class _Base(BaseModel):
 
 class VisibilityChange(BaseModel):
     xref: int = Field(ge=1)
-    on: bool
+    on: bool = True
+    # print / export / view only: drop the /Usage entry so the layer follows its on/off state again
+    inherit: bool = False
 
 
 class VisibilityRequest(_Base):
     changes: list[VisibilityChange] = Field(min_length=1)
-    apply_to: Literal["default", "print", "export", "all"] = "default"
+    apply_to: Literal["default", "print", "export", "view", "all"] = "default"
+
+
+UsageState = Literal["on", "off", "inherit"]
+
+
+class PropertiesRequest(_Base):
+    """Everything the Layer Properties dialog edits, saved as one version."""
+
+    xref: int = Field(ge=1)
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    intent: Literal["view", "design", "all"] | None = None
+    on: bool | None = None
+    view: UsageState | None = None
+    print: UsageState | None = None
+    export: UsageState | None = None
+
+
+class GroupRequest(_Base):
+    """Create a labelled group in the layers panel and move ``children`` (layer xrefs) into it."""
+
+    name: str = Field(min_length=1, max_length=255)
+    parent: int | None = Field(default=None, ge=1, description="Nest the group under this layer")
+    children: list[int] = Field(default_factory=list, max_length=1000)
 
 
 class RenameRequest(_Base):
@@ -127,6 +155,8 @@ class ImportRequest(_Base):
     x: float = Field(default=0.0, ge=-_COORD, le=_COORD)
     y: float = Field(default=0.0, ge=-_COORD, le=_COORD)
     scale: float = Field(default=1.0, gt=0, le=_MAX_SCALE)
+    # Register the source PDF's own layers as child layers of the new (or chosen) layer.
+    preserve_source_layers: bool = False
 
 
 class MovePageContentRequest(_Base):
@@ -160,6 +190,7 @@ class RunRequest(_Base):
     x: float = Field(default=0.0, ge=-_COORD, le=_COORD)
     y: float = Field(default=0.0, ge=-_COORD, le=_COORD)
     scale: float = Field(default=1.0, gt=0, le=_MAX_SCALE)
+    preserve_source_layers: bool = False
 
 
 # ---- pikepdf helpers --------------------------------------------------------------------------
@@ -470,6 +501,63 @@ class _OC:
             out.append(item)
             i += 1
         return Array(out)
+
+    def apply_usage(self, ocg: pikepdf.Object, category: str, state: str) -> None:
+        """Set /Usage /<category> to on / off, or remove it ("inherit": follow the layer's state)."""
+        if state == "inherit":
+            _clear_usage(ocg, category)
+            self.drop_usage_application(category, ocg)
+        else:
+            _set_usage(ocg, category, state == "on")
+            self.ensure_usage_application(category, category, ocg)
+
+    def drop_usage_application(self, event: str, ocg: pikepdf.Object) -> None:
+        as_ = self.d.get("/AS")
+        if not isinstance(as_, Array):
+            return
+        x = _xref(ocg)
+        kept = []
+        for usage in as_:
+            if _is_dict(usage) and usage.get("/Event") == Name(f"/{event}") and isinstance(usage.get("/OCGs"), Array):
+                usage.OCGs = Array([o for o in usage.OCGs if _xref(o) != x])
+                if not len(usage.OCGs):
+                    continue
+            kept.append(usage)
+        self.d.AS = Array(kept)
+
+    def set_intent(self, xref: int, intent: str) -> None:
+        intents = {"view": [Name.View], "design": [Name.Design], "all": [Name.View, Name.Design]}[intent]
+        self.ocgs[xref].Intent = Array(intents)
+
+    def insert_children(self, parent: pikepdf.Object, children: list[pikepdf.Object]) -> None:
+        """Nest ``children`` under layer ``parent`` in /Order (appending to its child array if it has one)."""
+        if not isinstance(self.d.get("/Order"), Array):
+            self.d.Order = Array([o for o in self.ocgs.values()])
+        px = _xref(parent)
+
+        def walk(arr: Array, depth: int = 0) -> bool:
+            if depth > 32:
+                return False
+            items = list(arr)
+            for i, item in enumerate(items):
+                if isinstance(item, Array):
+                    if walk(item, depth + 1):
+                        return True
+                    continue
+                if _xref(item) != px:
+                    continue
+                nxt = items[i + 1] if i + 1 < len(items) else None
+                if isinstance(nxt, Array) and not (len(nxt) and isinstance(nxt[0], String)):
+                    for c in children:
+                        nxt.append(c)
+                else:
+                    arr.insert(i + 1, Array(children))
+                return True
+            return False
+
+        if not walk(self.d.Order):
+            self.d.Order.append(parent)
+            self.d.Order.append(Array(children))
 
     def ensure_usage_application(self, event: str, category: str, ocg: pikepdf.Object) -> None:
         """Register the OCG in the /AS entry for ``event`` so viewers apply its /Usage /<category> state."""
@@ -1281,28 +1369,34 @@ def set_visibility(req: VisibilityRequest):
         states = oc.states()
         for ch in req.changes:
             ocg = oc.require(ch.xref)
-            if req.apply_to in ("default", "all"):
+            if req.apply_to in ("default", "all") and not ch.inherit:
                 states[ch.xref] = ch.on
+            state = "inherit" if ch.inherit else ("on" if ch.on else "off")
             if req.apply_to in ("print", "all"):
-                _set_usage(ocg, "Print", ch.on)
-                oc.ensure_usage_application("Print", "Print", ocg)
+                oc.apply_usage(ocg, "Print", state)
             if req.apply_to in ("export", "all"):
-                _set_usage(ocg, "Export", ch.on)
-                oc.ensure_usage_application("Export", "Export", ocg)
-            if req.apply_to == "all":
-                _set_usage(ocg, "View", ch.on)
-                oc.ensure_usage_application("View", "View", ocg)
+                oc.apply_usage(ocg, "Export", state)
+            if req.apply_to in ("view", "all"):
+                oc.apply_usage(ocg, "View", state)
         if req.apply_to in ("default", "all"):
             oc.write_states(states)
         out, n, xmap = _save_pike(pdf, with_suffix(sf.name, "-layers"))
         data = {
-            "changed": [{"xref": c.xref, "name": oc.name(c.xref), "on": c.on} for c in req.changes],
+            "changed": [
+                {"xref": c.xref, "name": oc.name(c.xref), "on": c.on, "inherit": c.inherit} for c in req.changes
+            ],
             "apply_to": req.apply_to,
             "hidden_count": sum(1 for v in oc.states().values() if not v),
         }
     finally:
         pdf.close()
     return _result(out, n, xmap, data)
+
+
+def _clear_usage(ocg: pikepdf.Object, category: str) -> None:
+    usage = ocg.get("/Usage")
+    if _is_dict(usage) and f"/{category}" in usage:
+        del usage[f"/{category}"]
 
 
 def _set_usage(ocg: pikepdf.Object, category: str, on: bool) -> None:
@@ -1354,20 +1448,30 @@ def _build_order(items: list[Any], oc: _OC, seen: set[int], depth: int = 0) -> A
             arr.append(String(item))
         elif isinstance(item, list):
             arr.append(_build_order(item, oc, seen, depth + 1))
-        elif isinstance(item, dict) and "children" in item:
-            label = item.get("label") or item.get("name")
+        elif isinstance(item, dict) and ("children" in item or "xref" in item):
             children = item.get("children") or []
             if not isinstance(children, list):
                 raise HTTPException(status_code=400, detail="Group children must be a list")
+            xref = item.get("xref")
+            if xref is not None:
+                # A layer node: the OCG, followed by its children as an unlabelled array.
+                if isinstance(xref, bool) or not isinstance(xref, int):
+                    raise HTTPException(status_code=400, detail="Layer order entries must be xrefs or lists")
+                oc.require(xref)
+                if xref in seen:
+                    raise HTTPException(status_code=400, detail=f"Layer {xref} appears twice in the order")
+                seen.add(xref)
+                arr.append(oc.ocgs[xref])
+                sub = _build_order(children, oc, seen, depth + 1)
+                if len(sub):
+                    arr.append(sub)
+                continue
+            label = str(item.get("label") or item.get("name") or "").strip()[:255]
             sub = _build_order(children, oc, seen, depth + 1)
             if label:
-                sub.insert(0, String(str(label)))
-            if "xref" in item and item["xref"] is not None:
-                oc.require(int(item["xref"]))
-                if int(item["xref"]) in seen:
-                    raise HTTPException(status_code=400, detail=f"Layer {item['xref']} appears twice in the order")
-                seen.add(int(item["xref"]))
-                arr.append(oc.ocgs[int(item["xref"])])
+                sub.insert(0, String(label))
+            elif not len(sub):
+                continue
             arr.append(sub)
         else:
             raise HTTPException(status_code=400, detail="Layer order entries must be xrefs, lists or groups")
@@ -1407,6 +1511,137 @@ def lock_layer(req: LockRequest):
     finally:
         pdf.close()
     return _result(out, n, xmap, data)
+
+
+def _tree_items(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The order tree as /reorder input (layer nodes by xref, groups by label)."""
+    out: list[dict[str, Any]] = []
+    for n in nodes:
+        if n["xref"] is not None:
+            out.append({"xref": n["xref"], "children": _tree_items(n["children"])})
+        else:
+            out.append({"label": n["name"] or "Group", "children": _tree_items(n["children"])})
+    return out
+
+
+def _detach(nodes: list[dict[str, Any]], wanted: set[int], found: dict[int, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Remove the layer nodes in ``wanted`` (with their subtrees) from the tree, collecting them."""
+    kept = []
+    for n in nodes:
+        if n.get("xref") is not None and n["xref"] in wanted:
+            found[n["xref"]] = n
+            continue
+        kept.append({**n, "children": _detach(n["children"], wanted, found)})
+    return kept
+
+
+def _holder(nodes: list[dict[str, Any]], pred: Callable[[dict[str, Any]], bool]) -> list[dict[str, Any]] | None:
+    """The children list holding the first node that matches ``pred``."""
+    for n in nodes:
+        if pred(n):
+            return nodes
+        hit = _holder(n["children"], pred)
+        if hit is not None:
+            return hit
+    return None
+
+
+def _find_node(nodes: list[dict[str, Any]], xref: int) -> dict[str, Any] | None:
+    for n in nodes:
+        if n.get("xref") == xref:
+            return n
+        hit = _find_node(n["children"], xref)
+        if hit is not None:
+            return hit
+    return None
+
+
+@router.post("/group", response_model=ToolResult)
+def create_group(req: GroupRequest):
+    """Add a labelled group to /Order, moving the given layers into it (in the order given).
+
+    The group goes under ``parent`` when given, otherwise where its first child was (or at the end).
+    """
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Group name must not be empty")
+    if len(set(req.children)) != len(req.children):
+        raise HTTPException(status_code=400, detail="A layer appears twice in the group")
+    if req.parent is not None and req.parent in req.children:
+        raise HTTPException(status_code=400, detail="A layer cannot contain its own group")
+    pdf, sf = _open_pike(req.file_id, req.password)
+    try:
+        oc = _OC(pdf)
+        for x in req.children:
+            oc.require(x)
+        if req.parent is not None:
+            oc.require(req.parent)
+        tree = _tree_items(oc.order_tree())
+        for x in oc.ocgs:  # layers missing from /Order still get a place
+            if _find_node(tree, x) is None:
+                tree.append({"xref": x, "children": []})
+        slot: dict[str, Any] = {"label": name, "children": [], "_slot": True}
+        holder, idx = tree, len(tree)
+        if req.children and req.parent is None:
+            first = req.children[0]
+            h = _holder(tree, lambda n: n.get("xref") == first)
+            if h is not None:
+                holder, idx = h, next(i for i, n in enumerate(h) if n.get("xref") == first)
+        holder.insert(idx, slot)
+        found: dict[int, dict[str, Any]] = {}
+        tree = _detach(tree, set(req.children), found)
+        new_group = {"label": name, "children": [found[x] for x in req.children if x in found]}
+        target = _holder(tree, lambda n: bool(n.get("_slot")))
+        assert target is not None
+        i = next(i for i, n in enumerate(target) if n.get("_slot"))
+        if req.parent is None:
+            target[i] = new_group
+        else:
+            del target[i]
+            parent = _find_node(tree, req.parent)
+            if parent is None:
+                raise HTTPException(status_code=400, detail="The parent layer is inside the new group")
+            parent["children"].append(new_group)
+        oc.d.Order = _build_order(tree, oc, set())
+        order = oc.order_tree()
+        out, n, xmap = _save_pike(pdf, with_suffix(sf.name, "-layers"))
+    finally:
+        pdf.close()
+    return _result(out, n, xmap, {"name": name, "children": req.children, "parent": req.parent, "order": order})
+
+
+@router.post("/properties", response_model=ToolResult)
+def set_properties(req: PropertiesRequest):
+    """Name, intent, default state and the View / Print / Export usage of one layer, in one save."""
+    pdf, sf = _open_pike(req.file_id, req.password)
+    try:
+        oc = _OC(pdf)
+        ocg = oc.require(req.xref)
+        if req.name is not None:
+            name = req.name.strip()
+            if not name:
+                raise HTTPException(status_code=400, detail="Layer name must not be empty")
+            ocg.Name = String(name)
+        if req.intent is not None:
+            oc.set_intent(req.xref, req.intent)
+        if req.on is not None:
+            states = oc.states()
+            states[req.xref] = req.on
+            oc.write_states(states)
+        for category, state in (("View", req.view), ("Print", req.print), ("Export", req.export)):
+            if state is not None:
+                oc.apply_usage(ocg, category, state)
+        out, n, xmap = _save_pike(pdf, with_suffix(sf.name, "-layers"))
+    finally:
+        pdf.close()
+    # Describe the layer as it is in the saved file: saving can renumber objects, and every field
+    # (xref, parents, children) must use the new file's numbering.
+    new_xref = xmap.get(req.xref, req.xref)
+    with pikepdf.open(out.fs_path, password=req.password or "") as saved:
+        layer = next((e for e in _layers_data(saved, out)["layers"] if e["xref"] == new_xref), None)
+    res = _result(out, n, xmap, {})
+    res.data["layer"] = layer
+    return res
 
 
 @router.post("/create", response_model=ToolResult)
@@ -1703,12 +1938,15 @@ def _import_layer(req: ImportRequest) -> ToolResult:
     src_is_pdf = _is_pdf(src_sf.fs_path)
     src: pymupdf.Document | None = None
     warnings: list[str] = []
+    src_layers: dict[int, dict[str, Any]] = {}
+    child_layers: list[dict[str, Any]] = []
     try:
         if src_is_pdf:
             src = open_pdf(req.source_file_id, req.source_password)
             src_idx = _pages(req.source_pages, src.page_count)
             src_rects = [src[i].rect for i in src_idx]
-            if src.get_ocgs():
+            src_layers = src.get_ocgs()
+            if src_layers and not req.preserve_source_layers:
                 warnings.append(
                     "The imported PDF has its own layers; they are not carried over individually, "
                     "so all of its content now toggles with the new layer"
@@ -1761,9 +1999,15 @@ def _import_layer(req: ImportRequest) -> ToolResult:
                 )
             placed.append({"source_page": s + 1, "target_page": t + 1})
         before = _fitz_ocg_list(doc)
-        sf = save_doc(doc, with_suffix(store.get(req.file_id).name, "-layers"))
+        out_name = with_suffix(store.get(req.file_id).name, "-layers")
         n = doc.page_count
-        xmap = _xref_map(before, sf.fs_path)
+        if req.preserve_source_layers and src_layers:
+            sf, xmap, child_layers = _register_source_layers(
+                doc, before, xref, [t for _s, t in pairs], src_layers, out_name
+            )
+        else:
+            sf = save_doc(doc, out_name)
+            xmap = _xref_map(before, sf.fs_path)
     finally:
         if src is not None:
             src.close()
@@ -1776,8 +2020,71 @@ def _import_layer(req: ImportRequest) -> ToolResult:
         "appended": append,
         "placed": placed,
         "page_count": n,
+        "child_layers": child_layers,
     }
     return _result(sf, n, xmap, data, warnings)
+
+
+def _register_source_layers(
+    doc: pymupdf.Document,
+    before: list[int],
+    parent_xref: int,
+    target_pages: list[int],
+    src_layers: dict[int, dict[str, Any]],
+    out_name: str,
+) -> tuple[StoredFile, dict[int, int], list[dict[str, Any]]]:
+    """Turn the source's OCGs (grafted along with its pages, but unregistered) into child layers.
+
+    ``show_pdf_page`` copies the source page's /Properties, so its OCG dictionaries arrive in the
+    target but are not listed in /OCProperties: viewers then treat them as always on. Registering them
+    under the new layer keeps both levels working (the form XObject carries the parent's /OC, the
+    marked content inside it the child's). Child names already used keep the source's default state.
+    """
+    data = doc.tobytes(garbage=3, deflate=True)
+    pdf = pikepdf.open(io.BytesIO(data))
+    try:
+        after = _pike_ocg_list(pdf)
+        first = dict(zip(before, after, strict=True)) if len(before) == len(after) else {}
+        oc = _OC(pdf)
+        parent = oc.ocgs.get(first.get(parent_xref, -1))
+        found: list[pikepdf.Object] = []
+        seen: set[int] = set(oc.ocgs)
+        visited: set[tuple[int, int]] = set()
+
+        def hit(obj: Any) -> None:
+            for cand in [obj, *(list(obj.OCGs) if _is_ocmd(obj) and isinstance(obj.get("/OCGs"), Array) else [])]:
+                if _is_ocg(cand):
+                    x = _xref(cand)
+                    if x is not None and x not in seen:
+                        seen.add(x)
+                        found.append(cand)
+
+        for t in sorted(set(target_pages)):
+            _walk_resources(pdf.pages[t].obj.get("/Resources"), visited, hit)
+        default_on = {str(v.get("name")): bool(v.get("on")) for v in src_layers.values()}
+        states = oc.states()
+        children = []
+        for ocg in found:
+            x = _xref(ocg)
+            assert x is not None
+            oc.ocp.OCGs.append(ocg)
+            oc.ocgs[x] = ocg
+            states[x] = default_on.get(str(ocg.get("/Name") or ""), True)
+            children.append({"layer_id": x, "name": oc.name(x), "on": states[x]})
+        oc.write_states(states)
+        if parent is not None and found:
+            oc.insert_children(parent, found)
+        fid, path = store.output_path(out_name)
+        pre = _pike_ocg_list(pdf)
+        pdf.save(path, compress_streams=True)
+        second = _xref_map(pre, path)
+    finally:
+        pdf.close()
+    sf = store.register_output(fid, path, "application/pdf")
+    xmap = {b: second.get(a, a) for b, a in first.items()}
+    for c in children:
+        c["layer_id"] = second.get(c["layer_id"], c["layer_id"])
+    return sf, xmap, children
 
 
 @router.post("/import", response_model=ToolResult)
@@ -1835,5 +2142,6 @@ def run(req: RunRequest):
             x=req.x,
             y=req.y,
             scale=req.scale,
+            preserve_source_layers=req.preserve_source_layers,
         )
     )

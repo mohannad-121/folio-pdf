@@ -32,6 +32,7 @@ from __future__ import annotations
 import base64
 import csv
 import hashlib
+import hmac
 import html
 import io
 import json
@@ -50,15 +51,22 @@ from asn1crypto import x509 as ax509
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..auth import Principal, get_principal
-from ..db import get_db, iso, session_scope, utcnow
-from ..models.policies import PolicyApplication, RecipientCertificate, RedactionCodeSet, SecurityPolicy
+from ..auth import Principal, client_ip, get_principal
+from ..db import User, get_db, iso, session_scope, to_naive_utc, utcnow
+from ..models.policies import (
+    PolicyApplication,
+    PolicyDocument,
+    PolicyDocumentEvent,
+    RecipientCertificate,
+    RedactionCodeSet,
+    SecurityPolicy,
+)
 from ..pdfutil import file_out, require_pdf, with_suffix
 from ..schemas import ToolResult
 from ..storage import StoredFile, store
@@ -119,6 +127,11 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("DELETE", "/api/policies/redaction-codes/{set_id}"): "redaction-code-sets",
     ("POST", "/api/policies/redaction-codes/export"): "redaction-code-sets",
     ("POST", "/api/policies/redaction-codes/import"): "redaction-code-sets",
+    ("POST", "/api/policies/redaction-codes/{set_id}/duplicate"): "redaction-code-sets",
+    ("POST", "/api/policies/{policy_id}/duplicate"): "security-policies",
+    ("PATCH", "/api/policies/{policy_id}/access"): "security-policies",
+    ("POST", "/api/policies/documents/{doc_id}/revoke"): "security-policies",
+    ("POST", "/api/policies/documents/{doc_id}/unrevoke"): "security-policies",
 }
 MULTI_INPUT_TOOLS: set[str] = {"apply-security-policy"}
 NON_TASK_TOOLS: set[str] = {
@@ -128,7 +141,10 @@ NON_TASK_TOOLS: set[str] = {
     "encryption-report",
 }
 FEATURES: dict[str, list[str]] = {
-    "plus": ["Reusable security policies: save passwords and permissions once, apply them to many PDFs"],
+    "plus": [
+        "Reusable security policies: save passwords and permissions once, apply them to many PDFs",
+        "Folio-managed policies: expiry, allowed readers and revocation checked when Folio opens the file",
+    ],
     "pro": [
         "Certificate encryption: lock PDFs to specific recipients' Digital IDs, no password to share",
         "Redaction codes (US FOIA, Privacy Act, UK FOIA, GDPR) with mark-then-apply review and a redaction log",
@@ -565,6 +581,24 @@ def _encrypt_password(
 
 # ---- policies: models ---------------------------------------------------------------------------
 
+MAX_ALLOWED_USERS = 500
+ExpiryAction = Literal["block", "read_only"]
+_EMAIL = re.compile(r"^[^@\s<>]{1,64}@[^@\s<>]{1,190}\.[^@\s<>]{2,63}$")
+
+
+def _clean_people(values: list[str] | None) -> list[str]:
+    """Allowed readers: lower-case e-mails (or Folio user ids), deduplicated; invalid entries refused."""
+    out: list[str] = []
+    for raw in values or []:
+        v = str(raw).strip().lower()
+        if not v:
+            continue
+        if not (_EMAIL.match(v) or _UUID.fullmatch(v)):
+            raise ValueError(f"{raw!r} is not an e-mail address")
+        if v not in out:
+            out.append(v)
+    return out
+
 
 class PolicySettings(BaseModel):
     user_password: str | None = Field(default=None, max_length=128)
@@ -573,6 +607,20 @@ class PolicySettings(BaseModel):
     encryption: EncryptionAlg = "aes-256"
     encrypt_metadata: bool = True
     recipients: list[Any] = Field(default_factory=list)
+    # Folio-managed policies only: checked by Folio readers through the document registry.
+    expires_at: datetime | None = None
+    allowed_users: list[str] = Field(default_factory=list, max_length=MAX_ALLOWED_USERS)
+    expiry_action: ExpiryAction = "block"
+
+    @field_validator("allowed_users")
+    @classmethod
+    def _clean_users(cls, v: list[str]) -> list[str]:
+        return _clean_people(v)
+
+    @field_validator("expires_at")
+    @classmethod
+    def _naive_expiry(cls, v: datetime | None) -> datetime | None:
+        return to_naive_utc(v)
 
     @field_validator("user_password", "owner_password")
     @classmethod
@@ -615,6 +663,9 @@ class Policy:
                 "encryption": s.encryption,
                 "encrypt_metadata": s.encrypt_metadata,
                 "recipients": [_public_recipient(r) for r in s.recipients if isinstance(r, dict)],
+                "expires_at": iso(s.expires_at),
+                "allowed_users": list(s.allowed_users),
+                "expiry_action": s.expiry_action,
             },
             "applied_count": self.applied_count,
             "last_applied_at": self.last_applied_at,
@@ -683,10 +734,45 @@ def _get_row(db: Session, owner: str, policy_id: str) -> SecurityPolicy:
     return row
 
 
-def _get_policy(db: Session, owner: str, policy_id: str) -> Policy:
+def _get_policy(db: Session, owner: str, policy_id: str, user: User | None = None) -> Policy:
+    """A built-in policy, one of ``owner``'s, or (with ``user``) one shared with their organization."""
     if policy_id in BUILTIN_POLICIES:
         return BUILTIN_POLICIES[policy_id]
+    if user is not None and _UUID.fullmatch(policy_id or ""):
+        row = db.get(SecurityPolicy, policy_id)
+        if row is not None and row.owner != owner and _shared_ok(db, user, "policy", policy_id):
+            return _row_policy(row)
     return _row_policy(_get_row(db, owner, policy_id))
+
+
+def _shared_ok(db: Session, user: User | None, kind: str, ref_id: str) -> bool:
+    try:
+        from .teams import can_use_shared
+    except Exception:  # noqa: BLE001 - the teams module is optional
+        return False
+    return can_use_shared(db, user, kind, ref_id) is not None
+
+
+def _shared_rows(db: Session, user: User | None, kind: str, model) -> list[tuple[Any, dict[str, Any]]]:
+    """Rows of ``model`` shared with ``user``'s organizations (not their own), with share info."""
+    if user is None:
+        return []
+    try:
+        from .teams import can_use_shared, shared_refs
+    except Exception:  # noqa: BLE001
+        return []
+    out: list[tuple[Any, dict[str, Any]]] = []
+    seen: set[str] = set()
+    for ref in shared_refs(db, user, kind):
+        rid = str(ref.get("ref_id") or "")
+        if rid in seen or not _UUID.fullmatch(rid):
+            continue
+        row = db.get(model, rid)
+        if row is None or row.owner == user.id or can_use_shared(db, user, kind, rid) is None:
+            continue
+        seen.add(rid)
+        out.append((row, {"org_id": ref["org_id"], "org_name": ref["org_name"], "shared_by": ref["shared_by"]}))
+    return out
 
 
 def _normalise(body: PolicyIn, db: Session, owner: str) -> tuple[PolicySettings, list[str]]:
@@ -708,6 +794,10 @@ def _normalise(body: PolicyIn, db: Session, owner: str) -> tuple[PolicySettings,
             raise HTTPException(status_code=400, detail="Only certificate policies take recipients")
         if body.kind == "folio" and not s.owner_password:
             s.owner_password = secrets.token_urlsafe(24)  # managed by Folio, never shown
+    if body.kind != "folio" and (s.expires_at or s.allowed_users):
+        raise HTTPException(
+            status_code=400, detail="Expiry and allowed readers are only available on Folio-managed policies"
+        )
     return s, warnings
 
 
@@ -720,6 +810,8 @@ def list_policies(principal: Principal = Depends(get_principal), db: Session = D
         select(SecurityPolicy).where(SecurityPolicy.owner == principal.subject).order_by(SecurityPolicy.name)
     )
     policies = [p.public() for p in BUILTIN_POLICIES.values()] + [_row_policy(r).public() for r in rows]
+    for row, share in _shared_rows(db, principal.user, "policy", SecurityPolicy):
+        policies.append({**_row_policy(row).public(), "readonly": True, "shared": share})
     return {"policies": policies}
 
 
@@ -760,6 +852,9 @@ class ApplyRequest(_Files):
     recipient_cert_file_id: str | None = None
     recipient_ids: list[str] | str | None = None
     ignore_key_usage: bool = False
+    # Folio-managed policies: who this copy is for and an optional earlier expiry for it alone.
+    document_recipients: list[str] | str | None = None
+    document_expires_at: datetime | None = None
 
 
 def _record(db: Session, owner: str, policy: Policy, name: str, data: bytes) -> None:
@@ -779,7 +874,7 @@ def _record(db: Session, owner: str, policy: Policy, name: str, data: bytes) -> 
 def apply_policy(req: ApplyRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     owner = principal.subject
     pid = (req.custom_policy_id or "").strip() or req.policy_id.strip()
-    policy = _get_policy(db, owner, pid)
+    policy = _get_policy(db, owner, pid, principal.user)
     s = policy.settings
     warnings: list[str] = []
     data: dict[str, Any] = {
@@ -811,9 +906,21 @@ def apply_policy(req: ApplyRequest, principal: Principal = Depends(get_principal
             warnings.append("A permissions password was generated for this run; save it now, it is not stored.")
         data["needs_password"] = bool(user_pw)
 
+    doc_recipients: list[str] = []
+    registry_owner = policy_owner_for(db, policy, owner)
+    if policy.kind == "folio":
+        try:
+            doc_recipients = _clean_people(_split_list(req.document_recipients))
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
+        data["documents"] = []
     outputs = []
     for fid in req.ids():
         src, pages, sf = _pdf_bytes_for(fid, req.password)
+        doc_id = None
+        if policy.kind == "folio":
+            doc_id = secrets.token_hex(16)
+            src = embed_policy_marker(src, policy.id, doc_id)
         if policy.kind == "certificate":
             out = _encrypt_pubkey(
                 src, recipients, s.permissions, s.encryption, s.encrypt_metadata, req.ignore_key_usage
@@ -823,8 +930,22 @@ def apply_policy(req: ApplyRequest, principal: Principal = Depends(get_principal
         saved = store.save_bytes(out, with_suffix(sf.name, "-protected"), "application/pdf")
         outputs.append(file_out(saved, pages))
         _record(db, owner, policy, sf.name, out)
+        if doc_id:
+            db.add(
+                PolicyDocument(
+                    doc_id=doc_id,
+                    policy_id=policy.id,
+                    owner=registry_owner,
+                    document_name=sf.name[:255],
+                    output_sha256=_sha256(out),
+                    recipients=doc_recipients,
+                    expires_at=to_naive_utc(req.document_expires_at),
+                )
+            )
+            _doc_event(db, doc_id, policy.id, registry_owner, "issued", principal, sf.name)
+            data["documents"].append({"doc_id": doc_id, "document": sf.name, "file_id": saved.file_id})
     if not policy.builtin:
-        row = _get_row(db, owner, policy.id)
+        row = db.get(SecurityPolicy, policy.id)
         row.applied_count = (row.applied_count or 0) + len(outputs)
         row.last_applied_at = utcnow()
     data["files"] = len(outputs)
@@ -842,7 +963,7 @@ def unlock_with_policy(
     req: UnlockRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
     """Remove the security of documents protected with one of your own stored-password policies."""
-    policy = _get_policy(db, principal.subject, req.policy_id)
+    policy = _get_policy(db, principal.subject, req.policy_id, principal.user)
     if policy.kind == "certificate":
         raise HTTPException(
             status_code=400, detail="Certificate-encrypted files are opened with Decrypt with certificate"
@@ -878,7 +999,7 @@ class ExportRequest(BaseModel):
 @router.post("/export", response_model=ToolResult)
 def export_policy(req: ExportRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     policy = _get_policy(db, principal.subject, req.policy_id)
-    s = policy.settings.model_dump(by_alias=True)
+    s = policy.settings.model_dump(by_alias=True, mode="json")
     if not req.include_passwords:
         s["user_password"] = s["owner_password"] = None
     payload = {
@@ -1408,9 +1529,13 @@ def _get_set_row(db: Session, owner: str, set_id: str) -> RedactionCodeSet:
     return row
 
 
-def _get_set(db: Session, owner: str, set_id: str) -> dict[str, Any]:
+def _get_set(db: Session, owner: str, set_id: str, user: User | None = None) -> dict[str, Any]:
     if set_id in BUILTIN_CODE_SETS:
         return {**BUILTIN_CODE_SETS[set_id], "builtin": True}
+    if user is not None and _UUID.fullmatch(set_id or ""):
+        row = db.get(RedactionCodeSet, set_id)
+        if row is not None and row.owner != owner and _shared_ok(db, user, "redaction-codes", set_id):
+            return {**_set_public(row), "readonly": True}
     return _set_public(_get_set_row(db, owner, set_id))
 
 
@@ -1420,6 +1545,8 @@ def list_code_sets(principal: Principal = Depends(get_principal), db: Session = 
         select(RedactionCodeSet).where(RedactionCodeSet.owner == principal.subject).order_by(RedactionCodeSet.name)
     )
     sets = [{**s, "builtin": True} for s in BUILTIN_CODE_SETS.values()] + [_set_public(r) for r in rows]
+    for row, share in _shared_rows(db, principal.user, "redaction-codes", RedactionCodeSet):
+        sets.append({**_set_public(row), "readonly": True, "shared": share})
     return {"sets": sets}
 
 
@@ -1454,7 +1581,7 @@ class CodeSetExportRequest(BaseModel):
 def export_code_set(
     req: CodeSetExportRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
 ):
-    s = _get_set(db, principal.subject, req.set_id)
+    s = _get_set(db, principal.subject, req.set_id, principal.user)
     payload = {"folio_redaction_codes": 1, "name": s["name"], "description": s["description"], "codes": s["codes"]}
     slug = re.sub(r"[^A-Za-z0-9]+", "-", s["name"]).strip("-").lower() or "codes"
     sf = store.save_bytes(json.dumps(payload, indent=2).encode(), f"{slug}.redaction-codes.json", "application/json")
@@ -1506,7 +1633,7 @@ def import_code_set(
 
 @router.get("/redaction-codes/{set_id}")
 def get_code_set(set_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    return {"set": _get_set(db, principal.subject, set_id)}
+    return {"set": _get_set(db, principal.subject, set_id, principal.user)}
 
 
 @router.put("/redaction-codes/{set_id}")
@@ -1688,7 +1815,9 @@ class Target:
     descriptions: list[str] = field(default_factory=list)
 
 
-def _code_lookup(db: Session, owner: str, code_set: str | None, custom_set: str | None, inline: Any) -> dict[str, str]:
+def _code_lookup(
+    db: Session, owner: str, code_set: str | None, custom_set: str | None, inline: Any, user: User | None = None
+) -> dict[str, str]:
     """code -> description from every known set; the chosen sets and inline codes win."""
     lookup: dict[str, str] = {}
     for s in BUILTIN_CODE_SETS.values():
@@ -1699,7 +1828,7 @@ def _code_lookup(db: Session, owner: str, code_set: str | None, custom_set: str 
             lookup.setdefault(c["code"], c.get("description", ""))
     for sid in (code_set, custom_set):
         if sid:
-            for c in _get_set(db, owner, sid)["codes"]:
+            for c in _get_set(db, owner, sid, user)["codes"]:
                 lookup[c["code"]] = c.get("description", "")
     try:
         for c in _parse_codes(inline):
@@ -2175,8 +2304,10 @@ def redact_search(req: RedactSearchRequest):
     return ToolResult(data={"count": len(occurrences), "per_page": per_page, "occurrences": occurrences})
 
 
-def _prepare(req: _RedactBase, db: Session, owner: str, doc: pymupdf.Document) -> tuple[list[Target], list[str]]:
-    lookup = _code_lookup(db, owner, req.code_set, req.custom_code_set_id, req.custom_codes)
+def _prepare(
+    req: _RedactBase, db: Session, owner: str, doc: pymupdf.Document, user: User | None = None
+) -> tuple[list[Target], list[str]]:
+    lookup = _code_lookup(db, owner, req.code_set, req.custom_code_set_id, req.custom_codes, user)
     targets, warnings = _targets(req, doc)
     if not targets:
         raise HTTPException(
@@ -2196,7 +2327,7 @@ def redact_marks(req: _RedactBase, principal: Principal = Depends(get_principal)
     """Mark for redaction: add Redact annotations (nothing is removed until they are applied)."""
     doc, sf = _open(req.file_id, req.password)
     try:
-        targets, warnings = _prepare(req, db, principal.subject, doc)
+        targets, warnings = _prepare(req, db, principal.subject, doc, principal.user)
         author = _author(req.author, principal)
         log, more = _mark(doc, targets, req.appearance or Appearance(), author)
         out = doc.tobytes(garbage=1, deflate=True)
@@ -2225,7 +2356,7 @@ def redact_pending(
 @router.post("/redact-apply", response_model=ToolResult)
 def redact_apply(req: RedactApplyRequest, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Apply every pending Redact annotation and produce the redaction log."""
-    lookup = _code_lookup(db, principal.subject, req.code_set, req.custom_code_set_id, None)
+    lookup = _code_lookup(db, principal.subject, req.code_set, req.custom_code_set_id, None, principal.user)
     doc, sf = _open(req.file_id, req.password)
     try:
         marks = _pending(doc, lookup)
@@ -2245,9 +2376,11 @@ def redact_coded(req: RedactCodedRequest, principal: Principal = Depends(get_pri
     """Redact with codes in one step: mark every target with its code labels, then apply."""
     doc, sf = _open(req.file_id, req.password)
     try:
-        lookup = _code_lookup(db, principal.subject, req.code_set, req.custom_code_set_id, req.custom_codes)
+        lookup = _code_lookup(
+            db, principal.subject, req.code_set, req.custom_code_set_id, req.custom_codes, principal.user
+        )
         existing = _pending_log(_pending(doc, lookup), lookup)
-        targets, warnings = _prepare(req, db, principal.subject, doc)
+        targets, warnings = _prepare(req, db, principal.subject, doc, principal.user)
         author = _author(req.author, principal)
         new, more = _mark(doc, targets, req.appearance or Appearance(), author)
         if existing:
@@ -2263,6 +2396,422 @@ def redact_coded(req: RedactCodedRequest, principal: Principal = Depends(get_pri
         return ToolResult(outputs=outputs, data=data, warnings=warnings + more)
     finally:
         doc.close()
+
+
+# ---- Folio-managed policies: document registry and revocation -----------------------------------
+#
+# Applying a "folio" policy writes a random document id into the file twice: XMP
+# (``folio:policyId`` / ``folio:docId`` in the https://folio-pdf.org/ns/policy/1.0/ namespace)
+# and a private catalog dictionary ``/FolioPolicy << /PolicyId /DocId /Version 1 >>``. The id is
+# registered here, and every Folio reader asks ``/documents/{doc_id}/status`` before showing the
+# file. The check is evaluated against the policy *as it is now* (expiry, allowed readers), so
+# changing the policy or revoking a document takes effect on copies already sent out.
+#
+# Honest limit: this is cooperative. A reader that is not Folio (Acrobat, a browser, pdf.js
+# elsewhere) does not know about the registry and simply opens the file with its encryption
+# permissions; only certificate encryption keeps those readers out.
+
+FOLIO_POLICY_NS = "https://folio-pdf.org/ns/policy/1.0/"
+_DOC_ID = re.compile(r"^[0-9a-f]{32}$")
+DocState = Literal["ok", "expired", "revoked", "forbidden"]
+
+
+def embed_policy_marker(data: bytes, policy_id: str, doc_id: str) -> bytes:
+    """``data`` with the Folio policy/document ids in XMP and in the catalog's ``/FolioPolicy``."""
+    from pikepdf.models.metadata import PdfMetadata
+
+    PdfMetadata.register_xml_namespace(FOLIO_POLICY_NS, "folio")
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
+            meta[f"{{{FOLIO_POLICY_NS}}}policyId"] = policy_id
+            meta[f"{{{FOLIO_POLICY_NS}}}docId"] = doc_id
+        # Names, not strings: encryption never touches names, so the ids stay readable (and
+        # findable in the raw bytes) even when the file needs an open password.
+        pdf.Root.FolioPolicy = pikepdf.Dictionary(
+            PolicyId=pikepdf.Name("/" + policy_id), DocId=pikepdf.Name("/" + doc_id), Version=1
+        )
+        out = io.BytesIO()
+        pdf.save(out)
+        return out.getvalue()
+
+
+_MARKER_CACHE: dict[tuple[str, int, int], dict[str, str] | None] = {}
+_RAW_MARKER = re.compile(rb"/FolioPolicy\s*<<(.{0,300}?)>>", re.S)
+_RAW_DOC = re.compile(rb"/DocId\s*/([0-9a-f]{32})")
+_RAW_POLICY = re.compile(rb"/PolicyId\s*/([0-9A-Za-z_-]{1,64})")
+
+
+def _name_str(v: Any) -> str:
+    return str(v or "").lstrip("/")
+
+
+def read_policy_marker(path: Any) -> dict[str, str] | None:
+    """``{"doc_id", "policy_id"}`` embedded by a Folio-managed policy, or ``None``.
+
+    Reads the catalog key first and falls back to XMP. Cached by path, size and mtime, since share
+    links and the viewer ask for the same files over and over.
+    """
+    from pathlib import Path
+
+    path = Path(path)
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    key = (str(path), st.st_size, st.st_mtime_ns)
+    if key in _MARKER_CACHE:
+        return _MARKER_CACHE[key]
+    found: dict[str, str] | None = None
+    try:
+        with pikepdf.open(path) as pdf:
+            fp = pdf.Root.get("/FolioPolicy")
+            if isinstance(fp, pikepdf.Dictionary):
+                doc_id, policy_id = _name_str(fp.get("/DocId")), _name_str(fp.get("/PolicyId"))
+                if _DOC_ID.match(doc_id):
+                    found = {"doc_id": doc_id, "policy_id": policy_id[:64]}
+            if found is None and "/Metadata" in pdf.Root:
+                meta = pdf.open_metadata()
+                doc_id = str(meta.get(f"{{{FOLIO_POLICY_NS}}}docId", "") or "")
+                if _DOC_ID.match(doc_id):
+                    found = {"doc_id": doc_id, "policy_id": str(meta.get(f"{{{FOLIO_POLICY_NS}}}policyId", ""))[:64]}
+    except Exception:  # noqa: BLE001 - needs an open password, or damaged: look in the raw bytes
+        found = None
+        try:
+            raw = path.read_bytes()
+            for m in _RAW_MARKER.finditer(raw):
+                d, pol = _RAW_DOC.search(m.group(1)), _RAW_POLICY.search(m.group(1))
+                if d:
+                    found = {"doc_id": d.group(1).decode(), "policy_id": pol.group(1).decode() if pol else ""}
+        except OSError:
+            found = None
+    if len(_MARKER_CACHE) > 2048:
+        _MARKER_CACHE.clear()
+    _MARKER_CACHE[key] = found
+    return found
+
+
+def policy_owner_for(db: Session, policy: Policy, fallback: str) -> str:
+    """Who controls documents issued under ``policy``: the policy's owner (also for shared ones)."""
+    if policy.builtin:
+        return fallback
+    row = db.get(SecurityPolicy, policy.id)
+    return row.owner if row is not None else fallback
+
+
+def _actor(principal: Principal | None) -> str:
+    if principal is None:
+        return ""
+    if principal.user is not None:
+        return (principal.user.email or principal.user.id or "")[:255]
+    return principal.subject[:255]
+
+
+def _doc_event(
+    db: Session, doc_id: str, policy_id: str, owner: str, action: str, principal: Principal | None, detail: str = ""
+) -> None:
+    db.add(
+        PolicyDocumentEvent(
+            id=str(uuid.uuid4()),
+            doc_id=doc_id,
+            policy_id=policy_id,
+            owner=owner,
+            action=action,
+            actor=_actor(principal),
+            detail=(detail or "")[:500],
+        )
+    )
+
+
+def _effective_expiry(doc: PolicyDocument, settings_: PolicySettings | None) -> datetime | None:
+    dates = [d for d in (doc.expires_at, settings_.expires_at if settings_ else None) if d is not None]
+    return min(dates) if dates else None
+
+
+def evaluate_document(
+    db: Session, doc: PolicyDocument, user: User | None, check_readers: bool = True
+) -> dict[str, Any]:
+    """The registry verdict for ``doc`` and the reader ``user`` (``None`` = not signed in)."""
+    row = db.get(SecurityPolicy, doc.policy_id) if _UUID.fullmatch(doc.policy_id or "") else None
+    base: dict[str, Any] = {"doc_id": doc.doc_id, "policy": row.name if row else None, "document": doc.document_name}
+    if row is None:
+        return {
+            **base,
+            "state": "revoked",
+            "read_only": True,
+            "message": "The security policy protecting this document was deleted.",
+        }
+    s = PolicySettings.model_validate(json.loads(row.settings_json or "{}"))
+    if doc.revoked_at is not None:
+        return {
+            **base,
+            "state": "revoked",
+            "read_only": True,
+            "revoked_at": iso(doc.revoked_at),
+            "message": "The owner revoked access to this document.",
+        }
+    expiry = _effective_expiry(doc, s)
+    if expiry is not None and expiry <= utcnow():
+        ro = s.expiry_action == "read_only"
+        return {
+            **base,
+            "state": "expired",
+            "read_only": ro,
+            "expires_at": iso(expiry),
+            "message": "This document expired"
+            + (" and can only be viewed." if ro else ". Ask the sender for a current copy."),
+        }
+    allowed = set(s.allowed_users) | {str(r).lower() for r in (doc.recipients or [])}
+    if check_readers and allowed:
+        is_owner = user is not None and hmac.compare_digest(user.id.encode(), (row.owner or "").encode())
+        if not is_owner:
+            if user is None:
+                return {
+                    **base,
+                    "state": "forbidden",
+                    "read_only": True,
+                    "message": "This document is restricted to named readers. Sign in to Folio to open it.",
+                }
+            ids = {user.id.lower(), (user.email or "").strip().lower()} - {""}
+            if not ids & allowed:
+                return {
+                    **base,
+                    "state": "forbidden",
+                    "read_only": True,
+                    "message": "Your account is not one of the readers this document was issued to.",
+                }
+    return {
+        **base,
+        "state": "ok",
+        "read_only": s.permissions.modify == "none",
+        "expires_at": iso(expiry),
+        "message": "",
+    }
+
+
+def policy_block(db: Session, path: Any) -> dict[str, Any] | None:
+    """For anonymous delivery (share links): the verdict when a file's registry entry is revoked or
+    expired (``None`` when it carries no marker, is unknown here, or is still valid)."""
+    marker = read_policy_marker(path)
+    if not marker:
+        return None
+    doc = db.get(PolicyDocument, marker["doc_id"])
+    if doc is None:
+        return None
+    verdict = evaluate_document(db, doc, None, check_readers=False)
+    return verdict if verdict["state"] in ("revoked", "expired") else None
+
+
+class _Window:
+    """Fixed-window per-IP limiter for the public status endpoint."""
+
+    def __init__(self, limit: int, seconds: float = 60.0) -> None:
+        import threading
+
+        self.limit, self.seconds = limit, seconds
+        self._lock = threading.Lock()
+        self._hits: dict[str, tuple[float, int]] = {}
+
+    def hit(self, key: str) -> bool:
+        import time
+
+        now = time.monotonic()
+        with self._lock:
+            start, n = self._hits.get(key, (now, 0))
+            if now - start >= self.seconds:
+                start, n = now, 0
+            n += 1
+            self._hits[key] = (start, n)
+            if len(self._hits) > 20000:
+                self._hits.clear()
+            return n <= self.limit
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+STATUS_RATE_PER_MINUTE = 60
+status_limiter = _Window(STATUS_RATE_PER_MINUTE)
+
+
+def _get_registry_doc(db: Session, doc_id: str) -> PolicyDocument:
+    doc = db.get(PolicyDocument, doc_id) if _DOC_ID.match(doc_id or "") else None
+    if doc is None:
+        raise HTTPException(
+            status_code=404, detail={"code": "unknown_document", "message": "Not a document registered here"}
+        )
+    return doc
+
+
+def _issued_by(db: Session, doc: PolicyDocument, principal: Principal) -> bool:
+    """True when the signed-in caller issued ``doc`` (applied a policy shared with their org).
+
+    The registry row belongs to the policy owner, who keeps control over every copy, but the member
+    who sent the document may also revoke or restore it."""
+    if principal.user is None:
+        return False
+    me = _actor(principal)
+    if not me:
+        return False
+    actors = db.scalars(
+        select(PolicyDocumentEvent.actor).where(
+            PolicyDocumentEvent.doc_id == doc.doc_id, PolicyDocumentEvent.action == "issued"
+        )
+    )
+    return any(hmac.compare_digest((a or "").encode(), me.encode()) for a in actors)
+
+
+def _owned_registry_doc(db: Session, doc_id: str, principal: Principal) -> PolicyDocument:
+    doc = _get_registry_doc(db, doc_id)
+    if not hmac.compare_digest(doc.owner.encode(), principal.subject.encode()) and not _issued_by(
+        db, doc, principal
+    ):
+        # Same answer as an unknown id: do not confirm the document exists to other people.
+        raise HTTPException(
+            status_code=404, detail={"code": "unknown_document", "message": "Not a document registered here"}
+        )
+    return doc
+
+
+@router.get("/documents/{doc_id}/status")
+def document_status(
+    doc_id: str, request: Request, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
+):
+    """Public (rate limited): may this reader open the document, and read-only or not?"""
+    if not status_limiter.hit(client_ip(request)):
+        raise HTTPException(
+            status_code=429,
+            detail={"code": "rate_limited", "message": "Too many checks. Try again in a minute."},
+            headers={"Retry-After": "60"},
+        )
+    doc = _get_registry_doc(db, doc_id.lower())
+    verdict = evaluate_document(db, doc, principal.user)
+    doc.check_count = (doc.check_count or 0) + 1
+    doc.last_checked_at = utcnow()
+    if verdict["state"] != "ok":
+        _doc_event(db, doc.doc_id, doc.policy_id, doc.owner, "denied", principal, verdict["state"])
+    return {k: verdict.get(k) for k in ("doc_id", "state", "read_only", "message", "expires_at", "policy")}
+
+
+@router.get("/documents/issued")
+def documents_issued_by_me(
+    limit: int = Query(default=200, ge=1, le=1000),
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Documents the caller issued under policies shared with their organization (the policy owner
+    also controls them; both may revoke)."""
+    if principal.user is None:
+        return {"documents": []}
+    me = _actor(principal)
+    ids = list(
+        dict.fromkeys(
+            db.scalars(
+                select(PolicyDocumentEvent.doc_id)
+                .where(PolicyDocumentEvent.action == "issued", PolicyDocumentEvent.actor == me)
+                .order_by(PolicyDocumentEvent.created_at.desc())
+                .limit(limit)
+            )
+        )
+    )
+    docs = [d for d in (db.get(PolicyDocument, i) for i in ids) if d is not None and d.owner != principal.subject]
+    out = []
+    for d in docs:
+        row = db.get(SecurityPolicy, d.policy_id) if _UUID.fullmatch(d.policy_id or "") else None
+        out.append({**_registry_out(db, d), "policy": row.name if row else None})
+    return {"documents": out}
+
+
+class RevokeIn(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+@router.post("/documents/{doc_id}/revoke")
+def revoke_document(
+    doc_id: str,
+    body: RevokeIn | None = None,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    doc = _owned_registry_doc(db, doc_id.lower(), principal)
+    if doc.revoked_at is None:
+        doc.revoked_at = utcnow()
+        doc.revoked_reason = (body.reason if body else "").strip()
+        _doc_event(db, doc.doc_id, doc.policy_id, doc.owner, "revoked", principal, doc.revoked_reason)
+    return {"document": _registry_out(db, doc)}
+
+
+@router.post("/documents/{doc_id}/unrevoke")
+def unrevoke_document(doc_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    doc = _owned_registry_doc(db, doc_id.lower(), principal)
+    if doc.revoked_at is not None:
+        doc.revoked_at = None
+        doc.revoked_reason = ""
+        _doc_event(db, doc.doc_id, doc.policy_id, doc.owner, "unrevoked", principal)
+    return {"document": _registry_out(db, doc)}
+
+
+def _registry_out(db: Session, doc: PolicyDocument) -> dict[str, Any]:
+    verdict = evaluate_document(db, doc, None, check_readers=False)
+    return {
+        "doc_id": doc.doc_id,
+        "policy_id": doc.policy_id,
+        "document": doc.document_name,
+        "sha256": doc.output_sha256,
+        "recipients": list(doc.recipients or []),
+        "expires_at": iso(doc.expires_at),
+        "effective_expires_at": verdict.get("expires_at"),
+        "revoked_at": iso(doc.revoked_at),
+        "revoked_reason": doc.revoked_reason or "",
+        "state": verdict["state"],
+        "check_count": doc.check_count or 0,
+        "last_checked_at": iso(doc.last_checked_at),
+        "created_at": iso(doc.created_at),
+    }
+
+
+class AccessIn(BaseModel):
+    expires_at: datetime | None = None
+    allowed_users: list[str] | str | None = None
+    expiry_action: ExpiryAction = "block"
+
+
+# ---- duplicates of shared / built-in items ---------------------------------------------------------
+
+
+class DuplicateIn(BaseModel):
+    name: str | None = Field(default=None, max_length=120)
+
+
+def _free_name(db: Session, model, owner: str, wanted: str) -> str:
+    taken = set(db.scalars(select(model.name).where(model.owner == owner)))
+    base = wanted.strip()[:110] or "Copy"
+    if base not in taken:
+        return base
+    for i in range(2, 1000):
+        cand = f"{base} ({i})"
+        if cand not in taken:
+            return cand
+    return f"{base} {secrets.token_hex(3)}"
+
+
+@router.post("/redaction-codes/{set_id}/duplicate")
+def duplicate_code_set(
+    set_id: str,
+    body: DuplicateIn | None = None,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    src = _get_set(db, principal.subject, set_id, principal.user)
+    name = _free_name(
+        db, RedactionCodeSet, principal.subject, (body.name if body and body.name else f"{src['name']} (copy)")
+    )
+    row = _insert_set(
+        db,
+        principal.subject,
+        CodeSetIn(name=name, description=src.get("description") or "", codes=src["codes"]),
+    )
+    return {"set": _set_public(row)}
 
 
 # ---- policies: single-policy routes (declared last: ``{policy_id}`` would shadow the paths above) --
@@ -2287,10 +2836,20 @@ def policy_audit(
         .order_by(PolicyApplication.created_at.desc())
         .limit(limit)
     )
+    events = db.scalars(
+        select(PolicyDocumentEvent)
+        .where(PolicyDocumentEvent.owner == principal.subject, PolicyDocumentEvent.policy_id == policy.id)
+        .order_by(PolicyDocumentEvent.created_at.desc())
+        .limit(limit)
+    )
     return {
         "policy": policy.name,
         "applications": [
             {"document": r.document_name, "sha256": r.output_sha256, "applied_at": iso(r.created_at)} for r in rows
+        ],
+        "events": [
+            {"doc_id": e.doc_id, "action": e.action, "actor": e.actor, "detail": e.detail, "at": iso(e.created_at)}
+            for e in events
         ],
     }
 
@@ -2337,3 +2896,81 @@ def delete_policy(policy_id: str, principal: Principal = Depends(get_principal),
         raise HTTPException(status_code=400, detail="Built-in policies cannot be deleted")
     db.delete(_get_row(db, principal.subject, policy_id))
     return {"deleted": policy_id}
+
+
+@router.get("/{policy_id}/documents")
+def policy_documents(
+    policy_id: str,
+    limit: int = Query(default=200, ge=1, le=1000),
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Registry entries issued under one of the caller's Folio-managed policies."""
+    policy = _get_policy(db, principal.subject, policy_id)
+    rows = db.scalars(
+        select(PolicyDocument)
+        .where(PolicyDocument.owner == principal.subject, PolicyDocument.policy_id == policy.id)
+        .order_by(PolicyDocument.created_at.desc())
+        .limit(limit)
+    )
+    return {"policy": policy.name, "kind": policy.kind, "documents": [_registry_out(db, d) for d in rows]}
+
+
+@router.patch("/{policy_id}/access")
+def update_policy_access(
+    policy_id: str, body: AccessIn, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
+):
+    """Expiry and allowed readers of a Folio-managed policy (applies to documents already issued)."""
+    if policy_id in BUILTIN_POLICIES:
+        raise HTTPException(status_code=400, detail="Built-in policies cannot be changed")
+    row = _get_row(db, principal.subject, policy_id)
+    if row.kind != "folio":
+        raise HTTPException(status_code=400, detail="Only Folio-managed policies have expiry and allowed readers")
+    current = PolicySettings.model_validate(json.loads(row.settings_json or "{}"))
+    given = body.model_fields_set
+    try:
+        if "allowed_users" in given:
+            current.allowed_users = _clean_people(_split_list(body.allowed_users))
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    if "expires_at" in given:
+        current.expires_at = to_naive_utc(body.expires_at)
+    if "expiry_action" in given:
+        current.expiry_action = body.expiry_action
+    row.settings_json = current.model_dump_json(by_alias=True)
+    row.updated_at = utcnow()
+    db.flush()
+    return {"policy": _row_policy(row).public()}
+
+
+@router.post("/{policy_id}/duplicate")
+def duplicate_policy(
+    policy_id: str,
+    body: DuplicateIn | None = None,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Copy a built-in, own or org-shared policy into the caller's own policies."""
+    src = _get_policy(db, principal.subject, policy_id, principal.user)
+    settings_ = src.settings.model_copy(deep=True)
+    extra_warnings: list[str] = []
+    src_row = None if src.builtin else db.get(SecurityPolicy, src.id)
+    foreign = src_row is not None and not hmac.compare_digest(
+        (src_row.owner or "").encode(), principal.subject.encode()
+    )
+    if src.kind == "folio":
+        settings_.owner_password = None  # a fresh Folio-managed password is generated
+    elif foreign and (settings_.user_password or settings_.owner_password):
+        # A share is use-only: never hand the sharer's stored passwords to the copy's new owner.
+        settings_.user_password = None
+        settings_.owner_password = None
+        extra_warnings.append(
+            "The shared policy's stored passwords were not copied. Set your own passwords on the copy."
+        )
+    name = _free_name(
+        db, SecurityPolicy, principal.subject, (body.name if body and body.name else f"{src.name} (copy)")
+    )
+    row, warnings = _insert_policy(
+        db, principal.subject, PolicyIn(name=name, description=src.description, kind=src.kind, settings=settings_)
+    )
+    return {"policy": _row_policy(row).public(), "warnings": [*extra_warnings, *warnings]}

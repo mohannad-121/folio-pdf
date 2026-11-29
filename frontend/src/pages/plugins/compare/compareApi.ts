@@ -1,5 +1,6 @@
 /** Types, colours and request helpers for the Compare workspace (backend: app/tools/comparison.py). */
 import { ApiError, getJson, getPdfInfo, runTool, type FileOut, type PdfPageInfo, type ToolResult } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 export type ChangeType =
   | 'text-insert'
@@ -120,27 +121,28 @@ export interface CompareInput {
 }
 
 export const FALLBACK_MODES: ModeInfo[] = [
-  { value: 'auto', label: 'Automatic', description: 'Detect the document type from its pages and pick the best method.' },
-  { value: 'text', label: 'Text only', description: 'Word-level text and formatting differences; graphics are ignored.' },
-  { value: 'text-and-graphics', label: 'Text and graphics', description: 'Text, formatting, images and vector art, plus a visual check of everything else.' },
-  { value: 'scanned', label: 'Scanned documents', description: 'Pixel comparison with registration correction.' },
-  { value: 'presentation', label: 'Presentations / slides', description: 'Slide-aware matching, moved text boxes, images and shapes.' },
-  { value: 'drawing', label: 'Drawings / plans', description: 'Vector-path comparison for CAD and engineering drawings.' },
-  { value: 'spreadsheet', label: 'Spreadsheets / reports', description: 'Row-by-row cell comparison for tables and financial statements.' },
+  { value: 'auto', get label() { return translate('common.automatic') }, get description() { return translate('compare.compareApi.detectTheDocumentTypeFrom') } },
+  { value: 'text', get label() { return translate('compare.compareApi.textOnly') }, get description() { return translate('compare.compareApi.wordLevelTextAndFormatting') } },
+  { value: 'content-flow', get label() { return translate('compare.compareApi.contentFlowReflowedText') }, get description() { return translate('compare.compareApi.comparesTheTextAsOne') } },
+  { value: 'text-and-graphics', get label() { return translate('compare.compareApi.textAndGraphics') }, get description() { return translate('compare.compareApi.textFormattingImagesAndVector') } },
+  { value: 'scanned', get label() { return translate('compare.compareApi.scannedDocuments') }, get description() { return translate('compare.compareApi.pixelComparisonWithRegistrationCorrection') } },
+  { value: 'presentation', get label() { return translate('compare.compareApi.presentationsSlides') }, get description() { return translate('compare.compareApi.slideAwareMatchingMovedText') } },
+  { value: 'drawing', get label() { return translate('compare.compareApi.drawingsPlans') }, get description() { return translate('compare.compareApi.vectorPathComparisonForCad') } },
+  { value: 'spreadsheet', get label() { return translate('compare.compareApi.spreadsheetsReports') }, get description() { return translate('compare.compareApi.rowByRowCellComparison') } },
 ]
 
 export const TYPE_LABELS: Record<ChangeType, string> = {
-  'text-insert': 'Text inserted',
-  'text-delete': 'Text deleted',
-  'text-replace': 'Text replaced',
-  formatting: 'Formatting',
-  'image-added': 'Image added',
-  'image-removed': 'Image removed',
-  'image-changed': 'Image changed',
-  'vector-changed': 'Graphics changed',
-  'page-inserted': 'Page inserted',
-  'page-deleted': 'Page deleted',
-  'page-moved': 'Page moved',
+  get 'text-insert'() { return translate('compare.compareApi.textInserted') },
+  get 'text-delete'() { return translate('compare.compareApi.textDeleted') },
+  get 'text-replace'() { return translate('compare.compareApi.textReplaced') },
+  get formatting() { return translate('compare.compareApi.formatting') },
+  get 'image-added'() { return translate('compare.compareApi.imageAdded') },
+  get 'image-removed'() { return translate('compare.compareApi.imageRemoved') },
+  get 'image-changed'() { return translate('compare.compareApi.imageChanged') },
+  get 'vector-changed'() { return translate('compare.compareApi.graphicsChanged') },
+  get 'page-inserted'() { return translate('compare.compareApi.pageInserted') },
+  get 'page-deleted'() { return translate('compare.compareApi.pageDeleted') },
+  get 'page-moved'() { return translate('compare.compareApi.pageMoved') },
 }
 
 export const TYPE_ORDER: ChangeType[] = Object.keys(TYPE_LABELS) as ChangeType[]
@@ -179,10 +181,10 @@ export const TONE_DOT: Record<Tone, string> = {
 }
 
 export const STATUS_META: Record<PairStatus, { label: string; tone: Tone }> = {
-  matched: { label: 'Matched', tone: 'amber' },
-  moved: { label: 'Moved', tone: 'blue' },
-  inserted: { label: 'Inserted', tone: 'green' },
-  deleted: { label: 'Deleted', tone: 'red' },
+  matched: { get label() { return translate('compare.compareApi.matched') }, tone: 'amber' },
+  moved: { get label() { return translate('compare.compareApi.moved') }, tone: 'blue' },
+  inserted: { get label() { return translate('compare.compareApi.inserted') }, tone: 'green' },
+  deleted: { get label() { return translate('compare.compareApi.deleted') }, tone: 'red' },
 }
 
 export function errorMessage(e: unknown): string {
@@ -195,9 +197,9 @@ export function pairKey(oldPage: number | null, newPage: number | null): string 
 }
 
 export function pairLabel(p: Pair): string {
-  if (p.old_page && p.new_page) return p.old_page === p.new_page ? `Page ${p.new_page}` : `Page ${p.old_page} → ${p.new_page}`
-  if (p.new_page) return `New page ${p.new_page}`
-  return `Old page ${p.old_page}`
+  if (p.old_page && p.new_page) return p.old_page === p.new_page ? translate('compare.compareApi.pageNewPage', { new_page: p.new_page }) : translate('compare.compareApi.pageOldPageNewPage', { old_page: p.old_page, new_page: p.new_page })
+  if (p.new_page) return translate('compare.compareApi.newPageNewPage', { new_page: p.new_page })
+  return translate('compare.compareApi.oldPageOldPage', { old_page: String(p.old_page) })
 }
 
 /** Fetch the modes list (falls back to the built-in list on older servers). */
@@ -216,8 +218,15 @@ export async function inspect(file: FileOut, password?: string): Promise<DocSlot
   return { file: { ...info.file, name: file.name }, password, pages: info.pages, encrypted: info.encrypted && !info.pages.length }
 }
 
-function body(input: CompareInput, report: 'pdf' | 'json') {
+/** The change types an export should contain, given the types hidden in the change list (undefined = all). */
+export function reportTypesFor(hidden: ReadonlySet<ChangeType> | undefined): ChangeType[] | undefined {
+  if (!hidden || hidden.size === 0) return undefined
+  return TYPE_ORDER.filter((t) => !hidden.has(t))
+}
+
+function body(input: CompareInput, report: 'pdf' | 'json', hidden?: ReadonlySet<ChangeType>) {
   return {
+    report_types: reportTypesFor(hidden),
     old_file_id: input.old.file.file_id,
     new_file_id: input.new.file.file_id,
     old_password: input.old.password || undefined,
@@ -246,10 +255,19 @@ export async function runCompare(input: CompareInput, onProgress?: (frac: number
   return { data, report, warnings: res.warnings ?? [] }
 }
 
-export async function runAnnotate(input: CompareInput, onProgress?: (frac: number, msg: string) => void): Promise<FileOut> {
-  const res = await runTool('/api/comparison/annotate', body(input, 'pdf'), onProgress)
+/** Re-run the comparison for a report holding only the change types that are not hidden. */
+export async function runExport(input: CompareInput, kind: 'pdf' | 'json', hidden: ReadonlySet<ChangeType>, onProgress?: (frac: number, msg: string) => void): Promise<FileOut> {
+  const res = await runTool('/api/comparison/compare', body(input, kind, hidden), onProgress)
+  const want = kind === 'pdf' ? '.pdf' : '.json'
+  const out = res.outputs.find((o) => o.name.toLowerCase().endsWith(want)) ?? res.outputs[0]
+  if (!out) throw new Error(translate('compare.compareApi.theServerDidNotReturn'))
+  return out
+}
+
+export async function runAnnotate(input: CompareInput, onProgress?: (frac: number, msg: string) => void, hidden?: ReadonlySet<ChangeType>): Promise<FileOut> {
+  const res = await runTool('/api/comparison/annotate', body(input, 'pdf', hidden), onProgress)
   const out = res.outputs[0]
-  if (!out) throw new Error('The server did not return an annotated document')
+  if (!out) throw new Error(translate('compare.compareApi.theServerDidNotReturn2'))
   return out
 }
 

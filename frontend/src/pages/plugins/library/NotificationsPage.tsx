@@ -16,11 +16,13 @@ import {
   markRead,
   type AppNotification,
 } from './notificationsApi'
+import { useT } from '../../../lib/i18n'
 
 const PAGE_SIZE = 30
 type Filter = 'all' | 'unread'
 
 export default function NotificationsPage() {
+  const tr = useT()
   const access = useLibraryAccess()
   const openAuth = useCheckout((s) => s.openAuth)
   if (access === 'loading') {
@@ -34,7 +36,7 @@ export default function NotificationsPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
         <Card>
-          <EmptyState icon={<Bell />} title="Sign in to see your notifications" action={<Button onClick={() => openAuth('signin')}>Sign in</Button>} />
+          <EmptyState icon={<Bell />} title={tr('library.notificationsPage.signInToSeeYour')} action={<Button onClick={() => openAuth('signin')}>{tr('common.signIn')}</Button>} />
         </Card>
       </div>
     )
@@ -43,6 +45,7 @@ export default function NotificationsPage() {
 }
 
 function Notifications() {
+  const tr = useT()
   const navigate = useNavigate()
   const [filter, setFilter] = useState<Filter>('all')
   const [items, setItems] = useState<AppNotification[] | null>(null)
@@ -87,7 +90,7 @@ function Notifications() {
       setItems((cur) => (filter === 'unread' ? cur?.filter((x) => x.id !== n.id) : cur?.map((x) => (x.id === n.id ? { ...x, read: true, read_at: r.read_at } : x))) ?? cur)
       announceNotificationsChanged()
     } catch (e) {
-      toast.error('Could not update', errorMessage(e))
+      toast.error(tr('common.couldNotUpdate'), errorMessage(e))
     }
   }
 
@@ -99,7 +102,7 @@ function Notifications() {
       setTotal((t) => t - 1)
       announceNotificationsChanged()
     } catch (e) {
-      toast.error('Could not delete', errorMessage(e))
+      toast.error(tr('common.couldNotDelete'), errorMessage(e))
     }
   }
 
@@ -114,19 +117,19 @@ function Notifications() {
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-10">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">Inbox</div>
-          <h1 className="text-title text-2xl sm:text-3xl">Notifications</h1>
-          <p className="mt-1 text-sm text-muted">{unread ? `${unread} unread` : 'You are all caught up.'}</p>
+          <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">{tr('library.notificationsPage.inbox')}</div>
+          <h1 className="text-title text-2xl sm:text-3xl">{tr('library.notificationsPage.notifications')}</h1>
+          <p className="mt-1 text-sm text-muted">{unread ? tr('library.notificationsPage.unreadUnread', { unread }) : tr('library.notificationsPage.youAreAllCaughtUp')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Segmented<Filter>
             size="sm"
             value={filter}
             onChange={setFilter}
-            aria-label="Filter notifications"
+            aria-label={tr('library.notificationsPage.filterNotifications')}
             options={[
-              { value: 'all', label: 'All' },
-              { value: 'unread', label: 'Unread' },
+              { value: 'all', label: tr('common.all') },
+              { value: 'unread', label: tr('library.notificationsPage.unread') },
             ]}
           />
           <Button
@@ -140,11 +143,11 @@ function Notifications() {
                 announceNotificationsChanged()
                 await load(1)
               } catch (e) {
-                toast.error('Could not update', errorMessage(e))
+                toast.error(tr('common.couldNotUpdate'), errorMessage(e))
               }
             }}
           >
-            Mark all read
+            {tr('library.notificationsPage.markAllRead')}
           </Button>
         </div>
       </header>
@@ -159,8 +162,8 @@ function Notifications() {
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Inbox />}
-            title={error ? 'Could not load notifications' : filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
-            description={error ?? 'Shares, signature requests and team activity show up here.'}
+            title={error ? tr('library.notificationsPage.couldNotLoadNotifications') : filter === 'unread' ? tr('library.notificationsPage.noUnreadNotifications') : tr('library.notificationsPage.noNotificationsYet')}
+            description={error ?? tr('library.notificationsPage.sharesSignatureRequestsAndTeam')}
           />
         ) : (
           <ul className="divide-y divide-border">
@@ -170,7 +173,7 @@ function Notifications() {
                 <div className="min-w-0 flex-1">
                   <div className={clsx('text-sm', !n.read && 'font-semibold')}>
                     {n.title}
-                    {!n.read && <span className="sr-only"> (unread)</span>}
+                    {!n.read && <span className="sr-only"> {tr('library.notificationsPage.unread2')}</span>}
                   </div>
                   {n.body && <p className="mt-0.5 whitespace-pre-line text-sm text-muted">{n.body}</p>}
                   <div className="mt-1 text-xs text-muted" title={formatDate(n.created)}>
@@ -180,15 +183,15 @@ function Notifications() {
                 <div className="flex shrink-0 items-start gap-1">
                   {n.link && (
                     <Button size="xs" variant="ghost" leftIcon={<ExternalLink />} onClick={() => void open(n)}>
-                      Open
+                      {tr('common.open')}
                     </Button>
                   )}
                   {!n.read && (
-                    <Button size="xs" variant="ghost" onClick={() => void setRead(n)} aria-label={`Mark "${n.title}" as read`}>
+                    <Button size="xs" variant="ghost" onClick={() => void setRead(n)} aria-label={tr('library.notificationsPage.markTitleAsRead', { title: n.title })}>
                       <Check />
                     </Button>
                   )}
-                  <Button size="xs" variant="ghost" onClick={() => void remove(n)} aria-label={`Delete "${n.title}"`}>
+                  <Button size="xs" variant="ghost" onClick={() => void remove(n)} aria-label={tr('library.notificationsPage.deleteTitle', { title: n.title })}>
                     <Trash />
                   </Button>
                 </div>
@@ -208,7 +211,7 @@ function Notifications() {
               setMore(false)
             }}
           >
-            Load more
+            {tr('library.notificationsPage.loadMore')}
           </Button>
         </div>
       )}

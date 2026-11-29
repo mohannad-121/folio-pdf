@@ -1,7 +1,7 @@
 /** A PDF Space (/spaces/:id): sources, chat across sources, overview, compare, notes, comments, sharing. */
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ChartColumn, FolderKanban, Headphones, LayoutGrid, LogOut, MessageSquareText, MessagesSquare, Pencil, Plus, Presentation, Share2, StickyNote, Table, Trash } from 'lucide-react'
+import { ArrowLeft, ChartColumn, CopyPlus, FolderKanban, Headphones, LayoutGrid, LogOut, MessageSquareText, MessagesSquare, Pencil, Plus, Presentation, Share2, StickyNote, Table, Trash } from 'lucide-react'
 import { Badge, Button, Card, Dialog, EmptyState, Segmented, Skeleton, toast } from '../../../components/ui'
 import AssistantPanel from './AssistantPanel'
 import AudioTab from './AudioTab'
@@ -12,10 +12,12 @@ import SpaceSources from './SpaceSources'
 import { CommentsPanel, ComparePanel, NotesPanel, StatsDialog } from './SpaceExtras'
 import { errorText, spacesApi, type Assistant, type ChatAnswer, type SpaceDetail } from './aiClient'
 import { ErrorNote, inputCls, labelCls, SetupScreen, useAiStatus } from './ui'
+import { useT } from '../../../lib/i18n'
 
 type Tab = 'chat' | 'overview' | 'compare' | 'notes' | 'comments' | 'audio' | 'slides'
 
 export default function SpaceWorkspace() {
+  const t = useT()
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -26,6 +28,7 @@ export default function SpaceWorkspace() {
   const [shareOpen, setShareOpen] = useState(params.get('share') === '1')
   const [statsOpen, setStatsOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [copying, setCopying] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [assistantId, setAssistantId] = useState<string>('')
   const [assistants, setAssistants] = useState<{ prebuilt: Assistant[]; custom: Assistant[] }>({ prebuilt: [], custom: [] })
@@ -61,9 +64,9 @@ export default function SpaceWorkspace() {
     try {
       await spacesApi.addNote(id, { title: a.answer.split('\n')[0].slice(0, 80), body: a.answer, origin: 'ai', citations: a.citations })
       setNotesKey((k) => k + 1)
-      toast.success('Saved to notes')
+      toast.success(t('ai.spaceWorkspace.savedToNotes'))
     } catch (e) {
-      toast.error('Could not save the note', errorText(e))
+      toast.error(t('ai.spaceWorkspace.couldNotSaveTheNote'), errorText(e))
     }
   }
 
@@ -93,12 +96,24 @@ export default function SpaceWorkspace() {
     )
 
   const perm = space.permissions
+  const duplicate = async () => {
+    setCopying(true)
+    try {
+      const copy = await spacesApi.duplicate(id)
+      toast.success(t('common.copyCreated'), copy.name)
+      navigate(`/spaces/${copy.id}`)
+    } catch (e) {
+      toast.error(t('ai.spaceWorkspace.couldNotCopyTheSpace'), errorText(e))
+    } finally {
+      setCopying(false)
+    }
+  }
   const color = space.theme.color ?? '#2563eb'
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
       <header className="mb-5 flex flex-wrap items-center gap-3">
-        <Link to="/spaces" aria-label="All spaces" className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg">
+        <Link to="/spaces" aria-label={t('ai.spaceWorkspace.allSpaces')} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg">
           <ArrowLeft size={18} />
         </Link>
         <span className="grid size-10 place-items-center rounded-xl text-white" style={{ background: color }}>
@@ -107,22 +122,27 @@ export default function SpaceWorkspace() {
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold">{space.name}</h1>
           <p className="truncate text-sm text-muted">
-            {space.description || (space.role === 'owner' ? 'Your space' : `Shared by ${space.owner_name ?? 'the owner'}`)}
+            {space.description || (space.role === 'owner' ? t('ai.spaceWorkspace.yourSpace') : t('ai.spaceWorkspace.sharedByOwnerName', { owner_name: space.owner_name ?? t('ai.spaceWorkspace.theOwner') }))}
           </p>
         </div>
         <Badge tone={space.role === 'owner' ? 'brand' : 'neutral'}>{space.role}</Badge>
         {perm.manage && (
           <>
             <Button size="sm" variant="ghost" leftIcon={<Pencil />} onClick={() => setEditOpen(true)}>
-              Edit
+              {t('common.edit')}
             </Button>
             <Button size="sm" variant="ghost" leftIcon={<ChartColumn />} onClick={() => setStatsOpen(true)}>
-              Stats
+              {t('ai.spaceWorkspace.stats')}
             </Button>
             <Button size="sm" leftIcon={<Share2 />} onClick={() => setShareOpen(true)}>
-              Share
+              {t('common.share')}
             </Button>
           </>
+        )}
+        {(perm.manage || perm.contribute) && (
+          <Button size="sm" variant="ghost" leftIcon={<CopyPlus />} loading={copying} onClick={() => void duplicate()}>
+            {t('common.duplicate')}
+          </Button>
         )}
         {space.role !== 'owner' && (
           <Button
@@ -130,14 +150,14 @@ export default function SpaceWorkspace() {
             variant="ghost"
             leftIcon={<LogOut />}
             onClick={() =>
-              window.confirm('Leave this space? You will need a new invitation to come back.') &&
+              window.confirm(t('ai.spaceWorkspace.leaveThisSpaceYouWill')) &&
               void spacesApi
                 .leave(id)
                 .then(() => navigate('/spaces'))
-                .catch((e: unknown) => toast.error('Could not leave', errorText(e)))
+                .catch((e: unknown) => toast.error(t('ai.spaceWorkspace.couldNotLeave'), errorText(e)))
             }
           >
-            Leave
+            {t('common.leave')}
           </Button>
         )}
       </header>
@@ -149,10 +169,10 @@ export default function SpaceWorkspace() {
           </Card>
           <Card padding="sm">
             <label className="block">
-              <span className={labelCls}>Assistant</span>
+              <span className={labelCls}>{t('ai.spaceWorkspace.assistant')}</span>
               <select value={assistantId} onChange={(e) => setAssistantId(e.target.value)} className="h-9 w-full rounded-lg border border-border-strong bg-surface px-2 text-sm">
-                <option value="">General assistant</option>
-                <optgroup label="Prebuilt">
+                <option value="">{t('ai.spaceWorkspace.generalAssistant')}</option>
+                <optgroup label={t('ai.spaceWorkspace.prebuilt')}>
                   {assistants.prebuilt.map((a) => (
                     <option key={a.id} value={a.id} title={a.description}>
                       {a.name}
@@ -160,7 +180,7 @@ export default function SpaceWorkspace() {
                   ))}
                 </optgroup>
                 {assistants.custom.length > 0 && (
-                  <optgroup label="This space">
+                  <optgroup label={t('ai.spaceWorkspace.thisSpace')}>
                     {assistants.custom.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.name}
@@ -176,18 +196,18 @@ export default function SpaceWorkspace() {
             {perm.contribute && (
               <div className="mt-2 flex gap-2">
                 <Button size="xs" variant="ghost" leftIcon={<Plus />} onClick={() => setNewAssistant(true)}>
-                  Custom assistant
+                  {t('ai.spaceWorkspace.customAssistant')}
                 </Button>
                 {assistants.custom.some((a) => a.id === assistantId) && (
                   <Button
                     size="xs"
                     variant="ghost"
-                    aria-label="Delete this assistant"
+                    aria-label={t('ai.spaceWorkspace.deleteThisAssistant')}
                     onClick={() =>
                       void spacesApi
                         .removeAssistant(id, assistantId)
                         .then(() => (setAssistantId(''), loadAssistants()))
-                        .catch((e: unknown) => toast.error('Could not delete', errorText(e)))
+                        .catch((e: unknown) => toast.error(t('common.couldNotDelete'), errorText(e)))
                     }
                   >
                     <Trash size={13} />
@@ -202,21 +222,21 @@ export default function SpaceWorkspace() {
           <Segmented<Tab>
             value={tab}
             onChange={setTab}
-            aria-label="Space tools"
+            aria-label={t('ai.spaceWorkspace.spaceTools')}
             className="max-w-full overflow-x-auto"
             options={[
-              { value: 'chat', label: 'Ask', icon: <MessageSquareText size={14} /> },
-              { value: 'overview', label: 'Overview', icon: <LayoutGrid size={14} /> },
-              { value: 'compare', label: 'Compare', icon: <Table size={14} /> },
-              { value: 'notes', label: 'Notes', icon: <StickyNote size={14} /> },
-              { value: 'comments', label: 'Comments', icon: <MessagesSquare size={14} /> },
-              { value: 'audio', label: 'Audio', icon: <Headphones size={14} /> },
-              { value: 'slides', label: 'Slides', icon: <Presentation size={14} /> },
+              { value: 'chat', label: t('common.ask'), icon: <MessageSquareText size={14} /> },
+              { value: 'overview', label: t('common.overview'), icon: <LayoutGrid size={14} /> },
+              { value: 'compare', label: t('common.compare'), icon: <Table size={14} /> },
+              { value: 'notes', label: t('ai.spaceWorkspace.notes'), icon: <StickyNote size={14} /> },
+              { value: 'comments', label: t('common.comments'), icon: <MessagesSquare size={14} /> },
+              { value: 'audio', label: t('common.audio'), icon: <Headphones size={14} /> },
+              { value: 'slides', label: t('ai.spaceWorkspace.slides'), icon: <Presentation size={14} /> },
             ]}
           />
           <Card className="min-h-[28rem]">
             {space.source_list.length === 0 && ['chat', 'compare', 'audio', 'slides'].includes(tab) ? (
-              <EmptyState icon={<FolderKanban />} title="Add a source first" description={perm.contribute ? 'Use “Add” in the Sources panel to bring in PDFs, web pages, text or notes.' : 'The owner has not added any sources yet.'} />
+              <EmptyState icon={<FolderKanban />} title={t('ai.spaceWorkspace.addASourceFirst')} description={perm.contribute ? t('ai.spaceWorkspace.useAddInTheSources') : t('ai.spaceWorkspace.theOwnerHasNotAdded')} />
             ) : tab === 'chat' ? (
               <AssistantPanel
                 className="h-[68vh]"
@@ -270,6 +290,7 @@ export default function SpaceWorkspace() {
 }
 
 function RequestAccess({ spaceId }: { spaceId: string }) {
+  const t = useT()
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -280,7 +301,7 @@ function RequestAccess({ spaceId }: { spaceId: string }) {
       await spacesApi.requestAccess(spaceId, message)
       setSent(true)
     } catch (err) {
-      toast.error('Could not send the request', errorText(err))
+      toast.error(t('ai.spaceWorkspace.couldNotSendTheRequest'), errorText(err))
     } finally {
       setBusy(false)
     }
@@ -289,14 +310,14 @@ function RequestAccess({ spaceId }: { spaceId: string }) {
     <Card>
       <EmptyState
         icon={<FolderKanban />}
-        title={sent ? 'Request sent' : 'You do not have access to this space'}
-        description={sent ? 'The owner will be notified. You will get an e-mail when they respond.' : 'It may not exist, or it has not been shared with you. You can ask the owner for access.'}
+        title={sent ? t('ai.spaceWorkspace.requestSent') : t('ai.spaceWorkspace.youDoNotHaveAccess')}
+        description={sent ? t('ai.spaceWorkspace.theOwnerWillBeNotified') : t('ai.spaceWorkspace.itMayNotExistOr')}
         action={
           !sent && (
             <form onSubmit={(e) => void submit(e)} className="mt-2 flex w-full max-w-md gap-2">
-              <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder="Add a message (optional)" aria-label="Message to the owner" className={`${inputCls} min-w-0 flex-1`} />
+              <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder={t('ai.spaceWorkspace.addAMessageOptional')} aria-label={t('ai.spaceWorkspace.messageToTheOwner')} className={`${inputCls} min-w-0 flex-1`} />
               <Button type="submit" loading={busy}>
-                Request access
+                {t('ai.spaceWorkspace.requestAccess')}
               </Button>
             </form>
           )
@@ -307,6 +328,7 @@ function RequestAccess({ spaceId }: { spaceId: string }) {
 }
 
 function EditSpaceDialog({ space, onClose, onSaved, onDeleted }: { space: SpaceDetail; onClose: () => void; onSaved: () => void; onDeleted: () => void }) {
+  const t = useT()
   const [name, setName] = useState(space.name)
   const [description, setDescription] = useState(space.description)
   const [busy, setBusy] = useState(false)
@@ -318,40 +340,40 @@ function EditSpaceDialog({ space, onClose, onSaved, onDeleted }: { space: SpaceD
       onSaved()
       onClose()
     } catch (err) {
-      toast.error('Could not save', errorText(err))
+      toast.error(t('common.couldNotSave'), errorText(err))
     } finally {
       setBusy(false)
     }
   }
   const remove = async () => {
-    if (!window.confirm(`Delete “${space.name}” with all its sources, notes and conversations? This cannot be undone.`)) return
+    if (!window.confirm(t('ai.spaceWorkspace.deleteNameWithAllIts', { name: space.name }))) return
     try {
       await spacesApi.remove(space.id)
       onDeleted()
     } catch (err) {
-      toast.error('Could not delete', errorText(err))
+      toast.error(t('common.couldNotDelete'), errorText(err))
     }
   }
   return (
-    <Dialog open onClose={onClose} title="Edit space">
+    <Dialog open onClose={onClose} title={t('ai.spaceWorkspace.editSpace')}>
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
         <label className="block">
-          <span className={labelCls}>Name</span>
+          <span className={labelCls}>{t('common.name')}</span>
           <input required value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={inputCls} />
         </label>
         <label className="block">
-          <span className={labelCls}>Description</span>
+          <span className={labelCls}>{t('common.description')}</span>
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={4000} className={inputCls} />
         </label>
         <div className="flex items-center gap-2">
           <Button variant="danger" size="sm" leftIcon={<Trash />} onClick={() => void remove()}>
-            Delete space
+            {t('ai.spaceWorkspace.deleteSpace')}
           </Button>
           <Button variant="ghost" className="ms-auto" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" loading={busy} disabled={!name.trim()}>
-            Save
+            {t('common.save')}
           </Button>
         </div>
       </form>
@@ -360,6 +382,7 @@ function EditSpaceDialog({ space, onClose, onSaved, onDeleted }: { space: SpaceD
 }
 
 function AssistantDialog({ spaceId, onClose, onCreated }: { spaceId: string; onClose: () => void; onCreated: (a: Assistant) => void }) {
+  const t = useT()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [instructions, setInstructions] = useState('')
@@ -371,32 +394,32 @@ function AssistantDialog({ spaceId, onClose, onCreated }: { spaceId: string; onC
       onCreated(await spacesApi.addAssistant(spaceId, { name, description, instructions }))
       onClose()
     } catch (err) {
-      toast.error('Could not create the assistant', errorText(err))
+      toast.error(t('ai.spaceWorkspace.couldNotCreateTheAssistant'), errorText(err))
     } finally {
       setBusy(false)
     }
   }
   return (
-    <Dialog open onClose={onClose} title="Custom assistant" description="Give answers in this space a specific role and style.">
+    <Dialog open onClose={onClose} title={t('ai.spaceWorkspace.customAssistant')} description={t('ai.spaceWorkspace.giveAnswersInThisSpace')}>
       <form onSubmit={(e) => void submit(e)} className="space-y-3">
         <label className="block">
-          <span className={labelCls}>Name</span>
-          <input required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={inputCls} placeholder="e.g. Procurement lead" />
+          <span className={labelCls}>{t('common.name')}</span>
+          <input required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={inputCls} placeholder={t('ai.spaceWorkspace.eGProcurementLead')} />
         </label>
         <label className="block">
-          <span className={labelCls}>Short description</span>
+          <span className={labelCls}>{t('ai.spaceWorkspace.shortDescription')}</span>
           <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} className={inputCls} />
         </label>
         <label className="block">
-          <span className={labelCls}>Instructions</span>
-          <textarea required value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={5} maxLength={4000} className={inputCls} placeholder="Focus on cost, payment terms and risks. Always end with a recommendation." />
+          <span className={labelCls}>{t('ai.spaceWorkspace.instructions')}</span>
+          <textarea required value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={5} maxLength={4000} className={inputCls} placeholder={t('ai.spaceWorkspace.focusOnCostPaymentTerms')} />
         </label>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button type="submit" loading={busy} disabled={!name.trim() || !instructions.trim()}>
-            Create
+            {t('common.create')}
           </Button>
         </div>
       </form>

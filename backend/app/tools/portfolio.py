@@ -32,11 +32,13 @@ from __future__ import annotations
 import hashlib
 import html
 import io
+import json
 import mimetypes
 import re
 import zipfile
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
@@ -44,7 +46,7 @@ import pikepdf
 import pymupdf
 from fastapi import APIRouter, HTTPException, Query
 from pikepdf import Array, Dictionary, Name, String
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..config import settings
 from ..pdfutil import file_out, find_binary, require_pdf, save_doc, with_suffix
@@ -82,6 +84,7 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/portfolio/add"): "portfolio-add",
     ("POST", "/api/portfolio/remove"): "portfolio-remove",
     ("POST", "/api/portfolio/update"): "portfolio-update",
+    ("POST", "/api/portfolio/folders"): "portfolio-update",
     ("POST", "/api/portfolio/view"): "portfolio-view",
     ("POST", "/api/portfolio/convert-to-merged"): "portfolio-to-pdf",
 }
@@ -545,6 +548,38 @@ def _ci_value(spec: Any, key: str) -> str:
     return _str(v)
 
 
+_CUSTOM_SUBTYPES = ("/S", "/N", "/D")
+_FIELD_KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,39}$")
+
+
+def custom_fields(m: Member) -> dict[str, Any]:
+    """Values of the member's custom collection fields (``/CI``), keyed by schema field key.
+
+    Numbers stay numbers, PDF dates become ISO strings, everything else is text. Our own
+    ``FileType`` column is reported as ``type`` instead.
+    """
+    ci = m.spec.get("/CI") if isinstance(m.spec, Dictionary) else None
+    if not isinstance(ci, Dictionary):
+        return {}
+    out: dict[str, Any] = {}
+    for k, v in ci.items():
+        key = k.lstrip("/")
+        if key in ("Type", "FileType"):
+            continue
+        if isinstance(v, Dictionary):  # collection subitem: /D value with optional /P prefix
+            v = v.get("/D")
+        if isinstance(v, bool):
+            out[key] = v
+        elif isinstance(v, int):
+            out[key] = v
+        elif isinstance(v, Decimal):
+            out[key] = float(v)
+        else:
+            text = _str(v)
+            out[key] = (_iso(parse_pdf_date(text)) or text) if text.startswith("D:") else text
+    return out
+
+
 def member_info(m: Member, detailed: bool = True) -> dict[str, Any]:
     """One row of the portfolio file list."""
     s = _ef_stream(m.spec)
@@ -582,6 +617,7 @@ def member_info(m: Member, detailed: bool = True) -> dict[str, Any]:
                 "mime": mime or guess_mime(m.filename),
                 "created": _iso(created),
                 "sha256": checksum,
+                "fields": custom_fields(m),
             }
         )
     return row
@@ -1129,7 +1165,29 @@ class UpdateRequest(_Base):
     description: str | None = None
     folder: str | None = Field(default=None, description="Move to this folder ('/' = top level)")
     file_type: str | None = Field(default=None, max_length=200)
+    # Custom collection fields (``/CI``): key -> text / number / ISO date; None or "" clears a value.
+    # Unknown keys become new text columns of the portfolio schema.
+    fields: dict[str, str | float | None] | None = Field(default=None, max_length=50)
     refresh_cover: bool = True
+
+    @field_validator("fields", mode="before")
+    @classmethod
+    def _fields_from_text(cls, v: Any) -> Any:
+        """The generic tool form posts the fields as JSON text."""
+        if isinstance(v, str):
+            if not v.strip():
+                return None
+            try:
+                v = json.loads(v)
+            except ValueError as e:
+                raise ValueError('fields must be a JSON object such as {"Owner": "Ada"}') from e
+        return v
+
+
+class FolderRequest(_Base):
+    action: Literal["create", "rename"]
+    path: str = Field(min_length=1, max_length=1000, description="Folder path, e.g. 'Finance/2024'")
+    new_path: str | None = Field(default=None, max_length=1000, description="rename: the new folder path")
 
 
 class ViewRequest(_Base):
@@ -1501,9 +1559,12 @@ def update_file(req: UpdateRequest):
         if new_folder != m.folder:
             m.folder = new_folder
             changed.append("folder")
+        if req.fields:
+            _set_custom_fields(pdf, m, req.fields)
+            changed.append("fields")
         if not changed:
             raise HTTPException(
-                status_code=400, detail="Nothing to change: give new_name, description, folder or file_type"
+                status_code=400, detail="Nothing to change: give new_name, description, folder, file_type or fields"
             )
         was_initial = pf.initial_document == m.key
         members = write_members(pdf, pf.members, pf.folders, warnings)
@@ -1513,6 +1574,110 @@ def update_file(req: UpdateRequest):
             refresh_cover(pdf, keep)
         sf_out = save_portfolio(pdf, sf.name)
         return _result(sf_out, pdf, warnings, {"updated": m.path, "changed": changed})
+    finally:
+        pdf.close()
+        for k in keep:
+            k.close()
+
+
+def _set_custom_fields(pdf: pikepdf.Pdf, m: Member, fields: dict[str, str | float | None]) -> None:
+    coll = pdf.Root.get("/Collection")
+    if not isinstance(coll, Dictionary):
+        raise HTTPException(status_code=400, detail="This PDF is not a portfolio")
+    schema = coll.get("/Schema")
+    if not isinstance(schema, Dictionary):
+        schema = default_schema()
+        coll.Schema = schema
+    ci = m.spec.get("/CI")
+    if not isinstance(ci, Dictionary):
+        ci = pdf.make_indirect(Dictionary(Type=Name.CollectionItem))
+        m.spec.CI = ci
+    order = max((_int(f.get("/O"), 0) for f in schema.values() if isinstance(f, Dictionary)), default=0)
+    for key, value in fields.items():
+        if not _FIELD_KEY.match(key) or key in ("Type", "FileType"):
+            raise HTTPException(status_code=422, detail=f"Invalid field name {key!r}")
+        name = f"/{key}"
+        field_def = schema.get(name)
+        if isinstance(field_def, Dictionary):
+            sub = _str(field_def.get("/Subtype"))
+            if sub not in _CUSTOM_SUBTYPES:
+                raise HTTPException(status_code=422, detail=f"{key!r} is a built-in column and cannot be set here")
+        else:
+            order += 1
+            sub = "/N" if isinstance(value, (int, float)) else "/S"
+            schema[name] = Dictionary(
+                Type=Name.CollectionField, Subtype=Name(sub), N=String(key), O=order, V=True, E=True
+            )
+        if value is None or (isinstance(value, str) and not value.strip()):
+            if name in ci:
+                del ci[name]
+            continue
+        if sub == "/N":
+            try:
+                num = float(value)
+            except (TypeError, ValueError) as e:
+                raise HTTPException(status_code=422, detail=f"{key!r} must be a number") from e
+            ci[name] = int(num) if num.is_integer() else num
+        elif sub == "/D":
+            text = str(value).strip()
+            try:
+                dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=f"{key!r} must be an ISO date") from e
+            ci[name] = String(pdf_date(dt))
+        else:
+            ci[name] = String(str(value).strip()[:4000])
+
+
+@router.post("/folders", response_model=ToolResult)
+def manage_folder(req: FolderRequest):
+    """Create an empty folder or rename / move a folder (with everything inside it)."""
+    pdf, pf, sf = _open_portfolio(req.host(), req.password)
+    keep: list[Any] = []
+    try:
+        warnings: list[str] = []
+        path = norm_folder(req.path)
+        if not path:
+            raise HTTPException(status_code=400, detail="Give a folder path")
+        if len([p for p in path.split("/") if p]) > _MAX_FOLDER_DEPTH:
+            raise HTTPException(status_code=400, detail=f"Folders nest at most {_MAX_FOLDER_DEPTH} levels deep")
+        existing = {f.lower(): f for f in pf.folders}
+        folders = list(pf.folders)
+        if req.action == "create":
+            if path.lower() in existing:
+                raise HTTPException(status_code=409, detail=f"Folder {existing[path.lower()]} already exists")
+            folders.append(path)
+            result: dict[str, Any] = {"created": path}
+        else:
+            if path.lower() not in existing:
+                raise HTTPException(status_code=404, detail=f"No folder {path} in this portfolio")
+            new_path = norm_folder(req.new_path)
+            if not new_path:
+                raise HTTPException(status_code=400, detail="Give new_path for the renamed folder")
+            old = existing[path.lower()]
+            low = old.lower()
+            if new_path.lower() == low or new_path.lower().startswith(low + "/"):
+                raise HTTPException(status_code=400, detail="A folder cannot be moved into itself")
+            if new_path.lower() in existing:
+                raise HTTPException(status_code=409, detail=f"Folder {existing[new_path.lower()]} already exists")
+
+            def moved(f: str) -> str:
+                if f.lower() == low:
+                    return new_path
+                if f.lower().startswith(low + "/"):
+                    return new_path + f[len(old) :]
+                return f
+
+            folders = [moved(f) for f in folders]
+            for m in pf.members:
+                if m.folder:
+                    m.folder = moved(m.folder)
+            result = {"renamed": old, "to": new_path}
+        write_members(pdf, pf.members, folders, warnings)
+        if pf.auto_cover:
+            refresh_cover(pdf, keep)
+        sf_out = save_portfolio(pdf, sf.name)
+        return _result(sf_out, pdf, warnings, result)
     finally:
         pdf.close()
         for k in keep:

@@ -8,6 +8,7 @@ import { createElement, lazy, Suspense } from 'react'
 import { Inbox } from 'lucide-react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
 import { registerLibrarySection, type LibrarySectionProps } from '../../lib/libraryClient'
+import { translate } from '../../lib/i18n'
 
 const shared = { Component: lazy(() => import('./share/SharedPage')) }
 const SharedWithMe = lazy(() => import('./share/SharedWithMe'))
@@ -19,10 +20,10 @@ export const routes: PluginRoute[] = [
   { path: 'tools/shared-review', ...shared },
 ]
 
-export const nav: PluginNav[] = [{ to: '/shared', label: 'Shared', requiresAuth: false }]
+export const nav: PluginNav[] = [{ to: '/shared', get label() { return translate('common.shared') }, requiresAuth: false }]
 
 function SharedWithMeSection(props: LibrarySectionProps) {
   return createElement(Suspense, { fallback: null }, createElement(SharedWithMe, props))
 }
 
-registerLibrarySection({ id: 'shared-with-me', label: 'Shared with me', icon: Inbox, Component: SharedWithMeSection, order: 20 })
+registerLibrarySection({ id: 'shared-with-me', get label() { return translate('share.plugin.sharedWithMe') }, icon: Inbox, Component: SharedWithMeSection, order: 20 })

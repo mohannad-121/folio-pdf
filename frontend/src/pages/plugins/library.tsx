@@ -5,6 +5,7 @@
  */
 import { lazy } from 'react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
+import { translate } from '../../lib/i18n'
 
 const library = { Component: lazy(() => import('./library/LibraryPage')) }
 const notifications = { Component: lazy(() => import('./library/NotificationsPage')) }
@@ -20,4 +21,4 @@ export const routes: PluginRoute[] = [
   { path: 'notifications', ...notifications },
 ]
 
-export const nav: PluginNav[] = [{ to: '/library', label: 'Library', requiresAuth: false }]
+export const nav: PluginNav[] = [{ to: '/library', get label() { return translate('common.library') }, requiresAuth: false }]

@@ -1,9 +1,11 @@
 import clsx from 'clsx'
-import { AlertTriangle, CheckCircle2, CloudDownload, FileUp, Globe, Info, Library, Lock, X, XCircle } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { AlertTriangle, CheckCircle2, CloudDownload, FileUp, Globe, Info, Library, Lock, ShieldCheck, X, XCircle } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { downloadUrl, getPdfInfo, runTool, uploadFiles, ApiError } from '../lib/api'
+import { isDirty } from '../lib/drafts/core'
+import { d } from '../lib/drafts/store'
 import { useT } from '../lib/i18n'
 import { handleGatingError } from '../lib/upgrade'
 import { addFormFields, applyEdits, fetchPdfBytes, getAnnotations, getFormFields, getLinks, getImages, normaliseUrlInput } from './api'
@@ -19,17 +21,24 @@ import OrganizeGrid from './components/OrganizeGrid'
 import PrintDialog from './components/PrintDialog'
 import Presentation from './components/Presentation'
 import PropertiesPanel from './components/PropertiesPanel'
+import { checkDocumentSecurity, PolicyBlockedScreen, protectedSource, ProtectedViewBanner, ReadOnlyBanner, type DocumentSecurity } from './components/ProtectedViewBanner'
 import ReadAloud from './components/ReadAloud'
 import RedactSearchDialog from './components/RedactSearchDialog'
 import ReflowView from './components/ReflowView'
 import Sidebar from './components/Sidebar'
 import ShortcutsDialog from './components/ShortcutsDialog'
+import { ExternalLinkPromptHost } from './components/TrustManagerDialog'
 import SignatureDialog from './components/SignatureDialog'
 import { CertSignDialog } from './components/CertSign'
 import { loadFieldDetails, newFieldsForSave, validAction } from './formDesign'
 import StatusBar from './components/StatusBar'
 import TabStrip from './components/TabStrip'
 import Toolbar from './components/Toolbar'
+import TooltipHost from './components/TooltipHost'
+import QuickStrip from './workspace/QuickStrip'
+import RightRail from './workspace/RightRail'
+import ToolsPanel from './workspace/ToolsPanel'
+import WorkspaceHeader from './workspace/WorkspaceHeader'
 import WhatsNewDialog from './components/WhatsNewDialog'
 import { btnCls, btnPrimaryCls, inputCls, Spinner } from './components/ui'
 import { applyDeepLink, deepLinkVersion, parseDeepLink, queueDeepLink, stripDeepLink, subscribeDeepLinks, takeDeepLink } from './deepLink'
@@ -51,6 +60,43 @@ import { acquireWakeLock } from './wakeLock'
 import { AssistantDock, LibraryOpenDialog, ViewerServicesHost } from './services'
 import { requestSignatures, saveDocumentToLibrary, saveLibraryVersion } from './serviceActions'
 import './viewer.css'
+
+const TrustManagerDialog = lazy(() => import('./components/TrustManagerDialog'))
+const PortfolioView = lazy(() => import('./components/PortfolioView'))
+
+/**
+ * True when the open document is a PDF Portfolio. Only documents with attachments load the
+ * portfolio module to check for /Collection, so ordinary PDFs never fetch that chunk.
+ */
+function usePortfolioDoc(): boolean {
+  const doc = useViewer((s) => s.doc)
+  const [state, setState] = useState<{ doc: unknown; yes: boolean }>({ doc: null, yes: false })
+  useEffect(() => {
+    if (!doc) return
+    let alive = true
+    void (async () => {
+      try {
+        const atts = await doc.getAttachments()
+        const count = atts ? (atts instanceof Map ? atts.size : Object.keys(atts as object).length) : 0
+        const yes = count > 0 && (await (await import('./components/PortfolioView')).isPortfolio(doc))
+        if (alive) setState({ doc, yes })
+      } catch {
+        if (alive) setState({ doc, yes: false })
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [doc])
+  return !!doc && state.doc === doc && state.yes
+}
+
+/**
+ * Protected View / security policy verdicts per file id. Kept outside React so switching tabs
+ * (which remounts the viewer) does not ask the server again; dismissals last for the session.
+ */
+const securityByFile = new Map<string, DocumentSecurity>()
+const pvDismissed = new Set<string>()
 
 /** Desktop menu commands that map onto viewer commands (see desktop/src/main.js). */
 const MENU_COMMANDS = new Set<string>(['print', 'shortcuts', 'customize-toolbar', 'go-to-page', 'find', 'find-replace', 'full-screen', 'rotate-cw', 'rotate-ccw', 'first-page', 'last-page', 'zoom-in', 'zoom-out', 'zoom-reset'])
@@ -102,6 +148,7 @@ function restoreTabsOnce() {
  * restores them); the route follows the active tab.
  */
 export default function ViewerPage() {
+  const tr = useT()
   const { fileId } = useParams()
   const [params, setParams] = useSearchParams()
   const location = useLocation()
@@ -179,8 +226,11 @@ export default function ViewerPage() {
     if (!bridge) return
     const offs: (() => void)[] = []
     offs.push(
-      bridge.onOpenFile(({ fileId: id }) => {
-        if (id && /^[0-9a-f]{32}$/.test(id)) navigate(`/view/${id}`)
+      bridge.onOpenFile(({ fileId: id, path }) => {
+        if (!id || !/^[0-9a-f]{32}$/.test(id)) return
+        // Protected View looks at where on disk the file was (Downloads, mail temp folders...).
+        useShell.getState().setProvenance(id, { source: 'desktop', path: typeof path === 'string' ? path : undefined })
+        navigate(`/view/${id}`)
       }),
     )
     if (bridge.onOpenUrl) offs.push(bridge.onOpenUrl(({ url }) => useShell.getState().setUrlDialog({ initial: (url && normaliseUrlInput(url)) || '' })))
@@ -270,11 +320,14 @@ export default function ViewerPage() {
       {tabs.length > 0 && <TabStrip />}
       <div className="min-h-0 flex-1">{showViewer ? <Viewer key={viewKeyOf(fileId)} fileId={fileId} tool={activeTab.tool} /> : !fileId && !activeId ? <OpenDropzone /> : null}</div>
       <OpenUrlDialog />
+      <ExternalLinkPromptHost />
+      <TrustManagerHost />
       <Toasts />
+      <TooltipHost />
       {dragOver && (
         <div className="pointer-events-none absolute inset-2 z-[80] grid place-items-center rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/80 text-sm font-medium text-brand-800 backdrop-blur-sm dark:bg-brand-950/70 dark:text-brand-100">
           <span className="flex items-center gap-2">
-            <FileUp size={18} /> Drop to open in a new tab
+            <FileUp size={18} /> {tr('viewer.viewerPage.dropToOpenInA')}
           </span>
         </div>
       )}
@@ -307,19 +360,19 @@ function OpenDropzone() {
         <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200">
           <FileUp size={26} />
         </span>
-        <h1 className="text-xl font-semibold">Drop a PDF to open</h1>
-        <p className="text-sm text-neutral-500">View, annotate, edit text, fill forms, sign, redact and organize pages, all in your browser. Open several files to work in tabs.</p>
+        <h1 className="text-xl font-semibold">{t('viewer.viewerPage.dropAPdfToOpen')}</h1>
+        <p className="text-sm text-neutral-500">{t('viewer.viewerPage.viewAnnotateEditTextFill')}</p>
         {busy ? (
           <div className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-300">
-            <Spinner /> Uploading… {Math.round(progress * 100)}%
+            <Spinner /> {t('viewer.viewerPage.uploadingRound', { round: Math.round(progress * 100) })}
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button type="button" onClick={open} className={btnPrimaryCls}>
-              Choose files
+              {t('viewer.viewerPage.chooseFiles')}
             </button>
             <button type="button" onClick={() => useShell.getState().setUrlDialog({ initial: '' })} className={btnCls}>
-              <Globe size={15} /> Open from URL…
+              <Globe size={15} /> {t('viewer.viewerPage.openFromUrl')}
             </button>
             <button type="button" onClick={() => setPick('library')} className={btnCls}>
               <Library size={15} /> {t('svc.openFromLibrary')}
@@ -338,6 +391,7 @@ function OpenDropzone() {
 }
 
 function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
+  const tr = useT()
   const navigate = useNavigate()
   const loading = useViewer((s) => s.loading)
   const loadError = useViewer((s) => s.loadError)
@@ -348,12 +402,15 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   const dialog = useViewer((s) => s.dialog)
   const presenting = useShell((s) => s.presenting)
   const reflow = useShell((s) => s.reflow)
+  const portfolio = usePortfolioDoc()
   const assistantOpen = useShell((s) => s.assistant.open)
   const dirty = useDirtyCount()
   const [libraryPick, setLibraryPick] = useState(false)
   const tabActions = useTabActions()
   const [needPassword, setNeedPassword] = useState<{ wrong: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
+  const [security, setSecurity] = useState<DocumentSecurity | null>(() => securityByFile.get(fileId) ?? null)
+  const [checking, setChecking] = useState(false)
 
   // ---- load --------------------------------------------------------------------
   // Everything async writes to *this document's* store (captured up front), never to whichever
@@ -377,6 +434,15 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
           return
         }
         useShell.getState().setTabTitle(fileId, tabTitleOf(info))
+        // Folio-managed security policy (expiry, revocation, named readers) and Protected View data.
+        const sec = await checkDocumentSecurity(fileId, password)
+        if (gone()) return
+        securityByFile.set(fileId, sec)
+        setSecurity(sec)
+        if (policyBlocks(sec)) {
+          st().setLoading(false)
+          return
+        }
         const bytes = await fetchPdfBytes(fileId)
         if (gone()) return
         // Fingerprint before pdf.js takes (and detaches) the buffer.
@@ -437,12 +503,12 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         }
       } catch (e) {
         if (gone()) return
-        const msg = e instanceof ApiError && e.status === 404 ? 'File not found. It may have expired.' : (e as Error).message
+        const msg = e instanceof ApiError && e.status === 404 ? tr('viewer.viewerPage.fileNotFoundItMay') : (e as Error).message
         st().setLoading(false, msg)
         useShell.getState().setTabError(fileId, true)
       }
     },
-    [fileId, tool],
+    [fileId, tool, tr],
   )
 
   useEffect(() => {
@@ -502,22 +568,27 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   }, [mode])
 
   // ---- actions -----------------------------------------------------------------
+  const readOnly = !!security?.gate?.read_only
   const save = useCallback(async (): Promise<string | null> => {
     const s = useViewer.getState()
     if (saving || !s.fileId) return null
+    if (readOnly) {
+      s.notify('info', 'This document is read-only under its security policy')
+      return null
+    }
     if (!s.ops.length && !s.newFields.length) {
       s.notify('info', 'Nothing to save')
       return null
     }
     const hasRedact = s.ops.some((p) => p.op.type === 'redact')
-    if (hasRedact && !window.confirm('Redactions permanently remove the underlying content and cannot be undone after saving. Apply them now?')) return null
+    if (hasRedact && !window.confirm(tr('viewer.viewerPage.redactionsPermanentlyRemoveTheUnderlying'))) return null
     setSaving(true)
     try {
       let fid = s.fileId
       let warnings: string[] = []
       if (s.newFields.length) {
         const r = await addFormFields(fid, s.newFields)
-        if (!r.outputs[0]) throw new Error('add-fields returned no output')
+        if (!r.outputs[0]) throw new Error(tr('viewer.viewerPage.addFieldsReturnedNoOutput'))
         fid = r.outputs[0].file_id
         warnings = warnings.concat(r.warnings ?? [])
       }
@@ -525,13 +596,13 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       const { standard, pro, followUps } = newFieldsForSave(s.ops)
       if (standard.length) {
         const r = await runTool('/api/forms/add-fields', { file_id: fid, password: s.password ?? null, fields: standard })
-        if (!r.outputs[0]) throw new Error('add-fields returned no output')
+        if (!r.outputs[0]) throw new Error(tr('viewer.viewerPage.addFieldsReturnedNoOutput'))
         fid = r.outputs[0].file_id
         warnings = warnings.concat(r.warnings ?? [])
       }
       if (pro.length) {
         const r = await runTool('/api/forms-pro/add-fields', { file_id: fid, password: s.password ?? null, fields: pro })
-        if (!r.outputs[0]) throw new Error('add-fields returned no output')
+        if (!r.outputs[0]) throw new Error(tr('viewer.viewerPage.addFieldsReturnedNoOutput'))
         fid = r.outputs[0].file_id
         warnings = warnings.concat(r.warnings ?? [])
       }
@@ -541,11 +612,11 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       ]
       if (editOps.length || (s.flattenOnSave && (standard.length || pro.length))) {
         const r = await applyEdits(fid, editOps, s.flattenOnSave)
-        if (!r.outputs[0]) throw new Error('apply returned no output')
+        if (!r.outputs[0]) throw new Error(tr('viewer.viewerPage.applyReturnedNoOutput'))
         fid = r.outputs[0].file_id
         warnings = warnings.concat(r.warnings ?? [])
         const failed = r.data?.failed
-        if (Array.isArray(failed) && failed.length) warnings.push(`${failed.length} operation(s) could not be applied`)
+        if (Array.isArray(failed) && failed.length) warnings.push(tr('viewer.viewerPage.lengthOperationSCouldNot', { length: failed.length }))
       }
       const oldId = s.fileId
       // Bookmarks and the current page follow their pages when the save deleted or moved some.
@@ -570,9 +641,19 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     } finally {
       setSaving(false)
     }
-  }, [navigate, saving])
+  }, [navigate, saving, readOnly, tr])
+
+  // Read-only under a security policy: editing tools snap back to selecting.
+  useEffect(() => {
+    if (!readOnly || !ready || mode === 'select') return
+    const s = useViewer.getState()
+    s.setMode('select')
+    s.notify('info', 'Editing is turned off: this document is read-only under its security policy')
+  }, [readOnly, ready, mode])
 
   const download = useCallback(() => {
+    // Download fetches the file as last saved: unsaved edits stay in the draft until Save.
+    if (isDirty(useViewer.getState())) useViewer.getState().notify('info', d('drafts.downloadNote', 'Downloaded the last saved version. Your unsaved edits are kept as a draft: Save to include them in the PDF.'))
     const a = document.createElement('a')
     a.href = downloadUrl(fileId)
     a.download = ''
@@ -602,7 +683,7 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   useKeyboardShortcuts(ready && !presenting, actions)
   // Panels that save a new version offer "Save" when there are pending edits.
   useEffect(() => {
-    setSaveHandler(() => void save())
+    setSaveHandler(save)
     return () => setSaveHandler(null)
   }, [save])
   useClipboard(ready && !presenting && !reflow)
@@ -629,6 +710,20 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
 
   // ---- render ------------------------------------------------------------------
   if (needPassword) return <PasswordPrompt wrong={needPassword.wrong} onSubmit={(pw) => void load(pw)} />
+  if (security && policyBlocks(security) && security.gate) {
+    return (
+      <PolicyBlockedScreen
+        gate={security.gate}
+        retrying={checking}
+        onClose={() => tabActions.closeTab(fileId)}
+        onRetry={() => {
+          setChecking(true)
+          securityByFile.delete(fileId)
+          void load().finally(() => setChecking(false))
+        }}
+      />
+    )
+  }
   if (loadError) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
@@ -636,10 +731,10 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         <p className="text-sm text-neutral-700 dark:text-neutral-300">{loadError}</p>
         <div className="flex gap-2">
           <button type="button" className={btnCls} onClick={() => void load()}>
-            Try again
+            {tr('common.tryAgain')}
           </button>
           <button type="button" className={btnCls} onClick={() => tabActions.closeTab(fileId)}>
-            Close tab
+            {tr('viewer.viewerPage.closeTab')}
           </button>
         </div>
       </div>
@@ -648,27 +743,49 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   if (loading || !ready) {
     return (
       <div className="flex h-full items-center justify-center gap-3 text-sm text-neutral-500">
-        <Spinner /> Loading document…
+        <Spinner /> {tr('viewer.viewerPage.loadingDocument')}
       </div>
     )
   }
 
-  const center = reflow ? <ReflowView /> : mode === 'organize' ? <OrganizeGrid /> : <DocumentView />
+  const center = reflow ? (
+    <ReflowView />
+  ) : mode === 'organize' ? (
+    <OrganizeGrid />
+  ) : portfolio ? (
+    <Suspense fallback={<DocumentView />}>
+      <PortfolioView cover={<DocumentView />} />
+    </Suspense>
+  ) : (
+    <DocumentView />
+  )
   const sideOk = mode !== 'organize' && !reflow
   return (
     <div className="flex h-full flex-col bg-neutral-100 dark:bg-neutral-900">
+      {!presenting && <WorkspaceHeader onShare={actions.share} />}
       <Toolbar actions={actions} />
       {dialog === 'readaloud' && <ReadAloud onClose={() => useViewer.getState().setDialog(null)} />}
+      <SecurityBanners fileId={fileId} security={security} />
       {dirty > 0 && <UnsavedBanner count={dirty} onSave={() => void save()} saving={saving} />}
       <div className="relative flex min-h-0 flex-1">
-        {sidebarOpen && sideOk && <Sidebar />}
+        {/* Left: the tools panel (open whenever a document is open) and the quick-tool strip. */}
+        {!presenting && <ToolsPanel />}
+        {sideOk && !presenting && (
+          <div className="hidden sm:flex">
+            <QuickStrip />
+          </div>
+        )}
         {/* Pages keep left-to-right geometry even when the interface is right-to-left. */}
         <div className="relative min-w-0 flex-1" dir="ltr">
           {center}
           <OriginChip />
+          <TrustManagerButton />
         </div>
+        {/* Right: document panels (comments, bookmarks, pages...), properties and the rail that toggles them. */}
+        {sidebarOpen && sideOk && <Sidebar />}
         {propsOpen && sideOk && <PropertiesPanel />}
         {assistantOpen && !presenting && <AssistantDock />}
+        {!presenting && <RightRail />}
       </div>
       <StatusBar />
       <input id="v-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => void onImagePicked(e.target.files?.[0]).then(() => (e.target.value = ''))} />
@@ -717,6 +834,96 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   )
 }
 
+/** The policy verdict keeps the document closed (an expired document may still open read-only). */
+function policyBlocks(sec: DocumentSecurity | null): boolean {
+  const g = sec?.gate
+  if (!g || g.state === 'ok') return false
+  return !(g.state === 'expired' && g.read_only)
+}
+
+/** Opens the Trust Manager: Ctrl+Alt+T, or `window.dispatchEvent(new Event('folio:trust-manager'))`
+ * from any menu (the desktop shell and the toolbar's preferences use the event). */
+const TRUST_MANAGER_EVENT = 'folio:trust-manager'
+
+/** Always-available entry to viewer security preferences (sites, folders, attachment types, JS). */
+function TrustManagerButton() {
+  const tr = useT()
+  return (
+    <button
+      type="button"
+      onClick={() => useShell.getState().setTrustManagerOpen(true)}
+      aria-label={tr('viewer.viewerPage.trustManagerSecurityPreferencesCtrl')}
+      title={tr('viewer.viewerPage.trustManagerTrustedSitesFolders')}
+      className="absolute bottom-3 start-3 z-20 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white/90 text-neutral-500 shadow-sm backdrop-blur hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-neutral-700 dark:bg-neutral-900/90 dark:text-neutral-400 dark:hover:text-brand-300"
+    >
+      <ShieldCheck size={15} />
+    </button>
+  )
+}
+
+/** Viewer preferences > Trust Manager (opened through the shell store). */
+function TrustManagerHost() {
+  const open = useShell((s) => s.trustManagerOpen)
+  useEffect(() => {
+    const show = () => useShell.getState().setTrustManagerOpen(true)
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 't') {
+        e.preventDefault()
+        show()
+      }
+    }
+    window.addEventListener(TRUST_MANAGER_EVENT, show)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener(TRUST_MANAGER_EVENT, show)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
+  if (!open) return null
+  return (
+    <Suspense fallback={null}>
+      <TrustManagerDialog onClose={() => useShell.getState().setTrustManagerOpen(false)} />
+    </Suspense>
+  )
+}
+
+/** Protected View (documents from the internet, attachments, share links) and read-only notices. */
+function SecurityBanners({ fileId, security }: { fileId: string; security: DocumentSecurity | null }) {
+  const prefs = useShell((s) => s.security)
+  const provenance = useShell((s) => s.provenance[fileId])
+  const library = useShell((s) => !!s.tabs.find((t) => t.fileId === fileId)?.library)
+  const fromLibrary = useViewer((s) => !!s.origin?.library)
+  const fingerprint = useViewer((s) => s.fingerprint)
+  const [, bump] = useState(0)
+  const active = security?.active ?? null
+  const source = active ? protectedSource({ provenance, serverOrigin: active.origin, library: library || fromLibrary, fingerprint, prefs }) : null
+  const showPv = !!active && !!source && active.has_active_content && !pvDismissed.has(fileId)
+  return (
+    <>
+      {security?.gate?.read_only && <ReadOnlyBanner gate={security.gate} />}
+      {showPv && active && source && (
+        <ProtectedViewBanner
+          fileId={fileId}
+          source={source}
+          active={active}
+          onSettings={() => useShell.getState().setTrustManagerOpen(true)}
+          onDismiss={() => {
+            pvDismissed.add(fileId)
+            bump((n) => n + 1)
+          }}
+          onTrust={() => {
+            const shell = useShell.getState()
+            if (fingerprint && !shell.security.trustedDocs.includes(fingerprint)) shell.setSecurity({ trustedDocs: [...shell.security.trustedDocs, fingerprint] })
+            pvDismissed.add(fileId)
+            bump((n) => n + 1)
+            useViewer.getState().notify('success', 'This document is trusted from now on')
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 /** "Opened from your library" (deep link `library=`), with the way back. */
 function OriginChip() {
   const t = useT()
@@ -737,29 +944,31 @@ function OriginChip() {
 }
 
 function UnsavedBanner({ count, onSave, saving }: { count: number; onSave: () => void; saving: boolean }) {
+  const tr = useT()
   return (
     <div className="flex h-8 items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
       <AlertTriangle size={14} />
       <span>
-        {count} unsaved change{count === 1 ? '' : 's'}
+        {tr('viewer.viewerPage.countUnsavedChangeValue', { count, value: count === 1 ? '' : 's' })}
       </span>
       <button type="button" onClick={onSave} disabled={saving} className="rounded bg-amber-600 px-2 py-0.5 font-medium text-white hover:bg-amber-700 disabled:opacity-50">
-        {saving ? 'Saving…' : 'Save now'}
+        {saving ? tr('viewer.viewerPage.saving') : tr('viewer.viewerPage.saveNow')}
       </button>
       <button
         type="button"
         onClick={() => {
-          if (window.confirm('Discard all pending changes?')) useViewer.getState().clearEdits()
+          if (window.confirm(tr('viewer.viewerPage.discardAllPendingChanges'))) useViewer.getState().clearEdits()
         }}
         className="rounded px-2 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900/40"
       >
-        Discard
+        {tr('viewer.viewerPage.discard')}
       </button>
     </div>
   )
 }
 
 function PasswordPrompt({ wrong, onSubmit }: { wrong: boolean; onSubmit: (pw: string) => void }) {
+  const tr = useT()
   const [pw, setPw] = useState('')
   return (
     <div className="flex h-full items-center justify-center p-8">
@@ -771,12 +980,12 @@ function PasswordPrompt({ wrong, onSubmit }: { wrong: boolean; onSubmit: (pw: st
         className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-6 shadow-lg dark:border-neutral-700 dark:bg-neutral-900"
       >
         <div className="flex items-center gap-2 font-semibold">
-          <Lock size={18} className="text-brand-600" /> This PDF is password protected
+          <Lock size={18} className="text-brand-600" /> {tr('viewer.viewerPage.thisPdfIsPasswordProtected')}
         </div>
-        <input type="password" autoFocus aria-label="Password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" className={inputCls} />
-        {wrong && <p className="text-xs text-red-600">Incorrect password. Try again.</p>}
+        <input type="password" autoFocus aria-label={tr('common.password')} value={pw} onChange={(e) => setPw(e.target.value)} placeholder={tr('common.password')} className={inputCls} />
+        {wrong && <p className="text-xs text-red-600">{tr('viewer.viewerPage.incorrectPasswordTryAgain')}</p>}
         <button type="submit" className={btnPrimaryCls} disabled={!pw}>
-          Open
+          {tr('common.open')}
         </button>
       </form>
     </div>
@@ -784,6 +993,7 @@ function PasswordPrompt({ wrong, onSubmit }: { wrong: boolean; onSubmit: (pw: st
 }
 
 function Toasts() {
+  const tr = useT()
   const toasts = useViewer((s) => s.toasts)
   const dismiss = useViewer((s) => s.dismissToast)
   if (!toasts.length) return null
@@ -806,7 +1016,7 @@ function Toasts() {
               {t.action.label}
             </button>
           )}
-          <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="text-neutral-400 hover:text-neutral-700 dark:hover:text-white">
+          <button type="button" aria-label={tr('common.dismiss')} onClick={() => dismiss(t.id)} className="text-neutral-400 hover:text-neutral-700 dark:hover:text-white">
             <X size={13} />
           </button>
         </div>

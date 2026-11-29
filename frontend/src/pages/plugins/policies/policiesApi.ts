@@ -3,6 +3,7 @@
  * Backend: app/tools/policies.py (/api/policies/*) and the trust store in app/tools/certificates.py.
  */
 import { ApiError, apiFetch, getJson, runTool, sendJson, type FileOut, type ToolResult } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 /* ------------------------------------------------------------------ policies */
 
@@ -39,7 +40,14 @@ export interface Policy {
     encryption: EncryptionAlg
     encrypt_metadata: boolean
     recipients: Recipient[]
+    /** Folio-managed policies: checked by Folio readers every time the document is opened. */
+    expires_at?: string | null
+    allowed_users?: string[]
+    expiry_action?: ExpiryAction
   }
+  /** Shared with one of your organizations: usable, not editable (duplicate it to change it). */
+  readonly?: boolean
+  shared?: SharedInfo
   applied_count: number
   last_applied_at: string | null
   created_at: string | null
@@ -68,6 +76,49 @@ export interface PolicySaved {
   warnings: string[]
 }
 
+export type ExpiryAction = 'block' | 'read_only'
+
+export interface SharedInfo {
+  org_id: string
+  org_name: string
+  shared_by: string
+}
+
+export type DocState = 'ok' | 'expired' | 'revoked' | 'forbidden'
+
+/** A document protected with a Folio-managed policy (the registry behind revocation). */
+export interface RegistryDocument {
+  doc_id: string
+  policy_id: string
+  document: string
+  sha256: string
+  recipients: string[]
+  expires_at: string | null
+  effective_expires_at: string | null
+  revoked_at: string | null
+  revoked_reason: string
+  state: DocState
+  check_count: number
+  last_checked_at: string | null
+  created_at: string | null
+  /** Policy name (only on /documents/issued). */
+  policy?: string | null
+}
+
+export interface PolicyEvent {
+  doc_id: string
+  action: 'issued' | 'revoked' | 'unrevoked' | 'denied' | string
+  actor: string
+  detail: string
+  at: string | null
+}
+
+export interface AccessBody {
+  expires_at?: string | null
+  allowed_users?: string[]
+  expiry_action?: ExpiryAction
+}
+
 export interface AuditEntry {
   document: string
   sha256: string
@@ -80,7 +131,15 @@ export const listPolicies = () => getJson<{ policies: Policy[] }>('/api/policies
 export const createPolicy = (body: PolicyBody) => sendJson<PolicySaved>('POST', '/api/policies', body)
 export const updatePolicy = (id: string, body: PolicyBody) => sendJson<PolicySaved>('PUT', `/api/policies/${enc(id)}`, body)
 export const deletePolicy = (id: string) => sendJson<{ deleted: string }>('DELETE', `/api/policies/${enc(id)}`)
-export const policyAudit = (id: string) => getJson<{ policy: string; applications: AuditEntry[] }>(`/api/policies/${enc(id)}/audit?limit=200`)
+export const policyAudit = (id: string) => getJson<{ policy: string; applications: AuditEntry[]; events?: PolicyEvent[] }>(`/api/policies/${enc(id)}/audit?limit=200`)
+export const policyDocuments = (id: string) => getJson<{ policy: string; kind: PolicyKind; documents: RegistryDocument[] }>(`/api/policies/${enc(id)}/documents?limit=500`)
+/** Documents the caller issued under policies shared with their organization (owner and issuer may revoke). */
+export const issuedDocuments = () => getJson<{ documents: RegistryDocument[] }>('/api/policies/documents/issued?limit=500')
+export const revokeDocument = (docId: string, reason = '') => sendJson<{ document: RegistryDocument }>('POST', `/api/policies/documents/${enc(docId)}/revoke`, { reason })
+export const unrevokeDocument = (docId: string) => sendJson<{ document: RegistryDocument }>('POST', `/api/policies/documents/${enc(docId)}/unrevoke`)
+export const updatePolicyAccess = (id: string, body: AccessBody) => sendJson<{ policy: Policy }>('PATCH', `/api/policies/${enc(id)}/access`, body)
+/** Server-side copy into your own policies (works for built-in, own and org-shared policies). */
+export const duplicateToMine = (id: string, name?: string) => sendJson<PolicySaved>('POST', `/api/policies/${enc(id)}/duplicate`, name ? { name } : {})
 export const exportPolicy = (policy_id: string, include_passwords: boolean) =>
   sendJson<ToolResult>('POST', '/api/policies/export', { policy_id, include_passwords })
 export const importPolicy = (body: { policy: Record<string, unknown>; name?: string; owner_password?: string; user_password?: string }) =>
@@ -95,6 +154,9 @@ export interface ApplyBody {
   recipient_ids?: string[]
   ignore_key_usage?: boolean
   password?: string
+  /** Folio-managed policies: who this copy is for (emails) and an earlier expiry for it alone. */
+  document_recipients?: string[]
+  document_expires_at?: string
 }
 
 export const applyPolicy = (body: ApplyBody, onProgress?: (frac: number, message: string) => void) =>
@@ -115,7 +177,7 @@ export async function fileText(f: FileOut | string): Promise<string> {
 export async function duplicatePolicy(p: Policy, existingNames: Set<string>): Promise<PolicySaved> {
   const exported = await exportPolicy(p.id, true)
   const file = exported.outputs[0]
-  if (!file) throw new Error('The export returned no file')
+  if (!file) throw new Error(translate('policies.policiesApi.theExportReturnedNoFile'))
   const payload = JSON.parse(await fileText(file)) as Record<string, unknown>
   const base = `Copy of ${p.name}`.slice(0, 110)
   let name = base
@@ -195,6 +257,9 @@ export interface CodeSet {
   codes: Code[]
   created_at?: string | null
   updated_at?: string | null
+  /** Shared with one of your organizations (read-only). */
+  readonly?: boolean
+  shared?: SharedInfo
 }
 
 export interface CodeSetBody {
@@ -207,6 +272,7 @@ export const listCodeSets = () => getJson<{ sets: CodeSet[] }>('/api/policies/re
 export const createCodeSet = (body: CodeSetBody) => sendJson<{ set: CodeSet }>('POST', '/api/policies/redaction-codes', body)
 export const updateCodeSet = (id: string, body: CodeSetBody) => sendJson<{ set: CodeSet }>('PUT', `/api/policies/redaction-codes/${enc(id)}`, body)
 export const deleteCodeSet = (id: string) => sendJson<{ deleted: string }>('DELETE', `/api/policies/redaction-codes/${enc(id)}`)
+export const duplicateCodeSet = (id: string, name?: string) => sendJson<{ set: CodeSet }>('POST', `/api/policies/redaction-codes/${enc(id)}/duplicate`, name ? { name } : {})
 export const exportCodeSet = (set_id: string) => sendJson<ToolResult>('POST', '/api/policies/redaction-codes/export', { set_id })
 
 /* ------------------------------------------------------------------- redaction */

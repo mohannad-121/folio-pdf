@@ -1,5 +1,6 @@
 /** Parse and serialise redaction code lists (Folio JSON export, CSV, or "code | description" lines). */
 import type { Code } from './policiesApi'
+import { translate } from '../../../lib/i18n'
 
 export const MAX_CODES = 500
 export const MAX_CODE_LEN = 64
@@ -52,7 +53,7 @@ export function parseCodeFile(text: string): ParsedCodes {
   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
     const data = JSON.parse(trimmed) as unknown
     const list = Array.isArray(data) ? data : data && typeof data === 'object' && Array.isArray((data as { codes?: unknown }).codes) ? (data as { codes: unknown[] }).codes : null
-    if (!list) throw new Error('The JSON file has no "codes" list.')
+    if (!list) throw new Error(translate('policies.codeFiles.theJsonFileHasNo'))
     const obj = (Array.isArray(data) ? {} : data) as { name?: unknown; description?: unknown }
     return {
       name: typeof obj.name === 'string' ? obj.name : undefined,

@@ -5,6 +5,7 @@
  */
 import { lazy } from 'react'
 import type { PluginNav, PluginRoute } from '../../lib/plugins'
+import { translate } from '../../lib/i18n'
 
 const page = { Component: lazy(() => import('./connectors/ConnectorsPage')) }
 
@@ -14,4 +15,4 @@ export const routes: PluginRoute[] = [
   { path: 'tools/cloud-export', ...page },
 ]
 
-export const nav: PluginNav[] = [{ to: '/connectors', label: 'Cloud storage', requiresAuth: false }]
+export const nav: PluginNav[] = [{ to: '/connectors', get label() { return translate('connectors.plugin.cloudStorage') }, requiresAuth: false }]

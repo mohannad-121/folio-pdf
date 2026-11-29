@@ -3,12 +3,14 @@
  * (name / date from the stamp identity) and custom stamps by category, with thumbnails from the
  * preview endpoint. Clicking the page places the chosen stamp as a Stamp annotation through
  * POST /api/stamps/apply. "Text stamp" keeps the quick text stamp (a pending edit).
+ * Stamps shared by the user's organization come in an "Organization" section (read-only, with
+ * "Duplicate to mine").
  */
 import clsx from 'clsx'
-import { ChevronDown, RefreshCw, Stamp as StampIcon, UserRound } from 'lucide-react'
+import { Building2, ChevronDown, Copy, RefreshCw, Stamp as StampIcon, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { apiFetch, getJson, postJson } from '../../lib/api'
-import { useT } from '../../lib/i18n'
+import { apiFetch, getJson, postJson, sendJson } from '../../lib/api'
+import { useT, translate } from '../../lib/i18n'
 import type { StampPick } from '../designTypes'
 import { errorText } from '../docSwap'
 import { useViewer } from '../store'
@@ -21,11 +23,14 @@ interface LibStamp {
   category: string
   custom: boolean
   dynamic: boolean
+  shared?: boolean
+  org_name?: string | null
 }
 interface LibCategory {
   id: string
   name: string
   builtin: boolean
+  shared?: boolean
   stamps: LibStamp[]
 }
 interface Identity {
@@ -94,7 +99,7 @@ function thumbnail(id: string): Promise<{ url: string; aspect: number }> {
   if (!p) {
     p = (async () => {
       const res = await apiFetch(`/api/stamps/preview/${encodeURIComponent(id)}?w=240&timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      if (!res.ok) throw new Error(translate('viewer.stampLibrary.httpStatus', { status: res.status }))
       const url = URL.createObjectURL(await res.blob())
       const aspect = await new Promise<number>((resolve) => {
         const img = new Image()
@@ -180,7 +185,8 @@ export default function StampLibraryRow({ textControls }: { textControls: React.
             )}
             <div role="tablist" aria-label={t('stl.categories')} className="flex flex-wrap gap-1">
               {cats.map((c) => (
-                <button key={c.id} type="button" role="tab" aria-selected={current?.id === c.id} onClick={() => setCat(c.id)} className={clsx('rounded-full px-2 py-0.5 text-[11px]', current?.id === c.id ? 'bg-brand-600 text-white' : 'bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700')}>
+                <button key={c.id} type="button" role="tab" aria-selected={current?.id === c.id} onClick={() => setCat(c.id)} title={c.shared ? t('viewer.stampLibrary.stampsSharedByYourOrganization') : undefined} className={clsx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]', current?.id === c.id ? 'bg-brand-600 text-white' : 'bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700')}>
+                  {c.shared && <Building2 size={11} aria-hidden="true" />}
                   {c.name}
                   {!c.builtin && <span className="ms-1 opacity-70">({c.stamps.length})</span>}
                 </button>
@@ -222,7 +228,7 @@ export default function StampLibraryRow({ textControls }: { textControls: React.
                 ))}
               </div>
             )}
-            <p className="text-[11px] text-neutral-400">{t('stl.customHint')}</p>
+            {current?.shared ? <OrgHint stamps={current.stamps} pickId={pick?.id ?? null} onCopied={reload} /> : <p className="text-[11px] text-neutral-400">{t('stl.customHint')}</p>}
           </div>
         )}
       </PopoverButton>
@@ -233,7 +239,7 @@ export default function StampLibraryRow({ textControls }: { textControls: React.
           <label className="flex shrink-0 items-center gap-1">
             {t('stl.size')}
             <input type="range" min={60} max={320} step={5} value={st.libWidth} onChange={(e) => useViewer.getState().setStamp({ libWidth: Number(e.target.value) })} className="w-20 accent-brand-600" />
-            <span className="w-10 tabular-nums">{st.libWidth}pt</span>
+            <span className="w-10 tabular-nums">{t('viewer.stampLibrary.libwidthPt', { libWidth: st.libWidth })}</span>
           </label>
           <label className="flex shrink-0 items-center gap-1">
             {t('stl.opacity')}
@@ -295,5 +301,36 @@ function IdentityButton({ identity, onSaved }: { identity: Identity | null; onSa
         </form>
       )}
     </PopoverButton>
+  )
+}
+
+/** Organization section footer: shared stamps are read-only; copy the picked one into your own stamps. */
+function OrgHint({ stamps, pickId, onCopied }: { stamps: LibStamp[]; pickId: string | null; onCopied: () => void }) {
+  const tr = useT()
+  const [busy, setBusy] = useState(false)
+  const picked = stamps.find((x) => x.id === pickId) ?? null
+  const copy = async () => {
+    if (!picked) return
+    setBusy(true)
+    try {
+      const r = await sendJson<{ stamp: { label: string; category: string } }>('POST', `/api/stamps/custom/${encodeURIComponent(picked.id)}/duplicate`, {})
+      useViewer.getState().notify('success', `"${r.stamp.label}" copied to ${r.stamp.category}`)
+      onCopied()
+    } catch (e) {
+      useViewer.getState().notify('error', errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex items-center gap-2 rounded bg-sky-50 px-2 py-1 text-[11px] text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+      <Building2 size={12} className="shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1">{picked ? tr('viewer.stampLibrary.sharedByOrgNameRead', { org_name: picked.org_name ?? tr('viewer.stampLibrary.yourOrganization') }) : tr('viewer.stampLibrary.sharedByYourOrganizationRead')}</span>
+      {picked && (
+        <button type="button" disabled={busy} onClick={() => void copy()} className="inline-flex shrink-0 items-center gap-1 rounded border border-sky-300 px-1.5 py-0.5 hover:bg-sky-100 disabled:opacity-50 dark:border-sky-700 dark:hover:bg-sky-900/40">
+          <Copy size={11} /> {tr('common.duplicateToMine')}
+        </button>
+      )}
+    </div>
   )
 }

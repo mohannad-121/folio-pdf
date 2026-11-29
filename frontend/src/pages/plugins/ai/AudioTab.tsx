@@ -7,8 +7,10 @@ import { downloadUrl, runTool } from '../../../lib/api'
 import { handleGatingError } from '../../../lib/upgrade'
 import { audioOverview, errorText, type AudioOverview } from './aiClient'
 import { ErrorNote, labelCls, LanguageSelect } from './ui'
+import { useT } from '../../../lib/i18n'
 
 export default function AudioTab({ fileId, spaceId }: { fileId?: string; spaceId?: string }) {
+  const t = useT()
   const [style, setStyle] = useState<'podcast' | 'brief'>('podcast')
   const [length, setLength] = useState<'short' | 'medium' | 'long'>('medium')
   const [language, setLanguage] = useState('')
@@ -32,21 +34,21 @@ export default function AudioTab({ fileId, spaceId }: { fileId?: string; spaceId
     <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
       <div className="space-y-4">
         <div>
-          <span className={labelCls}>Style</span>
-          <Segmented value={style} onChange={setStyle} block size="sm" aria-label="Style" options={[{ value: 'podcast', label: 'Two hosts' }, { value: 'brief', label: 'Brief' }]} />
+          <span className={labelCls}>{t('ai.audioTab.style')}</span>
+          <Segmented value={style} onChange={setStyle} block size="sm" aria-label={t('ai.audioTab.style')} options={[{ value: 'podcast', label: t('ai.audioTab.twoHosts') }, { value: 'brief', label: t('ai.audioTab.brief') }]} />
         </div>
         <div>
-          <span className={labelCls}>Length</span>
-          <Segmented value={length} onChange={setLength} block size="sm" aria-label="Length" options={[{ value: 'short', label: '~2 min' }, { value: 'medium', label: '~5 min' }, { value: 'long', label: '~10 min' }]} />
+          <span className={labelCls}>{t('ai.audioTab.length')}</span>
+          <Segmented value={length} onChange={setLength} block size="sm" aria-label={t('ai.audioTab.length')} options={[{ value: 'short', label: t('ai.audioTab.n2Min') }, { value: 'medium', label: t('ai.audioTab.n5Min') }, { value: 'long', label: t('ai.audioTab.n10Min') }]} />
         </div>
         <LanguageSelect value={language} onChange={setLanguage} />
         <Button block leftIcon={<Headphones />} onClick={() => void make()} loading={busy}>
-          Create audio overview
+          {t('ai.audioTab.createAudioOverview')}
         </Button>
       </div>
       <div className="min-w-0">
         {error && <ErrorNote>{error}</ErrorNote>}
-        {!overview && !error && <p className="text-sm text-muted">{busy ? 'Writing the script…' : 'Listen to your document as a short conversation between two hosts.'}</p>}
+        {!overview && !error && <p className="text-sm text-muted">{busy ? t('ai.audioTab.writingTheScript') : t('ai.audioTab.listenToYourDocumentAs')}</p>}
         {overview && <AudioPlayer overview={overview} />}
       </div>
     </div>
@@ -58,6 +60,7 @@ function speechAvailable(): boolean {
 }
 
 export function AudioPlayer({ overview }: { overview: AudioOverview }) {
+  const t = useT()
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [voiceA, setVoiceA] = useState('')
   const [voiceB, setVoiceB] = useState('')
@@ -194,32 +197,32 @@ export function AudioPlayer({ overview }: { overview: AudioOverview }) {
       <div>
         <h2 className="text-lg font-semibold">{overview.title}</h2>
         {overview.summary && <p className="text-sm text-muted">{overview.summary}</p>}
-        <p className="text-xs text-muted">About {Math.max(1, Math.round(overview.estimated_seconds / 60 / rate))} min · {overview.chapters.length} chapters</p>
+        <p className="text-xs text-muted">{t('ai.audioTab.aboutMaxMinLengthChapters', { max: Math.max(1, Math.round(overview.estimated_seconds / 60 / rate)), length: overview.chapters.length })}</p>
       </div>
-      {!supported && <ErrorNote>This browser cannot read text aloud. Read the transcript below{overview.server_tts ? ' or download the MP3' : ''}.</ErrorNote>}
+      {!supported && <ErrorNote>{t('ai.audioTab.thisBrowserCannotReadText')}{overview.server_tts ? t('ai.audioTab.orDownloadTheMp3') : ''}.</ErrorNote>}
       <div className="rounded-2xl border border-border bg-surface p-3">
         <ProgressBar value={progress} size="xs" />
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="ghost" onClick={() => skipChapter(-1)} aria-label="Previous chapter" disabled={!supported}>
+          <Button size="sm" variant="ghost" onClick={() => skipChapter(-1)} aria-label={t('ai.audioTab.previousChapter')} disabled={!supported}>
             <SkipBack size={16} />
           </Button>
           {state === 'playing' ? (
             <Button size="sm" onClick={pause} leftIcon={<Pause />} disabled={!supported}>
-              Pause
+              {t('common.pause')}
             </Button>
           ) : (
             <Button size="sm" onClick={play} leftIcon={<Play />} disabled={!supported}>
-              {state === 'paused' ? 'Resume' : 'Play'}
+              {state === 'paused' ? t('ai.audioTab.resume') : t('common.play')}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={stop} aria-label="Stop" disabled={!supported || state === 'idle'}>
+          <Button size="sm" variant="ghost" onClick={stop} aria-label={t('common.stop')} disabled={!supported || state === 'idle'}>
             <Square size={16} />
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => skipChapter(1)} aria-label="Next chapter" disabled={!supported}>
+          <Button size="sm" variant="ghost" onClick={() => skipChapter(1)} aria-label={t('ai.audioTab.nextChapter')} disabled={!supported}>
             <SkipForward size={16} />
           </Button>
           <label className="ms-auto flex items-center gap-1 text-xs text-muted">
-            Speed
+            {t('ai.audioTab.speed')}
             <select value={rate} onChange={(e) => setRate(Number(e.target.value))} className="h-8 rounded-md border border-border bg-surface px-1 text-xs">
               {[0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => (
                 <option key={r} value={r}>
@@ -232,14 +235,14 @@ export function AudioPlayer({ overview }: { overview: AudioOverview }) {
         {supported && voices.length > 0 && (
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <label className="text-xs text-muted">
-              Host A voice
+              {t('ai.audioTab.hostAVoice')}
               <select value={voiceA} onChange={(e) => setVoiceA(e.target.value)} className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-1 text-xs">
                 {voiceOptions}
               </select>
             </label>
             {overview.style === 'podcast' && (
               <label className="text-xs text-muted">
-                Host B voice
+                {t('ai.audioTab.hostBVoice')}
                 <select value={voiceB} onChange={(e) => setVoiceB(e.target.value)} className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-1 text-xs">
                   {voiceOptions}
                 </select>
@@ -251,11 +254,11 @@ export function AudioPlayer({ overview }: { overview: AudioOverview }) {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {mp3.url ? (
               <a href={mp3.url} className="inline-flex items-center gap-1 text-sm text-brand-700 underline dark:text-brand-300">
-                <Download size={14} aria-hidden="true" /> Download MP3
+                <Download size={14} aria-hidden="true" /> {t('ai.audioTab.downloadMp3')}
               </a>
             ) : (
               <Button size="sm" variant="secondary" leftIcon={<Download />} onClick={() => void renderMp3()} loading={mp3.busy} loadingLabel={`${Math.round(mp3.frac * 100)}%`}>
-                Render MP3
+                {t('ai.audioTab.renderMp3')}
               </Button>
             )}
             {mp3.error && <span className="text-xs text-red-600 dark:text-red-400">{mp3.error}</span>}
@@ -263,7 +266,7 @@ export function AudioPlayer({ overview }: { overview: AudioOverview }) {
         )}
       </div>
       <div>
-        <h3 className="mb-2 text-sm font-semibold">Transcript</h3>
+        <h3 className="mb-2 text-sm font-semibold">{t('ai.audioTab.transcript')}</h3>
         <ol ref={transcript} className="max-h-[28rem] space-y-1 overflow-y-auto rounded-xl border border-border p-2">
           {overview.lines.map((l, i) => {
             const ch = overview.chapters.find((c) => c.start === i)
@@ -271,7 +274,7 @@ export function AudioPlayer({ overview }: { overview: AudioOverview }) {
               <li key={i} data-line={i}>
                 {ch && <p className="mt-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted">{ch.title}</p>}
                 <button type="button" onClick={() => jump(i)} className={clsx('flex w-full gap-2 rounded-lg px-2 py-1.5 text-left text-sm', i === index && state !== 'idle' ? 'bg-brand-50 dark:bg-brand-500/15' : 'hover:bg-surface-2')}>
-                  <span className={clsx('shrink-0 font-semibold', l.speaker === 'A' ? 'text-brand-700 dark:text-brand-300' : 'text-emerald-700 dark:text-emerald-300')}>{l.speaker === 'A' ? 'Host A' : 'Host B'}</span>
+                  <span className={clsx('shrink-0 font-semibold', l.speaker === 'A' ? 'text-brand-700 dark:text-brand-300' : 'text-emerald-700 dark:text-emerald-300')}>{l.speaker === 'A' ? t('ai.audioTab.hostA') : t('ai.audioTab.hostB')}</span>
                   <span>{l.text}</span>
                 </button>
               </li>

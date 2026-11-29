@@ -907,3 +907,363 @@ def test_template_message_is_cleaned(client):
     r = client.put(f"{P}/templates/{tid}", json={"message": "Hi\x07 there‮\nLine two"})
     assert r.status_code == 200, r.text
     assert client.get(f"{P}/templates/{tid}").json()["message"] == "Hi there\nLine two"
+
+
+# ---- workflows ---------------------------------------------------------------------------------------
+
+
+def _hr_template(client) -> str:
+    r = client.post(
+        f"{P}/templates",
+        json={
+            "name": "Expense claim",
+            "file_id": new_pdf(client, "Expense"),
+            "participants": [
+                {"label": "Employee", "role": "signer"},
+                {"label": "Manager", "role": "approver"},
+            ],
+            "fields": [
+                {"participant": 0, "type": "signature", "page": 1, "rect": [72, 600, 272, 650]},
+                {"participant": 0, "type": "text", "name": "department", "page": 1, "rect": [72, 660, 272, 680]},
+                {
+                    "participant": 1,
+                    "type": "text",
+                    "name": "approval_note",
+                    "page": 2,
+                    "rect": [72, 660, 272, 680],
+                    "required": False,
+                },
+            ],
+        },
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["id"]
+
+
+def _workflow_body(tid: str, **extra) -> dict:
+    return {
+        "name": "Expense approval",
+        "message": "Please review this claim",
+        "expires_in_days": 10,
+        "steps": [
+            {"role": "signer", "recipient_slot": "Employee", "auth_method": "email"},
+            {
+                "role": "approver",
+                "recipient_slot": "Manager",
+                "auth_method": "email",
+                "condition": {"field": "department", "op": "eq", "value": "Sales"},
+            },
+            {"role": "acceptor", "recipient_slot": "Finance", "auth_method": "email"},
+        ],
+        "document_slots": [{"key": "claim", "label": "Claim form", "template_id": tid, "required": True}],
+        "locked": {"message": True, "expiry": False, "auth": True},
+        "cc": ["audit@example.com"],
+        "post_actions": {"email_copies": ["archive@example.com"], "webhook_url": "https://hooks.example.com/esign"},
+        **extra,
+    }
+
+
+def test_workflow_crud(client):
+    tid = _hr_template(client)
+    r = client.post(f"{P}/workflows", json=_workflow_body(tid))
+    assert r.status_code == 200, r.text
+    wf = r.json()
+    assert wf["document_slots"][0]["key"] == "claim" and wf["locked"]["message"] is True
+    assert wf["steps"][1]["condition"] == {"field": "department", "op": "eq", "value": "Sales"}
+    assert any(w["id"] == wf["id"] for w in client.get(f"{P}/workflows").json()["items"])
+    assert client.get(f"{P}/workflows/{wf['id']}").json()["name"] == "Expense approval"
+    body = _workflow_body(tid, name="Expense approval v2")
+    r = client.put(f"{P}/workflows/{wf['id']}", json=body)
+    assert r.status_code == 200 and r.json()["name"] == "Expense approval v2"
+    # validation: unknown template, a CC as a step, a bad webhook URL, an unknown slot field warns
+    bad = _workflow_body("00000000-0000-0000-0000-000000000000")
+    assert client.post(f"{P}/workflows", json=bad).status_code == 404
+    bad = _workflow_body(tid)
+    bad["steps"][0]["role"] = "cc"
+    assert client.post(f"{P}/workflows", json=bad).status_code == 400
+    bad = _workflow_body(tid, post_actions={"webhook_url": "file:///etc/passwd"})
+    assert client.post(f"{P}/workflows", json=bad).status_code == 400
+    for private in (
+        "http://127.0.0.1:8080/hook",
+        "http://169.254.169.254/latest/meta-data",
+        "http://localhost/hook",
+        "http://[::1]/hook",
+        "https://svc.internal/hook",
+        "http://10.0.0.5/hook",
+    ):
+        r = client.post(f"{P}/workflows", json=_workflow_body(tid, post_actions={"webhook_url": private}))
+        assert r.status_code == 400, private
+        assert r.json()["detail"]["code"] == "bad_webhook"
+    odd = _workflow_body(tid)
+    odd["steps"][1]["condition"]["field"] = "no_such_field"
+    r = client.post(f"{P}/workflows", json=odd)
+    assert r.status_code == 200 and any("no_such_field" in w for w in r.json()["warnings"])
+    assert client.delete(f"{P}/workflows/{r.json()['id']}").json() == {"deleted": True}
+    assert client.get(f"{P}/workflows/{r.json()['id']}").status_code == 404
+
+
+def test_workflow_start_skips_conditional_step_and_runs_post_actions(client, monkeypatch):
+    hooks: list[tuple[str, bytes]] = []
+    monkeypatch.setattr(flow, "_spawn_webhook", lambda url, body, secret: hooks.append((url, body)))
+    tid = _hr_template(client)
+    wf = client.post(f"{P}/workflows", json=_workflow_body(tid)).json()
+    start = mark()
+    r = client.post(
+        f"{P}/workflows/{wf['id']}/start",
+        json={
+            "recipients": {
+                "Employee": {"email": "emp@example.com", "name": "Emma"},
+                "Manager": {"email": "mgr@example.com", "name": "Max"},
+                "Finance": {"email": "fin@example.com", "name": "Fay"},
+            }
+        },
+    )
+    assert r.status_code == 200, r.text
+    ag = r.json()
+    assert ag["status"] == "out_for_signature" and ag["workflow_id"] == wf["id"]
+    assert ag["message"] == "Please review this claim"
+    roles = [(p["email"], p["role"], p["status"]) for p in ag["participants"]]
+    assert roles[0] == ("emp@example.com", "signer", "notified")
+    assert ("audit@example.com", "cc", "waiting") in roles or any(p[0] == "audit@example.com" for p in roles)
+    assert mails_to("emp@example.com", start) and not mails_to("mgr@example.com", start)
+    # The manager's template field followed them; the employee has the department field.
+    emp = token_for(ag["id"], "emp@example.com")
+    view = client.get(f"{P}/sign/{emp}").json()
+    assert {f["type"] for f in view["fields"]} == {"signature", "text"}
+
+    mid = mark()
+    sign_as(client, emp, {"signature": {"method": "type", "text": "Emma"}, "text": "Engineering"})
+    # Not Sales: the manager's approval step is skipped and Finance is next.
+    assert not mails_to("mgr@example.com", mid)
+    assert mails_to("fin@example.com", mid)
+    detail = client.get(f"{P}/agreements/{ag['id']}").json()
+    status = {p["email"]: p["status"] for p in detail["participants"]}
+    assert status["mgr@example.com"] == "skipped" and status["fin@example.com"] == "notified"
+    mgr = token_for(ag["id"], "mgr@example.com")
+    r = client.get(f"{P}/sign/{mgr}")
+    assert r.status_code == 410 and r.json()["detail"]["code"] == "skipped"
+    with session_scope() as s:
+        events = [e.event for e in s.query(EsignAuditEntry).filter_by(agreement_id=ag["id"])]
+    assert "step_skipped" in events and "workflow_started" in events
+
+    end = mark()
+    fin = token_for(ag["id"], "fin@example.com")
+    assert client.post(f"{P}/sign/{fin}/consent").status_code == 200
+    res = client.post(f"{P}/sign/{fin}/submit")
+    assert res.status_code == 200, res.text
+    assert res.json()["agreement_status"] == "completed"
+    copies = mails_to("archive@example.com", end)
+    assert copies and copies[0][0]["Subject"].startswith("Copy:")
+    assert any(url == "https://hooks.example.com/esign" and b"workflow_completed" in body for url, body in hooks)
+    assert client.get(f"{P}/workflows/{wf['id']}").json()["runs"] == 1
+
+
+def test_workflow_conditional_step_runs_when_condition_met(client):
+    tid = _hr_template(client)
+    body = _workflow_body(tid, post_actions={})
+    wf = client.post(f"{P}/workflows", json=body).json()
+    ag = client.post(
+        f"{P}/workflows/{wf['id']}/start",
+        json={
+            "recipients": {
+                "Employee": {"email": "e2@example.com"},
+                "Manager": {"email": "m2@example.com"},
+                "Finance": {"email": "f2@example.com"},
+            }
+        },
+    ).json()
+    mid = mark()
+    sign_as(
+        client, token_for(ag["id"], "e2@example.com"), {"signature": {"method": "type", "text": "E"}, "text": "sales"}
+    )
+    assert mails_to("m2@example.com", mid) and not mails_to("f2@example.com", mid)
+
+
+def test_workflow_locked_settings_cannot_be_overridden(client):
+    tid = _hr_template(client)
+    wf = client.post(f"{P}/workflows", json=_workflow_body(tid)).json()
+    recipients = {
+        "Employee": {"email": "a@example.com"},
+        "Manager": {"email": "b@example.com"},
+        "Finance": {"email": "c@example.com"},
+    }
+    r = client.post(f"{P}/workflows/{wf['id']}/start", json={"recipients": recipients, "message": "Changed"})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "locked_setting"
+    locked_auth = {**recipients, "Employee": {"email": "a@example.com", "auth_method": "email_otp"}}
+    r = client.post(f"{P}/workflows/{wf['id']}/start", json={"recipients": locked_auth})
+    assert r.status_code == 400 and r.json()["detail"]["setting"] == "auth"
+    # Unlocked: expiry may change; the same message is fine.
+    r = client.post(
+        f"{P}/workflows/{wf['id']}/start",
+        json={"recipients": recipients, "message": "Please review this claim", "expires_in_days": 3, "send": False},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "draft"
+    r = client.post(f"{P}/workflows/{wf['id']}/start", json={"recipients": {"Employee": {"email": "a@example.com"}}})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "participant_required"
+
+
+def test_workflow_merges_two_document_slots(client):
+    tid = _hr_template(client)
+    extra = new_pdf(client, "Policy")
+    body = _workflow_body(tid, post_actions={})
+    body["steps"] = [body["steps"][0], body["steps"][2]]
+    body["document_slots"].append({"key": "policy", "label": "Policy", "required": False})
+    wf = client.post(f"{P}/workflows", json=body).json()
+    r = client.post(
+        f"{P}/workflows/{wf['id']}/start",
+        json={
+            "recipients": {"Employee": {"email": "x@example.com"}, "Finance": {"email": "y@example.com"}},
+            "documents": {"policy": {"file_id": extra}},
+            "send": False,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["page_count"] == 4 if "page_count" in r.json() else True
+    with session_scope() as s:
+        ag = s.get(EsignAgreement, r.json()["id"])
+        assert len(ag.page_sizes) == 4
+
+
+# ---- branding -----------------------------------------------------------------------------------------
+
+
+def _logo_png() -> bytes:
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 20), 0)
+    pix.clear_with(200)
+    return pix.tobytes("png")
+
+
+def test_branding_in_recipient_payload_and_emails(client):
+    r = client.post(f"{P}/branding/logo", files={"file": ("logo.png", _logo_png(), "image/png")})
+    assert r.status_code == 200, r.text
+    key = r.json()["logo_file_key"]
+    assert re.fullmatch(r"[0-9a-f]{32}\.png", key)
+    logo = client.get(f"{P}/branding/logo/{key}")
+    assert logo.status_code == 200 and logo.headers["content-type"] == "image/png"
+    assert logo.headers["x-content-type-options"] == "nosniff"
+    assert client.get(f"{P}/branding/logo/not-a-key.png").status_code == 404
+    assert client.get(f"{P}/branding/logo/" + "0" * 32 + ".png").status_code == 404
+    assert client.post(f"{P}/branding/logo", files={"file": ("x.svg", b"<svg/>", "image/svg+xml")}).status_code == 400
+
+    bad = {"company_name": "Acme", "redirect_url": "javascript:alert(1)"}
+    assert client.put(f"{P}/branding", json=bad).status_code == 422
+    assert client.put(f"{P}/branding", json={"accent_color": "red;x"}).status_code == 422
+    assert client.put(f"{P}/branding", json={"logo_file_key": "f" * 32 + ".png"}).status_code == 400
+    body = {
+        "company_name": "Acme Legal",
+        "accent_color": "#AA3300",
+        "email_footer": "Acme Legal LLP, 1 Main St",
+        "redirect_url": "https://acme.example.com/thanks",
+        "logo_file_key": key,
+    }
+    r = client.put(f"{P}/branding", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["effective"]["accent_color"] == "#aa3300"
+    got = client.get(f"{P}/branding").json()
+    assert got["personal"]["company_name"] == "Acme Legal" and got["effective"]["logo_url"].endswith(key)
+
+    start = mark()
+    ag = two_signers(client, auth1="email")
+    invite_msg, invite_text = mails_to("ada@example.com", start)[-1]
+    html_body = invite_msg.get_body(preferencelist=("html",)).get_content()
+    assert "Acme Legal" in html_body and "#aa3300" in html_body and key in html_body
+    assert "Acme Legal LLP, 1 Main St" in invite_text
+    token = token_for(ag["id"], "ada@example.com")
+    view = client.get(f"{P}/sign/{token}").json()
+    b = view["branding"]
+    assert b["company_name"] == "Acme Legal" and b["accent_color"] == "#aa3300"
+    assert b["logo_url"] == f"/api/esign/branding/logo/{key}" and b["redirect_url"] == "https://acme.example.com/thanks"
+    res = sign_as(client, token, {"signature": {"method": "type", "text": "Ada"}, "full_name": "Ada"})
+    assert res["redirect_url"] == "https://acme.example.com/thanks"
+
+    # Removing branding returns the Folio defaults.
+    client.put(f"{P}/branding", json={"logo_file_key": ""})
+    assert client.get(f"{P}/branding").json()["personal"]["logo_url"] == ""
+    from app.models.esign import EsignBranding
+
+    with session_scope() as s:
+        s.query(EsignBranding).delete()
+
+
+def test_org_branding_applies_to_members(aclient, monkeypatch):
+    from app.models.esign import EsignBranding
+
+    from .test_teams import create_org, join, login
+
+    _oid, owner = login(aclient, "brand-owner@acme.com")
+    org = create_org(aclient, owner, "Brand Co")
+    _mid, member = join(aclient, org["id"], owner, "brand-member@acme.com")
+    # Members cannot brand the organization; its admins can.
+    body = {"scope": "org", "org_id": org["id"], "company_name": "Brand Co", "accent_color": "#123456"}
+    assert aclient.put(f"{P}/branding", json=body, headers=member).status_code == 403
+    r = aclient.put(f"{P}/branding", json=body, headers=owner)
+    assert r.status_code == 200, r.text
+    got = aclient.get(f"{P}/branding", headers=member).json()
+    assert got["effective"]["company_name"] == "Brand Co"
+    assert any(o["org_id"] == org["id"] and not o["can_edit"] for o in got["orgs"])
+    fid = upload(aclient, make_pdf(1, "Org doc"), "org.pdf")["file_id"]
+    r = aclient.post(
+        f"{P}/agreements",
+        json={
+            "name": "Org agreement",
+            "file_id": fid,
+            "participants": [{"email": "client@example.com", "role": "signer"}],
+            "fields": [{"participant": 0, "type": "signature", "page": 1, "rect": [72, 600, 272, 650]}],
+            "send": True,
+        },
+        headers=member,
+    )
+    assert r.status_code == 200, r.text
+    view = aclient.get(f"{P}/sign/{token_for(r.json()['id'], 'client@example.com')}").json()
+    assert view["branding"]["company_name"] == "Brand Co" and view["branding"]["scope"] == "org"
+    with session_scope() as s:
+        s.query(EsignBranding).delete()
+
+
+def test_org_shared_template_listed_and_usable(aclient):
+    from .test_teams import create_org, join, login
+
+    _oid, owner = login(aclient, "tpl-o@acme.com")
+    org = create_org(aclient, owner, "Tpl Co")
+    _mid, member = join(aclient, org["id"], owner, "tpl-m@acme.com")
+    fid = upload(aclient, make_pdf(1, "Shared NDA"), "nda.pdf")["file_id"]
+    r = aclient.post(
+        f"{P}/templates",
+        json={
+            "name": "Org NDA",
+            "file_id": fid,
+            "participants": [{"label": "Client", "role": "signer"}],
+            "fields": [{"participant": 0, "type": "signature", "page": 1, "rect": [72, 600, 272, 650]}],
+        },
+        headers=owner,
+    )
+    assert r.status_code == 200, r.text
+    tid = r.json()["id"]
+    assert aclient.get(f"{P}/templates", headers=member).json()["shared"] == []
+    r = aclient.post(
+        f"/api/teams/orgs/{org['id']}/shared", json={"kind": "esign-template", "ref_id": tid}, headers=owner
+    )
+    assert r.status_code == 201, r.text
+    listing = aclient.get(f"{P}/templates", headers=member).json()
+    assert [t["id"] for t in listing["shared"]] == [tid] and listing["shared"][0]["readonly"] is True
+    # Read-only for the member, but usable and copyable.
+    assert aclient.put(f"{P}/templates/{tid}", json={"name": "x"}, headers=member).status_code == 404
+    r = aclient.post(
+        f"{P}/templates/{tid}/use",
+        json={"participants": [{"label": "Client", "email": "c@example.com"}]},
+        headers=member,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["template_id"] == tid
+    r = aclient.post(f"{P}/templates/{tid}/duplicate", headers=member)
+    assert r.status_code == 200 and r.json()["id"] != tid
+    assert any(t["id"] == r.json()["id"] for t in aclient.get(f"{P}/templates", headers=member).json()["items"])
+
+
+def test_branding_company_name_is_single_line(client):
+    r = client.put(f"{P}/branding", json={"company_name": "Acme\r\nBcc: evil@x.com\tLtd"})
+    assert r.status_code == 200, r.text
+    name = r.json()["branding"]["company_name"]
+    assert name == "Acme Bcc: evil@x.com Ltd"
+    assert "\r" not in name and "\n" not in name

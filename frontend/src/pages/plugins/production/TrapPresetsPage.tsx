@@ -11,6 +11,7 @@ import type { OptionValues } from '../../../tools/types'
 import { Badge, Button, Skeleton, toast } from '../../../components/ui'
 import ProductionShell, { ErrorNote, Section, Warnings } from './Shell'
 import { usePdfInput } from './usePdfInput'
+import { useT } from '../../../lib/i18n'
 
 const TOOL_ID = 'trap-presets'
 
@@ -52,6 +53,7 @@ function pick(values: OptionValues, keys?: string[]): Record<string, unknown> {
 
 /** Trap presets: manage stored presets and record one in a PDF for the RIP. */
 export default function TrapPresetsPage() {
+  const t = useT()
   const tool = TOOLS_BY_ID[TOOL_ID]
   const acc = categoryAccent(tool.category)
   const navigate = useNavigate()
@@ -92,22 +94,22 @@ export default function TrapPresetsPage() {
     setSaving(true)
     try {
       const saved = await sendJson<Preset>('POST', '/api/production/trap-presets', pick(values, PRESET_KEYS))
-      toast.success(`Saved preset “${saved.name}”`)
+      toast.success(t('production.trapPresetsPage.savedPresetName', { name: saved.name }))
       await load()
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Could not save the preset', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(t('production.trapPresetsPage.couldNotSaveThePreset'), e instanceof Error ? e.message : String(e))
     } finally {
       setSaving(false)
     }
   }
 
   const remove = async (p: Preset) => {
-    if (!window.confirm(`Delete the trap preset “${p.name}”?`)) return
+    if (!window.confirm(t('production.trapPresetsPage.deleteTheTrapPresetName', { name: p.name }))) return
     try {
       await sendJson<void>('DELETE', `/api/production/trap-presets/${encodeURIComponent(p.id)}`)
       setPresets((cur) => (cur ?? []).filter((x) => x.id !== p.id))
     } catch (e) {
-      if (!handleGatingError(e)) toast.error('Could not delete the preset', e instanceof Error ? e.message : String(e))
+      if (!handleGatingError(e)) toast.error(t('production.trapPresetsPage.couldNotDeleteThePreset'), e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -120,7 +122,7 @@ export default function TrapPresetsPage() {
       }
       return next
     })
-    toast.success(`Loaded “${p.name}”`)
+    toast.success(t('production.trapPresetsPage.loadedName', { name: p.name }))
   }
 
   const assign = async () => {
@@ -160,12 +162,12 @@ export default function TrapPresetsPage() {
     <ProductionShell toolId={TOOL_ID}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="min-w-0 space-y-6">
-          <Section title="Document">{input.view}</Section>
+          <Section title={t('common.document')}>{input.view}</Section>
           <Section
-            title="Trap parameters"
+            title={t('production.trapPresetsPage.trapParameters')}
             actions={
               <Button size="sm" variant="secondary" onClick={() => void save()} loading={saving} disabled={blocked} leftIcon={<Save />}>
-                Save as preset
+                {t('production.trapPresetsPage.saveAsPreset')}
               </Button>
             }
           >
@@ -180,13 +182,13 @@ export default function TrapPresetsPage() {
           {error && <ErrorNote message={error} />}
           <div className="flex flex-wrap items-center gap-3">
             <Button size="lg" variant="accent" className={acc.gradient} onClick={() => void assign()} disabled={!input.file || blocked || input.uploading} loading={running} rightIcon={<ArrowRight />}>
-              Record in PDF
+              {t('production.trapPresetsPage.recordInPdf')}
             </Button>
-            <span className="text-xs text-muted">Folio does not trap the artwork: the RIP applies these settings at output.</span>
+            <span className="text-xs text-muted">{t('production.trapPresetsPage.folioDoesNotTrapThe')}</span>
           </div>
         </div>
 
-        <Section title="My presets" className="lg:self-start" actions={presets && presets.length > 0 && <Badge tone="neutral">{presets.length}</Badge>}>
+        <Section title={t('production.trapPresetsPage.myPresets')} className="lg:self-start" actions={presets && presets.length > 0 && <Badge tone="neutral">{presets.length}</Badge>}>
           {listError && <Warnings items={[listError]} />}
           {presets === null ? (
             <div className="space-y-2">
@@ -194,7 +196,7 @@ export default function TrapPresetsPage() {
               <Skeleton className="h-12 w-full rounded-xl" />
             </div>
           ) : presets.length === 0 ? (
-            <p className="text-sm text-muted">No saved presets yet. Set the parameters and press Save as preset.</p>
+            <p className="text-sm text-muted">{t('production.trapPresetsPage.noSavedPresetsYetSet')}</p>
           ) : (
             <ul className="divide-y divide-border rounded-xl border border-border">
               {presets.map((p) => (
@@ -202,13 +204,13 @@ export default function TrapPresetsPage() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{p.name}</div>
                     <div className="text-xs text-muted">
-                      {p.width_pt} pt · black {p.black_width_pt} pt · {p.join_style}/{p.end_style}
+                      {t('production.trapPresetsPage.widthPtPtBlackBlack', { width_pt: p.width_pt, black_width_pt: p.black_width_pt, join_style: p.join_style, end_style: p.end_style })}
                     </div>
                   </div>
-                  <Button size="xs" variant="secondary" onClick={() => use(p)} leftIcon={<Upload />} aria-label={`Use preset ${p.name}`}>
-                    Use
+                  <Button size="xs" variant="secondary" onClick={() => use(p)} leftIcon={<Upload />} aria-label={t('production.trapPresetsPage.usePresetName', { name: p.name })}>
+                    {t('common.use')}
                   </Button>
-                  <Button size="xs" variant="ghost" onClick={() => void remove(p)} aria-label={`Delete preset ${p.name}`}>
+                  <Button size="xs" variant="ghost" onClick={() => void remove(p)} aria-label={t('production.trapPresetsPage.deletePresetName', { name: p.name })}>
                     <Trash2 size={14} />
                   </Button>
                 </li>

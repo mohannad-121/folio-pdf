@@ -3,15 +3,22 @@
 //
 // The window loads everything from a local FastAPI sidecar (frozen with PyInstaller) that
 // also serves the built React app, so the UI, the API, cookies and pdf.js share one origin:
-// http://127.0.0.1:<random port>/
+// http://127.0.0.1:<port>/ where the port is stable (FOLIO_DESKTOP_PORT, the saved desktopPort,
+// else 47821; see ports.js) so cloud-connector OAuth redirect URIs keep working.
 
-const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, session, shell, clipboard, screen } =
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, safeStorage, session, shell, clipboard, screen } =
   require('electron');
 const { spawn, spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const log = require('electron-log/main');
+const ports = require('./ports');
+const { createSync, normalizeServerUrl } = require('./sync');
+const { createPrinter } = require('./printer');
 
 const isDev = !app.isPackaged;
 const isMac = process.platform === 'darwin';
@@ -22,6 +29,9 @@ const HEALTH_TIMEOUT_MS = 60_000;
 
 const dataDir = path.join(app.getPath('userData'), 'data');
 const logDir = path.join(dataDir, 'logs');
+const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
+const SYNC_STATE_FILE = path.join(app.getPath('userData'), 'sync-state.json');
+const spoolDir = path.join(app.getPath('userData'), 'spool');
 fs.mkdirSync(logDir, { recursive: true });
 
 log.transports.file.resolvePathFn = () => path.join(logDir, 'main.log');
@@ -41,6 +51,13 @@ let splash = null;
 let componentsWindow = null;
 let ready = false;
 let quitting = false;
+/** Documents with unsaved changes in the main window (reported by the page, see preload `drafts`). */
+let unsavedDocs = 0;
+/** The user already chose how to leave unsaved changes: let the window close. */
+let closeAllowed = false;
+let closePrompting = false;
+/** Resolves the pending close request when the page answers `folio:close-ready`. */
+let closeReply = null;
 const pendingFiles = [];
 /** folio:// links received before the window was ready. */
 const pendingLinks = [];
@@ -177,19 +194,38 @@ function whichIn(names) {
   return null;
 }
 
+/**
+ * The engine's port: FOLIO_DESKTOP_PORT, then config.json desktopPort, then 47821 (all on
+ * 127.0.0.1). A random port (freePort) only when all of them are taken; connectors registered for
+ * the stable redirect URI then need re-registering for that session, so we warn.
+ */
+let portFallback = false;
+async function pickPort() {
+  const listen = (port) => (port === 0 ? freePort() : ports.netListen(net)(port));
+  const res = await ports.pickPort({ env: process.env, config: loadConfig(), listen, warn: (m) => log.warn(m) });
+  portFallback = res.fallback;
+  return res.port;
+}
+
 async function startBackend() {
-  const port = await freePort();
+  const port = await pickPort();
   const { cmd, args } = backendCommand();
   const env = {
     ...process.env,
     PATH: backendPath(),
     FOLIO_HOST: '127.0.0.1',
     FOLIO_PORT: String(port),
+    // Absolute links and OAuth redirect URIs (connectors.py redirect_uri()) use this origin.
+    FOLIO_PUBLIC_URL: ports.publicUrl(port),
+    FOLIO_PUBLIC_API_URL: process.env.FOLIO_PUBLIC_API_URL || ports.publicUrl(port),
     FOLIO_DATA_DIR: dataDir,
     FOLIO_STATIC_DIR: staticDir(),
     FOLIO_BILLING_ENABLED: 'false',
     FOLIO_FILE_TTL_SECONDS: '604800',
-    FOLIO_EXIT_ON_STDIN_EOF: '1',
+    // The engine exits when its stdin pipe closes (Electron crashed or was killed). folio_server.py
+    // starts this watch after importing the app and polls the pipe on Windows, so it no longer blocks
+    // native module loading. Set FOLIO_DESKTOP_STDIN_WATCH=0 to turn it off.
+    ...(process.env.FOLIO_DESKTOP_STDIN_WATCH === '0' ? {} : { FOLIO_EXIT_ON_STDIN_EOF: '1' }),
     PYTHONUNBUFFERED: '1',
     PYTHONIOENCODING: 'utf-8',
   };
@@ -415,7 +451,46 @@ function createMainWindow() {
     });
   }
 
-  wc.on('render-process-gone', (_e, details) => log.error('Renderer gone', details));
+  wc.on('render-process-gone', (_e, details) => {
+    log.error('Renderer gone', details);
+    unsavedDocs = 0;
+  });
+
+  // Unsaved changes. The page keeps drafts of edited documents; on close we ask how to leave them
+  // (Save changes / Keep as draft / Discard) instead of closing silently. The page's own
+  // beforeunload guard is for browsers: here the native dialog has already asked, so let it go.
+  closeAllowed = false;
+  unsavedDocs = 0;
+  // A reload (Ctrl+R, View > Reload) with unsaved changes: keep the unload blocked until the page
+  // has written its drafts (the restore prompt then offers them), then reload for real.
+  let reloadAllowed = false;
+  let reloadFlushing = false;
+  wc.on('will-prevent-unload', (event) => {
+    if (closeAllowed || reloadAllowed || unsavedDocs <= 0 || wc.isCrashed()) {
+      event.preventDefault();
+      return;
+    }
+    if (reloadFlushing || closePrompting) return;
+    reloadFlushing = true;
+    void askPage('draft', 5000)
+      .catch(() => true)
+      .then(() => {
+        reloadFlushing = false;
+        if (!mainWindow || mainWindow.webContents !== wc) return;
+        reloadAllowed = true;
+        wc.reload();
+      });
+  });
+  // A full reload starts a new page, which reports its own count.
+  wc.on('did-navigate', () => {
+    unsavedDocs = 0;
+    reloadAllowed = false;
+  });
+  mainWindow.on('close', (event) => {
+    if (closeAllowed || unsavedDocs <= 0 || wc.isCrashed()) return;
+    event.preventDefault();
+    void confirmClose();
+  });
 
   // Ctrl/Cmd + Plus / Minus / 0: on an open document the page zooms the document itself (the
   // View menu items only show these keys, see buildMenu); everywhere else they zoom the app UI.
@@ -436,6 +511,63 @@ function createMainWindow() {
   });
 
   mainWindow.loadURL(`${baseUrl}/`);
+}
+
+/** Ask the page to save / keep drafts / discard; resolves whether the window may close. */
+function askPage(choice, timeoutMs) {
+  return new Promise((resolve) => {
+    if (!mainWindow || mainWindow.webContents.isCrashed()) return resolve(true);
+    const timer = setTimeout(() => {
+      closeReply = null;
+      // Drafts are written continuously, so closing after "Keep as draft" / "Discard" is safe;
+      // a save that did not finish keeps the window open.
+      resolve(choice !== 'save');
+    }, timeoutMs);
+    closeReply = (proceed) => {
+      clearTimeout(timer);
+      closeReply = null;
+      resolve(proceed);
+    };
+    mainWindow.webContents.send('folio:close-request', { choice });
+  });
+}
+
+async function confirmClose() {
+  if (closePrompting || !mainWindow) return;
+  closePrompting = true;
+  const wasQuitting = quitting;
+  try {
+    const n = unsavedDocs;
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'warning',
+      title: 'Unsaved changes',
+      message: n === 1 ? 'You have unsaved changes in 1 document.' : `You have unsaved changes in ${n} documents.`,
+      detail: [
+        'Save changes: save the open document (other documents are kept as drafts).',
+        'Keep as draft: close now and continue editing next time.',
+        'Discard: throw the unsaved changes away.',
+      ].join('\n'),
+      buttons: ['Save changes', 'Keep as draft', 'Discard', 'Cancel'],
+      defaultId: 0,
+      cancelId: 3,
+      noLink: true,
+    });
+    const choice = ['save', 'draft', 'discard'][response];
+    const proceed = choice ? await askPage(choice, choice === 'save' ? 120000 : 5000) : false;
+    if (!proceed) {
+      quitting = false;
+      return;
+    }
+    closeAllowed = true;
+    mainWindow?.close();
+    if (wasQuitting) app.quit();
+  } catch (e) {
+    log.warn('Close prompt failed', e);
+    closeAllowed = true;
+    mainWindow?.close();
+  } finally {
+    closePrompting = false;
+  }
 }
 
 function openComponentsWindow() {
@@ -774,6 +906,403 @@ async function showOpenDialog() {
   for (const f of filePaths) await openPdf(f);
 }
 
+// ---- config (userData/config.json) -----------------------------------------------------------
+//
+// { desktopPort?, server?: { url, token | tokenEnc, encrypted, user, connectedAt }, syncIntervalMinutes? }
+// The server token is encrypted with the OS keychain (safeStorage) when available.
+
+function loadConfig() {
+  try {
+    const c = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveConfig(patch) {
+  const next = { ...loadConfig(), ...patch };
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+  try {
+    fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
+    const tmp = `${CONFIG_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, CONFIG_FILE);
+  } catch (err) {
+    log.warn('Could not save config.json', err);
+  }
+  return next;
+}
+
+function encryptToken(token) {
+  try {
+    if (safeStorage.isEncryptionAvailable()) return { tokenEnc: safeStorage.encryptString(token).toString('base64'), encrypted: true };
+  } catch (err) {
+    log.warn('safeStorage encryption failed; storing the server token unencrypted', err);
+  }
+  return { token, encrypted: false };
+}
+
+/** The connected server with its decrypted token, or null. */
+function connectedServer() {
+  const s = loadConfig().server;
+  if (!s || typeof s.url !== 'string') return null;
+  let token = '';
+  try {
+    token = s.encrypted && s.tokenEnc ? safeStorage.decryptString(Buffer.from(s.tokenEnc, 'base64')) : String(s.token || '');
+  } catch (err) {
+    log.warn('Could not decrypt the server token', err);
+    return null;
+  }
+  return { url: s.url, token, user: s.user ?? null, connectedAt: s.connectedAt ?? null };
+}
+
+function serverInfo() {
+  const s = connectedServer();
+  const c = loadConfig();
+  return {
+    connected: !!s,
+    url: s?.url ?? null,
+    user: s?.user ?? null,
+    connectedAt: s?.connectedAt ?? null,
+    encrypted: !!c.server?.encrypted,
+    syncIntervalMinutes: Number(c.syncIntervalMinutes) || 0,
+    sync: sync.status(),
+    port: baseUrl ? Number(new URL(baseUrl).port) || null : null,
+    portFallback,
+  };
+}
+
+/** GET <url>/api/auth/me with the token; resolves the /me body or throws a readable error. */
+async function checkServer(url, token) {
+  let res;
+  try {
+    res = await fetch(`${url}/api/auth/me`, {
+      headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    throw new Error(`Could not reach ${url}: ${err?.cause?.message ?? err?.message ?? err}`);
+  }
+  if (res.status === 401) throw new Error('The server did not accept this sign-in token.');
+  if (res.status === 402) throw new Error('API access needs the Max plan on this server.');
+  if (!res.ok) throw new Error(`The server answered HTTP ${res.status}. Is this a Folio server?`);
+  let me;
+  try {
+    me = await res.json();
+  } catch {
+    throw new Error('That address did not answer like a Folio server.');
+  }
+  if (!me || typeof me !== 'object' || !('plan' in me)) throw new Error('That address did not answer like a Folio server.');
+  if (me.accounts_enabled && !me.user) throw new Error('Sign-in token missing or expired. Paste an API key (folio_…) from Account > API keys.');
+  return me;
+}
+
+async function connectServer(rawUrl, rawToken) {
+  const url = normalizeServerUrl(rawUrl);
+  const token = String(rawToken || '').trim();
+  if (token.length > 4096 || /\s/.test(token)) throw new Error('The token looks malformed.');
+  if (baseUrl && new URL(url).origin === new URL(baseUrl).origin) throw new Error('That is this app’s own engine. Enter the address of a Folio server.');
+  const me = await checkServer(url, token);
+  const user = me.user ? { id: me.user.id, email: me.user.email, name: me.user.name ?? null } : null;
+  saveConfig({ server: { url, ...encryptToken(token), user, connectedAt: new Date().toISOString() } });
+  try {
+    fs.rmSync(SYNC_STATE_FILE, { force: true });
+  } catch {
+    /* ignore */
+  }
+  sync.reset();
+  sync.schedule(loadConfig().syncIntervalMinutes);
+  buildMenu();
+  broadcast('folio:server-changed', serverInfo());
+  log.info(`Connected to Folio server ${url}${user ? ` as ${user.email}` : ''}`);
+  return serverInfo();
+}
+
+function disconnectServer() {
+  saveConfig({ server: undefined });
+  sync.stop();
+  sync.reset();
+  buildMenu();
+  broadcast('folio:server-changed', serverInfo());
+  log.info('Disconnected from the Folio server');
+  return serverInfo();
+}
+
+function broadcast(channel, payload) {
+  for (const w of BrowserWindow.getAllWindows()) {
+    try {
+      if (!w.isDestroyed()) w.webContents.send(channel, payload);
+    } catch {
+      /* window going away */
+    }
+  }
+}
+
+// ---- library sync (sync.js) -------------------------------------------------------------------
+
+const sync = createSync({
+  localBase: () => baseUrl,
+  server: () => connectedServer(),
+  loadState: () => {
+    try {
+      const s = JSON.parse(fs.readFileSync(SYNC_STATE_FILE, 'utf8'));
+      return s && typeof s === 'object' ? s : {};
+    } catch {
+      return {};
+    }
+  },
+  saveState: (state) => {
+    try {
+      fs.writeFileSync(SYNC_STATE_FILE, JSON.stringify(state, null, 2));
+    } catch (err) {
+      log.warn('Could not save the sync state', err);
+    }
+  },
+  log,
+  onStatus: (status) => broadcast('folio:sync-status', status),
+});
+
+async function syncFromMenu() {
+  if (!connectedServer()) {
+    openConnectWindow();
+    return;
+  }
+  const status = await sync.run();
+  if (status.state === 'error') {
+    dialog.showMessageBox(mainWindow ?? undefined, { type: 'warning', title: 'Sync library', message: 'The library could not be fully synced.', detail: status.message ?? '' }).catch(() => {});
+  } else if (Notification.isSupported()) {
+    new Notification({ title: 'Library synced', body: status.message ?? 'Done', silent: true }).show();
+  }
+}
+
+/** GET a JSON path on the connected server (only /api/library/... and /api/auth/me). */
+async function serverRequest(p) {
+  const s = connectedServer();
+  if (!s) throw new Error('No Folio server is connected.');
+  if (typeof p !== 'string' || !/^\/api\/(library\/[A-Za-z0-9/_.?=&%-]*|auth\/me)$/.test(p) || p.includes('..')) throw new Error('Path not allowed');
+  const res = await fetch(`${s.url}${p}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${s.token}` }, redirect: 'error', signal: AbortSignal.timeout(30_000) });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((body && (typeof body.detail === 'string' ? body.detail : body.detail?.message)) || `HTTP ${res.status}`);
+  return body;
+}
+
+/** Download a server library document and put it in the local store; returns the local FileOut. */
+async function openServerDocument(docId) {
+  const s = connectedServer();
+  if (!s) throw new Error('No Folio server is connected.');
+  if (typeof docId !== 'string' || !/^[0-9a-f-]{36}$/i.test(docId)) throw new Error('Invalid document id');
+  const meta = await serverRequest(`/api/library/documents/${docId}`);
+  const res = await fetch(`${s.url}/api/library/documents/${docId}/download`, { headers: { Authorization: `Bearer ${s.token}` }, redirect: 'error', signal: AbortSignal.timeout(300_000) });
+  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
+  const form = new FormData();
+  form.append('files', new Blob([await res.arrayBuffer()], { type: meta.mime || 'application/pdf' }), meta.name || 'document.pdf');
+  const up = await fetch(`${baseUrl}/api/files`, { method: 'POST', body: form });
+  if (!up.ok) throw new Error(`Could not open the document (HTTP ${up.status})`);
+  const [out] = await up.json();
+  return out;
+}
+
+/** File > Connect to Folio server… */
+let connectWindow = null;
+function openConnectWindow() {
+  if (connectWindow) {
+    connectWindow.focus();
+    return;
+  }
+  connectWindow = new BrowserWindow({
+    width: 560,
+    height: 640,
+    minWidth: 460,
+    minHeight: 520,
+    parent: mainWindow ?? undefined,
+    show: false,
+    title: 'Connect to a Folio server',
+    icon: appIcon(),
+    backgroundColor: themeBackground(),
+    autoHideMenuBar: true,
+    minimizable: false,
+    webPreferences: secureWebPreferences(),
+  });
+  connectWindow.setMenu(null);
+  connectWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isSafeExternal(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  connectWindow.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    if (isSafeExternal(url)) shell.openExternal(url);
+  });
+  connectWindow.loadFile(path.join(__dirname, 'connect.html'));
+  connectWindow.once('ready-to-show', () => connectWindow?.show());
+  connectWindow.on('closed', () => {
+    connectWindow = null;
+  });
+}
+
+// ---- virtual printer (printer.js) -------------------------------------------------------------
+
+const printer = createPrinter({
+  spoolDir,
+  dialog,
+  clipboard,
+  log,
+  baseUrl: () => baseUrl,
+  parent: () => mainWindow ?? undefined,
+  openExternal: (url) => shell.openExternal(url),
+  openFileId: (fileId) => openFileIdInViewer(fileId),
+});
+
+/** Open a store file in a new viewer tab (or navigate the window to it). */
+function openFileIdInViewer(fileId) {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  if (onViewer()) mainWindow.webContents.send('folio:open-file', { fileId });
+  else mainWindow.loadURL(`${baseUrl}/view/${encodeURIComponent(fileId)}`);
+}
+
+// ---- opening files safely -----------------------------------------------------------------------
+
+/**
+ * shell.openPath for files Folio saved (downloads, attachments extracted from a PDF). Only passive
+ * document/image types on the allowlist in ports.js open directly; anything that can run code gets
+ * a warning, and unknown types a confirmation. Returns '' on success or an error message.
+ */
+async function safeOpenPath(p, parent = mainWindow) {
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !fs.existsSync(p)) return 'File not found';
+  const policy = ports.openPolicy(p);
+  if (policy !== 'open') {
+    const warn = policy === 'warn';
+    const { response } = await dialog.showMessageBox(parent ?? undefined, {
+      type: 'warning',
+      title: 'Open file?',
+      message: warn
+        ? `“${path.basename(p)}” can run programs or scripts on your computer.`
+        : `Folio does not recognise the type of “${path.basename(p)}”.`,
+      detail: 'Files attached to PDFs can be harmful. Open it only if you trust the person who sent the document.',
+      buttons: ['Show in folder', 'Open anyway', 'Cancel'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    });
+    if (response === 0) {
+      shell.showItemInFolder(p);
+      return '';
+    }
+    if (response !== 1) return 'Cancelled';
+  }
+  return shell.openPath(p);
+}
+
+// ---- edit an image in an external app --------------------------------------------------------------
+
+const MAX_EDIT_BYTES = 60 * 1024 * 1024;
+const imageEdits = new Map();
+
+/**
+ * Download a page image to a temp PNG, open it in the default image editor, and send the bytes
+ * back to the page (folio:image-edited) every time the file is saved.
+ */
+async function editImageExternally(sender, req) {
+  const fileId = typeof req?.fileId === 'string' && /^[0-9a-f]{32}$/.test(req.fileId) ? req.fileId : null;
+  const page = Number.isInteger(req?.page) && req.page >= 1 && req.page < 100000 ? req.page : null;
+  const xref = Number.isInteger(req?.xref) && req.xref > 0 && req.xref < 10_000_000 ? req.xref : null;
+  if (!fileId || page === null || xref === null) throw new Error('Invalid image reference');
+  const q = typeof req.password === 'string' && req.password ? `?password=${encodeURIComponent(req.password)}` : '';
+  const res = await fetch(`${baseUrl}/api/edit/image/${fileId}/${page}/${xref}${q}`, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`Could not export the image (HTTP ${res.status})`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  const token = crypto.randomBytes(12).toString('hex');
+  const dir = path.join(os.tmpdir(), 'folio-image-edit', token);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `image-p${page}-${xref}.png`);
+  fs.writeFileSync(file, bytes);
+  let lastMtime = fs.statSync(file).mtimeMs;
+  let debounce = null;
+  const onChange = () => {
+    clearTimeout(debounce);
+    debounce = setTimeout(() => {
+      try {
+        const st = fs.statSync(file);
+        if (st.mtimeMs === lastMtime || st.size === 0 || st.size > MAX_EDIT_BYTES) return;
+        lastMtime = st.mtimeMs;
+        const data = fs.readFileSync(file);
+        if (!sender.isDestroyed()) sender.send('folio:image-edited', { token, fileId, page, xref, bytes: new Uint8Array(data) });
+      } catch (err) {
+        log.warn('Could not read the edited image', err);
+      }
+    }, 600);
+  };
+  let watcher = null;
+  try {
+    // Watch the folder: many editors save by writing a new file and renaming it over the old one.
+    watcher = fs.watch(dir, { persistent: false }, onChange);
+  } catch (err) {
+    log.warn('Could not watch the edited image', err);
+  }
+  const stop = () => {
+    clearTimeout(debounce);
+    try {
+      watcher?.close();
+    } catch {
+      /* ignore */
+    }
+    imageEdits.delete(token);
+    setTimeout(() => fs.rm(dir, { recursive: true, force: true }, () => {}), 5000).unref?.();
+  };
+  const ttl = setTimeout(stop, 2 * 60 * 60 * 1000);
+  ttl.unref?.();
+  imageEdits.set(token, stop);
+  sender.once('destroyed', stop);
+  const err = await shell.openPath(file);
+  if (err) {
+    stop();
+    throw new Error(`No app could open the image: ${err}`);
+  }
+  return { token, path: file };
+}
+
+// ---- native printing ---------------------------------------------------------------------------
+
+async function listPrinters(sender) {
+  const list = await sender.getPrintersAsync();
+  return list.map((p) => ({
+    name: p.name,
+    displayName: p.displayName || p.name,
+    description: p.description || '',
+    isDefault: !!p.isDefault,
+    status: p.status ?? 0,
+  }));
+}
+
+function printWith(sender, opts = {}) {
+  const o = {};
+  if (typeof opts.deviceName === 'string' && opts.deviceName.length < 300) o.deviceName = opts.deviceName;
+  if (['simplex', 'shortEdge', 'longEdge'].includes(opts.duplexMode)) o.duplexMode = opts.duplexMode;
+  if (Number.isInteger(opts.copies) && opts.copies >= 1 && opts.copies <= 999) o.copies = opts.copies;
+  if (typeof opts.landscape === 'boolean') o.landscape = opts.landscape;
+  if (Array.isArray(opts.pageRanges)) {
+    const ranges = opts.pageRanges
+      .filter((r) => r && Number.isInteger(r.from) && Number.isInteger(r.to) && r.from >= 0 && r.to >= r.from)
+      .slice(0, 500)
+      .map((r) => ({ from: r.from, to: r.to }));
+    if (ranges.length) o.pageRanges = ranges;
+  }
+  if (typeof opts.color === 'boolean') o.color = opts.color;
+  // Never silent: the OS dialog (or at least the printer) is always the user's choice.
+  o.silent = false;
+  o.printBackground = true;
+  return new Promise((resolve) => {
+    try {
+      sender.print(o, (ok, reason) => resolve({ ok, reason: ok ? null : reason || 'failed' }));
+    } catch (err) {
+      resolve({ ok: false, reason: String(err?.message ?? err) });
+    }
+  });
+}
+
 // ---- downloads ------------------------------------------------------------------------------
 
 function setupDownloads() {
@@ -790,12 +1319,15 @@ function setupDownloads() {
       const saved = item.getSavePath();
       log.info(`Saved ${saved}`);
       if (Notification.isSupported()) {
+        // Downloads can be attachments extracted from a PDF: only passive types on the allowlist
+        // (PDF, images, text...) are opened on click; everything else is only shown in its folder.
+        const openable = ports.openPolicy(saved) === 'open';
         const n = new Notification({
           title: 'Download complete',
-          body: `${path.basename(saved)}: click to show in folder`,
+          body: `${path.basename(saved)}: click to ${openable ? 'open' : 'show in folder'}`,
           silent: true,
         });
-        n.on('click', () => shell.showItemInFolder(saved));
+        n.on('click', () => (openable ? void safeOpenPath(saved) : shell.showItemInFolder(saved)));
         n.show();
       }
     });
@@ -807,6 +1339,15 @@ function setupDownloads() {
 function setupIpc() {
   ipcMain.on('folio:version', (e) => {
     e.returnValue = app.getVersion();
+  });
+  ipcMain.on('folio:unsaved', (e, count) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents) return;
+    const n = Number(count);
+    unsavedDocs = Number.isFinite(n) ? Math.max(0, Math.min(1000, Math.floor(n))) : 0;
+  });
+  ipcMain.on('folio:close-ready', (e, proceed) => {
+    if (!mainWindow || e.sender !== mainWindow.webContents || !closeReply) return;
+    closeReply(proceed === true);
   });
   ipcMain.handle('folio:open-external', (_e, url) => {
     if (typeof url === 'string' && isSafeExternal(url)) return shell.openExternal(url);
@@ -840,13 +1381,93 @@ function setupIpc() {
     app.relaunch();
     app.quit();
   });
+
+  // Folio server connection + library sync (connect.html and the app's library pages).
+  ipcMain.handle('folio:server-info', (e) => {
+    trusted(e);
+    return serverInfo();
+  });
+  ipcMain.handle('folio:server-connect', async (e, req) => {
+    trusted(e);
+    return connectServer(req?.url, req?.token);
+  });
+  ipcMain.handle('folio:server-disconnect', (e) => {
+    trusted(e);
+    return disconnectServer();
+  });
+  ipcMain.handle('folio:server-request', (e, p) => {
+    trusted(e);
+    return serverRequest(p);
+  });
+  ipcMain.handle('folio:server-open-document', (e, docId) => {
+    trusted(e);
+    return openServerDocument(docId);
+  });
+  ipcMain.handle('folio:sync-now', (e) => {
+    trusted(e);
+    return sync.run();
+  });
+  ipcMain.handle('folio:sync-status', (e) => {
+    trusted(e);
+    return sync.status();
+  });
+  ipcMain.handle('folio:sync-interval', (e, minutes) => {
+    trusted(e);
+    const m = Math.max(0, Math.min(24 * 60, Math.round(Number(minutes) || 0)));
+    saveConfig({ syncIntervalMinutes: m });
+    sync.schedule(connectedServer() ? m : 0);
+    return serverInfo();
+  });
+  ipcMain.handle('folio:open-connect', (e) => {
+    trusted(e);
+    openConnectWindow();
+  });
+
+  // Images edited in an external app (ImageEditor "Edit in external app").
+  ipcMain.handle('folio:edit-image-externally', (e, req) => {
+    trusted(e);
+    return editImageExternally(e.sender, req);
+  });
+  ipcMain.handle('folio:stop-image-edit', (e, token) => {
+    trusted(e);
+    imageEdits.get(String(token))?.();
+  });
+
+  // Native printing (the viewer's Print dialog).
+  ipcMain.handle('folio:list-printers', (e) => {
+    trusted(e);
+    return listPrinters(e.sender);
+  });
+  ipcMain.handle('folio:print', (e, opts) => {
+    trusted(e);
+    return printWith(e.sender, opts && typeof opts === 'object' ? opts : {});
+  });
+}
+
+const LOCAL_PAGES = new Set(['connect.html', 'components.html'].map((f) => pathToFileURL(path.join(__dirname, f)).href.toLowerCase()));
+
+/** IPC from our own pages only: the app origin or a bundled file (connect.html). */
+function trusted(e) {
+  const url = String(e?.senderFrame?.url || '').split(/[?#]/)[0];
+  if (url && isAppUrl(url)) return;
+  if (url && LOCAL_PAGES.has(url.toLowerCase())) return;
+  throw new Error('Not allowed from this page');
 }
 
 // ---- menu -------------------------------------------------------------------------------------
 
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return 'server';
+  }
+}
+
 function buildMenu() {
   /** @type {Electron.MenuItemConstructorOptions[]} */
   const template = [];
+  const server = connectedServer();
   if (isMac) {
     template.push({
       label: app.name,
@@ -876,7 +1497,13 @@ function buildMenu() {
         { type: 'separator' },
         { label: isMac ? 'Save to Library' : 'Save to Li&brary', accelerator: 'CmdOrCtrl+Shift+B', click: () => sendLibraryCommand('save') },
         { type: 'separator' },
+        { label: isMac ? 'Connect to Folio Server…' : 'Co&nnect to Folio server…', click: () => openConnectWindow() },
+        { label: isMac ? 'Sync Library' : 'S&ync library', enabled: server !== null, click: () => void syncFromMenu() },
+        ...(server ? [{ label: `Disconnect from ${hostOf(server.url)}`, click: () => disconnectServer() }] : []),
+        { type: 'separator' },
         { label: isMac ? 'Print…' : '&Print…', accelerator: 'CmdOrCtrl+P', click: () => printFromMenu() },
+        { label: isMac ? 'Install Folio PDF Printer…' : 'Install Folio PDF printer…', click: () => void printer.install() },
+        { label: isMac ? 'Uninstall Folio PDF Printer' : 'Uninstall Folio PDF printer', click: () => void printer.uninstall() },
         { type: 'separator' },
         { label: isMac ? 'Set Folio as Default PDF App…' : 'Set Folio as &default PDF app…', click: () => setAsDefaultPdfApp() },
         { type: 'separator' },
@@ -913,6 +1540,13 @@ function buildMenu() {
         { label: isMac ? 'Full Screen (Keep Tools)' : 'F&ull screen (keep tools)', accelerator: 'CmdOrCtrl+L', registerAccelerator: false, click: () => sendViewerCommand('full-screen') },
         { label: isMac ? 'Go to Page…' : '&Go to page…', accelerator: 'CmdOrCtrl+Shift+N', registerAccelerator: false, click: () => sendViewerCommand('go-to-page') },
         { label: isMac ? 'Customize Toolbar…' : 'Customize &toolbar…', click: () => sendViewerCommand('customize-toolbar') },
+        {
+          label: isMac ? 'Trust Manager…' : 'T&rust Manager…',
+          click: () => {
+            // A fixed script: the viewer listens for this event and opens its Trust Manager dialog.
+            if (mainWindow) mainWindow.webContents.executeJavaScript("window.dispatchEvent(new Event('folio:trust-manager'))").catch(() => {});
+          },
+        },
         { label: isMac ? 'Next Tab' : 'Ne&xt tab', accelerator: 'Ctrl+Tab', registerAccelerator: false, click: () => sendViewerCommand('next-tab') },
         { label: isMac ? 'Previous Tab' : 'Pre&vious tab', accelerator: 'Ctrl+Shift+Tab', registerAccelerator: false, click: () => sendViewerCommand('prev-tab') },
         { type: 'separator' },
@@ -1097,6 +1731,9 @@ async function start() {
     for (const f of pendingFiles.splice(0)) openPdf(f);
     for (const u of pendingLinks.splice(0)) openUrlInViewer(u);
   });
+  // Resume the print-job watcher (when the printer was installed) and the periodic sync.
+  printer.resume();
+  if (connectedServer()) sync.schedule(loadConfig().syncIntervalMinutes);
 
   if (!isDev) setTimeout(() => checkForUpdates(false), 8000);
 }

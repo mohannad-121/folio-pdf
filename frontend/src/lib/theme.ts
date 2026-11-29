@@ -8,6 +8,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import type { ToolCategory } from './tools'
+import { translate } from './i18n'
 
 export type ThemePref = 'light' | 'dark' | 'system'
 export type ResolvedTheme = 'light' | 'dark'
@@ -139,17 +140,17 @@ const HUES: Record<ToolCategory, string> = {
 
 /** Editorial copy for category section headers (eyebrow + one-line blurb). */
 export const CATEGORY_META: Record<ToolCategory, { eyebrow: string; blurb: string; icon: string }> = {
-  organize: { eyebrow: 'Pages & structure', blurb: 'Merge, split, reorder and reshape documents without opening a desktop app.', icon: 'LayoutGrid' },
-  edit: { eyebrow: 'Content & marks', blurb: 'Change text, add watermarks, page numbers and headers — or open the full editor.', icon: 'PenTool' },
-  'convert-from': { eyebrow: 'PDF → anything', blurb: 'Turn PDFs into editable Office files, images, HTML, text and archival PDF/A.', icon: 'FileOutput' },
-  'convert-to': { eyebrow: 'Anything → PDF', blurb: 'Bring Word, Excel, PowerPoint, images, scans and web pages into clean PDFs.', icon: 'FileInput' },
-  optimize: { eyebrow: 'Smaller & smarter', blurb: 'Compress, OCR, repair and flatten so files are lighter and searchable.', icon: 'Gauge' },
-  security: { eyebrow: 'Lock it down', blurb: 'Add passwords and permissions, black out private details and strip hidden data.', icon: 'ShieldCheck' },
-  'forms-sign': { eyebrow: 'Forms & signatures', blurb: 'Sign, stamp and fill forms, add certified signatures and verify who signed what.', icon: 'PenLine' },
-  review: { eyebrow: 'Inspect & compare', blurb: 'Diff versions, audit accessibility, inspect internals and count words.', icon: 'GitCompare' },
-  production: { eyebrow: 'Prepress & print', blurb: 'Preflight, page boxes, printer marks, separations, PDF/X and Bates numbering for professional output.', icon: 'Printer' },
-  collaborate: { eyebrow: 'Share & sign together', blurb: 'Share links, collect comments, request signatures and keep your documents in one library.', icon: 'Users' },
-  automate: { eyebrow: 'Automate & understand', blurb: 'Saved actions, batch recipes, the REST API and AI that reads, summarises and edits for you.', icon: 'Sparkles' },
+  organize: { get eyebrow() { return translate('lib.theme.pagesStructure') }, get blurb() { return translate('lib.theme.mergeSplitReorderAndReshape') }, icon: 'LayoutGrid' },
+  edit: { get eyebrow() { return translate('lib.theme.contentMarks') }, get blurb() { return translate('lib.theme.changeTextAddWatermarksPage') }, icon: 'PenTool' },
+  'convert-from': { get eyebrow() { return translate('lib.theme.pdfAnything') }, get blurb() { return translate('lib.theme.turnPdfsIntoEditableOffice') }, icon: 'FileOutput' },
+  'convert-to': { get eyebrow() { return translate('lib.theme.anythingPdf') }, get blurb() { return translate('lib.theme.bringWordExcelPowerpointImages') }, icon: 'FileInput' },
+  optimize: { get eyebrow() { return translate('lib.theme.smallerSmarter') }, get blurb() { return translate('lib.theme.compressOcrRepairAndFlatten') }, icon: 'Gauge' },
+  security: { get eyebrow() { return translate('lib.theme.lockItDown') }, get blurb() { return translate('lib.theme.addPasswordsAndPermissionsBlack') }, icon: 'ShieldCheck' },
+  'forms-sign': { get eyebrow() { return translate('lib.theme.formsSignatures') }, get blurb() { return translate('lib.theme.signStampAndFillForms') }, icon: 'PenLine' },
+  review: { get eyebrow() { return translate('lib.theme.inspectCompare') }, get blurb() { return translate('lib.theme.diffVersionsAuditAccessibilityInspect') }, icon: 'GitCompare' },
+  production: { get eyebrow() { return translate('lib.theme.prepressPrint') }, get blurb() { return translate('lib.theme.preflightPageBoxesPrinterMarks') }, icon: 'Printer' },
+  collaborate: { get eyebrow() { return translate('lib.theme.shareSignTogether') }, get blurb() { return translate('lib.theme.shareLinksCollectCommentsRequest') }, icon: 'Users' },
+  automate: { get eyebrow() { return translate('lib.theme.automateUnderstand') }, get blurb() { return translate('lib.theme.savedActionsBatchRecipesThe') }, icon: 'Sparkles' },
 }
 
 const cache = new Map<ToolCategory, Accent>()

@@ -5,8 +5,10 @@ import { CircleCheck, CircleX, KeyRound, LogIn, Users } from 'lucide-react'
 import { Badge, Button, Card, Skeleton, toast } from '../../../components/ui'
 import { useAccountsEnabled, useAuth } from '../../../lib/auth'
 import { acceptInvitation, errorCode, errorMessage, fmtDate, previewInvitation, ROLE_HELP, ROLE_LABELS, type InvitePreview } from './teamsApi'
+import { useT } from '../../../lib/i18n'
 
 export default function JoinPage() {
+  const t = useT()
   const { token = '' } = useParams()
   const navigate = useNavigate()
   const accounts = useAccountsEnabled()
@@ -38,7 +40,7 @@ export default function JoinPage() {
     setAcceptError(null)
     try {
       const r = await acceptInvitation(token)
-      toast.success(r.already_member ? 'You are already a member' : `Welcome to ${r.org.name}`)
+      toast.success(r.already_member ? t('teams.joinPage.youAreAlreadyAMember') : t('teams.joinPage.welcomeToName', { name: r.org.name }))
       navigate(`/teams?org=${encodeURIComponent(r.org.id)}`, { replace: true })
     } catch (e) {
       const code = errorCode(e)
@@ -54,14 +56,14 @@ export default function JoinPage() {
         {error ? (
           <div className="text-center">
             <CircleX className="mx-auto mb-3 text-red-500" size={36} aria-hidden="true" />
-            <h1 className="text-lg font-semibold text-fg">Invitation not found</h1>
+            <h1 className="text-lg font-semibold text-fg">{t('teams.joinPage.invitationNotFound')}</h1>
             <p className="mt-1 text-sm text-muted">{error}</p>
             <Link to="/" className="mt-5 inline-block text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-              Go to Folio
+              {t('teams.joinPage.goToFolio')}
             </Link>
           </div>
         ) : !preview || authLoading ? (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading invitation">
+          <div className="space-y-3" aria-busy="true" aria-label={t('teams.joinPage.loadingInvitation')}>
             <Skeleton className="mx-auto size-12" round />
             <Skeleton className="h-6 w-3/4" />
             <Skeleton className="h-4 w-full" />
@@ -73,9 +75,9 @@ export default function JoinPage() {
               <span className="mb-3 grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30">
                 <Users size={22} aria-hidden="true" />
               </span>
-              <h1 className="text-xl font-semibold tracking-tight text-fg">Join {preview.org.name}</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-fg">{t('teams.joinPage.joinName', { name: preview.org.name })}</h1>
               <p className="mt-1 text-sm text-muted">
-                {preview.invited_by ? `${preview.invited_by} invited ` : 'You were invited as '}
+                {preview.invited_by ? t('teams.joinPage.invitedByInvited', { invited_by: preview.invited_by }) : t('teams.joinPage.youWereInvitedAs')}
                 <strong className="text-fg">{preview.email}</strong>.
               </p>
               <div className="mt-3 flex items-center gap-2">
@@ -86,47 +88,47 @@ export default function JoinPage() {
 
             {preview.status !== 'pending' ? (
               <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-center text-sm text-amber-800 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30">
-                {preview.status === 'expired' && `This invitation expired on ${fmtDate(preview.expires_at)}. Ask an admin to resend it.`}
-                {preview.status === 'revoked' && 'This invitation was cancelled. Ask an admin for a new one.'}
-                {preview.status === 'accepted' && 'This invitation has already been used.'}
+                {preview.status === 'expired' && t('teams.joinPage.thisInvitationExpiredOnDate', { date: fmtDate(preview.expires_at) })}
+                {preview.status === 'revoked' && t('teams.joinPage.thisInvitationWasCancelledAsk')}
+                {preview.status === 'accepted' && t('teams.joinPage.thisInvitationHasAlreadyBeen')}
               </p>
             ) : !accounts ? (
-              <p className="text-center text-sm text-muted">Accounts are not enabled on this server.</p>
+              <p className="text-center text-sm text-muted">{t('teams.joinPage.accountsAreNotEnabledOn')}</p>
             ) : !me?.user ? (
               <div className="space-y-2">
-                <p className="mb-3 text-center text-sm text-muted">Sign in or create an account with {preview.email} to accept.</p>
+                <p className="mb-3 text-center text-sm text-muted">{t('teams.joinPage.signInOrCreateAn', { email: preview.email })}</p>
                 {preview.sso && (
                   <Link to={`/sso?email=${encodeURIComponent(preview.email)}&next=${encodeURIComponent(here)}`} className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-brand-600 text-sm font-medium text-white hover:bg-brand-500">
-                    <KeyRound size={16} aria-hidden="true" /> Sign in with SSO
+                    <KeyRound size={16} aria-hidden="true" /> {t('teams.joinPage.signInWithSso')}
                   </Link>
                 )}
                 <Link to={`/login?next=${encodeURIComponent(here)}`} className={`flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-medium ${preview.sso ? 'border border-border-strong bg-surface text-fg hover:bg-surface-2' : 'bg-brand-600 text-white hover:bg-brand-500'}`}>
-                  <LogIn size={16} aria-hidden="true" /> Sign in
+                  <LogIn size={16} aria-hidden="true" /> {t('common.signIn')}
                 </Link>
                 <Link to={`/signup?next=${encodeURIComponent(here)}`} className="flex h-10 w-full items-center justify-center rounded-lg text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-                  Create an account
+                  {t('teams.joinPage.createAnAccount')}
                 </Link>
               </div>
             ) : mismatch ? (
               <div className="space-y-3 text-center">
                 <p role="alert" className="text-sm text-muted">
-                  You're signed in as <strong className="text-fg">{me.user.email}</strong>, but this invitation is for <strong className="text-fg">{preview.email}</strong>.
+                  {t('teams.joinPage.youreSignedInAs')} <strong className="text-fg">{me.user.email}</strong>{t('teams.joinPage.butThisInvitationIsFor')} <strong className="text-fg">{preview.email}</strong>.
                 </p>
                 <Button variant="secondary" block onClick={() => void signOut().then(() => navigate(`/login?next=${encodeURIComponent(here)}`))}>
-                  Sign out and switch account
+                  {t('teams.joinPage.signOutAndSwitchAccount')}
                 </Button>
               </div>
             ) : (
               <div className="space-y-3">
                 <Button block size="lg" leftIcon={<CircleCheck />} loading={busy} onClick={() => void accept()}>
-                  Accept invitation
+                  {t('teams.joinPage.acceptInvitation')}
                 </Button>
                 {acceptError && (
                   <p role="alert" className="text-center text-sm text-red-600 dark:text-red-400">
                     {acceptError}{' '}
                     {acceptError.toLowerCase().includes('single sign-on') && (
                       <Link to={`/sso?email=${encodeURIComponent(preview.email)}&next=${encodeURIComponent(here)}`} className="font-medium underline">
-                        Sign in with SSO
+                        {t('teams.joinPage.signInWithSso')}
                       </Link>
                     )}
                   </p>

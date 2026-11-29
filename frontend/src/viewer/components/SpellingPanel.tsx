@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { fixSpelling, ignoreSpelling, occurrenceRect, runSpellcheck } from '../editing'
 import { useViewer, type Misspelling } from '../store'
 import { inputCls, Spinner } from './ui'
+import { useT } from '../../lib/i18n'
 
 const LANGUAGES: [string, string][] = [
   ['en', 'English'],
@@ -22,13 +23,14 @@ const LANGUAGES: [string, string][] = [
 ]
 
 export default function SpellingPanel() {
+  const t = useT()
   const sp = useViewer((s) => s.spelling)
   const setSpelling = useViewer((s) => s.setSpelling)
   const running = sp.status === 'running'
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 border-b border-neutral-200 p-2 dark:border-neutral-800">
-        <select aria-label="Dictionary language" value={sp.language} onChange={(e) => setSpelling({ language: e.target.value })} className={clsx(inputCls, 'h-8 min-w-0 flex-1 py-0 text-xs')}>
+        <select aria-label={t('viewer.spellingPanel.dictionaryLanguage')} value={sp.language} onChange={(e) => setSpelling({ language: e.target.value })} className={clsx(inputCls, 'h-8 min-w-0 flex-1 py-0 text-xs')}>
           {LANGUAGES.map(([v, label]) => (
             <option key={v} value={v}>
               {label}
@@ -37,13 +39,13 @@ export default function SpellingPanel() {
         </select>
         <button type="button" disabled={running} onClick={() => void runSpellcheck()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-brand-600 px-2.5 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-60">
           {running ? <Spinner className="h-3.5 w-3.5 border-white/40 border-t-white" /> : <SpellCheck size={14} />}
-          {sp.status === 'done' ? 'Check again' : 'Check spelling'}
+          {sp.status === 'done' ? t('viewer.spellingPanel.checkAgain') : t('viewer.spellingPanel.checkSpelling')}
         </button>
       </div>
       <div className="px-3 py-1.5 text-xs text-neutral-500" aria-live="polite">
-        {sp.status === 'idle' && 'Finds misspelled words in the document text. Corrections are queued as text edits you can review and undo.'}
-        {running && 'Checking…'}
-        {sp.status === 'done' && (sp.items.length ? `${sp.items.length} word${sp.items.length === 1 ? '' : 's'} to review · ${sp.wordsChecked} checked` : `No spelling issues in ${sp.wordsChecked} words.`)}
+        {sp.status === 'idle' && t('viewer.spellingPanel.findsMisspelledWordsInThe')}
+        {running && t('viewer.spellingPanel.checking')}
+        {sp.status === 'done' && (sp.items.length ? t('viewer.spellingPanel.lengthWordValueToReview', { length: sp.items.length, value: sp.items.length === 1 ? '' : 's', wordsChecked: sp.wordsChecked }) : t('viewer.spellingPanel.noSpellingIssuesInWordschecked', { wordsChecked: sp.wordsChecked }))}
         {(sp.status === 'error' || sp.status === 'unavailable') && <span className={sp.status === 'error' ? 'text-red-600 dark:text-red-400' : undefined}>{sp.message}</span>}
         {sp.status === 'done' && sp.message && <span className="mt-1 block text-amber-600 dark:text-amber-400">{sp.message}</span>}
       </div>
@@ -52,12 +54,13 @@ export default function SpellingPanel() {
           <SpellingItem key={m.word} item={m} />
         ))}
       </ul>
-      <p className="border-t border-neutral-200 px-3 py-2 text-[11px] leading-snug text-neutral-400 dark:border-neutral-800">As you type in text boxes and editors, your browser’s own spell checker underlines mistakes too.</p>
+      <p className="border-t border-neutral-200 px-3 py-2 text-[11px] leading-snug text-neutral-400 dark:border-neutral-800">{t('viewer.spellingPanel.asYouTypeInText')}</p>
     </div>
   )
 }
 
 function SpellingItem({ item }: { item: Misspelling }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [custom, setCustom] = useState('')
   const [busy, setBusy] = useState(false)
@@ -72,7 +75,7 @@ function SpellingItem({ item }: { item: Misspelling }) {
     setBusy(true)
     try {
       const n = await fixSpelling(item, replacement, all ? item.occurrences : item.occurrences.slice(0, 1))
-      if (n) useViewer.getState().notify('success', `“${item.word}” → “${replacement}” (${n}) — save to apply`, { label: 'Undo', onClick: () => useViewer.getState().undo() })
+      if (n) useViewer.getState().notify('success', `“${item.word}” → “${replacement}” (${n}) — save to apply`, { label: t('common.undo'), onClick: () => useViewer.getState().undo() })
     } finally {
       setBusy(false)
     }
@@ -95,7 +98,7 @@ function SpellingItem({ item }: { item: Misspelling }) {
             ×{item.count} · p.{first?.page ?? '?'}
           </span>
         </button>
-        <button type="button" aria-label={`Ignore “${item.word}”`} title="Ignore" onClick={() => ignoreSpelling(item)} className="grid h-6 w-6 shrink-0 place-items-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200">
+        <button type="button" aria-label={t('viewer.spellingPanel.ignoreWord', { word: item.word })} title={t('viewer.spellingPanel.ignore')} onClick={() => ignoreSpelling(item)} className="grid h-6 w-6 shrink-0 place-items-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200">
           <EyeOff size={13} />
         </button>
       </div>
@@ -105,19 +108,19 @@ function SpellingItem({ item }: { item: Misspelling }) {
             <div className="flex flex-wrap gap-1">
               {item.suggestions.map((sug) => (
                 <span key={sug} className="inline-flex overflow-hidden rounded-md border border-neutral-300 text-xs dark:border-neutral-600">
-                  <button type="button" disabled={busy} onClick={() => void fix(sug, false)} className="px-1.5 py-0.5 hover:bg-brand-50 disabled:opacity-50 dark:hover:bg-brand-900/30" title={`Replace this one with “${sug}”`}>
+                  <button type="button" disabled={busy} onClick={() => void fix(sug, false)} className="px-1.5 py-0.5 hover:bg-brand-50 disabled:opacity-50 dark:hover:bg-brand-900/30" title={t('viewer.spellingPanel.replaceThisOneWithSug', { sug })}>
                     {sug}
                   </button>
                   {item.occurrences.length > 1 && (
-                    <button type="button" disabled={busy} onClick={() => void fix(sug, true)} className="border-l border-neutral-300 px-1 py-0.5 text-[10px] text-neutral-500 hover:bg-brand-50 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-brand-900/30" title={`Replace all ${item.occurrences.length} with “${sug}”`}>
-                      all
+                    <button type="button" disabled={busy} onClick={() => void fix(sug, true)} className="border-l border-neutral-300 px-1 py-0.5 text-[10px] text-neutral-500 hover:bg-brand-50 disabled:opacity-50 dark:border-neutral-600 dark:hover:bg-brand-900/30" title={t('viewer.spellingPanel.replaceAllLengthWithSug', { length: item.occurrences.length, sug })}>
+                      {t('viewer.spellingPanel.all')}
                     </button>
                   )}
                 </span>
               ))}
             </div>
           ) : (
-            <p className="text-[11px] text-neutral-500">No suggestions.</p>
+            <p className="text-[11px] text-neutral-500">{t('viewer.spellingPanel.noSuggestions')}</p>
           )}
           <form
             className="flex items-center gap-1"
@@ -126,8 +129,8 @@ function SpellingItem({ item }: { item: Misspelling }) {
               void fix(custom.trim(), item.occurrences.length > 1)
             }}
           >
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Correct spelling…" aria-label={`Correct spelling of ${item.word}`} className={clsx(inputCls, 'h-7 py-0 text-xs')} spellCheck />
-            <button type="submit" aria-label="Replace" disabled={!custom.trim() || busy} className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">
+            <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder={t('viewer.spellingPanel.correctSpelling')} aria-label={t('viewer.spellingPanel.correctSpellingOfWord', { word: item.word })} className={clsx(inputCls, 'h-7 py-0 text-xs')} spellCheck />
+            <button type="submit" aria-label={t('common.replace')} disabled={!custom.trim() || busy} className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">
               {busy ? <Spinner className="h-3 w-3 border-white/40 border-t-white" /> : <Check size={13} />}
             </button>
           </form>

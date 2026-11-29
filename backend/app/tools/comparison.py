@@ -15,7 +15,8 @@ Pipeline, all on PyMuPDF:
 4. **Diff each pair**: a word-level ``difflib`` diff on normalised words mapped back to boxes (adjacent
    words merged into regions), formatting changes on equal words, image digests and vector path
    signatures, and a pixel diff with connected components for whatever the object diff cannot
-   explain (everything, for scanned pages).
+   explain (everything, for scanned pages). The ``content-flow`` mode instead diffs the words of
+   all pages as one stream, so re-paginated (reflowed) text is not reported as changed.
 5. **Report**: a side-by-side PDF (cover summary, one landscape sheet per pair with numbered,
    colour-coded change marks, and a change list), a JSON report, or an annotated copy of the new
    document (``/annotate``) with real Highlight / Square / Caret / Text annotations.
@@ -31,7 +32,7 @@ import re
 import time
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -67,7 +68,9 @@ FEATURES: dict[str, list[str]] = {
 
 # ---- constants -------------------------------------------------------------------------------
 
-Mode = Literal["auto", "text", "text-and-graphics", "scanned", "presentation", "drawing", "spreadsheet"]
+Mode = Literal[
+    "auto", "text", "content-flow", "text-and-graphics", "scanned", "presentation", "drawing", "spreadsheet"
+]
 
 MODES: list[dict[str, str]] = [
     {
@@ -79,6 +82,12 @@ MODES: list[dict[str, str]] = [
         "value": "text",
         "label": "Text only",
         "description": "Word-level text and formatting differences; graphics are ignored.",
+    },
+    {
+        "value": "content-flow",
+        "label": "Content flow (reflowed text)",
+        "description": "Compares the text as one continuous stream, so text that moved to another page after "
+        "re-pagination is not reported; headers and footers shifted at page breaks are ignored.",
     },
     {
         "value": "text-and-graphics",
@@ -108,6 +117,20 @@ MODES: list[dict[str, str]] = [
 ]
 
 CHANGE_TYPES = [
+    "text-insert",
+    "text-delete",
+    "text-replace",
+    "formatting",
+    "image-added",
+    "image-removed",
+    "image-changed",
+    "vector-changed",
+    "page-inserted",
+    "page-deleted",
+    "page-moved",
+]
+
+ChangeType = Literal[
     "text-insert",
     "text-delete",
     "text-replace",
@@ -160,6 +183,8 @@ TYPE_COLORS: dict[str, tuple[tuple[float, float, float], tuple[float, float, flo
 MAX_DATA_CHANGES = 2000
 MAX_REPORT_CHANGES = 10000
 MAX_ALIGN_CELLS = 4_000_000
+MAX_FLOW_WORDS = 400_000  # words per document in content-flow mode (one diff over the whole stream)
+FLOW_BAND = 0.06  # top/bottom fraction of a page treated as header/footer at page breaks (content flow)
 MAX_PATHS_PER_PAGE = 20000
 MAX_COMPONENTS_PER_PAGE = 300
 ASYNC_PAGE_THRESHOLD = 30  # total selected pages above which a request runs as a background job
@@ -184,6 +209,7 @@ class ModeParams:
 
 MODE_PARAMS: dict[str, ModeParams] = {
     "text": ModeParams(text=True, graphics=False, pixel=False, w_text=0.85),
+    "content-flow": ModeParams(text=True, graphics=False, pixel=False, w_text=0.85),
     "text-and-graphics": ModeParams(text=True, graphics=True, pixel=True, w_text=0.8),
     "scanned": ModeParams(text=True, graphics=False, pixel=True, w_text=0.5, shift=True, thresholds=(0.5, 0.7, 0.35)),
     "presentation": ModeParams(text=True, graphics=True, pixel=True, w_text=0.6, blocks=True),
@@ -277,6 +303,9 @@ class CompareRequest(BaseModel):
     options: CompareOptions = Field(default_factory=CompareOptions)
     report: Literal["pdf", "json", "both"] = "pdf"
     include_unchanged_pages: bool = True
+    # Change types written to the PDF / JSON report and the annotated copy (None = all of them).
+    # The on-screen change list in ``data.changes`` always holds every change.
+    report_types: list[ChangeType] | None = Field(default=None, max_length=len(CHANGE_TYPES))
     background: bool | None = Field(default=None, description="Run as a job; default: automatic for big documents")
 
     @model_validator(mode="before")
@@ -1319,8 +1348,11 @@ class Comparison:
         self.old = self._load(da, old_idx, "old", opts)
         progress(0.15, "Reading pages")
         self.new = self._load(db, new_idx, "new", opts)
-        _prepare(self.old, opts, self.params)
-        _prepare(self.new, opts, self.params)
+        # content flow: running heads and page numbers repeat at every page break, so they are
+        # never part of the text stream
+        prep_opts = opts.model_copy(update={"ignore_headers_footers": True}) if self.mode == "content-flow" else opts
+        _prepare(self.old, prep_opts, self.params)
+        _prepare(self.new, prep_opts, self.params)
         progress(0.25, "Matching pages")
         S = similarity_matrix(self.old, self.new, self.params, self.mode == "scanned")
         self.entries = align_pages(S, self.params, opts.match_moved_pages, self._gap_score)
@@ -1342,6 +1374,9 @@ class Comparison:
         return out
 
     def _diff_all(self, progress: ProgressFn) -> None:
+        if self.mode == "content-flow":
+            self._diff_flow(progress)
+            return
         n = len(self.entries)
         for k, e in enumerate(self.entries):
             progress(0.3 + 0.6 * k / max(n, 1), f"Comparing page {k + 1} of {n}")
@@ -1361,6 +1396,130 @@ class Comparison:
             for ch in pair_changes:
                 ch["pair"] = k
                 self.changes.append(ch)
+        for i, ch in enumerate(self.changes, 1):
+            ch["id"] = i
+
+    def _diff_flow(self, progress: ProgressFn) -> None:
+        """Content-flow mode: one word diff over the whole text of each document.
+
+        The words of every selected page are concatenated in page order, difflib runs once over
+        the two streams and each opcode is mapped back to per-page word rectangles (a change that
+        crosses a page break is split per page). Text that only moved to another page through
+        re-pagination is therefore equal. Repeating headers and footers are left out of the stream,
+        insert/delete runs that sit entirely in the top or bottom band of their page (page furniture
+        shifted at a page break) are suppressed, as are replacements that only re-hyphenate a word
+        across a break.
+        """
+        a = [(pd, w) for pd in self.old for w in pd.words]
+        b = [(pd, w) for pd in self.new for w in pd.words]
+        if len(a) > MAX_FLOW_WORDS or len(b) > MAX_FLOW_WORDS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Too much text for a content-flow comparison (over {MAX_FLOW_WORDS} words); "
+                "compare smaller page ranges",
+            )
+        progress(0.35, "Comparing the text flow")
+        self.pairs = [
+            {
+                "old_page": self.old[e["old"]].number if e["old"] is not None else None,
+                "new_page": self.new[e["new"]].number if e["new"] is not None else None,
+                "status": e["status"],
+                "similarity": e["similarity"],
+                "changes": 0,
+            }
+            for e in self.entries
+        ]
+        by_both = {(p["old_page"], p["new_page"]): k for k, p in enumerate(self.pairs)}
+        by_new = {p["new_page"]: k for k, p in enumerate(self.pairs) if p["new_page"] is not None}
+        by_old = {p["old_page"]: k for k, p in enumerate(self.pairs) if p["old_page"] is not None}
+
+        def pair_of(op: int | None, np_: int | None) -> int:
+            if (op, np_) in by_both:
+                return by_both[(op, np_)]
+            if np_ in by_new:
+                return by_new[np_]
+            return by_old.get(op, 0)
+
+        def in_band(items: list[tuple[PageData, Word]]) -> bool:
+            return bool(items) and all(
+                w.rect[3] <= pd.height * FLOW_BAND or w.rect[1] >= pd.height * (1 - FLOW_BAND) for pd, w in items
+            )
+
+        def by_page(items: list[tuple[PageData, Word]]) -> list[tuple[PageData, list[Word]]]:
+            out: list[tuple[PageData, list[Word]]] = []
+            for pd, w in items:
+                if out and out[-1][0] is pd:
+                    out[-1][1].append(w)
+                else:
+                    out.append((pd, [w]))
+            return out
+
+        sm = difflib.SequenceMatcher(None, [w.norm for _, w in a], [w.norm for _, w in b], autojunk=False)
+        changes: list[dict[str, Any]] = []
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                self.equal_tokens += i2 - i1
+                continue
+            old_items, new_items = a[i1:i2], b[j1:j2]
+            joined_o = "".join(w.norm for _, w in old_items)
+            joined_n = "".join(w.norm for _, w in new_items)
+            if tag == "replace" and (
+                (self.opts.ignore_whitespace and joined_o == joined_n)
+                or (joined_o.replace("-", "") == joined_n.replace("-", "") and joined_o)
+            ):
+                self.equal_tokens += max(i2 - i1, j2 - j1)
+                continue
+            # running heads / page numbers that moved with a page break
+            if (tag == "delete" and in_band(old_items)) or (tag == "insert" and in_band(new_items)):
+                continue
+            if tag == "replace" and in_band(old_items) and in_band(new_items):
+                continue
+            type_ = {"replace": "text-replace", "delete": "text-delete", "insert": "text-insert"}[tag]
+            old_parts, new_parts = by_page(old_items), by_page(new_items)
+            if tag == "delete":
+                # anchor on the new page where the deleted text belonged
+                if j1 < len(b):
+                    anchor_pd, anchor_w = b[j1]
+                    anchor = [round(anchor_w.rect[0], 2), round(anchor_w.rect[1], 2)]
+                elif b:
+                    anchor_pd, anchor_w = b[-1]
+                    anchor = [round(anchor_w.rect[2], 2), round(anchor_w.rect[1], 2)]
+                else:
+                    anchor_pd, anchor = None, [36.0, 36.0]
+                for po, ws in old_parts:
+                    changes.append(
+                        _new_change(type_, po, anchor_pd, old_rects=_merge_word_rects(ws), old_text=_excerpt(ws),
+                                    anchor=anchor)  # fmt: skip
+                    )
+                continue
+            if tag == "insert":
+                ctx_pd = a[i1][0] if i1 < len(a) else (a[-1][0] if a else None)
+                for pn, ws in new_parts:
+                    changes.append(
+                        _new_change(type_, ctx_pd, pn, new_rects=_merge_word_rects(ws), new_text=_excerpt(ws))
+                    )
+                continue
+            for k in range(max(len(old_parts), len(new_parts))):
+                po, ows = old_parts[k] if k < len(old_parts) else (old_parts[-1][0], [])
+                pn, nws = new_parts[k] if k < len(new_parts) else (new_parts[-1][0], [])
+                changes.append(
+                    _new_change(
+                        type_,
+                        po,
+                        pn,
+                        old_rects=_merge_word_rects(ows),
+                        new_rects=_merge_word_rects(nws),
+                        old_text=_excerpt(ows) if ows else None,
+                        new_text=_excerpt(nws) if nws else None,
+                    )
+                )
+        progress(0.85, "Mapping changes to pages")
+        for ch in changes:
+            k = pair_of(ch["old_page"], ch["new_page"])
+            ch["pair"] = k
+            self.pairs[k]["changes"] += 1
+        changes.sort(key=lambda ch: (ch["pair"], *self._sort_key(ch)))
+        self.changes = changes
         for i, ch in enumerate(self.changes, 1):
             ch["id"] = i
 
@@ -1844,34 +2003,61 @@ def _change_list(report: pymupdf.Document, changes: list[dict[str, Any]], trunca
     return pages
 
 
-def build_report(cmp: Comparison, names: tuple[str, str], include_unchanged: bool = True) -> pymupdf.Document:
-    """Cover + one side-by-side sheet per pair + change list."""
+def filter_changes(changes: list[dict[str, Any]], report_types: Iterable[str] | None) -> list[dict[str, Any]]:
+    """Changes whose type is in ``report_types`` (all of them when it is None)."""
+    if report_types is None:
+        return list(changes)
+    keep = set(report_types)
+    return [c for c in changes if c["type"] in keep]
+
+
+def build_report(
+    cmp: Comparison,
+    names: tuple[str, str],
+    include_unchanged: bool = True,
+    report_types: Iterable[str] | None = None,
+) -> pymupdf.Document:
+    """Cover + one side-by-side sheet per pair + change list (only ``report_types`` when given)."""
     report = pymupdf.open()
+    changes = filter_changes(cmp.changes, report_types)
     summary = cmp.summary()
+    if report_types is not None:
+        summary = {**summary, **_filtered_summary(changes)}
     _cover(report, cmp, names, summary)
     by_pair: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for ch in cmp.changes:
+    for ch in changes:
         by_pair[ch["pair"]].append(ch)
-    shown = [(k, p) for k, p in enumerate(cmp.pairs) if include_unchanged or p["changes"]]
+    shown = [(k, p) for k, p in enumerate(cmp.pairs) if include_unchanged or by_pair.get(k)]
     for n, (k, pair) in enumerate(shown):
-        _sheet(report, cmp, n, pair, by_pair.get(k, []), names, len(shown))
-    listed = cmp.changes[:MAX_REPORT_CHANGES]
-    _change_list(report, listed, len(cmp.changes) - len(listed))
+        _sheet(report, cmp, n, {**pair, "changes": len(by_pair.get(k, []))}, by_pair.get(k, []), names, len(shown))
+    listed = changes[:MAX_REPORT_CHANGES]
+    _change_list(report, listed, len(changes) - len(listed))
     report.set_metadata(
         {"title": f"Comparison: {names[0]} vs {names[1]}", "creator": "Folio PDF", "producer": "Folio PDF"}
     )
     return report
 
 
+def _filtered_summary(changes: list[dict[str, Any]]) -> dict[str, Any]:
+    by_type = Counter(c["type"] for c in changes)
+    return {
+        "total": len(changes),
+        "by_type": {t: by_type[t] for t in CHANGE_TYPES if by_type[t]},
+        "pages_changed": len({c["pair"] for c in changes}),
+    }
+
+
 # ---- annotated copy --------------------------------------------------------------------------
 
 
-def annotate_new(doc: pymupdf.Document, cmp: Comparison) -> Counter:
-    """Add review annotations for every change to ``doc`` (the new document). Returns counts by annot type."""
+def annotate_new(doc: pymupdf.Document, cmp: Comparison, report_types: Iterable[str] | None = None) -> Counter:
+    """Add review annotations for every change (of ``report_types``, when given) to ``doc`` (the new
+    document). Returns counts by annot type."""
     counts: Counter = Counter()
     deleted_before: dict[int, list[int]] = defaultdict(list)
     pending: list[int] = []
-    for e in cmp.pairs:
+    wanted = set(report_types) if report_types is not None else set(CHANGE_TYPES)
+    for e in cmp.pairs if "page-deleted" in wanted else []:
         if e["status"] == "deleted":
             pending.append(e["old_page"])
         elif e["new_page"] is not None and pending:
@@ -1885,7 +2071,7 @@ def annotate_new(doc: pymupdf.Document, cmp: Comparison) -> Counter:
         annot.update()
 
     for ch in cmp.changes:
-        if ch["new_page"] is None:
+        if ch["new_page"] is None or ch["type"] not in wanted:
             continue
         page = doc[ch["new_page"] - 1]
         t = ch["type"]
@@ -2007,6 +2193,7 @@ def _run(req: CompareRequest, progress: ProgressFn, annotate: bool) -> ToolResul
             "mode_reason": cmp.mode_reason,
             "files": {"old": sa.name, "new": sb.name},
             "pairs": cmp.pairs,
+            "report_types": req.report_types,
         }
         if len(cmp.changes) > MAX_DATA_CHANGES:
             notice = f"Showing the first {MAX_DATA_CHANGES} of {len(cmp.changes)} changes"
@@ -2018,7 +2205,7 @@ def _run(req: CompareRequest, progress: ProgressFn, annotate: bool) -> ToolResul
         if annotate:
             out = open_pdf(new_id, new_pw)
             try:
-                counts = annotate_new(out, cmp)
+                counts = annotate_new(out, cmp, req.report_types)
                 sf = save_doc(out, with_suffix(sb.name, "-compared"))
                 outputs.append(file_out(sf, out.page_count))
             finally:
@@ -2027,7 +2214,7 @@ def _run(req: CompareRequest, progress: ProgressFn, annotate: bool) -> ToolResul
             data["annotations_added"] = sum(counts.values())
         else:
             if req.report in ("pdf", "both"):
-                report = build_report(cmp, (sa.name, sb.name), req.include_unchanged_pages)
+                report = build_report(cmp, (sa.name, sb.name), req.include_unchanged_pages, req.report_types)
                 try:
                     sf = save_doc(report, "comparison-report.pdf")
                     outputs.append(file_out(sf, report.page_count))
@@ -2035,14 +2222,21 @@ def _run(req: CompareRequest, progress: ProgressFn, annotate: bool) -> ToolResul
                 finally:
                     report.close()
             if req.report in ("json", "both"):
+                nested = cmp.nested_changes()
+                if req.report_types is not None:
+                    keep = set(req.report_types)
+                    nested = [c for c in nested if c["type"] in keep]
                 payload = {
                     "files": data["files"],
                     "mode": cmp.mode,
                     "mode_reason": cmp.mode_reason,
                     "options": req.options.model_dump(),
-                    "summary": summary,
+                    "report_types": req.report_types,
+                    "summary": summary
+                    if req.report_types is None
+                    else {**summary, **_filtered_summary(filter_changes(cmp.changes, req.report_types))},
                     "pairs": cmp.pairs,
-                    "changes": cmp.nested_changes(),
+                    "changes": nested,
                 }
                 sj = store.save_bytes(json.dumps(payload, indent=2).encode("utf-8"), "comparison-report.json",
                                       "application/json")  # fmt: skip

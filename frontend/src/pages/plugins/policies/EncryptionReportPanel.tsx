@@ -8,18 +8,19 @@ import { Badge, Card, CardHeader, Skeleton } from '../../../components/ui'
 import { encryptionReport, type EncryptionReport } from './policiesApi'
 import { Notice } from './shared'
 import { message } from './sharedUtils'
+import { translate, useT } from '../../../lib/i18n'
 
 const PERM_LABELS: Record<string, string> = {
-  print: 'Printing',
-  print_high: 'High-quality printing',
-  print_high_quality: 'High-quality printing',
-  modify: 'Changing the document',
-  copy: 'Copying content',
-  annotate: 'Commenting',
-  fill_forms: 'Filling in form fields',
-  forms: 'Filling in form fields',
-  accessibility: 'Content access for screen readers',
-  assemble: 'Document assembly',
+  get print() { return translate('policies.encryptionReportPanel.printing') },
+  get print_high() { return translate('policies.encryptionReportPanel.highQualityPrinting') },
+  get print_high_quality() { return translate('policies.encryptionReportPanel.highQualityPrinting') },
+  get modify() { return translate('policies.encryptionReportPanel.changingTheDocument') },
+  get copy() { return translate('policies.encryptionReportPanel.copyingContent') },
+  get annotate() { return translate('policies.encryptionReportPanel.commenting') },
+  get fill_forms() { return translate('policies.encryptionReportPanel.fillingInFormFields') },
+  get forms() { return translate('policies.encryptionReportPanel.fillingInFormFields') },
+  get accessibility() { return translate('policies.encryptionReportPanel.contentAccessForScreenReaders') },
+  get assemble() { return translate('policies.encryptionReportPanel.documentAssembly') },
 }
 
 const label = (k: string) => PERM_LABELS[k] ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
@@ -34,6 +35,7 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 }
 
 export default function EncryptionReportPanel() {
+  const t = useT()
   const [busy, setBusy] = useState(false)
   const [report, setReport] = useState<EncryptionReport | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,11 +58,11 @@ export default function EncryptionReportPanel() {
 
   return (
     <Card padding="lg">
-      <CardHeader icon={<ShieldQuestionMark size={18} />} title="Encryption report" description="See the security method, key length, permissions and certificate recipients of any PDF. Nothing is decrypted." />
+      <CardHeader icon={<ShieldQuestionMark size={18} />} title={t('policies.encryptionReportPanel.encryptionReport')} description={t('policies.encryptionReportPanel.seeTheSecurityMethodKey')} />
       <div className="space-y-5">
-        <UploadDropzone onFiles={(f) => void onFiles(f)} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} size={report ? 'sm' : 'lg'} title={report ? 'Check another PDF' : 'Drop a PDF to inspect'} label="Choose a PDF to inspect" disabled={busy} />
+        <UploadDropzone onFiles={(f) => void onFiles(f)} accept={{ 'application/pdf': ['.pdf'] }} multiple={false} size={report ? 'sm' : 'lg'} title={report ? t('policies.encryptionReportPanel.checkAnotherPdf') : t('policies.encryptionReportPanel.dropAPdfToInspect')} label={t('policies.encryptionReportPanel.chooseAPdfToInspect')} disabled={busy} />
         {busy && (
-          <div className="space-y-2" aria-busy="true" aria-label="Reading the document">
+          <div className="space-y-2" aria-busy="true" aria-label={t('policies.encryptionReportPanel.readingTheDocument')}>
             <Skeleton className="h-6 w-1/3" />
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-1/2" />
@@ -74,47 +76,48 @@ export default function EncryptionReportPanel() {
 }
 
 export function ReportView({ report: r }: { report: EncryptionReport }) {
+  const t = useT()
   return (
-    <section aria-label={`Encryption report for ${r.file}`} className="rounded-xl border border-border p-4 sm:p-5">
+    <section aria-label={t('policies.encryptionReportPanel.encryptionReportForFile', { file: r.file })} className="rounded-xl border border-border p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <span className={clsx('grid size-10 place-items-center rounded-xl', r.encrypted ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-surface-2 text-muted')}>
           {r.encrypted ? <LockKeyhole size={20} aria-hidden="true" /> : <LockKeyholeOpen size={20} aria-hidden="true" />}
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold">{r.file}</h3>
-          <p className="text-sm text-muted">{r.encrypted ? `Encrypted with ${r.method ?? 'an unknown method'}` : 'Not encrypted: anyone can open, print and change it.'}</p>
+          <p className="text-sm text-muted">{r.encrypted ? t('policies.encryptionReportPanel.encryptedWithMethod', { method: r.method ?? t('policies.encryptionReportPanel.anUnknownMethod') }) : t('policies.encryptionReportPanel.notEncryptedAnyoneCanOpen')}</p>
         </div>
-        {r.encrypted && <Badge tone={r.handler === 'certificate' ? 'info' : 'brand'}>{r.handler === 'certificate' ? 'Certificate security' : r.handler === 'password' ? 'Password security' : r.handler}</Badge>}
+        {r.encrypted && <Badge tone={r.handler === 'certificate' ? 'info' : 'brand'}>{r.handler === 'certificate' ? t('policies.encryptionReportPanel.certificateSecurity') : r.handler === 'password' ? t('policies.encryptionReportPanel.passwordSecurity') : r.handler}</Badge>}
       </div>
       <dl className="divide-y divide-border">
         {r.encrypted && (
           <>
-            <Row term="Method">
-              {r.method} {r.key_length ? `(${r.key_length}-bit key)` : ''}
+            <Row term={t('policies.encryptionReportPanel.method')}>
+              {r.method} {r.key_length ? t('policies.encryptionReportPanel.keyLengthBitKey', { key_length: r.key_length }) : ''}
             </Row>
-            <Row term="Security handler">
+            <Row term={t('policies.encryptionReportPanel.securityHandler')}>
               {r.filter}
               {r.sub_filter ? ` / ${r.sub_filter}` : ''}
               {r.version != null ? ` · V${r.version}` : ''}
               {r.revision ? ` R${r.revision}` : ''}
             </Row>
-            <Row term="Metadata">{r.encrypt_metadata ? 'Encrypted' : 'Left readable (searchable by indexers)'}</Row>
-            {r.needs_password != null && <Row term="Open password">{r.needs_password ? 'Required' : 'Not required'}</Row>}
-            {r.needs_certificate && <Row term="Opening">Needs one of the recipients’ Digital IDs</Row>}
+            <Row term={t('common.metadata')}>{r.encrypt_metadata ? t('policies.encryptionReportPanel.encrypted') : t('policies.encryptionReportPanel.leftReadableSearchableByIndexers')}</Row>
+            {r.needs_password != null && <Row term={t('policies.encryptionReportPanel.openPassword')}>{r.needs_password ? t('common.required') : t('policies.encryptionReportPanel.notRequired')}</Row>}
+            {r.needs_certificate && <Row term={t('policies.encryptionReportPanel.opening')}>{t('policies.encryptionReportPanel.needsOneOfTheRecipients')}</Row>}
           </>
         )}
-        {r.page_count != null && <Row term="Pages">{r.page_count}</Row>}
+        {r.page_count != null && <Row term={t('common.pages')}>{r.page_count}</Row>}
       </dl>
 
       {r.permissions && (
         <div className="mt-4">
-          <h4 className="mb-2 text-sm font-semibold">Permissions</h4>
+          <h4 className="mb-2 text-sm font-semibold">{t('policies.encryptionReportPanel.permissions')}</h4>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {Object.entries(r.permissions).map(([k, v]) => (
               <li key={k} className="flex items-center gap-2 text-sm">
                 {v ? <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" /> : <CircleX size={15} className="shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />}
                 <span>{label(k)}</span>
-                <span className="sr-only">{v ? 'allowed' : 'not allowed'}</span>
+                <span className="sr-only">{v ? 'allowed' : t('policies.encryptionReportPanel.notAllowed')}</span>
               </li>
             ))}
           </ul>
@@ -123,23 +126,23 @@ export function ReportView({ report: r }: { report: EncryptionReport }) {
 
       {r.recipients && (
         <div className="mt-4">
-          <h4 className="mb-2 text-sm font-semibold">Recipients ({r.recipients.length})</h4>
+          <h4 className="mb-2 text-sm font-semibold">{t('policies.encryptionReportPanel.recipientsLength', { length: r.recipients.length })}</h4>
           {r.recipients.length ? (
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full min-w-[32rem] text-left text-sm">
                 <thead className="bg-surface-2 text-xs text-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-2 font-medium">Recipient</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Issuer / serial</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Key</th>
+                    <th scope="col" className="px-3 py-2 font-medium">{t('policies.encryptionReportPanel.recipient')}</th>
+                    <th scope="col" className="px-3 py-2 font-medium">{t('policies.encryptionReportPanel.issuerSerial')}</th>
+                    <th scope="col" className="px-3 py-2 font-medium">{t('policies.encryptionReportPanel.key')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {r.recipients.map((x, i) => (
                     <tr key={i}>
-                      <td className="px-3 py-2">{x.error ? <span className="text-red-600 dark:text-red-400">{x.error}</span> : x.subject || <span className="text-muted">Unknown certificate</span>}</td>
+                      <td className="px-3 py-2">{x.error ? <span className="text-red-600 dark:text-red-400">{x.error}</span> : x.subject || <span className="text-muted">{t('policies.encryptionReportPanel.unknownCertificate')}</span>}</td>
                       <td className="px-3 py-2 text-xs text-muted">
-                        {x.issuer ?? (x.key_id ? `Key id ${x.key_id}` : '—')}
+                        {x.issuer ?? (x.key_id ? t('policies.encryptionReportPanel.keyIdKeyId', { key_id: x.key_id }) : '—')}
                         {x.serial && <code className="block font-mono">{x.serial}</code>}
                       </td>
                       <td className="px-3 py-2 text-xs text-muted">{[x.key_algorithm, x.envelope_algorithm].filter(Boolean).join(' · ') || '—'}</td>
@@ -149,7 +152,7 @@ export function ReportView({ report: r }: { report: EncryptionReport }) {
               </table>
             </div>
           ) : (
-            <p className="text-sm text-muted">No recipient envelopes found.</p>
+            <p className="text-sm text-muted">{t('policies.encryptionReportPanel.noRecipientEnvelopesFound')}</p>
           )}
         </div>
       )}

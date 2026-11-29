@@ -7,8 +7,9 @@
  * session (X-Share-Session) and reviewer token (X-Share-Reviewer) from browser storage as headers
  * in addition to the cookies the server sets, so they also work where third-party cookies do not.
  */
-import { API_BASE, ApiError, apiErrorFrom, apiFetch, getJson, sendJson } from '../../../lib/api'
+import { API_BASE, ApiError, apiErrorFrom, apiFetch, getJson, sendJson, type FileOut } from '../../../lib/api'
 import type { LibraryDoc } from '../../../lib/libraryClient'
+import { translate } from '../../../lib/i18n'
 
 const P = '/api/share'
 
@@ -293,6 +294,12 @@ async function pub<T>(token: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 export const publicMeta = (token: string) => pub<PublicMeta>(token, 'GET', '')
 
+/**
+ * Copy the shared PDF into the visitor's own temporary files so it opens in the Folio editor
+ * (needs download permission). The copy is marked origin 'share', so Protected View applies.
+ */
+export const openPublicCopy = (token: string) => pub<{ file: FileOut; origin: 'share' }>(token, 'POST', '/open')
+
 export async function unlock(token: string, password: string): Promise<void> {
   const r = await pub<{ session: string | null }>(token, 'POST', '/unlock', { password })
   store.set('session', token, r.session)
@@ -380,36 +387,36 @@ export function timeAgo(iso: string | null | undefined): string {
 }
 
 export const ACCESS_LABELS: Record<Access, string> = {
-  view: 'Can view',
-  comment: 'Can comment',
-  'edit-copy': 'Can download a copy to edit',
+  get view() { return translate('share.shareClient.canView') },
+  get comment() { return translate('share.shareClient.canComment') },
+  get 'edit-copy'() { return translate('share.shareClient.canDownloadACopyTo') },
 }
 
 export const AUDIENCE_LABELS: Record<Audience, string> = {
-  'anyone-with-link': 'Anyone with the link',
-  'invited-only': 'Only invited people',
-  'signed-in': 'Anyone signed in',
+  get 'anyone-with-link'() { return translate('share.shareClient.anyoneWithTheLink') },
+  get 'invited-only'() { return translate('share.shareClient.onlyInvitedPeople') },
+  get 'signed-in'() { return translate('share.shareClient.anyoneSignedIn') },
 }
 
 export const STATUS_LABELS: Record<ReviewerStatus, string> = {
-  invited: 'Not opened',
-  opened: 'Opened',
-  commented: 'Commented',
-  completed: 'Completed',
-  removed: 'Removed',
+  get invited() { return translate('share.shareClient.notOpened') },
+  get opened() { return translate('common.opened') },
+  get commented() { return translate('share.shareClient.commented') },
+  get completed() { return translate('common.completed') },
+  get removed() { return translate('share.shareClient.removed') },
 }
 
 export const EVENT_LABELS: Record<string, string> = {
-  shared: 'Shared the document',
-  opened: 'Opened the document',
-  downloaded: 'Downloaded a copy',
-  printed: 'Printed',
-  commented: 'Commented',
-  completed: 'Marked the review complete',
-  reminded: 'Sent a reminder',
-  merged: 'Merged comments into the PDF',
-  revoked: 'Stopped sharing',
-  locked: 'Link locked after wrong passwords',
+  get shared() { return translate('share.shareClient.sharedTheDocument') },
+  get opened() { return translate('share.shareClient.openedTheDocument') },
+  get downloaded() { return translate('share.shareClient.downloadedACopy') },
+  get printed() { return translate('share.shareClient.printed') },
+  get commented() { return translate('share.shareClient.commented') },
+  get completed() { return translate('share.shareClient.markedTheReviewComplete') },
+  get reminded() { return translate('share.shareClient.sentAReminder') },
+  get merged() { return translate('share.shareClient.mergedCommentsIntoThePdf') },
+  get revoked() { return translate('share.shareClient.stoppedSharing') },
+  get locked() { return translate('share.shareClient.linkLockedAfterWrongPasswords') },
 }
 
 /** `<input type="datetime-local">` value -> ISO (UTC), or null. */

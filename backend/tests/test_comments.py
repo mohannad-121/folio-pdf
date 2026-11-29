@@ -672,3 +672,64 @@ def test_xfdf_roundtrip_keeps_box_rects(client):
         after = {c["type"]: c["rect"] for c in _threads(client, cur)["comments"]}
         for k, r in before.items():
             assert after[k] == pytest.approx(r, abs=0.05), (k, after[k], r)
+
+
+# ---- right-to-left comments in the summary ------------------------------------------------------
+
+_ARABIC = "مرحبا هذا تعليق بالعربية"
+_HEBREW = "שלום זו הערה בעברית"
+
+
+def _rtl_doc() -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((72, 100), "Body text", fontsize=12)
+    a = page.add_text_annot((100, 200), _ARABIC)
+    a.set_info(title="Reviewer")
+    a.update()
+    h = page.add_text_annot((100, 300), _HEBREW)
+    h.set_info(title="Reviewer")
+    h.update()
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def _line_of(pdf: pymupdf.Document, needle: str):
+    """(text, chars) of the first text line whose NFKC text contains ``needle``."""
+    import unicodedata
+
+    for page in pdf:
+        for b in page.get_text("rawdict")["blocks"]:
+            for ln in b.get("lines", []):
+                chars = [c for sp in ln["spans"] for c in sp["chars"]]
+                text = unicodedata.normalize("NFKC", "".join(c["c"] for c in chars)).replace("\xa0", " ")
+                if needle in text:
+                    return text, chars, page
+    raise AssertionError(f"{needle!r} not found")
+
+
+@pytest.mark.parametrize("layout", ["comments-only", "side-by-side"])
+def test_summary_rtl_paragraphs(client, layout):
+    from app.tools.comments import has_rtl
+
+    assert has_rtl(_ARABIC) and has_rtl(_HEBREW) and not has_rtl("Plain English")
+    f = upload(client, _rtl_doc(), "rtl.pdf")
+    res = _post(client, "summary", {"file_id": f["file_id"], "layout": layout})
+    pdf = pymupdf.open("pdf", download(client, res["outputs"][0]))
+    # Hebrew: extracted in logical order, glyphs run right to left and the paragraph is right-aligned.
+    text, chars, page = _line_of(pdf, "שלום")
+    assert _HEBREW in text
+    assert chars[0]["origin"][0] > chars[-1]["origin"][0]
+    # Arabic: logical order (words without lam ligatures extract identically with every font).
+    text, chars, page = _line_of(pdf, "مرحبا")
+    assert text.index("مرحبا") < text.index("هذا") < text.index("تعليق")
+    first, last = chars[0], chars[-1]
+    assert first["origin"][0] > last["origin"][0]
+    # right-aligned: the line ends (on the right) near the right edge of its column, far from the left
+    right_edge = max(c["bbox"][2] for c in chars)
+    left_edge = min(c["bbox"][0] for c in chars)
+    col_right = page.rect.width - 36
+    col_left = page.rect.width * (0.58 if layout != "comments-only" else 0)
+    assert col_right - right_edge < 12 and left_edge - col_left > 50
+    pdf.close()

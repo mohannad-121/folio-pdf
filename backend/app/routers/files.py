@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import mimetypes
 import re
+import threading
 import time
 from urllib.parse import unquote
 
 import httpx
 import pymupdf as fitz
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
@@ -195,6 +197,7 @@ def from_url(req: FromUrlRequest, limit: UploadLimit | None = Depends(upload_lim
     name = (req.name or "").strip() or _filename_from(final_url, headers)
     ctype, name = sniff_content_type(data, ctype_header, name)
     sf = store.save_bytes(data, name, ctype)
+    mark_origin(sf.file_id, "internet", final_url.host or "")
     return file_out(sf)
 
 
@@ -203,15 +206,154 @@ def info(file_id: str):
     return file_out(store.get(file_id))
 
 
+# Types a browser may render in place. Anything else (HTML, SVG, XML, scripts...) is served as
+# an opaque download so a stored file can never run as a page on the API's origin.
+INLINE_SAFE_TYPES = frozenset({
+    "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain",
+})
+DOWNLOAD_CSP = "sandbox; default-src 'none'"
+INLINE_PDF_CSP = "script-src 'none'; base-uri 'none'; form-action 'none'"
+
+
+def _base_type(content_type: str | None) -> str:
+    return (content_type or "").split(";", 1)[0].strip().lower()
+
+
 @router.get("/files/{file_id}/download")
 def download(file_id: str, inline: bool = False):
     sf = store.get(file_id)
+    ctype = _base_type(sf.content_type) or "application/octet-stream"
+    if inline and ctype not in INLINE_SAFE_TYPES:
+        inline = False
+        ctype = "application/octet-stream"
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if inline and ctype == "application/pdf":
+        # Deliberate deviation from DOWNLOAD_CSP: Chromium refuses to render a PDF inside a
+        # sandboxed document (blank page), so an inline PDF gets a policy that forbids page
+        # scripts, base-URL changes and form posts instead. Every other
+        # download, and any PDF saved as an attachment, gets the full sandbox.
+        headers["Content-Security-Policy"] = INLINE_PDF_CSP
+    else:
+        headers["Content-Security-Policy"] = DOWNLOAD_CSP
+    if ctype == "text/plain":
+        ctype = "text/plain; charset=utf-8"
     return FileResponse(
         sf.fs_path,
-        media_type=sf.content_type,
+        media_type=ctype,
         filename=sf.name,
         content_disposition_type="inline" if inline else "attachment",
+        headers=headers,
     )
+
+
+# ---- provenance and active content (Protected View) --------------------------------------------
+
+ORIGINS = ("internet", "attachment", "share", "library", "local")
+_ORIGIN_FILE = ".origin.json"
+
+
+def mark_origin(file_id: str, origin: str, detail: str = "") -> None:
+    """Remember where an upload came from (read by the viewer's Protected View).
+
+    Kept next to the stored file, so it expires with it; never fails the caller.
+    """
+    if origin not in ORIGINS:
+        return
+    try:
+        folder = store.path(file_id).parent
+        (folder / _ORIGIN_FILE).write_text(json.dumps({"origin": origin, "detail": detail[:255]}), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def origin_of(file_id: str) -> dict | None:
+    try:
+        data = json.loads((store.path(file_id).parent / _ORIGIN_FILE).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(data, dict) or data.get("origin") not in ORIGINS:
+        return None
+    return {"origin": data["origin"], "detail": str(data.get("detail") or "")[:255]}
+
+
+_ACTIVE_CACHE: dict[str, dict] = {}
+_ACTIVE_LOCK = threading.Lock()
+
+_SCAN_LIMIT = 50000
+
+
+def _scan_active(doc: fitz.Document) -> dict:
+    """Count active content by walking the object table (cheap: no page content is parsed)."""
+    found = {"javascript": 0, "launch": 0, "submit_form": 0, "import_data": 0, "rich_media": 0, "remote_goto": 0}
+    for xref in range(1, min(doc.xref_length(), _SCAN_LIMIT)):
+        try:
+            obj = doc.xref_object(xref, compressed=True)
+        except Exception:  # noqa: BLE001
+            continue
+        if "/JavaScript" in obj or "/JS" in obj:
+            found["javascript"] += 1
+        if "/Launch" in obj:
+            found["launch"] += 1
+        if "/SubmitForm" in obj:
+            found["submit_form"] += 1
+        if "/ImportData" in obj:
+            found["import_data"] += 1
+        if "/RichMedia" in obj:
+            found["rich_media"] += 1
+        if "/GoToR" in obj or "/GoToE" in obj:
+            found["remote_goto"] += 1
+    return found
+
+
+@router.get("/files/{file_id}/active-content")
+def active_content(
+    file_id: str,
+    password: str | None = None,
+    x_pdf_password: str | None = Header(default=None, max_length=1024),
+):
+    """What Protected View would block in this PDF, where it came from, and its Folio policy id.
+
+    The open password should be sent in the ``X-PDF-Password`` header (kept out of URLs, access
+    logs and history); the ``password`` query parameter is still read for older clients.
+
+    ``policy`` is the document id a Folio-managed security policy embedded (``/FolioPolicy`` and
+    XMP), for the viewer to check ``/api/policies/documents/{doc_id}/status`` before showing it.
+    """
+    sf = store.get(file_id)
+    password = x_pdf_password or password
+    with _ACTIVE_LOCK:
+        cached = _ACTIVE_CACHE.get(file_id)
+    if cached is None:
+        doc = open_pdf(file_id, password)
+        try:
+            counts = _scan_active(doc)
+            try:
+                embedded = int(doc.embfile_count())
+            except Exception:  # noqa: BLE001
+                embedded = 0
+            attach_annots = 0
+            for page in doc:
+                attach_annots += sum(1 for _ in page.annots(types=[fitz.PDF_ANNOT_FILE_ATTACHMENT]))
+        finally:
+            doc.close()
+        policy = None
+        try:
+            from ..tools.policies import read_policy_marker
+
+            policy = read_policy_marker(sf.fs_path)
+        except Exception:  # noqa: BLE001 - the policies module is optional
+            policy = None
+        cached = {
+            **counts,
+            "embedded_files": embedded + attach_annots,
+            "policy": policy,
+        }
+        with _ACTIVE_LOCK:
+            if len(_ACTIVE_CACHE) > 1000:
+                _ACTIVE_CACHE.clear()
+            _ACTIVE_CACHE[file_id] = cached
+    risky = bool(cached["javascript"] or cached["launch"] or cached["embedded_files"] or cached["import_data"])
+    return {**cached, "origin": origin_of(file_id), "has_active_content": risky}
 
 
 @router.delete("/files/{file_id}", status_code=204)

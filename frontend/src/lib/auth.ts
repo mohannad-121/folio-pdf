@@ -15,6 +15,7 @@ import type { AuthError, Factor, Session, SupabaseClient, User as SupabaseUser }
 import { ApiError, getJson } from './api'
 import { getSupabase, loadAuthConfig, requireSupabase, setMfaPending } from './supabase'
 import { FALLBACK_TIERS, isTier, tierCovers, tierRank, toolTier, usePlans, type BillingInterval, type PlanLimits, type Tier } from './plans'
+import { translate } from './i18n'
 
 export { tierRank } from './plans'
 
@@ -40,6 +41,10 @@ export interface Me {
   accounts_enabled?: boolean
   aal?: Aal | null
   mfa_enabled?: boolean
+  /** The user has a verified TOTP factor (same as mfa_enabled; newer servers). */
+  mfa_enrolled?: boolean
+  /** An organization the user belongs to requires two-step verification (Teams). */
+  org_requires_mfa?: boolean
   limits: PlanLimits
   usage: { today: number; daily_limit: number | null }
 }
@@ -221,7 +226,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     fail(error)
     // Existing, confirmed address: Supabase hides it by returning a user without identities.
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      throw Object.assign(new Error('An account with this email already exists.'), { code: 'user_already_exists' })
+      throw Object.assign(new Error(translate('lib.auth.anAccountWithThisEmail')), { code: 'user_already_exists' })
     }
     if (data.session) {
       await get().syncAal()
@@ -320,7 +325,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     }
     fail(res.error)
     const d = res.data!
-    if (d.type !== 'totp') throw new Error('Unexpected factor type')
+    if (d.type !== 'totp') throw new Error(translate('lib.auth.unexpectedFactorType'))
     const qr = d.totp.qr_code.startsWith('data:') ? d.totp.qr_code : `data:image/svg+xml;utf-8,${encodeURIComponent(d.totp.qr_code)}`
     return { id: d.id, qr, secret: d.totp.secret, uri: d.totp.uri }
   },
@@ -338,7 +343,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       const { data, error } = await client.auth.mfa.listFactors()
       fail(error)
       id = data?.totp?.[0]?.id
-      if (!id) throw new Error('No authenticator app is set up for this account.')
+      if (!id) throw new Error(translate('lib.auth.noAuthenticatorAppIsSet'))
     }
     const { error } = await client.auth.mfa.challengeAndVerify({ factorId: id, code })
     fail(error)
@@ -472,7 +477,7 @@ export function daysUntil(iso: string | null | undefined): number | null {
 /** 0..4 password strength with a label. */
 export function passwordStrength(pw: string): { score: number; label: string } {
   if (!pw) return { score: 0, label: '' }
-  if (pw.length < 8) return { score: 0, label: 'Too short' }
+  if (pw.length < 8) return { score: 0, label: translate('lib.auth.tooShort') }
   let s = 1
   if (pw.length >= 12) s++
   if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++
@@ -480,4 +485,27 @@ export function passwordStrength(pw: string): { score: number; label: string } {
   else if (/\d|[^A-Za-z0-9]/.test(pw) && pw.length >= 14) s++
   s = Math.min(4, s)
   return { score: s, label: ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][s] }
+}
+
+
+// ---------------------------------------------------------------------------
+// Organization-enforced MFA
+// ---------------------------------------------------------------------------
+
+/**
+ * What an organization's "require two-step verification" policy asks of this session:
+ * 'none' (no policy, or already verified), 'challenge' (enter the authenticator code) or
+ * 'enroll' (set up an authenticator app first). The server enforces it too: sensitive actions answer
+ * 403 `mfa_required` / `mfa_enrollment_required` until it is satisfied.
+ */
+export type OrgMfaRequirement = 'none' | 'challenge' | 'enroll'
+
+export function orgMfaRequirement(me: Me | null, aal: Aal | null = null): OrgMfaRequirement {
+  if (!me?.user || !me.org_requires_mfa) return 'none'
+  if (me.aal === 'aal2' || aal === 'aal2') return 'none'
+  return me.mfa_enrolled || me.mfa_enabled ? 'challenge' : 'enroll'
+}
+
+export function useOrgMfaRequirement(): OrgMfaRequirement {
+  return useAuth((s) => orgMfaRequirement(s.me, s.aal))
 }

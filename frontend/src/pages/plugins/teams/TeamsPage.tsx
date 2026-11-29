@@ -13,10 +13,12 @@ import { MembersPanel } from './MembersPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { SharedPanel } from './SharedPanel'
 import { createOrg, errorCode, errorMessage, getOrg, isAdmin, listMyOrgs, ROLE_LABELS, type Org } from './teamsApi'
+import { useT } from '../../../lib/i18n'
 
 type Tab = 'members' | 'invitations' | 'shared' | 'audit' | 'settings'
 
 export default function TeamsPage() {
+  const tr = useT()
   const accounts = useAccountsEnabled()
   const me = useAuth((s) => s.me)
   const loading = useAuth((s) => s.loading)
@@ -27,9 +29,9 @@ export default function TeamsPage() {
       <Centered>
         <EmptyState
           icon={<Users />}
-          title="Teams need accounts"
-          description="This Folio server runs without sign-in, so there are no organizations to manage. Configure Supabase accounts on the server to enable teams."
-          action={<Link to="/" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Go to all tools</Link>}
+          title={tr('teams.teamsPage.teamsNeedAccounts')}
+          description={tr('teams.teamsPage.thisFolioServerRunsWithout')}
+          action={<Link to="/" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{tr('teams.teamsPage.goToAllTools')}</Link>}
         />
       </Centered>
     )
@@ -39,15 +41,15 @@ export default function TeamsPage() {
       <Centered>
         <EmptyState
           icon={<Users />}
-          title="Sign in to manage your team"
-          description="Create an organization, invite your colleagues and share seats, templates and policies."
+          title={tr('teams.teamsPage.signInToManageYour')}
+          description={tr('teams.teamsPage.createAnOrganizationInviteYour')}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Link to="/login?next=/teams" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-500">
-                <LogIn size={16} aria-hidden="true" /> Sign in
+                <LogIn size={16} aria-hidden="true" /> {tr('common.signIn')}
               </Link>
               <Link to="/sso" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 text-sm font-medium text-fg hover:bg-surface-2">
-                <KeyRound size={16} aria-hidden="true" /> Sign in with SSO
+                <KeyRound size={16} aria-hidden="true" /> {tr('teams.teamsPage.signInWithSso')}
               </Link>
             </div>
           }
@@ -59,6 +61,7 @@ export default function TeamsPage() {
 }
 
 function Console() {
+  const tr = useT()
   const [orgs, setOrgs] = useState<Org[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [params, setParams] = useSearchParams()
@@ -93,13 +96,13 @@ function Console() {
   const admin = isAdmin(role)
 
   const tabs = useMemo(() => {
-    const t: { value: Tab; label: string; icon: ReactNode }[] = [{ value: 'members', label: 'Members', icon: <Users size={14} /> }]
-    if (admin) t.push({ value: 'invitations', label: 'Invitations', icon: <UserPlus size={14} /> })
-    t.push({ value: 'shared', label: 'Shared', icon: <Share2 size={14} /> })
-    if (admin) t.push({ value: 'audit', label: 'Audit log', icon: <ScrollText size={14} /> })
-    t.push({ value: 'settings', label: 'Settings', icon: <Settings size={14} /> })
+    const t: { value: Tab; label: string; icon: ReactNode }[] = [{ value: 'members', label: tr('teams.teamsPage.members'), icon: <Users size={14} /> }]
+    if (admin) t.push({ value: 'invitations', label: tr('teams.teamsPage.invitations'), icon: <UserPlus size={14} /> })
+    t.push({ value: 'shared', label: tr('common.shared'), icon: <Share2 size={14} /> })
+    if (admin) t.push({ value: 'audit', label: tr('teams.teamsPage.auditLog'), icon: <ScrollText size={14} /> })
+    t.push({ value: 'settings', label: tr('common.settings'), icon: <Settings size={14} /> })
     return t
-  }, [admin])
+  }, [admin, tr])
   const tabParam = params.get('tab') as Tab | null
   const tab: Tab = tabParam && tabs.some((t) => t.value === tabParam) ? tabParam : 'members'
 
@@ -166,28 +169,28 @@ function Console() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">Team</div>
+          <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">{tr('teams.teamsPage.team')}</div>
           <h1 className="truncate text-2xl font-semibold tracking-tight text-fg sm:text-3xl">{current?.name}</h1>
           {current && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
               {role && <Badge tone={role === 'owner' ? 'brand' : 'neutral'}>{ROLE_LABELS[role]}</Badge>}
               <span>
-                {current.member_count} member{current.member_count === 1 ? '' : 's'}
+                {tr('teams.teamsPage.memberCountMemberValue', { member_count: current.member_count, value: current.member_count === 1 ? '' : 's' })}
               </span>
               <span aria-hidden="true">·</span>
               <span className="tabular">
-                {current.seats.used} of {current.seats.total} seats in use
+                {tr('teams.teamsPage.usedOfTotalSeatsIn', { used: current.seats.used, total: current.seats.total })}
               </span>
               {current.sso_enabled && <Badge tone="success">SSO</Badge>}
-              {current.require_mfa && <Badge tone="info">MFA required</Badge>}
+              {current.require_mfa && <Badge tone="info">{tr('teams.teamsPage.mfaRequired')}</Badge>}
             </div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {orgs.length > 1 && (
             <label className="flex items-center gap-2 text-sm text-muted">
-              <span className="sr-only sm:not-sr-only">Organization</span>
-              <select className="field h-10 w-auto min-w-44" value={current?.id ?? ''} onChange={(e) => select(e.target.value)} aria-label="Switch organization">
+              <span className="sr-only sm:not-sr-only">{tr('common.organization')}</span>
+              <select className="field h-10 w-auto min-w-44" value={current?.id ?? ''} onChange={(e) => select(e.target.value)} aria-label={tr('teams.teamsPage.switchOrganization')}>
                 {orgs.map((o) => (
                   <option key={o.id} value={o.id}>
                     {o.name}
@@ -197,7 +200,7 @@ function Console() {
             </label>
           )}
           <Button variant="secondary" leftIcon={<Plus />} onClick={() => setCreating(true)}>
-            New organization
+            {tr('teams.teamsPage.newOrganization')}
           </Button>
         </div>
       </header>
@@ -206,11 +209,11 @@ function Console() {
         <Card padding="lg">
           <EmptyState
             icon={<KeyRound />}
-            title="Single sign-on required"
+            title={tr('teams.teamsPage.singleSignOnRequired')}
             description={detailError.message}
             action={
               <Link to="/sso" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-500">
-                <LogIn size={16} aria-hidden="true" /> Sign in with SSO
+                <LogIn size={16} aria-hidden="true" /> {tr('teams.teamsPage.signInWithSso')}
               </Link>
             }
           />
@@ -218,7 +221,7 @@ function Console() {
       ) : current ? (
         <>
           <div className="-mx-4 mb-6 overflow-x-auto px-4">
-            <Segmented value={tab} onChange={setTab} options={tabs} aria-label="Team sections" />
+            <Segmented value={tab} onChange={setTab} options={tabs} aria-label={tr('teams.teamsPage.teamSections')} />
           </div>
           <div role="tabpanel" aria-label={tabs.find((t) => t.value === tab)?.label}>
             {tab === 'members' && <MembersPanel key={current.id} org={current} onChanged={() => void reload()} onLeft={() => void onLeft()} />}
@@ -246,6 +249,7 @@ function Console() {
 }
 
 function CreateOrgForm({ onCreated, autoFocus }: { onCreated: (o: Org) => void; autoFocus?: boolean }) {
+  const tr = useT()
   const nameId = useId()
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -257,7 +261,7 @@ function CreateOrgForm({ onCreated, autoFocus }: { onCreated: (o: Org) => void; 
     setError(null)
     try {
       const o = await createOrg(name.trim())
-      toast.success('Organization created', o.name)
+      toast.success(tr('teams.teamsPage.organizationCreated'), o.name)
       onCreated(o)
     } catch (err) {
       setError(errorMessage(err))
@@ -269,9 +273,9 @@ function CreateOrgForm({ onCreated, autoFocus }: { onCreated: (o: Org) => void; 
     <form onSubmit={submit} className="space-y-3">
       <div>
         <label htmlFor={nameId} className="mb-1.5 block text-sm font-medium text-fg">
-          Organization name
+          {tr('teams.teamsPage.organizationName')}
         </label>
-        <input id={nameId} className="field h-10" value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Inc." maxLength={120} autoComplete="organization" data-autofocus={autoFocus || undefined} required />
+        <input id={nameId} className="field h-10" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('teams.teamsPage.acmeInc')} maxLength={120} autoComplete="organization" data-autofocus={autoFocus || undefined} required />
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -279,13 +283,14 @@ function CreateOrgForm({ onCreated, autoFocus }: { onCreated: (o: Org) => void; 
         </p>
       )}
       <Button type="submit" loading={busy} disabled={!name.trim()} leftIcon={<Plus />}>
-        Create organization
+        {tr('teams.teamsPage.createOrganization')}
       </Button>
     </form>
   )
 }
 
 function CreateOrgCard({ onCreated }: { onCreated: (o: Org) => void }) {
+  const tr = useT()
   return (
     <Card padding="lg" className="overflow-hidden">
       <div className="mb-6 flex items-start gap-4">
@@ -293,21 +298,21 @@ function CreateOrgCard({ onCreated }: { onCreated: (o: Org) => void }) {
           <Building size={22} aria-hidden="true" />
         </span>
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">Create your team</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">{tr('teams.teamsPage.createYourTeam')}</h1>
           <p className="mt-1 text-sm text-muted">
-            An organization lets you invite colleagues, assign seats from your plan, share templates, stamps and policies, require two-step verification, and sign in with your company's SAML identity provider.
+            {tr('teams.teamsPage.anOrganizationLetsYouInvite')}
           </p>
         </div>
       </div>
       <ul className="mb-6 grid gap-2 text-sm text-muted sm:grid-cols-3">
         <li className="rounded-xl bg-surface-2/70 p-3 ring-1 ring-inset ring-border">
-          <strong className="block text-fg">Roles</strong>Owner, admin, billing and member
+          <strong className="block text-fg">{tr('teams.teamsPage.roles')}</strong>{tr('teams.teamsPage.ownerAdminBillingAndMember')}
         </li>
         <li className="rounded-xl bg-surface-2/70 p-3 ring-1 ring-inset ring-border">
-          <strong className="block text-fg">Seats</strong>Max includes 5 seats that share your plan
+          <strong className="block text-fg">{tr('teams.teamsPage.seats')}</strong>{tr('teams.teamsPage.maxIncludes5SeatsThat')}
         </li>
         <li className="rounded-xl bg-surface-2/70 p-3 ring-1 ring-inset ring-border">
-          <strong className="block text-fg">Audit log</strong>Every admin action, exportable as CSV
+          <strong className="block text-fg">{tr('teams.teamsPage.auditLog')}</strong>{tr('teams.teamsPage.everyAdminActionExportableAs')}
         </li>
       </ul>
       <CreateOrgForm onCreated={onCreated} />
@@ -316,20 +321,22 @@ function CreateOrgCard({ onCreated }: { onCreated: (o: Org) => void }) {
 }
 
 function CreateOrgDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (o: Org) => void }) {
+  const tr = useT()
   return (
-    <Dialog open={open} onClose={onClose} title="New organization" description="You'll be its owner. Seats come from your plan." size="sm">
+    <Dialog open={open} onClose={onClose} title={tr('teams.teamsPage.newOrganization')} description={tr('teams.teamsPage.youllBeItsOwnerSeats')} size="sm">
       {open && <CreateOrgForm onCreated={onCreated} autoFocus />}
     </Dialog>
   )
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const tr = useT()
   return (
     <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
       <span>{message}</span>
       {onRetry && (
         <Button size="xs" variant="secondary" onClick={onRetry}>
-          Try again
+          {tr('common.tryAgain')}
         </Button>
       )}
     </div>
@@ -341,8 +348,9 @@ function Centered({ children }: { children: ReactNode }) {
 }
 
 function PageSkeleton() {
+  const tr = useT()
   return (
-    <div className="mx-auto max-w-6xl space-y-4 px-4 py-10" aria-busy="true" aria-label="Loading">
+    <div className="mx-auto max-w-6xl space-y-4 px-4 py-10" aria-busy="true" aria-label={tr('common.loading')}>
       <Skeleton className="h-10 w-64 rounded-xl" />
       <Skeleton className="h-10 w-96 max-w-full rounded-xl" />
       <Skeleton className="h-72 rounded-2xl" />

@@ -1,23 +1,25 @@
 /** Typed client for /api/teams (see backend/app/tools/teams.py). */
 import { ApiError, apiErrorFrom, apiFetch, getJson, sendJson } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 export type Role = 'owner' | 'admin' | 'member' | 'billing'
 export type InviteRole = Exclude<Role, 'owner'>
-export type ShareKind = 'template' | 'stamp' | 'action' | 'policy' | 'redaction-codes'
+export type ShareKind = 'template' | 'stamp' | 'action' | 'policy' | 'redaction-codes' | 'esign-template'
 
-export const ROLE_LABELS: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', billing: 'Billing' }
+export const ROLE_LABELS: Record<Role, string> = { get owner() { return translate('common.owner') }, get admin() { return translate('teams.teamsApi.admin') }, get member() { return translate('teams.teamsApi.member') }, get billing() { return translate('teams.teamsApi.billing') } }
 export const ROLE_HELP: Record<Role, string> = {
-  owner: 'Full control, including deleting the organization',
-  admin: 'Manage members, invitations, settings, SSO and the audit log',
-  billing: 'Assign seats and see members',
-  member: 'Use shared resources and see the team',
+  get owner() { return translate('teams.teamsApi.fullControlIncludingDeletingThe') },
+  get admin() { return translate('teams.teamsApi.manageMembersInvitationsSettingsSso') },
+  get billing() { return translate('teams.teamsApi.assignSeatsAndSeeMembers') },
+  get member() { return translate('teams.teamsApi.useSharedResourcesAndSee') },
 }
 export const SHARE_KINDS: { value: ShareKind; label: string }[] = [
-  { value: 'template', label: 'Template' },
-  { value: 'stamp', label: 'Stamp' },
-  { value: 'action', label: 'Action' },
-  { value: 'policy', label: 'Security policy' },
-  { value: 'redaction-codes', label: 'Redaction codes' },
+  { value: 'template', get label() { return translate('common.template') } },
+  { value: 'stamp', get label() { return translate('common.stamp') } },
+  { value: 'action', get label() { return translate('common.action') } },
+  { value: 'policy', get label() { return translate('teams.teamsApi.securityPolicy') } },
+  { value: 'redaction-codes', get label() { return translate('common.redactionCodes') } },
+  { value: 'esign-template', get label() { return translate('teams.teamsApi.eSignTemplates') } },
 ]
 
 export interface Seats {

@@ -3,6 +3,7 @@
  * Reused by the viewer (AssistantPanel) and the AI pages.
  */
 import { apiErrorFrom, apiFetch, getJson, sendJson, type FileOut, type JobOut } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 // ---- types -----------------------------------------------------------------------------------
 
@@ -26,6 +27,20 @@ export interface Citation {
   source_id: string | null
   document: string
   doc_index: number
+  // transcripts (.vtt / .srt / .txt / .md / .docx): the speaker turn instead of a page
+  turn?: number
+  timestamp?: string | null
+  speaker?: string | null
+  kind?: 'transcript'
+}
+
+/** Files the assistant reads besides PDFs (transcripts and text). */
+export const TRANSCRIPT_EXTS = ['.vtt', '.srt', '.txt', '.md', '.docx']
+export const isTranscriptName = (name: string) => TRANSCRIPT_EXTS.some((e) => name.toLowerCase().endsWith(e))
+/** "p. 3", or "00:01:05 · Ada" for a transcript citation. */
+export function citationWhere(c: Pick<Citation, 'page' | 'timestamp' | 'speaker' | 'turn'>): string {
+  if (c.turn != null) return [c.timestamp, c.speaker].filter(Boolean).join(' · ') || `turn ${c.turn}`
+  return `p. ${c.page}`
 }
 
 export interface Segment {
@@ -76,8 +91,12 @@ export interface StoredMessage {
   segments: Segment[] | null
   follow_ups: string[]
   selection: { page: number; text: string } | null
+  feedback?: Rating
+  feedback_note?: string | null
   created: string
 }
+
+export type Rating = 1 | -1 | 0
 
 export interface Conversation extends ConversationSummary {
   messages: StoredMessage[]
@@ -104,7 +123,7 @@ export const chat = (body: ChatBody) => sendJson<ChatAnswer>('POST', '/api/ai/ch
 
 /** Parse a text/event-stream body into (event, data) pairs. */
 async function readSse(res: Response, onEvent: (event: string, data: unknown) => void): Promise<void> {
-  if (!res.body) throw new Error('Streaming is not supported by this browser')
+  if (!res.body) throw new Error(translate('ai.aiClient.streamingIsNotSupportedBy'))
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   let buf = ''
@@ -165,7 +184,7 @@ export async function streamChat(path: string, body: unknown, h: StreamHandlers 
     const f = failure as { message?: string; code?: string; status?: number }
     throw apiErrorFrom(f.status ?? 502, { detail: f }, f.message ?? 'The AI request failed')
   }
-  if (!final) throw new Error('The answer stream ended unexpectedly')
+  if (!final) throw new Error(translate('ai.aiClient.theAnswerStreamEndedUnexpectedly'))
   return final
 }
 
@@ -178,6 +197,63 @@ export const listConversations = (q: { file_id?: string; file_sha?: string; spac
 }
 export const getConversation = (id: string) => getJson<Conversation>(`/api/ai/conversations/${encodeURIComponent(id)}`)
 export const deleteConversation = (id: string) => sendJson<{ deleted: boolean }>('DELETE', `/api/ai/conversations/${encodeURIComponent(id)}`)
+
+const M = (cid: string, mid: string, rest: string) => `/api/ai/conversations/${encodeURIComponent(cid)}/messages/${encodeURIComponent(mid)}${rest}`
+
+/** Rate an answer (1 helpful, -1 not helpful, 0 clears) with an optional note. */
+export const sendFeedback = (cid: string, mid: string, rating: Rating, note?: string | null) =>
+  sendJson<{ message_id: string; feedback: Rating; feedback_note: string | null }>('POST', M(cid, mid, '/feedback'), { rating, note: note || null })
+export interface FeedbackStats {
+  scope: 'mine' | 'all'
+  is_admin: boolean
+  answers: number
+  rated: number
+  up: number
+  down: number
+  satisfaction: number | null
+  recent_negative: { conversation_id: string; message_id: string; conversation: string; note: string | null; excerpt: string; rated_at: string | null }[]
+}
+export const feedbackStats = (scope: 'mine' | 'all' = 'mine') => getJson<FeedbackStats>(`/api/ai/feedback/stats?scope=${scope}`)
+
+export interface SharedAnswerLink {
+  id: string
+  token: string
+  url: string
+  expires_at: string | null
+  markdown: string
+}
+/** Create a public, expiring link to a snapshot of one answer. */
+export const shareAnswer = (cid: string, mid: string, expires_in_days?: number | null) =>
+  sendJson<SharedAnswerLink>('POST', M(cid, mid, '/share'), { expires_in_days: expires_in_days ?? null })
+export const revokeSharedAnswer = (id: string) => sendJson<{ revoked: boolean }>('DELETE', `/api/ai/shares/${encodeURIComponent(id)}`)
+export interface SharedAnswer {
+  question: string
+  answer: string
+  citations: Pick<Citation, 'index' | 'page' | 'cited_text' | 'document' | 'turn' | 'timestamp' | 'speaker'>[]
+  documents: string[]
+  shared_by: string | null
+  created: string
+  expires_at: string | null
+  markdown: string
+}
+export const getSharedAnswer = (token: string) => getJson<SharedAnswer>(`/api/ai/shared/${encodeURIComponent(token)}`)
+
+/** Markdown export of an answer with its numbered citations (what "Share" copies). */
+export function answerMarkdown(question: string, answer: string, citations: Pick<Citation, 'index' | 'page' | 'cited_text' | 'document' | 'turn' | 'timestamp' | 'speaker'>[]): string {
+  const lines: string[] = []
+  if (question.trim()) lines.push(`> **Question:** ${question.trim()}`, '')
+  lines.push(answer.trim(), '')
+  if (citations.length) {
+    const docs = new Set(citations.map((c) => c.document))
+    lines.push('**Sources**', '')
+    for (const c of citations) {
+      const doc = docs.size > 1 && c.document ? `${c.document}, ` : ''
+      const quote = (c.cited_text || '').replace(/\s+/g, ' ').trim().slice(0, 500)
+      lines.push(`${c.index}. ${doc}${citationWhere(c)} - \u201c${quote}\u201d`)
+    }
+  }
+  return lines.join('\n').trim() + '\n'
+}
 
 // ---- summaries / writing -------------------------------------------------------------------------
 
@@ -212,6 +288,8 @@ export interface SummaryResult {
   page_count: number
   outputs: FileOut[]
   retrieval: ChatAnswer['retrieval']
+  /** Set for transcripts: pseudo-page -> first timestamp on it. */
+  transcript: { turns: number; page_timestamps: Record<string, string> } | null
 }
 export const summarize = (body: { file_id: string; kind: SummaryKind; length: 'short' | 'medium' | 'long'; language?: string | null; prompt?: string; format?: 'json' | 'pdf' | 'docx' }) =>
   sendJson<SummaryResult>('POST', '/api/ai/summary', body)
@@ -229,8 +307,9 @@ export interface PlanStep {
   id: number
   intent: string
   label: string
-  kind: 'tool' | 'suggestion'
+  kind: 'tool' | 'suggestion' | 'redact_request'
   endpoint: string | null
+  input_mode?: 'each' | 'all'
   options: Record<string, unknown>
   explanation: string
   warnings: string[]
@@ -238,19 +317,23 @@ export interface PlanStep {
 }
 export interface Plan {
   file_id: string
+  file_ids?: string[]
   instruction: string
   steps: PlanStep[]
   message: string | null
   warnings: string[]
 }
-export const planActions = (file_id: string, instruction: string) => sendJson<Plan>('POST', '/api/ai/actions/plan', { file_id, instruction })
+/** Plan for one document, or several (each step then runs once per document). */
+export const planActions = (fileIds: string | string[], instruction: string) =>
+  sendJson<Plan>('POST', '/api/ai/actions/plan', { file_ids: Array.isArray(fileIds) ? fileIds : [fileIds], instruction })
 export interface ExecuteResult {
   outputs: FileOut[]
   data: { status?: string; steps?: { index: number; step: string; status: string; error: string | null }[] } & Record<string, unknown>
   warnings: string[]
   suggestions: Record<string, unknown>[]
 }
-export const executeActions = (file_id: string, plan: PlanStep[]) => sendJson<ExecuteResult>('POST', '/api/ai/actions/execute', { file_id, plan })
+export const executeActions = (fileIds: string | string[], plan: PlanStep[]) =>
+  sendJson<ExecuteResult>('POST', '/api/ai/actions/execute', { file_ids: Array.isArray(fileIds) ? fileIds : [fileIds], plan })
 
 export interface RedactCandidate {
   id: number
@@ -283,12 +366,39 @@ export const audioOverview = (body: { file_id?: string; space_id?: string; style
 export const renderAudio = (lines: { speaker: 'A' | 'B'; text: string }[], speed: number, title: string) =>
   sendJson<JobOut>('POST', '/api/ai/audio-overview/render', { lines, speed, title })
 
+export type SlideKind = 'section' | 'bullets' | 'chart' | 'quote' | 'closing'
+export interface Slide {
+  kind: SlideKind
+  title: string
+  bullets: string[]
+  notes: string
+  pages: number[]
+  chart?: { type: string; title: string; categories: string[]; series: { name: string; values: number[] }[] } | null
+}
+export interface SlideOutline {
+  title: string
+  subtitle: string
+  title_notes?: string
+  slides: Slide[]
+}
+export type SlideStyle = 'business' | 'pitch' | 'lecture' | 'minimal'
+export interface SlideBrand {
+  primary_color: string
+  font: string
+  logo_file_id?: string | null
+}
 export interface SlidesResult {
-  outline: { title: string; subtitle: string; slides: { kind: string; title: string; bullets: string[]; notes: string; pages: number[] }[] }
+  outline: SlideOutline
   slide_count: number
   outputs: FileOut[]
   warnings: string[]
 }
+/** Rewrite one slide with the model (returns that slide only). */
+export const refineSlide = (outline: SlideOutline, index: number, instruction: string, language?: string | null) =>
+  sendJson<{ index: number; slide: Slide }>('POST', '/api/ai/slides/refine', { outline, index, instruction, language: language || null })
+/** Re-build the .pptx and PDF of an edited outline (no model call). */
+export const renderSlides = (b: { outline: SlideOutline; style: SlideStyle; brand: SlideBrand; include_speaker_notes: boolean; name?: string }) =>
+  sendJson<SlidesResult>('POST', '/api/ai/slides/render', b)
 export const makeSlides = (body: {
   file_id?: string
   space_id?: string
@@ -330,7 +440,7 @@ export type SpaceRole = Role | 'owner'
 
 export interface SpaceSource {
   id: string
-  kind: 'library-doc' | 'upload' | 'url' | 'text' | 'note'
+  kind: 'library-doc' | 'upload' | 'url' | 'text' | 'note' | 'connector'
   title: string
   ref: string
   pages: number
@@ -341,11 +451,24 @@ export interface SpaceSource {
 }
 export interface OverviewItem {
   id: string
-  kind: 'summary' | 'theme' | 'source' | 'questions' | 'text' | 'note' | 'logo'
+  kind: 'summary' | 'theme' | 'source' | 'questions' | 'text' | 'note' | 'logo' | 'audio'
   title: string
   body: string
   questions: string[]
   source_ids: string[]
+  // kind 'audio': the podcast script, and the MP3 stored with the space
+  lines?: { speaker: 'A' | 'B'; text: string }[]
+  audio_key?: string | null
+  /** Upload-store MP3 to attach on save (e.g. a server rendering). */
+  audio_file_id?: string | null
+  duration_seconds?: number | null
+}
+export interface OrgShare {
+  id: string
+  org_id: string
+  org_name: string
+  role: Role
+  created: string
 }
 export interface Space {
   id: string
@@ -358,6 +481,8 @@ export interface Space {
   sources: number
   members: number
   shared: boolean
+  org_shared?: boolean
+  via_org?: string
   created: string
   updated: string
   invited_at?: string
@@ -443,7 +568,7 @@ export const spacesApi = {
   get: (id: string) => getJson<SpaceDetail>(S(id)),
   update: (id: string, b: { name?: string; description?: string; theme?: Record<string, string> }) => sendJson<SpaceDetail>('PUT', S(id), b),
   remove: (id: string) => sendJson<{ deleted: boolean }>('DELETE', S(id)),
-  addSource: (id: string, b: { kind: SpaceSource['kind']; file_id?: string; doc_id?: string; url?: string; text?: string; title?: string }) =>
+  addSource: (id: string, b: { kind: SpaceSource['kind']; file_id?: string; doc_id?: string; url?: string; text?: string; title?: string; provider?: string; item_id?: string }) =>
     sendJson<SpaceSource>('POST', S(id, '/sources'), b),
   renameSource: (id: string, sid: string, title: string) => sendJson<SpaceSource>('PATCH', S(id, `/sources/${sid}`), { title }),
   removeSource: (id: string, sid: string) => sendJson<{ deleted: boolean }>('DELETE', S(id, `/sources/${sid}`)),
@@ -455,6 +580,11 @@ export const spacesApi = {
   saveOverview: (id: string, items: OverviewItem[], logo_file_id?: string | null, remove_logo?: boolean) =>
     sendJson<{ overview: SpaceDetail['overview'] }>('PUT', S(id, '/overview'), { items, logo_file_id, remove_logo }),
   logoUrl: (id: string) => S(id, '/logo'),
+  audioUrl: (id: string, key: string) => S(id, `/audio/${encodeURIComponent(key)}`),
+  duplicate: (id: string, name?: string) => sendJson<SpaceDetail>('POST', S(id, '/duplicate'), { name: name || null }),
+  orgShares: (id: string) => getJson<{ shares: OrgShare[]; organizations: { id: string; name: string }[] }>(S(id, '/org-shares')),
+  addOrgShare: (id: string, org_id: string, role: Role) => sendJson<OrgShare>('POST', S(id, '/org-shares'), { org_id, role }),
+  removeOrgShare: (id: string, shareId: string) => sendJson<{ deleted: boolean }>('DELETE', S(id, `/org-shares/${shareId}`)),
   compare: (id: string, instruction: string) => sendJson<CompareResult>('POST', S(id, '/compare'), { instruction }),
   notes: (id: string) => getJson<{ notes: Note[] }>(S(id, '/notes')),
   addNote: (id: string, b: { title?: string; body: string; origin?: 'user' | 'ai'; citations?: Partial<Citation>[] }) => sendJson<Note>('POST', S(id, '/notes'), b),

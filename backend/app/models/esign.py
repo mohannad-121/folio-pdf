@@ -211,3 +211,65 @@ class EsignVerification(Base):
     used: Mapped[bool] = mapped_column(Boolean, default=False)
     ip: Mapped[str] = mapped_column(String(64), default="")
     created: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class EsignWorkflow(Base):
+    """A reusable routing recipe (Acrobat Sign "custom workflow").
+
+    ``steps``: ``[{role, recipient_slot, auth_method, order?, condition?: {field, op, value}}]``.
+    ``document_slots``: ``[{key, label, template_id?, required}]``. ``locked`` says which defaults a
+    sender may not change when starting it (``{message, expiry, auth}`` booleans). ``post_actions``:
+    ``{email_copies: [emails], webhook_url}``.
+    """
+
+    __tablename__ = "esign_workflows"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(String(2000), default="")
+    message: Mapped[str] = mapped_column(Text, default="")
+    expires_in_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    steps: Mapped[list] = mapped_column(JSON, default=list)
+    document_slots: Mapped[list] = mapped_column(JSON, default=list)
+    locked: Mapped[dict] = mapped_column(JSON, default=dict)
+    cc: Mapped[list] = mapped_column(JSON, default=list)
+    post_actions: Mapped[dict] = mapped_column(JSON, default=dict)
+    runs: Mapped[int] = mapped_column(Integer, default=0)
+    created: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class EsignWorkflowRun(Base):
+    """An agreement started from a workflow: per-participant step conditions and post actions."""
+
+    __tablename__ = "esign_workflow_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    workflow_id: Mapped[str] = mapped_column(String(36), index=True)
+    owner: Mapped[str] = mapped_column(String(80), index=True)
+    agreement_id: Mapped[str] = mapped_column(String(36), unique=True, index=True)
+    # [{participant_id, step, condition}]: conditions are evaluated when the step before finishes.
+    steps: Mapped[list] = mapped_column(JSON, default=list)
+    post_actions: Mapped[dict] = mapped_column(JSON, default=dict)
+    post_actions_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    created: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class EsignBranding(Base):
+    """Signing-experience branding for one sender (``owner``) or one organization (``org_id``)."""
+
+    __tablename__ = "esign_branding"
+    __table_args__ = (UniqueConstraint("scope_key", name="uq_esign_branding_scope"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    scope_key: Mapped[str] = mapped_column(String(120))  # "owner:<owner>" | "org:<org id>"
+    owner: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)
+    org_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    company_name: Mapped[str] = mapped_column(String(200), default="")
+    logo_file_key: Mapped[str] = mapped_column(String(64), default="")
+    accent_color: Mapped[str] = mapped_column(String(7), default="")
+    email_footer: Mapped[str] = mapped_column(String(1000), default="")
+    redirect_url: Mapped[str] = mapped_column(String(2000), default="")
+    updated_by: Mapped[str] = mapped_column(String(80), default="")
+    updated: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

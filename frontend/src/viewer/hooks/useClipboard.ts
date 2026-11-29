@@ -1,13 +1,69 @@
 /**
  * Clipboard for the page: Ctrl+V pastes an image (as an `image` op) or text (as a `freetext` box)
  * onto the current page; Ctrl+C / Ctrl+X copy or cut the selected object, which pastes as a copy.
+ * When a node of the content panel is selected, Ctrl+C / Ctrl+X copy or cut that existing content
+ * object and Ctrl+V draws it on the current page (POST /api/edit/content-ops copy-to-page).
  * Copying selected document text is left to the browser (pdf.js text layer).
  */
 import { useEffect } from 'react'
-import { uploadFiles } from '../../lib/api'
+import { uploadFiles, type ToolResult } from '../../lib/api'
+import type { MessageKey } from '../../lib/i18n'
+import { contentOps, type ContentOp } from '../api'
+import { runServerChange } from '../docSwap'
 import { opLabel, opSummary, translateOp } from '../ops'
-import { useViewer } from '../store'
+import { useViewer, type ContentSelection } from '../store'
 import type { EditOp, RectT } from '../types'
+import { translate } from '../../lib/i18n'
+
+const CONTENT_MIME = 'application/x-folio-content'
+
+/** A content object copied (or cut) from the content panel, waiting to be pasted. */
+let contentClip: (ContentSelection & { cut: boolean; text: string }) | null = null
+
+/** What Ctrl+V would paste from the content panel, if anything (for menus). */
+export function contentClipboard(): (ContentSelection & { cut: boolean }) | null {
+  return contentClip
+}
+
+/** Remember a content-panel node for pasting (Ctrl+C / Ctrl+X or the panel's menu). */
+export function copyContentNode(sel: ContentSelection, cut: boolean): string {
+  const text = `[${sel.kind}] ${sel.label}`.slice(0, 200)
+  contentClip = { ...sel, cut, text }
+  useViewer.getState().notify('info', `${cut ? 'Cut' : 'Copied'} ${sel.kind} — select a page and press Ctrl+V to paste`)
+  return text
+}
+
+/**
+ * Draw the copied content object on `targetPage` (default: the current page) as a new version of the
+ * document; a cut object is removed from its page in the same step.
+ */
+export async function pasteContentNode(targetPage?: number): Promise<ToolResult | null> {
+  const s = useViewer.getState()
+  const clip = contentClip
+  if (!clip) return null
+  if (clip.fileId !== s.fileId) {
+    s.notify('warning', 'The copied object belongs to an earlier version of this document: copy it again')
+    contentClip = null
+    return null
+  }
+  const page = targetPage ?? s.currentPage
+  if (clip.cut && page === clip.page) {
+    s.notify('info', 'The object is already on this page')
+    return null
+  }
+  const ops: ContentOp[] = [{ op: 'copy-to-page', path: clip.path, target_page: page }]
+  if (clip.cut) ops.push({ op: 'delete', path: clip.path })
+  const r = await runServerChange((fid, password) => contentOps(fid, clip.page, ops, password), {
+    label: translate('viewer.hooks.useClipboard.pastingTheObject') as MessageKey,
+    contentChanged: true,
+    success: clip.cut ? translate('viewer.hooks.useClipboard.movedToPagePage', { page }) : translate('viewer.hooks.useClipboard.pastedOnPagePage', { page }),
+  })
+  if (r) {
+    contentClip = null
+    useViewer.getState().setContentSel(null)
+  }
+  return r
+}
 
 const OP_MIME = 'application/x-folio-op'
 /** Fallback when the browser drops custom clipboard types: the last object copied in this tab. */
@@ -19,7 +75,7 @@ function isEditableTarget(t: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable
 }
 
-const NOT_COPYABLE = new Set<EditOp['type']>(['replace_text', 'erase', 'edit_image', 'delete_image', 'replace_image', 'delete_annot', 'update_annot', 'delete_link', 'form_value', 'rotate_page', 'delete_page', 'insert_blank_page', 'move_page', 'reorder_pages', 'crop_page', 'set_metadata'])
+const NOT_COPYABLE = new Set<EditOp['type']>(['replace_text', 'erase', 'edit_image', 'edit_path', 'delete_image', 'replace_image', 'delete_annot', 'update_annot', 'delete_link', 'form_value', 'rotate_page', 'delete_page', 'insert_blank_page', 'move_page', 'reorder_pages', 'crop_page', 'set_metadata'])
 
 function pageSize(page: number): { w: number; h: number } {
   const p = useViewer.getState().info?.pages[page - 1]
@@ -111,12 +167,23 @@ export function useClipboard(enabled: boolean) {
       const sel = window.getSelection()
       if (sel && !sel.isCollapsed && sel.toString().trim()) return // copying document text: native
       const po = selectedOp()
+      const st = useViewer.getState()
+      if (!po && st.contentSel && st.contentSel.fileId === st.fileId && e.clipboardData) {
+        // an existing content object picked in the content panel
+        e.preventDefault()
+        const text = copyContentNode(st.contentSel, cut)
+        e.clipboardData.setData(CONTENT_MIME, text)
+        e.clipboardData.setData('text/plain', text)
+        lastCopied = null
+        return
+      }
       if (!po || !e.clipboardData) return
       e.preventDefault()
       const text = opSummary(po.op) || opLabel(po.op)
       e.clipboardData.setData(OP_MIME, JSON.stringify(po.op))
       e.clipboardData.setData('text/plain', text)
       lastCopied = { op: po.op, text }
+      contentClip = null
       const s = useViewer.getState()
       if (cut) s.removeOp(po.id)
       s.notify('info', `${opLabel(po.op)} ${cut ? 'cut' : 'copied'}`)
@@ -127,6 +194,12 @@ export function useClipboard(enabled: boolean) {
       if (e.defaultPrevented || isEditableTarget(e.target) || blocked()) return
       const dt = e.clipboardData
       if (!dt) return
+      const plain = dt.getData('text/plain')
+      if (contentClip && (dt.getData(CONTENT_MIME) || plain === contentClip.text)) {
+        e.preventDefault()
+        void pasteContentNode()
+        return
+      }
       const raw = dt.getData(OP_MIME)
       if (raw) {
         try {

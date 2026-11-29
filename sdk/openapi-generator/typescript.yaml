@@ -1,0 +1,11 @@
+# openapi-generator config for the TypeScript (fetch) client. Used by scripts/gen-sdks.sh.
+generatorName: typescript-fetch
+outputDir: sdk/generated/typescript
+additionalProperties:
+  npmName: "@folio-pdf/client"
+  npmVersion: "1.0.0"
+  supportsES6: true
+  withInterfaces: true
+  typescriptThreePlus: true
+  modelPropertyNaming: original
+  enumPropertyNaming: original

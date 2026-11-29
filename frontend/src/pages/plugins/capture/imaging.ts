@@ -4,15 +4,16 @@
  * full resolution (app/tools/capture.py), so these only need to look right on screen.
  */
 import type { Quad } from './detect'
+import { translate } from '../../../lib/i18n'
 
 export type FilterName = 'original' | 'auto' | 'gray' | 'bw' | 'whiteboard'
 
 export const FILTERS: { value: FilterName; label: string }[] = [
-  { value: 'auto', label: 'Auto colour' },
-  { value: 'original', label: 'Original' },
-  { value: 'gray', label: 'Grayscale' },
-  { value: 'bw', label: 'B&W document' },
-  { value: 'whiteboard', label: 'Whiteboard' },
+  { value: 'auto', get label() { return translate('capture.imaging.autoColour') } },
+  { value: 'original', get label() { return translate('capture.imaging.original') } },
+  { value: 'gray', get label() { return translate('capture.imaging.grayscale') } },
+  { value: 'bw', get label() { return translate('capture.imaging.bWDocument') } },
+  { value: 'whiteboard', get label() { return translate('capture.imaging.whiteboard') } },
 ]
 
 export interface Decoded {
@@ -254,5 +255,5 @@ export function applyFilter(canvas: HTMLCanvasElement, filter: FilterName): HTML
 }
 
 export function canvasToBlob(c: HTMLCanvasElement, type = 'image/jpeg', quality = 0.9): Promise<Blob> {
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode image'))), type, quality))
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error(translate('capture.imaging.couldNotEncodeImage')))), type, quality))
 }

@@ -8,6 +8,7 @@ import { renderUrl } from '../../../lib/api'
 import { Switch } from '../../../components/ui'
 import { PageView } from './PageView'
 import { pageSize, pairLabel, RENDER_SCALE, type Change, type DocSlot, type Pair } from './compareApi'
+import { useT } from '../../../lib/i18n'
 
 interface Props {
   kind: 'overlay' | 'swipe'
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function OverlayView({ kind, old: oldSlot, new: newSlot, pair, changes, selectedId, onSelect, showMarks, zoom }: Props) {
+  const t = useT()
   const [blend, setBlend] = useState(50)
   const [diff, setDiff] = useState(false)
   const [split, setSplit] = useState(50)
@@ -35,7 +37,7 @@ export function OverlayView({ kind, old: oldSlot, new: newSlot, pair, changes, s
     return (
       <div className="min-h-0 flex-1 overflow-auto bg-surface-2 p-4">
         <p className={clsx('mb-3 text-center text-sm', side === 'new' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300')}>
-          {pairLabel(pair)} {side === 'new' ? 'was inserted and has no counterpart in the old version.' : 'was deleted and has no counterpart in the new version.'}
+          {pairLabel(pair)} {side === 'new' ? t('compare.overlayView.wasInsertedAndHasNo') : t('compare.overlayView.wasDeletedAndHasNo')}
         </p>
         <div className="mx-auto" style={{ width: `${Math.min(zoom, 100)}%`, maxWidth: 900 }}>
           <PageView key={`${side}-${page}`} slot={slot} side={side} page={page} changes={changes} selectedId={selectedId} onSelect={onSelect} showMarks={showMarks} frame={showMarks ? (side === 'new' ? 'green' : 'red') : null} eager />
@@ -59,22 +61,22 @@ export function OverlayView({ kind, old: oldSlot, new: newSlot, pair, changes, s
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2 text-xs">
         <span className="font-medium">
           {pairLabel(pair)}
-          {pair.status === 'moved' && <span className="ml-1 text-blue-600 dark:text-blue-400">(moved)</span>}
+          {pair.status === 'moved' && <span className="ml-1 text-blue-600 dark:text-blue-400">{t('compare.overlayView.moved')}</span>}
         </span>
         {kind === 'overlay' ? (
           <>
             <label className="flex min-w-[14rem] flex-1 items-center gap-2">
-              <span className="text-red-700 dark:text-red-300">Old</span>
-              <input type="range" min={0} max={100} value={blend} disabled={diff} onChange={(e) => setBlend(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label="Blend between old and new" aria-valuetext={`${100 - blend}% old, ${blend}% new`} />
-              <span className="text-emerald-700 dark:text-emerald-300">New</span>
+              <span className="text-red-700 dark:text-red-300">{t('common.old')}</span>
+              <input type="range" min={0} max={100} value={blend} disabled={diff} onChange={(e) => setBlend(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label={t('compare.overlayView.blendBetweenOldAndNew')} aria-valuetext={t('compare.overlayView.countOldBlendNew', { count: 100 - blend, blend })} />
+              <span className="text-emerald-700 dark:text-emerald-300">{t('common.new')}</span>
             </label>
-            <Switch size="sm" checked={diff} onChange={setDiff} label="Difference blend" />
+            <Switch size="sm" checked={diff} onChange={setDiff} label={t('compare.overlayView.differenceBlend')} />
           </>
         ) : (
           <label className="flex min-w-[14rem] flex-1 items-center gap-2">
-            <span className="text-red-700 dark:text-red-300">Old</span>
-            <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label="Swipe position" aria-valuetext={`${split}% old`} />
-            <span className="text-emerald-700 dark:text-emerald-300">New</span>
+            <span className="text-red-700 dark:text-red-300">{t('common.old')}</span>
+            <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} className="flex-1 accent-brand-600" aria-label={t('compare.overlayView.swipePosition')} aria-valuetext={t('compare.overlayView.splitOld', { split })} />
+            <span className="text-emerald-700 dark:text-emerald-300">{t('common.new')}</span>
           </label>
         )}
       </div>
@@ -101,7 +103,7 @@ export function OverlayView({ kind, old: oldSlot, new: newSlot, pair, changes, s
           <img
             key={oldSrc}
             src={oldSrc}
-            alt={`Old page ${pair.old_page}`}
+            alt={t('compare.overlayView.oldPageOldPage', { old_page: pair.old_page })}
             draggable={false}
             className="pointer-events-none absolute inset-0 z-[1] size-full bg-white select-none"
             style={
@@ -118,7 +120,7 @@ export function OverlayView({ kind, old: oldSlot, new: newSlot, pair, changes, s
             </div>
           )}
         </div>
-        {(Math.abs(w - oldSize.w) > 1 || Math.abs(h - oldSize.h) > 1) && <p className="mt-2 text-center text-xs text-muted">The pages differ in size; the old page is stretched to fit the new one.</p>}
+        {(Math.abs(w - oldSize.w) > 1 || Math.abs(h - oldSize.h) > 1) && <p className="mt-2 text-center text-xs text-muted">{t('compare.overlayView.thePagesDifferInSize')}</p>}
       </div>
     </div>
   )

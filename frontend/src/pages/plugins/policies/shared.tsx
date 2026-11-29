@@ -6,6 +6,7 @@ import clsx from 'clsx'
 import { downloadUrl, formatBytes, type FileOut } from '../../../lib/api'
 import { CATEGORY_LABELS } from '../../../lib/tools'
 import { acc, checkboxCls } from './sharedUtils'
+import { useT } from '../../../lib/i18n'
 
 export function Field({ label, help, children, className }: { label: ReactNode; help?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -80,11 +81,12 @@ export function Downloads({ files }: { files: FileOut[] }) {
 }
 
 export function PageHeader({ icon, title, children }: { icon: ReactNode; title: string; children?: ReactNode }) {
+  const t = useT()
   return (
     <header className="card-wash-strong relative mb-8 overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
-      <nav aria-label="Breadcrumb" className="relative mb-4 flex items-center gap-1 text-xs text-muted">
+      <nav aria-label={t('common.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
         <Link to="/" className="rounded transition hover:text-fg">
-          All tools
+          {t('common.allTools')}
         </Link>
         <ChevronRight size={12} aria-hidden="true" className="rtl:rotate-180" />
         <Link to="/#cat-security" className={clsx('rounded font-medium transition hover:underline', acc.text)}>

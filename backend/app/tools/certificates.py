@@ -17,6 +17,8 @@ What lives here (Acrobat's "Certificates" tool set):
   revisions, timestamps and LTV material, plus a revision list.
 * **Revisions** - every incremental update ends with ``%%EOF``; the bytes up to the end of revision
   *n* are themselves a complete PDF, which is how a signed revision is extracted and compared.
+* **Directory servers** - LDAP directories searched for other people's certificates (to encrypt for
+  them or to trust them); bind passwords are encrypted with the ID store key.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ import pymupdf
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -70,6 +72,7 @@ TOOL_TIERS: dict[str, str] = {
     "signature-revisions": "plus",
     "revision-diff": "plus",
     "revision-list": "plus",
+    "cert-directories": "pro",
 }
 TOOL_LABELS: dict[str, str] = {
     "digital-ids": "Digital ID store",
@@ -83,6 +86,7 @@ TOOL_LABELS: dict[str, str] = {
     "signature-revisions": "Signed revisions",
     "revision-diff": "Compare revisions",
     "revision-list": "List revisions",
+    "cert-directories": "Certificate directories (LDAP)",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/certs/ids"): "digital-ids",
@@ -105,13 +109,21 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("GET", "/api/certs/revisions/{file_id}"): "revision-list",
     ("POST", "/api/certs/revisions/extract"): "signature-revisions",
     ("POST", "/api/certs/revisions/diff"): "revision-diff",
+    ("GET", "/api/certs/directories"): "cert-directories",
+    ("POST", "/api/certs/directories"): "cert-directories",
+    ("DELETE", "/api/certs/directories/{directory_id}"): "cert-directories",
+    ("POST", "/api/certs/directories/{directory_id}/search"): "cert-directories",
+    ("POST", "/api/certs/directories/{directory_id}/import"): "cert-directories",
 }
 MULTI_INPUT_TOOLS: set[str] = {"electronic-seal"}
-NON_TASK_TOOLS: set[str] = {"digital-ids", "trust-store", "verify-pro", "revision-diff", "revision-list"}
+NON_TASK_TOOLS: set[str] = {
+    "digital-ids", "trust-store", "verify-pro", "revision-diff", "revision-list", "cert-directories",
+}  # fmt: skip
 FEATURES: dict[str, list[str]] = {
     "pro": [
         "Digital ID store, trusted identities, certified PDFs (DocMDP), PAdES B-T/LT/LTA signatures, "
         "document timestamps and electronic seals",
+        "LDAP directory servers: find colleagues' certificates for encryption and trust",
     ],
 }
 
@@ -2802,3 +2814,398 @@ def certs_config():
         "allow_private_urls": cert_settings.cert_allow_private_urls,
         "min_id_password": MIN_ID_PASSWORD,
     }
+
+
+# ---- LDAP certificate directories (Acrobat "Directory Servers") --------------------------------
+#
+# Search an organisation's directory for a colleague's certificate (to encrypt for them or to trust
+# their signatures). Every request resolves the host and connects to the vetted IP (private and
+# loopback addresses are refused unless FOLIO_CERT_ALLOW_PRIVATE_URLS), with short timeouts, a size
+# limit and the user's text escaped into the filter. Results are kept for a short while so a result
+# can be imported by fingerprint without trusting certificate bytes the browser sends back.
+
+_HOST_RE = re.compile(r"^(?=.{1,253}$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))*\.?$")
+_DN_RE = re.compile(r"^[^\x00-\x1f]{0,500}$")
+LDAP_CONNECT_TIMEOUT = 5
+LDAP_RECEIVE_TIMEOUT = 10
+LDAP_MAX_RESULTS = 50
+_SEARCH_CACHE_TTL = 15 * 60
+
+
+class _Limiter:
+    """Sliding-window limit per owner on directory searches (one process)."""
+
+    def __init__(self, limit: int, window: float) -> None:
+        import collections
+        import threading
+
+        self.limit, self.window = limit, window
+        self._hits: dict[str, collections.deque] = {}
+        self._lock = threading.Lock()
+        self._deque = collections.deque
+
+    def hit(self, key: str) -> None:
+        import time
+
+        now = time.monotonic()
+        with self._lock:
+            q = self._hits.setdefault(key, self._deque())
+            while q and q[0] <= now - self.window:
+                q.popleft()
+            if len(q) >= self.limit:
+                raise HTTPException(status_code=429, detail="Too many directory searches; wait a minute and try again")
+            q.append(now)
+            if len(self._hits) > 20_000:
+                for k in [k for k, v in self._hits.items() if not v][:5_000]:
+                    self._hits.pop(k, None)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+directory_limiter = _Limiter(30, 60)
+_found: dict[tuple[str, str, str], tuple[float, bytes]] = {}  # (owner, directory, fingerprint) -> (time, DER)
+
+
+def _remember(owner: str, directory_id: str, fp: str, der: bytes) -> None:
+    import time
+
+    now = time.monotonic()
+    if len(_found) > 5_000:
+        for k in [k for k, (t, _d) in _found.items() if now - t > _SEARCH_CACHE_TTL][:2_000] or list(_found)[:1_000]:
+            _found.pop(k, None)
+    _found[(owner, directory_id, fp)] = (now, der)
+
+
+def _recall(owner: str, directory_id: str, fp: str) -> bytes | None:
+    import time
+
+    hit = _found.get((owner, directory_id, fp))
+    if hit is None or time.monotonic() - hit[0] > _SEARCH_CACHE_TTL:
+        return None
+    return hit[1]
+
+
+def _check_ldap_host(host: str) -> str:
+    """Syntax check of a directory host name or IP literal (no DNS lookup)."""
+    import ipaddress
+
+    h = (host or "").strip().strip("[]")
+    try:
+        ipaddress.ip_address(h)
+        is_ip = True
+    except ValueError:
+        is_ip = False
+    if not is_ip and not _HOST_RE.match(h):
+        raise HTTPException(status_code=422, detail="Enter a host name or IP address (no scheme, path or port)")
+    return h
+
+
+def _vet_ldap_host(host: str) -> str:
+    """Resolve the directory host and return the address to connect to (refusing private ones)."""
+    import ipaddress
+
+    from .. import netsafety
+
+    h = _check_ldap_host(host)
+    low = h.lower().rstrip(".")
+    try:
+        ipaddress.ip_address(h)
+        ips = [h]
+    except ValueError:
+        if (low == "localhost" or low.endswith((".localhost", ".local", ".internal"))) and not (
+            cert_settings.cert_allow_private_urls
+        ):
+            raise HTTPException(status_code=400, detail="The directory host is a private or local address") from None
+        try:
+            ips = netsafety.resolve_host(h)
+        except netsafety.UnsafeURL as e:
+            raise HTTPException(status_code=502, detail=f"Could not resolve the directory host {h}") from e
+    if not ips:
+        raise HTTPException(status_code=502, detail=f"Could not resolve the directory host {h}")
+    if not cert_settings.cert_allow_private_urls and not all(netsafety.is_public_address(ip) for ip in ips):
+        raise HTTPException(
+            status_code=400,
+            detail="The directory host is a private or local address. An administrator can allow internal "
+            "directories with FOLIO_CERT_ALLOW_PRIVATE_URLS=true.",
+        )
+    return ips[0]
+
+
+class DirectoryIn(BaseModel):
+    id: str | None = None  # update this directory instead of adding one
+    name: str = Field(min_length=1, max_length=120)
+    host: str = Field(min_length=1, max_length=253)
+    port: int | None = Field(default=None, ge=1, le=65535)
+    base_dn: str = Field(default="", max_length=500)
+    bind_dn: str | None = Field(default=None, max_length=500)
+    bind_password: str | None = Field(default=None, max_length=500)  # None keeps the stored one, "" clears it
+    use_ssl: bool = False
+
+    @field_validator("name", "base_dn", "bind_dn")
+    @classmethod
+    def _clean(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not _DN_RE.match(v):
+            raise ValueError("control characters are not allowed")
+        return v
+
+
+def _directory_out(row: Any) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "name": row.name,
+        "host": row.host,
+        "port": row.port,
+        "base_dn": row.base_dn,
+        "bind_dn": row.bind_dn,
+        "has_password": row.bind_password_enc is not None,
+        "use_ssl": row.use_ssl,
+        "created_at": iso(row.created_at),
+        "updated_at": iso(row.updated_at),
+    }
+
+
+def _owner_directory(db: Session, owner: str, directory_id: str) -> Any:
+    from ..models.certificates import CertDirectory
+
+    if not re.fullmatch(r"[0-9a-f-]{36}", directory_id or ""):
+        raise HTTPException(status_code=404, detail="Directory not found")
+    row = db.get(CertDirectory, directory_id)
+    if row is None or row.owner != owner:
+        raise HTTPException(status_code=404, detail="Directory not found")
+    return row
+
+
+@router.get("/directories")
+def directory_list(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    from ..models.certificates import CertDirectory
+
+    rows = db.scalars(
+        select(CertDirectory).where(CertDirectory.owner == principal.subject).order_by(CertDirectory.created_at)
+    ).all()
+    return {"directories": [_directory_out(r) for r in rows], "count": len(rows),
+            "allow_private": cert_settings.cert_allow_private_urls}  # fmt: skip
+
+
+@router.post("/directories", response_model=ToolResult)
+def directory_save(req: DirectoryIn, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Add (or, with ``id``, update) an LDAP directory server."""
+    from ..models.certificates import CertDirectory
+
+    host = _check_ldap_host(req.host)
+    owner = principal.subject
+    if req.id:
+        row = _owner_directory(db, owner, req.id)
+    else:
+        n = db.scalar(select(func.count()).select_from(CertDirectory).where(CertDirectory.owner == owner)) or 0
+        if n >= 25:
+            raise HTTPException(status_code=409, detail="You can keep up to 25 directory servers")
+        row = CertDirectory(owner=owner)
+        db.add(row)
+    row.name = req.name
+    row.host = host
+    row.use_ssl = req.use_ssl
+    row.port = req.port or (636 if req.use_ssl else 389)
+    row.base_dn = req.base_dn
+    row.bind_dn = req.bind_dn or None
+    if req.bind_password is not None:
+        if req.bind_password == "":
+            row.bind_password_enc, row.key_id = None, None
+        else:
+            row.bind_password_enc, row.key_id = vault.encrypt(req.bind_password.encode("utf-8"))
+    db.flush()
+    warnings = []
+    if row.bind_dn and not row.use_ssl and row.bind_password_enc is not None:
+        warnings.append(
+            "The bind password is sent unencrypted without SSL/TLS (LDAPS); enable it if the server supports it"
+        )
+    return ToolResult(data=_directory_out(row), warnings=warnings)
+
+
+@router.delete("/directories/{directory_id}")
+def directory_delete(directory_id: str, principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    db.delete(_owner_directory(db, principal.subject, directory_id))
+    return {"deleted": directory_id}
+
+
+class DirectorySearch(BaseModel):
+    query: str = Field(min_length=1, max_length=100)
+    limit: int = Field(default=20, ge=1, le=LDAP_MAX_RESULTS)
+
+
+def ldap_filter(query: str) -> str:
+    """``(|(mail=*q*)(cn=*q*))`` with the query escaped (RFC 4515), so it can never change the filter."""
+    from ldap3.utils.conv import escape_filter_chars
+
+    q = escape_filter_chars(query.strip())
+    return f"(|(mail=*{q}*)(cn=*{q}*))"
+
+
+def _first(values: Any) -> str | None:
+    if isinstance(values, list | tuple):
+        values = values[0] if values else None
+    if isinstance(values, bytes):
+        values = values.decode("utf-8", "replace")
+    return str(values) if values not in (None, "") else None
+
+
+def _ldap_search(row: Any, ip: str, flt: str, limit: int) -> list[dict[str, Any]]:
+    """Bind and search; returns ldap3's response entries. Errors become 502s with the server's message."""
+    import ssl
+
+    import ldap3
+    from ldap3.core.exceptions import LDAPException
+
+    tls = ldap3.Tls(validate=ssl.CERT_REQUIRED, valid_names=[row.host]) if row.use_ssl else None
+    server = ldap3.Server(ip, port=row.port, use_ssl=row.use_ssl, tls=tls, connect_timeout=LDAP_CONNECT_TIMEOUT,
+                          get_info=ldap3.NONE)  # fmt: skip
+    password = vault.decrypt(row.bind_password_enc, row.key_id or "").decode("utf-8") if row.bind_password_enc else None
+    conn = None
+    try:
+        conn = ldap3.Connection(
+            server,
+            user=row.bind_dn or None,
+            password=password,
+            auto_bind=True,
+            read_only=True,
+            receive_timeout=LDAP_RECEIVE_TIMEOUT,
+            raise_exceptions=False,
+        )
+        conn.search(
+            row.base_dn or "",
+            flt,
+            search_scope=ldap3.SUBTREE,
+            attributes=["cn", "mail", "userCertificate;binary", "userSMIMECertificate"],
+            size_limit=limit,
+            time_limit=LDAP_RECEIVE_TIMEOUT,
+        )
+        return [e for e in (conn.response or []) if e.get("type") == "searchResEntry"]
+    except LDAPException as e:
+        raise HTTPException(status_code=502, detail=f"Directory {row.name}: {type(e).__name__}: {e}"[:400]) from e
+    except OSError as e:
+        raise HTTPException(status_code=502, detail=f"Could not reach directory {row.name}: {e}"[:400]) from e
+    finally:
+        if conn is not None:
+            try:
+                conn.unbind()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def _entry_certs(entry: dict[str, Any]) -> list:
+    from cryptography import x509
+
+    raw = entry.get("raw_attributes") or {}
+    blobs: list[bytes] = []
+    for key, vals in raw.items():
+        if key.lower().split(";")[0] in ("usercertificate", "usersmimecertificate"):
+            blobs.extend(v for v in (vals if isinstance(vals, list) else [vals]) if isinstance(v, bytes | bytearray))
+    out = []
+    for b in blobs[:10]:
+        try:
+            out.append(x509.load_der_x509_certificate(bytes(b)))
+        except Exception:  # noqa: BLE001 - PKCS#7 (userSMIMECertificate) or junk
+            try:
+                out.extend(load_certificates(bytes(b))[:5])
+            except HTTPException:
+                continue
+    return out
+
+
+@router.post("/directories/{directory_id}/search", response_model=ToolResult)
+def directory_search(
+    directory_id: str,
+    req: DirectorySearch,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Find people by name or e-mail and return the certificates the directory publishes for them."""
+    owner = principal.subject
+    row = _owner_directory(db, owner, directory_id)
+    directory_limiter.hit(owner)
+    ip = _vet_ldap_host(row.host)
+    entries = _ldap_search(row, ip, ldap_filter(req.query), req.limit)
+    trusted = {t.fingerprint for t in trust_rows(db, owner)}
+    results: list[dict[str, Any]] = []
+    from cryptography.hazmat.primitives import serialization
+
+    for e in entries:
+        attrs = e.get("attributes") or {}
+        cn, mail = _first(attrs.get("cn")), _first(attrs.get("mail"))
+        certs = _entry_certs(e)
+        if not certs:
+            results.append({"dn": e.get("dn"), "cn": cn, "mail": mail, "certificate": None})
+            continue
+        for c in certs:
+            info = cert_info(c)
+            _remember(owner, row.id, info["fingerprint"], c.public_bytes(serialization.Encoding.DER))
+            results.append({
+                "dn": e.get("dn"), "cn": cn, "mail": mail,
+                "certificate": {
+                    "subject": info["subject"], "common_name": info["common_name"],
+                    "email": info["email"] or mail, "issuer": info["issuer"], "serial": info["serial"],
+                    "not_before": info["not_before"], "not_after": info["not_after"], "expired": info["expired"],
+                    "fingerprint": info["fingerprint"], "key_usage": info["key_usage"],
+                    "trusted": info["fingerprint"] in trusted, "pem": _pem(c),
+                },
+            })  # fmt: skip
+    return ToolResult(data={"directory": _directory_out(row), "query": req.query, "results": results,
+                            "count": len(results), "truncated": len(entries) >= req.limit})  # fmt: skip
+
+
+class DirectoryImport(BaseModel):
+    fingerprint: str = Field(min_length=10, max_length=100)
+    trust: TrustFlags = Field(default_factory=TrustFlags)
+
+
+@router.post("/directories/{directory_id}/import", response_model=ToolResult)
+def directory_import(
+    directory_id: str,
+    req: DirectoryImport,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Add a certificate from the latest search of this directory to the trusted identities."""
+    from cryptography import x509
+
+    owner = principal.subject
+    row = _owner_directory(db, owner, directory_id)
+    fp = req.fingerprint.strip().upper()
+    der = _recall(owner, row.id, fp)
+    if der is None:
+        raise HTTPException(status_code=404, detail="That certificate is not in a recent search result; search again")
+    cert = x509.load_der_x509_certificate(der)
+    existing = db.scalar(
+        select(TrustedCertificate).where(TrustedCertificate.owner == owner, TrustedCertificate.fingerprint == fp)
+    )
+    if existing is not None:
+        return ToolResult(data={"added": None, "existing": _trust_out(existing)}, warnings=["Already trusted"])
+    info = cert_info(cert)
+    trusted = TrustedCertificate(
+        owner=owner,
+        subject=info["subject"][:1000],
+        common_name=(info["common_name"] or "")[:255] or None,
+        issuer=info["issuer"][:1000],
+        serial=info["serial"][:80],
+        not_before=to_naive_utc(cert.not_valid_before_utc),
+        not_after=to_naive_utc(cert.not_valid_after_utc),
+        fingerprint=fp,
+        is_ca=info["is_ca"],
+        cert_der=der,
+        trust_signatures=req.trust.signatures,
+        trust_certified_documents=req.trust.certified_documents,
+        trust_dynamic_content=req.trust.dynamic_content,
+        trust_javascript=req.trust.javascript,
+        source=f"LDAP: {row.name}"[:255],
+    )
+    try:
+        with db.begin_nested():
+            db.add(trusted)
+    except IntegrityError:
+        return ToolResult(data={"added": None}, warnings=["Already trusted"])
+    warnings = [f"{info['common_name'] or info['subject']}: certificate has expired"] if info["expired"] else []
+    return ToolResult(data={"added": _trust_out(trusted)}, warnings=warnings)

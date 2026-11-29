@@ -684,3 +684,193 @@ def test_ghostscript_plate_parsing(monkeypatch, tmp_path):
     plates, w, h = production._plates_ghostscript("gs", tmp_path / "in.pdf", 0, 72, tmp_path)
     assert (w, h) == (10, 5)
     assert int(plates["Cyan"].max()) == 0 and int(plates["PANTONE 185 C"].min()) == 255
+
+
+# ---- transparency flattener (app.flattener), Flattener Preview and presets ---------------------------------
+
+
+def _glass_pdf() -> bytes:
+    """Text above and under one translucent rectangle, plus text far away from it."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((72, 100), "Heading stays vector", fontsize=20, fontname="tiro")
+    page.insert_text((80, 420), "Under the glass", fontsize=14, fontname="helv")
+    page.draw_rect(pymupdf.Rect(60, 380, 300, 460), color=None, fill=(1, 0, 0), fill_opacity=0.5)
+    page.insert_text((80, 445), "Over the glass", fontsize=14, fontname="cour")
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def test_region_flattening_keeps_vector_text_and_removes_transparency(tmp_path):
+    from app import flattener
+
+    src = tmp_path / "glass.pdf"
+    src.write_bytes(_glass_pdf())
+    with pikepdf.open(src) as pdf:
+        assert flattener.transparent_pages(pdf) == [0]
+        an = flattener.analyze_page(pdf.pages[0])
+        assert an.ok and len(an.transparent) == 1 and an.transparent[0].kind == "path"
+        assert len(an.regions) == 1
+    dst = tmp_path / "flat.pdf"
+    rep = flattener.flatten_file(src, None, dst, flattener.preset_options("high"))
+    assert rep["flattened"] == 1 and rep["pages"][0]["mode"] == "regions"
+    with pikepdf.open(dst) as pdf:
+        assert flattener.transparent_pages(pdf) == []  # no ExtGState alpha, soft mask or blend mode left
+        assert "/Group" not in pdf.pages[0].obj
+        images = list(pdf.pages[0].Resources.XObject.keys())
+        assert len(images) == 1  # one raster for the one region
+    out = _open(dst.read_bytes())
+    text = out[0].get_text()
+    for words in ("Heading stays vector", "Under the glass", "Over the glass"):
+        assert words in text  # every text stays extractable
+    fonts = {f[3] for f in out[0].get_fonts()}
+    assert {"Times-Roman", "Helvetica", "Courier"} <= fonts  # in the original fonts
+    # the heading is far from the region and stays live, visible vector text
+    spans = [s for b in out[0].get_text("dict")["blocks"] for line in b.get("lines", []) for s in line["spans"]]
+    heading = next(s for s in spans if "Heading" in s["text"])
+    assert heading["font"].startswith("Times") and heading["alpha"] == 255
+    # the translucent red is baked into the raster
+    pix = out[0].get_pixmap(dpi=72)
+    r, g, b = pix.pixel(250, 400)
+    assert r > 200 and 100 < g < 160 and 100 < b < 160
+
+
+def test_flattener_text_to_outlines_and_full_page_fallback(tmp_path, monkeypatch):
+    from app import flattener
+
+    src = tmp_path / "glass.pdf"
+    src.write_bytes(_glass_pdf())
+    with pikepdf.open(src) as pdf:
+        an = flattener.analyze_page(pdf.pages[0])
+    low = flattener.preset_options("low")
+    high = flattener.preset_options("high")
+    assert {o.index for o in an.outlined_text(low)} > {o.index for o in an.outlined_text(high)}
+    # region detection failure falls back to rasterising the whole page, text kept as invisible text
+    monkeypatch.setattr(flattener, "analyze_page", lambda page, opts=None: flattener.PageAnalysis(False, error="boom"))
+    dst = tmp_path / "full.pdf"
+    rep = flattener.flatten_file(src, None, dst, low)
+    assert rep["pages"][0]["mode"] == "full-page" and any("boom" in w for w in rep["warnings"])
+    assert "Under the glass" in _open(dst.read_bytes())[0].get_text()
+
+
+def test_flattener_preview_highlights_and_counts(client):
+    fid = upload(client, _glass_pdf(), "glass.pdf")["file_id"]
+    counts = None
+    for hl in ("transparent-objects", "affected-objects", "rasterized-regions", "text-outlined"):
+        r = client.post("/api/production/flattener-preview", json={"file_id": fid, "page": 1, "highlight": hl,
+                                                                   "preset": "high", "dpi": 48})
+        assert r.status_code == 200, r.text
+        res = r.json()
+        assert res["data"]["png"].startswith("data:image/png;base64,") and res["outputs"][0]["name"].endswith(".png")
+        counts = res["data"]["counts"]
+    assert counts["transparent-objects"] == 1 and counts["rasterized-regions"] == 1
+    assert counts["text-outlined"] == 1  # the text under the glass; the text over it stays live
+    r = client.post("/api/production/flattener-preview", json={"file_id": fid, "preset": "low", "dpi": 48,
+                                                               "highlight": "text-outlined"})
+    assert r.json()["data"]["counts"]["text-outlined"] == 2
+    assert client.post("/api/production/flattener-preview", json={"file_id": fid, "page": 9}).status_code == 404
+    assert client.post("/api/production/flattener-preview",
+                       json={"file_id": fid, "highlight": "bogus"}).status_code == 422
+
+
+def test_flattener_presets_crud_and_apply(client):
+    r = client.get("/api/production/flattener-presets")
+    assert r.status_code == 200 and {p["id"] for p in r.json()["presets"]} >= {"low", "medium", "high"}
+    r = client.post("/api/production/flattener-presets", json={"name": "Press 2400", "line_art_dpi": 2400,
+                                                               "raster_dpi": 400})
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    assert r.json()["settings"]["line_art_dpi"] == 2400
+    assert client.post("/api/production/flattener-presets", json={"name": "high"}).status_code == 422
+    assert client.post("/api/production/flattener-presets", json={"name": "x", "raster_dpi": 5}).status_code == 422
+    fid = upload(client, _glass_pdf(), "glass.pdf")["file_id"]
+    r = client.post("/api/production/flattener-presets/apply", json={"file_id": fid, "preset": pid, "pages": "1",
+                                                                      "settings": {"line_art_dpi": 300}})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["data"]["preset"] == "Press 2400" and res["data"]["settings"]["line_art_dpi"] == 300
+    assert res["data"]["pages"][0]["dpi"] == [400]
+    raw = download(client, res["outputs"][0])
+    with pikepdf.open(io.BytesIO(raw)) as pdf:
+        from app.flattener import transparent_pages
+
+        assert transparent_pages(pdf) == []
+    assert "Over the glass" in _open(raw)[0].get_text()
+    assert client.delete(f"/api/production/flattener-presets/{pid}").status_code == 204
+    assert client.delete(f"/api/production/flattener-presets/{pid}").status_code == 404
+    r = client.post("/api/production/flattener-presets/apply", json={"file_id": fid, "preset": pid})
+    assert r.status_code == 404
+
+
+def test_separations_plate_metadata_boxes_and_overprint_warning(client, monkeypatch):
+    monkeypatch.setattr(production, "ghostscript_bin", lambda: None)
+    doc = _open(_cyan_pdf())
+    doc[0].set_trimbox(pymupdf.Rect(20, 20, 575, 822))
+    fid = upload(client, doc.tobytes(), "cyan.pdf")["file_id"]
+    r = client.post("/api/production/separations", json={"file_id": fid, "dpi": 24, "simulate_overprint": True})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    plates = {p["name"]: p for p in res["data"]["plates"]}
+    assert plates["Cyan"]["cmyk"] == [100.0, 0.0, 0.0, 0.0] and plates["Cyan"]["rgb"].startswith("#")
+    sizes = {(p["png"][:30]) for p in res["data"]["plates"]}
+    assert sizes  # every plate is inlined
+    assert res["data"]["boxes"]["trim"] == [20.0, 20.0, 575.0, 822.0]
+    assert res["data"]["boxes"]["media"] == [0.0, 0.0, 595.0, 842.0]
+    assert res["data"]["overprint_simulated"] is False
+    assert any("Overprint simulation needs Ghostscript" in w for w in res["warnings"])
+
+
+def test_colorspace_objects_from_preflight_scan(client):
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.draw_rect(pymupdf.Rect(100, 100, 200, 200), color=None, fill=(1, 0, 0))  # DeviceRGB
+    page.draw_rect(pymupdf.Rect(300, 100, 400, 200), color=None, fill=(0, 1, 0, 0))  # DeviceCMYK
+    page.insert_text((72, 400), "Gray text", fontsize=12, color=(0.5,))
+    fid = upload(client, doc.tobytes(), "cs.pdf")["file_id"]
+    r = client.post("/api/production/colorspace-objects", json={"file_id": fid, "page": 1})
+    assert r.status_code == 200, r.text
+    data = r.json()["data"]
+    assert data["counts"]["DeviceRGB"] >= 1 and data["counts"]["DeviceCMYK"] >= 1 and data["counts"]["DeviceGray"] >= 1
+    rgb = next(o for o in data["objects"] if o["colorspace"] == "DeviceRGB")
+    assert rgb["bbox"] == pytest.approx([100, 100, 200, 200], abs=0.5)
+    gray_text = next(o for o in data["objects"] if o["colorspace"] == "DeviceGray" and o["kind"] == "text")
+    assert gray_text["bbox"][1] < 400 < gray_text["bbox"][3] + 2
+    assert client.post("/api/production/colorspace-objects", json={"file_id": fid, "page": 3}).status_code == 404
+
+
+def test_flattener_preset_names_and_page_overflow_warning(client):
+    for name in ("Low resolution", "high resolution ", "MEDIUM"):
+        assert client.post("/api/production/flattener-presets", json={"name": name}).status_code == 422
+    fid = upload(client, _glass_pdf(), "glass.pdf")["file_id"]
+    r = client.post("/api/production/flattener-presets/apply", json={"file_id": fid, "preset": "low",
+                                                                      "pages": "1-999"})
+    assert r.status_code == 200, r.text
+    assert any("beyond 1" in w for w in r.json()["warnings"])
+
+
+def test_flattener_renders_cmyk_regions_in_cmyk_documents(tmp_path):
+    from app import flattener
+
+    doc = pymupdf.open()
+    doc.new_page(width=300, height=300)
+    src = tmp_path / "src.pdf"
+    doc.save(src)
+    doc.close()
+    with pikepdf.open(src, allow_overwriting_input=True) as pdf:
+        pg = pdf.pages[0]
+        gs = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.ExtGState, ca=0.5))
+        pg.obj.Resources = pikepdf.Dictionary(ExtGState=pikepdf.Dictionary(GS1=gs))
+        pg.obj.Contents = pdf.make_stream(b"0 0 0 1 k 20 20 100 100 re f q /GS1 gs 0.8 0.1 0 0 k 50 50 100 100 re f Q")
+        assert flattener.blending_space(pdf, pg) == "cmyk"
+        pdf.save(src)
+    dst = tmp_path / "flat.pdf"
+    rep = flattener.flatten_file(src, None, dst, flattener.preset_options("low"))
+    assert rep["flattened"] == 1
+    with pikepdf.open(dst) as pdf:
+        spaces = {str(x.get("/ColorSpace")) for x in pdf.pages[0].images.values()}
+        assert spaces == {"/DeviceCMYK"}
+    rgb = flattener.preset_options("low", {"raster_colorspace": "rgb"})
+    flattener.flatten_file(src, None, dst, rgb)
+    with pikepdf.open(dst) as pdf:
+        assert {str(x.get("/ColorSpace")) for x in pdf.pages[0].images.values()} == {"/DeviceRGB"}

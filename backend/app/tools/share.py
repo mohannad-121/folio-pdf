@@ -86,7 +86,7 @@ from ..db import get_db, iso, to_naive_utc, utcnow, valid_uuid
 from ..models.library import LibraryDocument
 from ..models.share import ReviewComment, ShareEvent, ShareInvite, ShareLink, ShareReviewer
 from ..storage import store
-from .library import doc_out, library_owner, service
+from .library import doc_out, library_owner, queue_event, service
 from .notifications import notify, notify_settings
 
 log = logging.getLogger("folio.share")
@@ -144,6 +144,7 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
             ("POST", "/public/{token}/reviewers/me"),
             ("POST", "/public/{token}/reviewers/me/complete"),
             ("POST", "/public/{token}/events"),
+            ("POST", "/public/{token}/open"),
         ]
     },
     ("POST", _P + "/links/{link_id}/merge"): "shared-review-merge",
@@ -384,7 +385,29 @@ def _check_live(db: Session, link: ShareLink) -> LibraryDocument:
     doc = db.get(LibraryDocument, link.doc_id)
     if doc is None or doc.owner != link.owner or doc.trashed_at is not None:
         raise _err(410, "unavailable", "This document is no longer available.")
+    verdict = _policy_verdict(db, doc)
+    if verdict is not None:
+        state = verdict["state"]
+        message = (
+            "The owner revoked access to this document."
+            if state == "revoked"
+            else "This document has expired under its security policy."
+        )
+        raise _err(410, f"policy_{state}", message)
     return doc
+
+
+def _policy_verdict(db: Session, doc: LibraryDocument) -> dict | None:
+    """A Folio-managed security policy that revoked or expired the shared file (see tools.policies)."""
+    try:
+        from .policies import policy_block
+    except Exception:  # noqa: BLE001 - the policies module is optional
+        return None
+    try:
+        return policy_block(db, service.document_path(doc))
+    except Exception as e:  # noqa: BLE001 - a registry problem must not take sharing down
+        log.warning("Policy check failed for library document %s: %s", doc.id, e)
+        return None
 
 
 _OWNER_COOKIE = "folio_share_owner"
@@ -569,6 +592,21 @@ def _event(
     db.add(ev)
     db.flush()
     return ev
+
+
+def _hook(db: Session, ctx: Ctx, event: str, **extra: Any) -> None:
+    """Queue an owner-level webhook event; it is delivered after the request's session commits."""
+    try:
+        label = _who(ctx) if (ctx.reviewer or ctx.invite) else "Anonymous visitor"
+        data: dict[str, Any] = {
+            "link_id": ctx.link.id,
+            "document": {"id": ctx.doc.id, "name": ctx.doc.name},
+            "visitor": label,
+        }
+        data.update(extra)
+        queue_event(db, ctx.link.owner, event, data)
+    except Exception:  # noqa: BLE001 - webhooks must never break a public page
+        log.exception("Could not queue share webhook %s", event)
 
 
 def _who(ctx: Ctx) -> str:
@@ -1405,6 +1443,17 @@ def create_link(
     db.add(link)
     db.flush()
     _event(db, link, "shared", actor=name, data={"access": link.access, "invitees": len(emails)})
+    queue_event(
+        db,
+        owner,
+        "share.link.created",
+        {
+            "link_id": link.id,
+            "document": {"id": doc.id, "name": doc.name},
+            "access": link.access,
+            "invitees": len(emails),
+        },
+    )
     invites = _add_invites(db, link, doc, emails)
     out = link_out(db, link, doc)
     out["invitations"] = [
@@ -1500,6 +1549,7 @@ def revoke_link(link_id: str, owner: str = Depends(share_owner), db: Session = D
         link.revoked_at = _now()
         link.updated = link.revoked_at
         _event(db, link, "revoked", actor=link.owner_name)
+        queue_event(db, owner, "share.link.revoked", {"link_id": link.id, "document": {"id": link.doc_id}})
     return {"revoked": True, "id": link.id}
 
 
@@ -1910,6 +1960,7 @@ def _record_open(db: Session, ctx: Ctx, request: Request, principal: Principal) 
         actor=_who(ctx) if ctx.reviewer or ctx.invite else "",
         visitor=visitor,
     )
+    _hook(db, ctx, "share.viewed")
     doc_name = ctx.doc.name
     if ctx.invite is not None and ctx.invite.first_opened_at is None:
         ctx.invite.first_opened_at = now
@@ -2029,6 +2080,7 @@ def public_file(
             visitor=_visitor(request, principal),
             actor=_who(ctx) if ctx.reviewer or ctx.invite else "",
         )
+        _hook(db, ctx, "share.downloaded")
     return FileResponse(
         path,
         media_type="application/pdf",
@@ -2185,6 +2237,40 @@ def public_complete(ctx: Ctx = Depends(public_ctx), db: Session = Depends(get_db
     return {"reviewer": reviewer_out(r), "completed": True}
 
 
+@router.post("/public/{token}/open")
+def public_open_copy(
+    token: str,
+    request: Request,
+    ctx: Ctx = Depends(public_ctx),
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Copy the shared PDF into the caller's temporary uploads so it opens in the Folio viewer.
+
+    The copy is marked as coming from a share link, so the viewer opens it in Protected View
+    when it carries JavaScript, Launch actions or embedded files. Needs download permission.
+    """
+    if not ctx.can_download:
+        raise _err(403, "download_disabled", "The owner turned off downloads for this document.")
+    from ..pdfutil import file_out
+    from ..routers.files import mark_origin
+
+    path = service.document_path(ctx.doc)
+    saved = store.save_bytes(Path(path).read_bytes(), service.download_name(ctx.doc, path), "application/pdf")
+    mark_origin(saved.file_id, "share", (ctx.link.owner_name or "")[:255])
+    if not ctx.is_owner:
+        _event(
+            db,
+            ctx.link,
+            "downloaded",
+            reviewer=ctx.reviewer,
+            invite=ctx.invite,
+            visitor=_visitor(request, principal),
+            actor=_who(ctx) if ctx.reviewer or ctx.invite else "",
+        )
+    return {"file": file_out(saved), "origin": "share"}
+
+
 @router.post("/public/{token}/events")
 def public_event(
     body: EventIn,
@@ -2207,6 +2293,8 @@ def public_event(
             visitor=_visitor(request, principal),
             actor=_who(ctx) if ctx.reviewer or ctx.invite else "",
         )
+        if body.kind == "downloaded":
+            _hook(db, ctx, "share.downloaded")
     return {"recorded": True}
 
 
@@ -2282,6 +2370,7 @@ def public_add_comment(
         invite=ctx.invite,
         data={"comment_id": c.id, "reply": bool(c.parent_id), "page": c.page, "type": c.type},
     )
+    _hook(db, ctx, "share.commented", comment_id=c.id, author=r.name, page=c.page)
     if _should_notify_comment(ctx.link.id, r.id):
         snippet = (c.contents or _LABELS.get(c.type, "comment"))[:200]
         _owner_alert(

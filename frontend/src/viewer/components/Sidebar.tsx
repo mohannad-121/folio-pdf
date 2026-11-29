@@ -2,14 +2,18 @@ import clsx from 'clsx'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, Bookmark, BookmarkPlus, ChevronsDown, ChevronsUp, FilePlus2, FormInput, GripVertical, Images, Layers, List, MessageSquare, Paperclip, RotateCcw, RotateCw, Ruler, Search, ShieldCheck, Signpost, SpellCheck, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Bookmark, Braces, BookmarkPlus, ChevronsDown, ChevronsUp, Clapperboard, FilePlus2, FormInput, GripVertical, Images, Layers, List, MessageSquare, Newspaper, Paperclip, PencilRuler, RotateCcw, RotateCw, Ruler, Search, ShieldCheck, Signpost, SpellCheck, Trash2, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { renderUrl } from '../../lib/api'
+import { useInView, useLayerThumbnail } from '../pdfjs'
 import { usePageOrder, useViewer } from '../store'
 import type { SidebarTab } from '../types'
 import { focusFieldKey, useFillFields, useFillValues } from '../fillForm'
 import { useT, type MessageKey } from '../../lib/i18n'
+import ArticlesPanel from './ArticlesPanel'
 import AttachmentsPanel from './AttachmentsPanel'
+import { MediaPanel } from './MediaLayer'
+import { PanelLoading } from './panelUi'
 import BookmarksPanel from './BookmarksPanel'
 import CommentsPanel from './CommentsPanel'
 import DestinationsPanel from './DestinationsPanel'
@@ -19,7 +23,14 @@ import SearchPanel from './SearchPanel'
 import SignaturesPanel from './SignaturesPanel'
 import SpellingPanel from './SpellingPanel'
 
-const TABS: { id: SidebarTab; label: MessageKey; icon: React.ReactNode }[] = [
+type Tab = SidebarTab
+
+/** Heavier panels load on first use. */
+const ContentPanel = lazy(() => import('./ContentPanel'))
+const JsConsolePanel = lazy(() => import('./JsConsolePanel'))
+
+
+const TABS: { id: Tab; label: MessageKey; icon: React.ReactNode }[] = [
   { id: 'thumbnails', label: 'sb.pages', icon: <Images size={16} /> },
   { id: 'outline', label: 'sb.outline', icon: <List size={16} /> },
   { id: 'bookmarks', label: 'sb.bookmarks', icon: <Bookmark size={16} /> },
@@ -27,22 +38,27 @@ const TABS: { id: SidebarTab; label: MessageKey; icon: React.ReactNode }[] = [
   { id: 'attachments', label: 'sb.attachments', icon: <Paperclip size={16} /> },
   { id: 'layers', label: 'sb.layers', icon: <Layers size={16} /> },
   { id: 'destinations', label: 'sb.destinations', icon: <Signpost size={16} /> },
+  { id: 'articles', label: 'viewer.sidebar.articles', icon: <Newspaper size={16} /> },
+  { id: 'media', label: 'viewer.sidebar.media', icon: <Clapperboard size={16} /> },
+  { id: 'content', label: 'viewer.sidebar.content', icon: <PencilRuler size={16} /> },
   { id: 'measurements', label: 'sb.measurements', icon: <Ruler size={16} /> },
   { id: 'search', label: 'sb.search', icon: <Search size={16} /> },
   { id: 'spelling', label: 'sb.spelling', icon: <SpellCheck size={16} /> },
   { id: 'forms', label: 'sb.fields', icon: <FormInput size={16} /> },
   { id: 'signatures', label: 'sg.title', icon: <ShieldCheck size={16} /> },
+  { id: 'javascript', label: 'viewer.sidebar.javascript', icon: <Braces size={16} /> },
 ]
 
 export default function Sidebar() {
   const t = useT()
   const tab = useViewer((s) => s.sidebarTab)
-  const setSidebar = useViewer((s) => s.setSidebar)
+  const setSidebarRaw = useViewer((s) => s.setSidebar)
+  const setSidebar = (open: boolean, id?: Tab) => setSidebarRaw(open, id)
   const unsavedComments = useViewer((s) => s.ops.length > 0)
   return (
-    <aside className="v-sidebar flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-e border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
+    <aside aria-label={t('sb.panels')} className="v-sidebar flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-s border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
       <div className="flex items-start border-b border-neutral-200 dark:border-neutral-800">
-        <div role="tablist" aria-label={t('sb.panels')} className="grid flex-1 grid-cols-6">
+        <div role="tablist" aria-label={t('sb.panels')} className="grid flex-1 grid-cols-9">
           {TABS.map((tb) => (
             <button
               key={tb.id}
@@ -72,11 +88,23 @@ export default function Sidebar() {
         {tab === 'attachments' && <AttachmentsPanel />}
         {tab === 'layers' && <LayersPanel />}
         {tab === 'destinations' && <DestinationsPanel />}
+        {tab === 'articles' && <ArticlesPanel />}
+        {tab === 'media' && <MediaPanel />}
+        {tab === 'content' && (
+          <Suspense fallback={<PanelLoading />}>
+            <ContentPanel />
+          </Suspense>
+        )}
         {tab === 'measurements' && <MeasurementsPanel />}
         {tab === 'search' && <SearchPanel />}
         {tab === 'spelling' && <SpellingPanel />}
         {tab === 'forms' && <FormsPanel />}
         {tab === 'signatures' && <SignaturesPanel />}
+        {tab === 'javascript' && (
+          <Suspense fallback={<PanelLoading />}>
+            <JsConsolePanel />
+          </Suspense>
+        )}
       </div>
     </aside>
   )
@@ -85,6 +113,7 @@ export default function Sidebar() {
 // ---- Thumbnails ------------------------------------------------------------------
 
 function ThumbnailsPanel() {
+  const tr = useT()
   const info = useViewer((s) => s.info)
   const fileId = useViewer((s) => s.fileId)
   const password = useViewer((s) => s.password)
@@ -150,10 +179,10 @@ function ThumbnailsPanel() {
     <div ref={listRef}>
       <div className="flex items-center gap-1.5 px-3 pt-3 text-[11px] text-neutral-500 dark:text-neutral-400">
         <GripVertical size={12} aria-hidden="true" />
-        <span className="flex-1">{blankPending ? 'Save the new blank page to reorder pages' : 'Drag pages to change their order'}</span>
+        <span className="flex-1">{blankPending ? tr('viewer.sidebar.saveTheNewBlankPage') : tr('viewer.sidebar.dragPagesToChangeTheir')}</span>
         {reorderOp && (
           <button type="button" onClick={() => s.removeOp(reorderOp.id)} className="rounded px-1.5 py-0.5 font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/30">
-            Reset order
+            {tr('viewer.sidebar.resetOrder')}
           </button>
         )}
       </div>
@@ -183,17 +212,17 @@ function ThumbnailsPanel() {
       {menu && (
         <div className="fixed z-50 w-52 rounded-lg border border-neutral-200 bg-white py-1 text-sm shadow-xl dark:border-neutral-700 dark:bg-neutral-900" style={{ left: Math.min(menu.x, window.innerWidth - 216), top: Math.min(menu.y, window.innerHeight - 300) }} onClick={(e) => e.stopPropagation()}>
           <div className="px-3 py-1 text-xs font-medium text-neutral-500">
-            Page {menuPos + 1}
-            {menu.page !== menuPos + 1 && ` (originally ${menu.page})`}
+            {tr('viewer.sidebar.pageCount', { count: menuPos + 1 })}
+            {menu.page !== menuPos + 1 && tr('viewer.sidebar.originallyPage', { page: menu.page })}
           </div>
-          <MenuItem icon={<ChevronsUp size={14} />} label="Move to first" disabled={!canReorder || menuPos <= 0} onClick={() => moveTo(menu.page, 0)} />
-          <MenuItem icon={<ArrowUp size={14} />} label="Move earlier" disabled={!canReorder || menuPos <= 0} onClick={() => moveTo(menu.page, menuPos - 1)} />
-          <MenuItem icon={<ArrowDown size={14} />} label="Move later" disabled={!canReorder || menuPos >= order.length - 1} onClick={() => moveTo(menu.page, menuPos + 1)} />
-          <MenuItem icon={<ChevronsDown size={14} />} label="Move to last" disabled={!canReorder || menuPos >= order.length - 1} onClick={() => moveTo(menu.page, order.length - 1)} />
+          <MenuItem icon={<ChevronsUp size={14} />} label={tr('viewer.sidebar.moveToFirst')} disabled={!canReorder || menuPos <= 0} onClick={() => moveTo(menu.page, 0)} />
+          <MenuItem icon={<ArrowUp size={14} />} label={tr('viewer.sidebar.moveEarlier')} disabled={!canReorder || menuPos <= 0} onClick={() => moveTo(menu.page, menuPos - 1)} />
+          <MenuItem icon={<ArrowDown size={14} />} label={tr('viewer.sidebar.moveLater')} disabled={!canReorder || menuPos >= order.length - 1} onClick={() => moveTo(menu.page, menuPos + 1)} />
+          <MenuItem icon={<ChevronsDown size={14} />} label={tr('viewer.sidebar.moveToLast')} disabled={!canReorder || menuPos >= order.length - 1} onClick={() => moveTo(menu.page, order.length - 1)} />
           <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
           <MenuItem
             icon={<BookmarkPlus size={14} />}
-            label={bookmarked.has(menu.page) ? 'Remove bookmark' : 'Add to My bookmarks'}
+            label={bookmarked.has(menu.page) ? tr('viewer.sidebar.removeBookmark') : tr('viewer.sidebar.addToMyBookmarks')}
             onClick={() => {
               const b = s.bookmarks.find((x) => x.page === menu.page)
               if (b) s.removeBookmark(b.id)
@@ -201,10 +230,10 @@ function ThumbnailsPanel() {
               setMenu(null)
             }}
           />
-          <MenuItem icon={<RotateCcw size={14} />} label="Rotate left" onClick={() => (s.addOp({ type: 'rotate_page', page: menu.page, angle: -90 }, false), setMenu(null))} />
-          <MenuItem icon={<RotateCw size={14} />} label="Rotate right" onClick={() => (s.addOp({ type: 'rotate_page', page: menu.page, angle: 90 }, false), setMenu(null))} />
-          <MenuItem icon={<FilePlus2 size={14} />} label="Insert blank page after" disabled={!!reorderOp} onClick={() => (s.addOp({ type: 'insert_blank_page', page: menu.page, after_page: menu.page }, false), setMenu(null))} />
-          <MenuItem icon={<Trash2 size={14} />} label="Delete page" danger disabled={info.page_count <= 1} onClick={() => (s.addOp({ type: 'delete_page', page: menu.page }, false), setMenu(null))} />
+          <MenuItem icon={<RotateCcw size={14} />} label={tr('common.rotateLeft')} onClick={() => (s.addOp({ type: 'rotate_page', page: menu.page, angle: -90 }, false), setMenu(null))} />
+          <MenuItem icon={<RotateCw size={14} />} label={tr('common.rotateRight')} onClick={() => (s.addOp({ type: 'rotate_page', page: menu.page, angle: 90 }, false), setMenu(null))} />
+          <MenuItem icon={<FilePlus2 size={14} />} label={tr('viewer.sidebar.insertBlankPageAfter')} disabled={!!reorderOp} onClick={() => (s.addOp({ type: 'insert_blank_page', page: menu.page, after_page: menu.page }, false), setMenu(null))} />
+          <MenuItem icon={<Trash2 size={14} />} label={tr('viewer.sidebar.deletePage')} danger disabled={info.page_count <= 1} onClick={() => (s.addOp({ type: 'delete_page', page: menu.page }, false), setMenu(null))} />
         </div>
       )}
     </div>
@@ -238,8 +267,16 @@ function PageThumb({
   onOpen: () => void
   onMenu: (x: number, y: number) => void
 }) {
+  const tr = useT()
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: page, disabled: !draggable })
   const moved = page !== position
+  // Session-only layer visibility: render this thumbnail with pdf.js (only while it is on screen).
+  const doc = useViewer((s) => s.doc)
+  const layerVisibility = useViewer((s) => s.layerVisibility)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const inView = useInView(boxRef)
+  const layered = useLayerThumbnail(doc, inView ? page : null, 0.25, layerVisibility)
+  const shown = layered ?? src
   return (
     <button
       ref={setNodeRef}
@@ -247,8 +284,8 @@ function PageThumb({
       data-thumb={page}
       {...attributes}
       {...listeners}
-      aria-label={`Page ${position}${label && label !== String(position) ? ` (${label})` : ''}${moved ? `, originally page ${page}` : ''}${bookmarked ? ', bookmarked' : ''}`}
-      aria-roledescription={draggable ? 'draggable page' : undefined}
+      aria-label={tr('viewer.sidebar.pagePositionValueValue2Value3', { position, value: label && label !== String(position) ? ` (${label})` : '', value2: moved ? tr('viewer.sidebar.originallyPagePage', { page }) : '', value3: bookmarked ? tr('viewer.sidebar.bookmarked') : '' })}
+      aria-roledescription={draggable ? tr('viewer.sidebar.draggablePage') : undefined}
       onClick={onOpen}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -262,14 +299,14 @@ function PageThumb({
         lifted && 'z-10 bg-white shadow-2xl ring-2 ring-brand-500 dark:bg-neutral-800',
       )}
     >
-      <div className="relative w-full overflow-hidden rounded bg-white shadow" style={{ aspectRatio: `1 / ${aspect}` }}>
-        <img src={src} alt="" draggable={false} loading="lazy" decoding="async" className={clsx('pointer-events-none h-full w-full object-contain transition-transform', state?.deleted && 'opacity-40 grayscale')} style={state?.rotate ? { transform: `rotate(${state.rotate}deg)` } : undefined} />
+      <div ref={boxRef} className="relative w-full overflow-hidden rounded bg-white shadow" style={{ aspectRatio: `1 / ${aspect}` }}>
+        <img src={shown} alt="" draggable={false} loading="lazy" decoding="async" className={clsx('pointer-events-none h-full w-full object-contain transition-transform', state?.deleted && 'opacity-40 grayscale')} style={state?.rotate ? { transform: `rotate(${state.rotate}deg)` } : undefined} />
         {bookmarked && (
-          <span className="absolute right-1 top-0 text-brand-600 drop-shadow dark:text-brand-400" aria-hidden="true" title="Bookmarked">
+          <span className="absolute right-1 top-0 text-brand-600 drop-shadow dark:text-brand-400" aria-hidden="true" title={tr('viewer.sidebar.bookmarked2')}>
             <Bookmark size={14} fill="currentColor" />
           </span>
         )}
-        {state?.deleted && <span className="absolute inset-x-0 bottom-1 mx-auto w-max rounded bg-red-600 px-1 text-[10px] text-white">deleted</span>}
+        {state?.deleted && <span className="absolute inset-x-0 bottom-1 mx-auto w-max rounded bg-red-600 px-1 text-[10px] text-white">{tr('viewer.sidebar.deleted')}</span>}
         {!!state?.rotate && !state.deleted && <span className="absolute right-1 top-1 rounded bg-neutral-900/80 px-1 text-[10px] text-white">{((state.rotate % 360) + 360) % 360}°</span>}
         {draggable && (
           <span className="absolute left-1 top-1 grid size-5 place-items-center rounded bg-white/90 text-neutral-500 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 dark:bg-neutral-900/90" aria-hidden="true">
@@ -280,7 +317,7 @@ function PageThumb({
       <span className={clsx('tabular-nums', current ? 'font-semibold text-brand-700 dark:text-brand-200' : 'text-neutral-500')}>
         {position}
         {label && label !== String(position) && <span className="ml-1 text-neutral-400">({label})</span>}
-        {moved && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">was {page}</span>}
+        {moved && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">{tr('viewer.sidebar.wasPage', { page })}</span>}
       </span>
     </button>
   )
@@ -297,8 +334,9 @@ function MenuItem({ icon, label, onClick, danger, disabled }: { icon: React.Reac
 // ---- Outline -------------------------------------------------------------------------
 
 function OutlinePanel() {
+  const tr = useT()
   const outline = useViewer((s) => s.info?.outline ?? [])
-  if (!outline.length) return <Empty text="This document has no outline (bookmarks)." />
+  if (!outline.length) return <Empty text={tr('viewer.sidebar.thisDocumentHasNoOutline')} />
   return (
     <ul className="py-2 text-sm">
       {outline.map((o, i) => (

@@ -40,7 +40,7 @@ import TierBadge, { TierIcon } from '../components/TierBadge'
 import { Badge, Button, Dialog, EmptyState, ProgressBar, Skeleton, toast } from '../components/ui'
 import { AiUsageTab, ConnectedTab, StorageTab, TeamTab } from '../components/account/ServiceTabs'
 import { PLUGIN_ROUTES } from '../lib/plugins'
-import { useT } from '../lib/i18n'
+import { useT, translate } from '../lib/i18n'
 
 type Tab = 'profile' | 'security' | 'billing' | 'api' | 'team' | 'storage' | 'ai' | 'connected'
 
@@ -60,11 +60,11 @@ export default function Account() {
   const tr = useT()
   const tabs = useMemo(() => {
     const t: { id: Tab; label: string; Icon: typeof UserIcon }[] = [
-      { id: 'profile', label: 'Profile', Icon: UserIcon },
-      { id: 'security', label: 'Security', Icon: ShieldCheck },
+      { id: 'profile', label: tr('pages.account.profile'), Icon: UserIcon },
+      { id: 'security', label: tr('pages.account.security'), Icon: ShieldCheck },
     ]
-    if (billing) t.push({ id: 'billing', label: 'Plan & billing', Icon: CreditCard })
-    t.push({ id: 'api', label: 'API keys', Icon: KeyRound })
+    if (billing) t.push({ id: 'billing', label: tr('pages.account.planBilling'), Icon: CreditCard })
+    t.push({ id: 'api', label: tr('pages.account.apiKeys'), Icon: KeyRound })
     if (hasRoute('teams')) t.push({ id: 'team', label: tr('acct.team'), Icon: Users })
     if (hasRoute('library')) t.push({ id: 'storage', label: tr('acct.storageTab'), Icon: HardDrive })
     if (hasRoute('assistant')) t.push({ id: 'ai', label: tr('acct.aiTab'), Icon: Bot })
@@ -123,12 +123,13 @@ export default function Account() {
 }
 
 function SignedOut({ tab }: { tab: Tab }) {
+  const tx = useT()
   const accounts = useAccountsEnabled()
   const [mode, setMode] = useState<AuthMode>('signin')
   if (!accounts) {
     return (
       <div className="mx-auto max-w-md px-4 py-20">
-        <EmptyState icon={<UserIcon />} title="Accounts are not enabled on this server" description="This Folio server runs without sign-in. Every tool is available without an account." action={<Link to="/" className="font-medium text-brand-700 hover:underline dark:text-brand-300">Go to all tools</Link>} />
+        <EmptyState icon={<UserIcon />} title={tx('pages.account.accountsAreNotEnabledOn')} description={tx('pages.account.thisFolioServerRunsWithout')} action={<Link to="/" className="font-medium text-brand-700 hover:underline dark:text-brand-300">{tx('pages.account.goToAllTools')}</Link>} />
       </div>
     )
   }
@@ -140,7 +141,7 @@ function SignedOut({ tab }: { tab: Tab }) {
         <div className="mb-5 flex justify-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3.5 py-1.5 text-xs font-medium text-muted shadow-[0_1px_2px_rgb(15_23_42/0.05)] backdrop-blur">
             {security ? <ShieldCheck size={14} className="shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" /> : <UserIcon size={14} className="shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />}
-            {security ? 'Sign in to manage 2FA, your password and sessions' : 'Sign in to see your profile, plan and billing'}
+            {security ? tx('pages.account.signInToManage2fa') : tx('pages.account.signInToSeeYour')}
           </span>
         </div>
         <div className="rounded-3xl border border-border bg-surface p-6 shadow-lift sm:p-8">
@@ -152,6 +153,7 @@ function SignedOut({ tab }: { tab: Tab }) {
 }
 
 function AccountHeader({ me }: { me: Me }) {
+  const tx = useT()
   const user = me.user!
   return (
     <header className="card-wash-strong relative overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8" style={tierStyle(me.billing_enabled ? me.plan : 'pro')}>
@@ -159,16 +161,16 @@ function AccountHeader({ me }: { me: Me }) {
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center">
         <Avatar name={user.name} email={user.email} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="text-eyebrow text-[var(--accent)]">Account</div>
+          <div className="text-eyebrow text-[var(--accent)]">{tx('common.account')}</div>
           <h1 className="text-title truncate text-2xl sm:text-3xl">{user.name || user.email.split('@')[0]}</h1>
           <p className="mt-1 truncate text-sm text-muted">
-            {user.email} · member since {fmtDate(user.created_at)}
+            {tx('pages.account.emailMemberSinceDate', { email: user.email, date: fmtDate(user.created_at) })}
           </p>
         </div>
         {me.billing_enabled && (
           <div className="flex items-center gap-2">
             <TierBadge tier={me.plan} size="md" />
-            {me.plan_status === 'trialing' && <Badge tone="brand">Trial</Badge>}
+            {me.plan_status === 'trialing' && <Badge tone="brand">{tx('pages.account.trial')}</Badge>}
           </div>
         )}
       </div>
@@ -177,6 +179,7 @@ function AccountHeader({ me }: { me: Me }) {
 }
 
 function SuccessBanner({ me, onClose }: { me: Me; onClose: () => void }) {
+  const tx = useT()
   const reduce = useReducedMotion()
   const plan = getPlanTier(me.plan === 'free' ? 'pro' : me.plan)
   const syncing = me.plan === 'free'
@@ -195,12 +198,12 @@ function SuccessBanner({ me, onClose }: { me: Me; onClose: () => void }) {
           <PartyPopper size={22} aria-hidden="true" />
         </motion.span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">{syncing ? 'Payment received. Activating your plan…' : `Welcome to ${plan.name}!`}</h2>
+          <h2 className="text-lg font-bold">{syncing ? tx('pages.account.paymentReceivedActivatingYourPlan') : tx('pages.account.welcomeToName', { name: plan.name })}</h2>
           <p className="mt-0.5 text-sm text-white/85">
-            {syncing ? 'This usually takes a few seconds.' : me.plan_status === 'trialing' ? `Your 7-day free trial is running. You will not be charged until ${fmtDate(me.trial_ends_at)}.` : 'Everything in your plan is unlocked.'}
+            {syncing ? tx('pages.account.thisUsuallyTakesAFew') : me.plan_status === 'trialing' ? tx('pages.account.your7DayFreeTrial', { date: fmtDate(me.trial_ends_at) }) : tx('pages.account.everythingInYourPlanIs')}
           </p>
         </div>
-        <button type="button" onClick={onClose} className="rounded-md p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white" aria-label="Dismiss">
+        <button type="button" onClick={onClose} className="rounded-md p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white" aria-label={tx('common.dismiss')}>
           <X size={16} />
         </button>
       </div>
@@ -209,6 +212,7 @@ function SuccessBanner({ me, onClose }: { me: Me; onClose: () => void }) {
 }
 
 function TabBar({ tabs, tab, setTab }: { tabs: { id: Tab; label: string; Icon: typeof UserIcon }[]; tab: Tab; setTab: (t: Tab) => void }) {
+  const tx = useT()
   const reduce = useReducedMotion()
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -218,7 +222,7 @@ function TabBar({ tabs, tab, setTab }: { tabs: { id: Tab; label: string; Icon: t
     document.getElementById(`tab-${next.id}`)?.focus()
   }
   return (
-    <div role="tablist" aria-label="Account sections" onKeyDown={onKey} className="mt-8 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]">
+    <div role="tablist" aria-label={tx('pages.account.accountSections')} onKeyDown={onKey} className="mt-8 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]">
       {tabs.map(({ id, label, Icon }) => {
         const active = id === tab
         return (
@@ -253,6 +257,7 @@ function Section({ title, description, children, tone, icon }: { title: ReactNod
 // ---------------------------------------------------------------------------
 
 function ProfileTab({ me }: { me: Me }) {
+  const tx = useT()
   const id = useId()
   const refresh = useAuth((s) => s.refresh)
   const setMe = useAuth((s) => s.setMe)
@@ -272,9 +277,9 @@ function ProfileTab({ me }: { me: Me }) {
       else await refresh()
       // Keep the Supabase profile in sync (best effort; the backend copy is what Folio shows).
       void getSupabase().then((sb) => sb?.auth.updateUser({ data: { full_name: name.trim() } }))
-      toast.success('Name updated')
+      toast.success(tx('pages.account.nameUpdated'))
     } catch (err) {
-      toast.error('Could not update your name', err instanceof Error ? err.message : undefined)
+      toast.error(tx('pages.account.couldNotUpdateYourName'), err instanceof Error ? err.message : undefined)
     } finally {
       setSavingName(false)
     }
@@ -282,39 +287,39 @@ function ProfileTab({ me }: { me: Me }) {
 
   return (
     <>
-      <Section title="Profile" description="How you appear in Folio.">
+      <Section title={tx('pages.account.profile')} description={tx('pages.account.howYouAppearInFolio')}>
         <form onSubmit={saveName} className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor={`${id}-name`} className="mb-1.5 block text-sm font-medium">
-              Name
+              {tx('common.name')}
             </label>
             <input id={`${id}-name`} className="field h-10" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={120} />
           </div>
           <div>
             <label htmlFor={`${id}-email`} className="mb-1.5 block text-sm font-medium">
-              Email
+              {tx('common.email')}
             </label>
             <div className="relative">
               <input id={`${id}-email`} className="field h-10 pr-9" value={user.email} readOnly disabled aria-describedby={`${id}-email-help`} />
               <Lock size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-2" aria-hidden="true" />
             </div>
             <p id={`${id}-email-help`} className="mt-1.5 text-xs text-muted">
-              Your email cannot be changed here.
+              {tx('pages.account.yourEmailCannotBeChanged')}
             </p>
           </div>
           <div className="sm:col-span-2">
             <Button type="submit" loading={savingName} disabled={name.trim() === (user.name ?? '')}>
-              Save changes
+              {tx('common.saveChanges')}
             </Button>
           </div>
         </form>
       </Section>
 
-      <Section tone="danger" title="Danger zone" description="Deleting your account removes your profile, API keys and history. This cannot be undone." icon={<ShieldAlert size={20} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />}>
+      <Section tone="danger" title={tx('pages.account.dangerZone')} description={tx('pages.account.deletingYourAccountRemovesYour')} icon={<ShieldAlert size={20} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted">{me.plan !== 'free' && me.billing_enabled ? 'Your subscription is cancelled automatically when you delete your account.' : 'You will be signed out everywhere.'}</p>
+          <p className="text-sm text-muted">{me.plan !== 'free' && me.billing_enabled ? tx('pages.account.yourSubscriptionIsCancelledAutomatically') : tx('pages.account.youWillBeSignedOut')}</p>
           <Button variant="danger" leftIcon={<Trash2 />} onClick={() => setDelOpen(true)}>
-            Delete account
+            {tx('pages.account.deleteAccount')}
           </Button>
         </div>
       </Section>
@@ -325,7 +330,7 @@ function ProfileTab({ me }: { me: Me }) {
         email={user.email}
         onDeleted={async () => {
           setDelOpen(false)
-          toast.info('Your account was deleted')
+          toast.info(tx('pages.account.yourAccountWasDeleted'))
           await useAuth.getState().signOut()
           navigate('/')
         }}
@@ -335,6 +340,7 @@ function ProfileTab({ me }: { me: Me }) {
 }
 
 function DeleteAccountDialog({ open, onClose, email, onDeleted }: { open: boolean; onClose: () => void; email: string; onDeleted: () => void }) {
+  const tx = useT()
   const id = useId()
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -352,12 +358,12 @@ function DeleteAccountDialog({ open, onClose, email, onDeleted }: { open: boolea
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === 'mfa_required'
-          ? 'Enter your authenticator code to delete your account.'
+          ? tx('pages.account.enterYourAuthenticatorCodeTo')
           : err instanceof ApiError && err.code === 'secret_key_required'
-            ? 'Account deletion isn’t set up on this server yet. Please contact support.'
+            ? tx('pages.account.accountDeletionIsntSetUp')
             : err instanceof Error
               ? err.message
-              : 'Could not delete the account.',
+              : tx('pages.account.couldNotDeleteTheAccount'),
       )
     } finally {
       setBusy(false)
@@ -365,15 +371,15 @@ function DeleteAccountDialog({ open, onClose, email, onDeleted }: { open: boolea
   }
 
   return (
-    <Dialog open={open} onClose={() => !busy && onClose()} size="sm" title="Delete your account?" description={`This permanently deletes ${email}.`}>
+    <Dialog open={open} onClose={() => !busy && onClose()} size="sm" title={tx('pages.account.deleteYourAccount')} description={tx('pages.account.thisPermanentlyDeletesEmail', { email })}>
       <form onSubmit={submit} className="space-y-4 p-5">
         <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           <TriangleExclamationPoint size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-          Your profile, API keys and any active subscription are removed. Files already processed are deleted within 24 hours.
+          {tx('pages.account.yourProfileApiKeysAnd')}
         </div>
         <div>
           <label htmlFor={`${id}-typed`} className="mb-1.5 block text-sm font-medium">
-            Type <span className="font-mono font-semibold">delete</span> to confirm
+            {tx('common.type')} <span className="font-mono font-semibold">delete</span> {tx('pages.account.toConfirm')}
           </label>
           <input id={`${id}-typed`} className="field h-10" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
         </div>
@@ -384,10 +390,10 @@ function DeleteAccountDialog({ open, onClose, email, onDeleted }: { open: boolea
         )}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {tx('common.cancel')}
           </Button>
           <Button type="submit" variant="danger" loading={busy} disabled={!ok}>
-            Delete forever
+            {tx('common.deleteForever')}
           </Button>
         </div>
       </form>
@@ -400,24 +406,25 @@ function DeleteAccountDialog({ open, onClose, email, onDeleted }: { open: boolea
 // ---------------------------------------------------------------------------
 
 function statusBadge(me: Me) {
-  if (me.cancel_at) return <Badge tone="warning" dot>Cancels {fmtDate(me.cancel_at)}</Badge>
+  if (me.cancel_at) return <Badge tone="warning" dot>{translate('pages.account.cancelsDate', { date: fmtDate(me.cancel_at) })}</Badge>
   switch (me.plan_status) {
     case 'trialing':
-      return <Badge tone="brand" dot>Trial</Badge>
+      return <Badge tone="brand" dot>{translate('pages.account.trial')}</Badge>
     case 'active':
-      return <Badge tone="success" dot>Active</Badge>
+      return <Badge tone="success" dot>{translate('common.active')}</Badge>
     case 'past_due':
-      return <Badge tone="danger" dot>Payment due</Badge>
+      return <Badge tone="danger" dot>{translate('pages.account.paymentDue')}</Badge>
     case 'paused':
-      return <Badge tone="warning" dot>Paused</Badge>
+      return <Badge tone="warning" dot>{translate('common.paused')}</Badge>
     case 'canceled':
-      return <Badge tone="neutral" dot>Cancelled</Badge>
+      return <Badge tone="neutral" dot>{translate('common.cancelled')}</Badge>
     default:
-      return me.plan === 'free' ? <Badge tone="neutral">Free forever</Badge> : null
+      return me.plan === 'free' ? <Badge tone="neutral">{translate('pages.account.freeForever')}</Badge> : null
   }
 }
 
 function BillingTab({ me }: { me: Me }) {
+  const tx = useT()
   usePlans((s) => s.plans)
   const navigate = useNavigate()
   const busy = useCheckout((s) => s.busy)
@@ -435,7 +442,7 @@ function BillingTab({ me }: { me: Me }) {
     setSyncing(true)
     try {
       await syncBilling(false, 1)
-      toast.success('Billing status refreshed')
+      toast.success(tx('pages.account.billingStatusRefreshed'))
     } finally {
       setSyncing(false)
     }
@@ -447,11 +454,11 @@ function BillingTab({ me }: { me: Me }) {
         <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 sm:flex-row sm:items-center dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100">
           <TriangleExclamationPoint size={18} className="shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
           <div className="flex-1">
-            <div className="font-semibold">Your last payment did not go through</div>
-            <div className="text-red-800 dark:text-red-200">Update your payment method to keep {plan.name}. We will retry automatically.</div>
+            <div className="font-semibold">{tx('pages.account.yourLastPaymentDidNot')}</div>
+            <div className="text-red-800 dark:text-red-200">{tx('pages.account.updateYourPaymentMethodTo', { name: plan.name })}</div>
           </div>
           <Button variant="danger" size="sm" onClick={() => void openBillingPortal()} rightIcon={<ExternalLink />}>
-            Update payment
+            {tx('pages.account.updatePayment')}
           </Button>
         </div>
       )}
@@ -463,37 +470,37 @@ function BillingTab({ me }: { me: Me }) {
             <TierIcon tier={me.plan} size={26} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-eyebrow text-muted">Current plan</div>
+            <div className="text-eyebrow text-muted">{tx('pages.account.currentPlan')}</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <h2 id="plan-h" className="text-title text-2xl">
                 {plan.name}
               </h2>
               {statusBadge(me)}
             </div>
-            <p className="mt-1 text-sm text-muted">{paid ? `${price}${me.plan_interval ? ` · billed ${me.plan_interval}` : ''}` : plan.tagline}</p>
+            <p className="mt-1 text-sm text-muted">{paid ? `${price}${me.plan_interval ? tx('pages.account.billedPlanInterval', { plan_interval: me.plan_interval }) : ''}` : plan.tagline}</p>
 
             {trialLeft != null && (
               <div className="mt-5 max-w-md">
                 <div className="mb-2 flex items-baseline justify-between text-sm">
                   <span className="font-semibold">
-                    Trial ends in <span className="tabular">{trialLeft}</span> day{trialLeft === 1 ? '' : 's'}
+                    {tx('pages.account.trialEndsIn')} <span className="tabular">{trialLeft}</span> {tx('pages.account.dayValue', { value: trialLeft === 1 ? '' : 's' })}
                   </span>
                   <span className="text-xs text-muted">{fmtDate(me.trial_ends_at)}</span>
                 </div>
-                <ProgressBar value={Math.min(1, Math.max(0, (trialDays - trialLeft) / trialDays))} size="md" label="Trial progress" />
-                <p className="mt-2 text-xs text-muted">Your first payment of {price.replace(' / ', '/')} is taken when the trial ends. Cancel before then and you pay nothing.</p>
+                <ProgressBar value={Math.min(1, Math.max(0, (trialDays - trialLeft) / trialDays))} size="md" label={tx('pages.account.trialProgress')} />
+                <p className="mt-2 text-xs text-muted">{tx('pages.account.yourFirstPaymentOfReplace', { replace: price.replace(' / ', '/') })}</p>
               </div>
             )}
             {me.cancel_at ? (
               <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-100 dark:ring-amber-500/30">
                 <CalendarClock size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                Your plan is scheduled to end on {fmtDate(me.cancel_at)}. You keep everything until then. Changed your mind? Resume it from the billing portal.
+                {tx('pages.account.yourPlanIsScheduledTo', { date: fmtDate(me.cancel_at) })}
               </p>
             ) : (
               me.plan_status === 'active' &&
               me.current_period_end && (
                 <p className="mt-4 flex items-center gap-2 text-sm text-muted">
-                  <CalendarClock size={16} aria-hidden="true" /> Renews on {fmtDate(me.current_period_end)}
+                  <CalendarClock size={16} aria-hidden="true" /> {tx('pages.account.renewsOnDate', { date: fmtDate(me.current_period_end) })}
                 </p>
               )
             )}
@@ -502,19 +509,19 @@ function BillingTab({ me }: { me: Me }) {
             {paid ? (
               <>
                 <Button variant="secondary" onClick={() => void openBillingPortal()} rightIcon={<ExternalLink />}>
-                  Manage billing
+                  {tx('pages.account.manageBilling')}
                 </Button>
                 <Button variant="ghost" onClick={() => navigate('/pricing')}>
-                  Change plan
+                  {tx('common.changePlan')}
                 </Button>
               </>
             ) : (
               <>
                 <Button variant="accent" className={clsx(TIER_META.pro.fill, 'text-white')} loading={busy?.plan === 'pro'} onClick={() => void startCheckout('pro', 'monthly')} rightIcon={<ArrowRight />}>
-                  Try Pro free for 7 days
+                  {tx('pages.account.tryProFreeFor7')}
                 </Button>
                 <Button variant="ghost" onClick={() => navigate('/pricing')}>
-                  Compare plans
+                  {tx('common.comparePlans')}
                 </Button>
               </>
             )}
@@ -523,23 +530,23 @@ function BillingTab({ me }: { me: Me }) {
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Section title="Usage today" description="Tasks reset every day at midnight UTC.">
+        <Section title={tx('pages.account.usageToday')} description={tx('pages.account.tasksResetEveryDayAt')}>
           <div className="flex items-baseline gap-2">
             <span className="text-4xl font-extrabold tracking-tight tabular">{usage?.today ?? 0}</span>
-            <span className="text-sm text-muted">{limit == null ? 'tasks · unlimited' : `of ${limit} tasks`}</span>
+            <span className="text-sm text-muted">{limit == null ? tx('pages.account.tasksUnlimited') : tx('pages.account.ofLimitTasks', { limit })}</span>
           </div>
           {limit != null ? (
             <>
-              <ProgressBar className="mt-4" value={Math.min(1, (usage?.today ?? 0) / Math.max(1, limit))} size="md" label="Daily tasks used" barClassName={(usage?.today ?? 0) >= limit ? 'bg-red-500' : undefined} />
-              {(usage?.today ?? 0) >= limit && <p className="mt-2 text-sm text-red-700 dark:text-red-300">You have reached today’s limit. Upgrade for unlimited tasks.</p>}
+              <ProgressBar className="mt-4" value={Math.min(1, (usage?.today ?? 0) / Math.max(1, limit))} size="md" label={tx('pages.account.dailyTasksUsed')} barClassName={(usage?.today ?? 0) >= limit ? 'bg-red-500' : undefined} />
+              {(usage?.today ?? 0) >= limit && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{tx('pages.account.youHaveReachedTodaysLimit')}</p>}
             </>
           ) : (
             <div className="mt-4 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
-              <Check size={16} aria-hidden="true" /> No daily limit on {plan.name}
+              <Check size={16} aria-hidden="true" /> {tx('pages.account.noDailyLimitOnName', { name: plan.name })}
             </div>
           )}
         </Section>
-        <Section title="Plan limits" description={`What ${plan.name} includes.`}>
+        <Section title={tx('pages.account.planLimits')} description={tx('pages.account.whatNameIncludes', { name: plan.name })}>
           <dl className="divide-y divide-border text-sm">
             {[
               ['Max file size', formatMb(me.limits?.max_file_mb ?? plan.limits.max_file_mb)],
@@ -557,9 +564,9 @@ function BillingTab({ me }: { me: Me }) {
       </div>
 
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-        Payments and invoices are handled by Paddle, our Merchant of Record.
+        {tx('pages.account.paymentsAndInvoicesAreHandled')}
         <button type="button" onClick={sync} disabled={syncing} className="inline-flex items-center gap-1 font-medium text-fg hover:underline disabled:opacity-50">
-          <RefreshCw size={12} className={clsx(syncing && 'animate-spin')} aria-hidden="true" /> Refresh status
+          <RefreshCw size={12} className={clsx(syncing && 'animate-spin')} aria-hidden="true" /> {tx('pages.account.refreshStatus')}
         </button>
       </p>
     </>
@@ -585,6 +592,7 @@ function ApiKeysTab({ me }: { me: Me }) {
 }
 
 function ApiKeysTeaser() {
+  const tx = useT()
   const busy = useCheckout((s) => s.busy)
   const fake = ['Production server', 'Zapier automation', 'Nightly batch job']
   return (
@@ -594,8 +602,8 @@ function ApiKeysTeaser() {
           <div key={n} className="flex items-center gap-3 border-b border-border py-3 last:border-0">
             <KeyRound size={16} className="text-muted" />
             <span className="font-medium">{n}</span>
-            <span className="font-mono text-xs text-muted">fk_live_{'•'.repeat(6 + i)}</span>
-            <span className="ml-auto text-xs text-muted">Used 2h ago</span>
+            <span className="font-mono text-xs text-muted">{tx('pages.account.fkLiveRepeat', { repeat: '•'.repeat(6 + i) })}</span>
+            <span className="ml-auto text-xs text-muted">{tx('pages.account.used2hAgo')}</span>
           </div>
         ))}
       </div>
@@ -605,15 +613,15 @@ function ApiKeysTeaser() {
             <KeyRound size={22} aria-hidden="true" />
           </span>
           <h2 id="api-teaser-h" className="text-title mt-4 text-xl">
-            Automate Folio with the REST API
+            {tx('pages.account.automateFolioWithTheRest')}
           </h2>
-          <p className="mt-1.5 text-sm text-muted">Call every tool from your own scripts and services. API keys are part of Max, together with 1 GB files and priority processing.</p>
+          <p className="mt-1.5 text-sm text-muted">{tx('pages.account.callEveryToolFromYour')}</p>
           <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
             <Button variant="accent" className={clsx(TIER_META.max.fill, TIER_META.max.fgOnFill, 'font-semibold')} loading={busy?.plan === 'max'} onClick={() => void startCheckout('max', 'monthly')} rightIcon={<ArrowRight />}>
-              Try Max free for 7 days
+              {tx('pages.account.tryMaxFreeFor7')}
             </Button>
             <Link to="/pricing" className="rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-fg">
-              Compare plans
+              {tx('common.comparePlans')}
             </Link>
           </div>
         </div>
@@ -623,6 +631,7 @@ function ApiKeysTeaser() {
 }
 
 function ApiKeysManager() {
+  const tx = useT()
   const id = useId()
   const [keys, setKeys] = useState<ApiKey[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -644,7 +653,7 @@ function ApiKeysManager() {
       })
       .catch((e: unknown) => {
         if (!alive) return
-        setError(e instanceof Error ? e.message : 'Could not load API keys')
+        setError(e instanceof Error ? e.message : translate('pages.account.couldNotLoadApiKeys'))
         setKeys([])
       })
     return () => {
@@ -662,7 +671,7 @@ function ApiKeysManager() {
       setName('')
       void load()
     } catch (err) {
-      toast.error('Could not create the key', err instanceof Error ? err.message : undefined)
+      toast.error(tx('pages.account.couldNotCreateTheKey'), err instanceof Error ? err.message : undefined)
     } finally {
       setCreating(false)
     }
@@ -674,10 +683,10 @@ function ApiKeysManager() {
     try {
       await sendJson('DELETE', `/api/account/api-keys/${encodeURIComponent(revoke.id)}`)
       setKeys((k) => k?.filter((x) => x.id !== revoke.id) ?? null)
-      toast.success('API key revoked', revoke.name)
+      toast.success(tx('pages.account.apiKeyRevoked'), revoke.name)
       setRevoke(null)
     } catch (err) {
-      toast.error('Could not revoke the key', err instanceof Error ? err.message : undefined)
+      toast.error(tx('pages.account.couldNotRevokeTheKey'), err instanceof Error ? err.message : undefined)
     } finally {
       setRevoking(false)
     }
@@ -685,14 +694,14 @@ function ApiKeysManager() {
 
   return (
     <>
-      <Section title="API keys" description="Use a key in the Authorization header: Bearer <key>. Treat keys like passwords.">
+      <Section title={tx('pages.account.apiKeys')} description={tx('pages.account.useAKeyInThe')}>
         <form onSubmit={create} className="flex flex-col gap-2 sm:flex-row">
           <label htmlFor={`${id}-name`} className="sr-only">
-            Key name
+            {tx('pages.account.keyName')}
           </label>
-          <input id={`${id}-name`} className="field h-10 flex-1" placeholder="Key name, e.g. Production server" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          <input id={`${id}-name`} className="field h-10 flex-1" placeholder={tx('pages.account.keyNameEGProduction')} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
           <Button type="submit" loading={creating} disabled={!name.trim()} leftIcon={<Plus />}>
-            Create key
+            {tx('pages.account.createKey')}
           </Button>
         </form>
 
@@ -707,7 +716,7 @@ function ApiKeysManager() {
               {error}
             </p>
           ) : keys.length === 0 ? (
-            <EmptyState compact icon={<KeyRound />} title="No API keys yet" description="Create a key to call Folio from your own code." />
+            <EmptyState compact icon={<KeyRound />} title={tx('pages.account.noApiKeysYet')} description={tx('pages.account.createAKeyToCall')} />
           ) : (
             <ul className="divide-y divide-border rounded-xl border border-border">
               {keys.map((k) => (
@@ -717,18 +726,18 @@ function ApiKeysManager() {
                     <div className="truncate text-sm font-medium">{k.name}</div>
                     <div className="text-xs text-muted">
                       {k.prefix && <span className="font-mono">{k.prefix}… · </span>}
-                      Created {fmtDate(k.created_at)} ·{' '}
+                      {tx('pages.account.createdDate', { date: fmtDate(k.created_at) })}
                       {k.last_used_at ? (
                         <time dateTime={k.last_used_at} title={new Date(k.last_used_at).toLocaleString()}>
-                          last used {fmtRelative(k.last_used_at) ?? fmtDate(k.last_used_at)}
+                          {tx('pages.account.lastUsedRelative', { relative: fmtRelative(k.last_used_at) ?? fmtDate(k.last_used_at) })}
                         </time>
                       ) : (
-                        'never used'
+                        tx('pages.account.neverUsed')
                       )}
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" onClick={() => setRevoke(k)}>
-                    Revoke
+                    {tx('common.revoke')}
                   </Button>
                 </li>
               ))}
@@ -736,11 +745,10 @@ function ApiKeysManager() {
           )}
         </div>
         <p className="mt-4 text-xs text-muted">
-          New to the API?{' '}
+          {tx('pages.account.newToTheApi')}
           <Link to="/developers" className="font-medium text-brand-700 hover:underline dark:text-brand-300">
-            Read the developer docs
-          </Link>{' '}
-          for examples in curl, Python and JavaScript.
+            {tx('pages.account.readTheDeveloperDocs')}
+          </Link> {tx('pages.account.forExamplesInCurlPython')}
         </p>
       </Section>
 
@@ -748,13 +756,13 @@ function ApiKeysManager() {
 
       <ShowOnceDialog created={created} onClose={() => setCreated(null)} />
 
-      <Dialog open={!!revoke} onClose={() => !revoking && setRevoke(null)} size="sm" title="Revoke this key?" description={revoke ? `“${revoke.name}” stops working immediately.` : undefined}>
+      <Dialog open={!!revoke} onClose={() => !revoking && setRevoke(null)} size="sm" title={tx('pages.account.revokeThisKey')} description={revoke ? tx('pages.account.nameStopsWorkingImmediately', { name: revoke.name }) : undefined}>
         <div className="flex justify-end gap-2 p-5">
           <Button variant="ghost" onClick={() => setRevoke(null)} disabled={revoking}>
-            Cancel
+            {tx('common.cancel')}
           </Button>
           <Button variant="danger" loading={revoking} onClick={doRevoke}>
-            Revoke key
+            {tx('pages.account.revokeKey')}
           </Button>
         </div>
       </Dialog>
@@ -800,6 +808,7 @@ const fmtRelative = (iso: string | null | undefined) => {
 }
 
 function WebhookSecretSection() {
+  const tx = useT()
   const id = useId()
   const [state, setState] = useState<WebhookSecretState | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -814,7 +823,7 @@ function WebhookSecretSection() {
     let alive = true
     getJson<WebhookSecretState>('/api/developer/webhook-secret')
       .then((s) => alive && setState(s))
-      .catch((e: unknown) => alive && setLoadError(e instanceof Error ? e.message : 'Could not load the webhook secret'))
+      .catch((e: unknown) => alive && setLoadError(e instanceof Error ? e.message : translate('pages.account.couldNotLoadTheWebhook')))
     return () => {
       alive = false
     }
@@ -827,9 +836,9 @@ function WebhookSecretSection() {
       setState({ ...res, secret: null })
       setRevealed(res.secret)
       setCustom('')
-      toast.success(kind === 'generate' ? 'New webhook secret generated' : 'Webhook secret saved', 'Copy it now: it is shown only once.')
+      toast.success(kind === 'generate' ? tx('pages.account.newWebhookSecretGenerated') : tx('pages.account.webhookSecretSaved'), tx('pages.account.copyItNowItIs'))
     } catch (err) {
-      toast.error('Could not save the secret', err instanceof Error ? err.message : undefined)
+      toast.error(tx('pages.account.couldNotSaveTheSecret'), err instanceof Error ? err.message : undefined)
     } finally {
       setBusy(null)
     }
@@ -841,9 +850,9 @@ function WebhookSecretSection() {
       await sendJson('DELETE', '/api/developer/webhook-secret')
       setState({ configured: false, preview: null, updated_at: null, secret: null })
       setRevealed(null)
-      toast.success('Webhook secret removed')
+      toast.success(tx('pages.account.webhookSecretRemoved'))
     } catch (err) {
-      toast.error('Could not remove the secret', err instanceof Error ? err.message : undefined)
+      toast.error(tx('pages.account.couldNotRemoveTheSecret'), err instanceof Error ? err.message : undefined)
     } finally {
       setBusy(null)
     }
@@ -856,7 +865,7 @@ function WebhookSecretSection() {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
-      toast.error('Could not copy. Select the secret and copy it manually.')
+      toast.error(tx('pages.account.couldNotCopySelectThe'))
     }
   }
 
@@ -868,7 +877,7 @@ function WebhookSecretSection() {
     try {
       setTest(await sendJson<WebhookAttempt>('POST', '/api/developer/webhook-test', { url: testUrl.trim() }))
     } catch (err) {
-      setTest({ ok: false, status_code: null, error: err instanceof Error ? err.message : 'Request failed', signed: false })
+      setTest({ ok: false, status_code: null, error: err instanceof Error ? err.message : tx('pages.account.requestFailed'), signed: false })
     } finally {
       setBusy(null)
     }
@@ -876,13 +885,13 @@ function WebhookSecretSection() {
 
   return (
     <Section
-      title="Webhook signing secret"
+      title={tx('pages.account.webhookSigningSecret')}
       icon={<Webhook size={18} className="mt-0.5 text-muted" aria-hidden="true" />}
       description={
         <>
-          Add <code className="font-mono text-xs">callback_url</code> to a tool request and Folio POSTs the finished job there, signed with this secret in <code className="font-mono text-xs">X-Folio-Signature</code>.{' '}
+          {tx('common.add2')} <code className="font-mono text-xs">callback_url</code> {tx('pages.account.toAToolRequestAnd')} <code className="font-mono text-xs">X-Folio-Signature</code>.{' '}
           <Link to="/developers#webhooks" className="font-medium text-brand-700 hover:underline dark:text-brand-300">
-            How to verify
+            {tx('pages.account.howToVerify')}
           </Link>
         </>
       }
@@ -900,18 +909,18 @@ function WebhookSecretSection() {
               {state?.configured ? (
                 <>
                   <div className="font-mono text-sm">{state.preview}</div>
-                  <div className="text-xs text-muted">Updated {fmtRelative(state.updated_at) ?? fmtDate(state.updated_at)}</div>
+                  <div className="text-xs text-muted">{tx('pages.account.updatedRelative', { relative: fmtRelative(state.updated_at) ?? fmtDate(state.updated_at) })}</div>
                 </>
               ) : (
-                <div className="text-sm text-muted">No secret yet. Webhooks are sent unsigned unless the request includes callback_secret.</div>
+                <div className="text-sm text-muted">{tx('pages.account.noSecretYetWebhooksAre')}</div>
               )}
             </div>
             <Button size="sm" variant={state?.configured ? 'secondary' : 'primary'} loading={busy === 'generate'} onClick={() => void put({ generate: true }, 'generate')} leftIcon={<RefreshCw />}>
-              {state?.configured ? 'Rotate' : 'Generate secret'}
+              {state?.configured ? tx('pages.account.rotate') : tx('pages.account.generateSecret')}
             </Button>
             {state?.configured && (
               <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" loading={busy === 'remove'} onClick={() => void remove()}>
-                Remove
+                {tx('common.remove')}
               </Button>
             )}
           </div>
@@ -923,10 +932,10 @@ function WebhookSecretSection() {
                   {revealed}
                 </code>
                 <Button size="sm" variant={copied ? 'secondary' : 'primary'} onClick={() => void copy()} leftIcon={copied ? <Check /> : <Copy />}>
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? tx('common.copied') : tx('common.copy')}
                 </Button>
               </div>
-              <p className="text-xs text-amber-900 dark:text-amber-200">Store it with your webhook receiver. It will not be shown again; rotate it if it leaks.</p>
+              <p className="text-xs text-amber-900 dark:text-amber-200">{tx('pages.account.storeItWithYourWebhook')}</p>
             </div>
           )}
 
@@ -938,27 +947,27 @@ function WebhookSecretSection() {
             }}
           >
             <label htmlFor={`${id}-own`} className="sr-only">
-              Your own secret
+              {tx('pages.account.yourOwnSecret')}
             </label>
-            <input id={`${id}-own`} type="password" autoComplete="off" className="field h-10 flex-1" placeholder="Or paste your own secret (16+ characters)" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} />
+            <input id={`${id}-own`} type="password" autoComplete="off" className="field h-10 flex-1" placeholder={tx('pages.account.orPasteYourOwnSecret')} value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} />
             <Button type="submit" variant="secondary" loading={busy === 'save'} disabled={custom.trim().length < 16}>
-              Save secret
+              {tx('pages.account.saveSecret')}
             </Button>
           </form>
 
           <form onSubmit={sendTest} className="space-y-2 border-t border-border pt-5">
             <label htmlFor={`${id}-test`} className="text-sm font-medium">
-              Send a test delivery
+              {tx('pages.account.sendATestDelivery')}
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
               <input id={`${id}-test`} type="url" inputMode="url" className="field h-10 flex-1" placeholder="https://example.com/folio-webhook" value={testUrl} onChange={(e) => setTestUrl(e.target.value)} />
               <Button type="submit" variant="secondary" loading={busy === 'test'} disabled={!testUrl.trim()} leftIcon={<Send />}>
-                Send test
+                {tx('pages.account.sendTest')}
               </Button>
             </div>
             {test && (
               <p role="status" className={clsx('text-sm', test.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400')}>
-                {test.ok ? `Delivered: HTTP ${test.status_code}${test.duration_ms !== undefined ? ` in ${test.duration_ms} ms` : ''}${test.signed ? ', signed' : ', unsigned'}.` : `Not delivered: ${test.error ?? `HTTP ${test.status_code}`}`}
+                {test.ok ? tx('pages.account.deliveredHttpStatusCodeValue', { status_code: String(test.status_code), value: String(test.duration_ms !== undefined ? tx('pages.account.inDurationMsMs', { duration_ms: test.duration_ms }) : ''), value2: String(test.signed ? tx('pages.account.signed') : tx('pages.account.unsigned')) }) : tx('pages.account.notDeliveredError', { error: test.error ?? tx('pages.account.httpStatusCode', { status_code: String(test.status_code) }) })}
               </p>
             )}
           </form>
@@ -969,20 +978,21 @@ function WebhookSecretSection() {
 }
 
 function ShowOnceDialog({ created, onClose }: { created: { key: string; name: string } | null; onClose: () => void }) {
+  const tx = useT()
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     if (!created) return
     try {
       await navigator.clipboard.writeText(created.key)
       setCopied(true)
-      toast.success('API key copied')
+      toast.success(tx('pages.account.apiKeyCopied'))
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('Could not copy. Select the key and copy it manually.')
+      toast.error(tx('pages.account.couldNotCopySelectThe2'))
     }
   }
   return (
-    <Dialog open={!!created} onClose={onClose} size="md" title="Your new API key" description={created ? `“${created.name}”. Copy it now: it will not be shown again.` : undefined}>
+    <Dialog open={!!created} onClose={onClose} size="md" title={tx('pages.account.yourNewApiKey')} description={created ? tx('pages.account.nameCopyItNowIt', { name: created.name }) : undefined}>
       {created && (
         <div className="space-y-4 p-5" style={{ '--accent': 'var(--color-tier-max-500)' } as CSSProperties}>
           <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 p-2 pl-3">
@@ -990,15 +1000,15 @@ function ShowOnceDialog({ created, onClose }: { created: { key: string; name: st
               {created.key}
             </code>
             <Button size="sm" variant={copied ? 'secondary' : 'primary'} onClick={copy} leftIcon={copied ? <Check /> : <Copy />}>
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? tx('common.copied') : tx('common.copy')}
             </Button>
           </div>
           <p className="flex items-start gap-2 text-sm text-muted">
             <TriangleExclamationPoint size={16} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-            Store it somewhere safe, like a password manager or your secret store. If you lose it, revoke it and create a new one.
+            {tx('pages.account.storeItSomewhereSafeLike')}
           </p>
           <div className="flex justify-end">
-            <Button onClick={onClose}>I have saved it</Button>
+            <Button onClick={onClose}>{tx('pages.account.iHaveSavedIt')}</Button>
           </div>
         </div>
       )}

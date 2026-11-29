@@ -349,3 +349,157 @@ class FormStartIn(BaseModel):
 class FormVerifyIn(BaseModel):
     verification_id: str = Field(max_length=36)
     code: str = Field(min_length=6, max_length=6)
+
+
+# ---- workflows / branding --------------------------------------------------------------------------
+
+_SLOT_KEY = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+_HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+class StepCondition(BaseModel):
+    """Run the step only when a field filled in by an earlier step matches."""
+
+    field: str = Field(min_length=1, max_length=80)
+    op: Literal["eq", "neq", "contains"] = "eq"
+    value: str = Field(default="", max_length=500)
+
+
+class WorkflowStep(BaseModel):
+    role: Role = "signer"
+    recipient_slot: str = Field(min_length=1, max_length=80)
+    auth_method: AuthMethod = "email"
+    # Steps sharing an order run in parallel; omitted = the step's position (one after another).
+    order: int | None = Field(default=None, ge=0, le=100)
+    condition: StepCondition | None = None
+
+    @field_validator("recipient_slot")
+    @classmethod
+    def _slot(cls, v: str) -> str:
+        v = clean_text(v, 80)
+        if not v:
+            raise ValueError("recipient_slot is required")
+        return v
+
+
+class DocumentSlot(BaseModel):
+    key: str | None = Field(default=None, max_length=40)
+    label: str = Field(default="", max_length=120)
+    template_id: str | None = Field(default=None, max_length=36)
+    required: bool = True
+
+    @field_validator("key")
+    @classmethod
+    def _key(cls, v: str | None) -> str | None:
+        if v is not None and not _SLOT_KEY.match(v):
+            raise ValueError("slot keys use letters, digits, - and _")
+        return v
+
+
+class WorkflowLocks(BaseModel):
+    """Settings a sender cannot change when starting the workflow."""
+
+    message: bool = False
+    expiry: bool = False
+    auth: bool = False
+
+
+class PostActions(BaseModel):
+    email_copies: list[str] = Field(default_factory=list, max_length=20)
+    webhook_url: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("email_copies")
+    @classmethod
+    def _emails(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for e in v:
+            e = clean_email(e)
+            if e not in out:
+                out.append(e)
+        return out
+
+
+class WorkflowIn(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    description: str = Field(default="", max_length=2000)
+    message: str = Field(default="", max_length=5000)
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+    steps: list[WorkflowStep] = Field(min_length=1, max_length=50)
+    document_slots: list[DocumentSlot] = Field(min_length=1, max_length=10)
+    locked: WorkflowLocks = Field(default_factory=WorkflowLocks)
+    cc: list[str] = Field(default_factory=list, max_length=20)
+    post_actions: PostActions = Field(default_factory=PostActions)
+
+    @field_validator("cc")
+    @classmethod
+    def _cc(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for e in v:
+            e = clean_email(e)
+            if e not in out:
+                out.append(e)
+        return out
+
+
+class WorkflowRecipient(BaseModel):
+    email: str = Field(max_length=320)
+    name: str = Field(default="", max_length=200)
+    auth_method: AuthMethod | None = None
+    access_code: str | None = Field(default=None, max_length=64)
+    phone: str | None = Field(default=None, max_length=32)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return clean_email(v)
+
+
+class WorkflowDocument(BaseModel):
+    """What fills a document slot: the slot's template (default), a library doc or an upload."""
+
+    include: bool = True
+    template_id: str | None = Field(default=None, max_length=36)
+    doc_id: str | None = Field(default=None, max_length=36)
+    file_id: str | None = Field(default=None, max_length=32)
+
+
+class WorkflowStartIn(BaseModel):
+    name: str | None = Field(default=None, max_length=255)
+    documents: dict[str, WorkflowDocument] = Field(default_factory=dict)
+    recipients: dict[str, WorkflowRecipient] = Field(default_factory=dict)
+    prefill: dict[str, str] = Field(default_factory=dict)
+    message: str | None = Field(default=None, max_length=5000)
+    expires_in_days: int | None = Field(default=None, ge=1, le=365)
+    send: bool = True
+
+
+class BrandingIn(BaseModel):
+    scope: Literal["personal", "org"] = "personal"
+    org_id: str | None = Field(default=None, max_length=36)
+    company_name: str = Field(default="", max_length=200)
+    accent_color: str = Field(default="", max_length=7)
+    email_footer: str = Field(default="", max_length=1000)
+    redirect_url: str = Field(default="", max_length=2000)
+    logo_file_key: str | None = Field(default=None, max_length=64)  # "" removes the logo
+
+    @field_validator("company_name")
+    @classmethod
+    def _single_line(cls, v: str) -> str:
+        # Used in e-mail From display names and subjects: collapse CR/LF/tabs into single spaces.
+        return re.sub(r"\s+", " ", v or "").strip()
+
+    @field_validator("accent_color")
+    @classmethod
+    def _color(cls, v: str) -> str:
+        v = (v or "").strip()
+        if v and not _HEX_COLOR.match(v):
+            raise ValueError("accent_color must look like #1a2b3c")
+        return v.lower()
+
+    @field_validator("redirect_url")
+    @classmethod
+    def _redirect(cls, v: str) -> str:
+        v = (v or "").strip()
+        if v and not re.match(r"^https?://[^\s/$.?#][^\s]*$", v, re.I):
+            raise ValueError("redirect_url must be an http(s) address")
+        return v

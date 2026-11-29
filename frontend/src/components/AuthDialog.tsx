@@ -20,6 +20,7 @@ import { TierIcon } from './TierBadge'
 import BrandMark from './BrandMark'
 import { ErrorNote, PasswordField, ResendButton, StepIcon, TextField } from './auth/AuthBits'
 import TotpSetup from './auth/TotpSetup'
+import { useT } from '../lib/i18n'
 
 export type { AuthDoneKind, AuthMode }
 
@@ -51,6 +52,7 @@ function Header({ icon, title, subtitle, variant }: { icon?: ReactNode; title: R
 }
 
 export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog', className }: AuthFlowProps) {
+  const t = useT()
   const reduce = useReducedMotion()
   const a = useAuth.getState
   const [step, setStep] = useState<Step>(mode)
@@ -252,7 +254,7 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     void run(async () => {
       try {
         await a().updatePassword(password)
-        toast.success('Password updated', 'You are signed in with your new password.')
+        toast.success(t('cmp.authDialog.passwordUpdated'), t('cmp.authDialog.youAreSignedInWith'))
         await finish('reset')
       } catch (err) {
         fail(err)
@@ -265,7 +267,7 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     try {
       await fn()
       setSentAt(Date.now())
-      toast.info('New code sent', `Check ${cleanEmail}.`)
+      toast.info(t('cmp.authDialog.newCodeSent'), t('cmp.authDialog.checkCleanemail', { cleanEmail }))
     } catch (err) {
       fail(err)
     }
@@ -287,7 +289,7 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
           <TierIcon tier={plan.id} size={18} />
         </span>
         <p className="min-w-0 text-muted">
-          <span className="font-semibold text-fg">{step === 'signup' ? 'Create your account' : 'Sign in'} to continue to checkout</span> for {plan.name} ({intent.interval}). Your {plan.trial_days || 7}-day free trial starts right after.
+          <span className="font-semibold text-fg">{step === 'signup' ? t('cmp.authDialog.createYourAccount') : t('common.signIn')} {t('cmp.authDialog.toContinueToCheckout')}</span> {t('cmp.authDialog.forNameIntervalYourTrial', { name: plan.name, interval: intent.interval, trial_days: plan.trial_days || 7 })}
         </p>
       </div>
     ) : null
@@ -296,12 +298,12 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     step === 'signin' || step === 'signup' ? (
       <Segmented
         block
-        aria-label="Account"
+        aria-label={t('common.account')}
         value={step}
         onChange={(m) => go(m)}
         options={[
-          { value: 'signin', label: 'Sign in' },
-          { value: 'signup', label: 'Create account' },
+          { value: 'signin', label: t('common.signIn') },
+          { value: 'signup', label: t('cmp.authDialog.createAccount') },
         ]}
       />
     ) : null
@@ -325,7 +327,7 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
             <>
               {' '}
               <button type="button" className="font-semibold underline underline-offset-2" onClick={() => void resend(opts.onResend!)()}>
-                Send a new code
+                {t('cmp.authDialog.sendANewCode')}
               </button>
             </>
           )}
@@ -348,23 +350,23 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     case 'signin':
       body = (
         <>
-          <Header variant={variant} title={intent ? 'Sign in to continue' : 'Welcome back'} subtitle={intent ? undefined : 'Sign in to pick up where you left off.'} />
+          <Header variant={variant} title={intent ? t('cmp.authDialog.signInToContinue') : t('cmp.authDialog.welcomeBack')} subtitle={intent ? undefined : t('cmp.authDialog.signInToPickUp')} />
           <form onSubmit={submitSignIn} noValidate className="space-y-4">
             {tabs}
             {intentCard}
-            <TextField label="Email" type="email" inputMode="email" autoComplete="email" data-autofocus icon={<Mail />} value={email} onChange={setEmail} error={emailErr} placeholder="you@company.com" />
+            <TextField label={t('common.email')} type="email" inputMode="email" autoComplete="email" data-autofocus icon={<Mail />} value={email} onChange={setEmail} error={emailErr} placeholder="you@company.com" />
             <Segmented
               block
               size="sm"
-              aria-label="Sign-in method"
+              aria-label={t('cmp.authDialog.signInMethod')}
               value={method}
               onChange={(m) => {
                 setMethod(m)
                 setError(null)
               }}
               options={[
-                { value: 'password', label: 'Password', icon: <KeyRound size={13} aria-hidden="true" /> },
-                { value: 'code', label: 'Email me a code instead', icon: <MailCheck size={13} aria-hidden="true" /> },
+                { value: 'password', label: t('common.password'), icon: <KeyRound size={13} aria-hidden="true" /> },
+                { value: 'code', label: t('cmp.authDialog.emailMeACodeInstead'), icon: <MailCheck size={13} aria-hidden="true" /> },
               ]}
             />
             <AnimatePresence initial={false} mode="popLayout">
@@ -374,17 +376,17 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
                     value={password}
                     onChange={setPassword}
                     autoComplete="current-password"
-                    error={touched && !password ? 'Enter your password.' : null}
+                    error={touched && !password ? t('cmp.authDialog.enterYourPassword') : null}
                     aside={
                       <button type="button" onClick={() => go('forgot')} className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300">
-                        Forgot password?
+                        {t('cmp.authDialog.forgotPassword')}
                       </button>
                     }
                   />
                 </motion.div>
               ) : (
                 <motion.p key="code" initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} className="rounded-xl bg-surface-2 px-3 py-2.5 text-sm text-muted ring-1 ring-inset ring-border">
-                  We’ll email you a 6-digit code. No password needed.
+                  {t('cmp.authDialog.wellEmailYouA6')}
                 </motion.p>
               )}
             </AnimatePresence>
@@ -393,13 +395,13 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
                 <>
                   {' '}
                   <button type="button" onClick={() => go('signup')} className="font-semibold underline underline-offset-2">
-                    Create an account
+                    {t('cmp.authDialog.createAnAccount')}
                   </button>
                 </>
               ) : null}
             </ErrorNote>
             <Button type="submit" size="lg" block loading={busy} variant="accent" className={cta} rightIcon={<ArrowRight />}>
-              {method === 'code' ? 'Email me a code' : intent ? 'Sign in and continue' : 'Sign in'}
+              {method === 'code' ? t('cmp.authDialog.emailMeACode') : intent ? t('cmp.authDialog.signInAndContinue') : t('common.signIn')}
             </Button>
           </form>
         </>
@@ -408,45 +410,45 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
 
     case 'signin-code':
       body = codeStep({
-        title: 'Check your email',
+        title: t('cmp.authDialog.checkYourEmail'),
         subtitle: (
           <>
-            Enter the 6-digit code we sent to <span className="font-medium text-fg">{cleanEmail}</span>.
+            {t('cmp.authDialog.enterThe6DigitCode')} <span className="font-medium text-fg">{cleanEmail}</span>.
           </>
         ),
         onSubmit: submitSignInCode,
         onResend: () => a().sendSignInCode(cleanEmail),
-        back: { label: 'Use a password', to: 'signin' },
-        submitLabel: 'Sign in',
+        back: { label: t('cmp.authDialog.useAPassword'), to: 'signin' },
+        submitLabel: t('common.signIn'),
       })
       break
 
     case 'signup':
       body = (
         <>
-          <Header variant={variant} title={intent ? 'Create your account' : 'Create your Folio account'} subtitle={intent ? undefined : 'Free forever. Every paid plan starts with a 7-day trial.'} />
+          <Header variant={variant} title={intent ? t('cmp.authDialog.createYourAccount') : t('cmp.authDialog.createYourFolioAccount')} subtitle={intent ? undefined : t('cmp.authDialog.freeForeverEveryPaidPlan')} />
           <form onSubmit={submitSignUp} noValidate className="space-y-4">
             {tabs}
             {intentCard}
-            <TextField label={<>Name <span className="font-normal text-muted">(optional)</span></>} autoComplete="name" icon={<UserIcon />} value={name} onChange={setName} placeholder="Ada Lovelace" maxLength={120} />
-            <TextField label="Email" type="email" inputMode="email" autoComplete="email" data-autofocus icon={<Mail />} value={email} onChange={setEmail} error={emailErr} placeholder="you@company.com" />
-            <PasswordField value={password} onChange={setPassword} meter autoComplete="new-password" error={touched && password.length < 8 ? 'Use at least 8 characters.' : null} hint="Mix upper and lower case, numbers and symbols for a stronger password." />
+            <TextField label={<>{t('common.name')} <span className="font-normal text-muted">{t('cmp.authDialog.optional')}</span></>} autoComplete="name" icon={<UserIcon />} value={name} onChange={setName} placeholder={t('cmp.authDialog.adaLovelace')} maxLength={120} />
+            <TextField label={t('common.email')} type="email" inputMode="email" autoComplete="email" data-autofocus icon={<Mail />} value={email} onChange={setEmail} error={emailErr} placeholder="you@company.com" />
+            <PasswordField value={password} onChange={setPassword} meter autoComplete="new-password" error={touched && password.length < 8 ? t('cmp.authDialog.useAtLeast8Characters') : null} hint={t('cmp.authDialog.mixUpperAndLowerCase')} />
             <ErrorNote error={error?.message ?? null}>
               {error?.code === 'user_already_exists' || error?.code === 'email_exists' ? (
                 <>
                   {' '}
                   <button type="button" onClick={() => go('signin')} className="font-semibold underline underline-offset-2">
-                    Sign in instead
+                    {t('cmp.authDialog.signInInstead')}
                   </button>
                 </>
               ) : null}
             </ErrorNote>
             <Button type="submit" size="lg" block loading={busy} variant="accent" className={cta} rightIcon={<ArrowRight />}>
-              {intent ? 'Create account and continue' : 'Create account'}
+              {intent ? t('cmp.authDialog.createAccountAndContinue') : t('cmp.authDialog.createAccount')}
             </Button>
             <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted">
               <ShieldCheck size={13} aria-hidden="true" className="text-emerald-600 dark:text-emerald-400" />
-              We’ll email you a 6-digit code to confirm it’s you.
+              {t('cmp.authDialog.wellEmailYouA62')}
             </p>
           </form>
         </>
@@ -455,19 +457,19 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
 
     case 'signup-code':
       body = codeStep({
-        title: 'Check your email',
+        title: t('cmp.authDialog.checkYourEmail'),
         subtitle: (
           <>
-            We sent a 6-digit code to <span className="font-medium text-fg">{cleanEmail}</span>. Enter it to confirm your account.{' '}
+            {t('cmp.authDialog.weSentA6Digit')} <span className="font-medium text-fg">{cleanEmail}</span>{t('cmp.authDialog.enterItToConfirmYour')}
             <button type="button" onClick={() => go('signup')} className="font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300">
-              Wrong email?
+              {t('cmp.authDialog.wrongEmail')}
             </button>
           </>
         ),
         onSubmit: submitSignupCode,
         onResend: () => a().resendSignupCode(cleanEmail),
-        back: { label: 'Back', to: 'signup' },
-        submitLabel: 'Confirm email',
+        back: { label: t('common.back'), to: 'signup' },
+        submitLabel: t('cmp.authDialog.confirmEmail'),
       })
       break
 
@@ -479,24 +481,24 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
               <PartyPopper />
             </StepIcon>
           </motion.div>
-          <h2 className={clsx('text-title mt-4', variant === 'page' ? 'text-2xl' : 'text-xl')}>You’re in{name.trim() ? `, ${name.trim().split(' ')[0]}` : ''}!</h2>
-          <p className="mt-1.5 text-sm text-muted">Your email is confirmed and your account is ready.</p>
+          <h2 className={clsx('text-title mt-4', variant === 'page' ? 'text-2xl' : 'text-xl')}>{t('cmp.authDialog.youreInValue', { value: name.trim() ? `, ${name.trim().split(' ')[0]}` : '' })}</h2>
+          <p className="mt-1.5 text-sm text-muted">{t('cmp.authDialog.yourEmailIsConfirmedAnd')}</p>
           <div className="card-wash mt-6 w-full rounded-2xl border border-border bg-surface-2/60 p-4 text-left" style={{ '--accent': 'var(--color-emerald-500)' } as CSSProperties}>
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 ring-1 ring-inset ring-emerald-500/30 dark:text-emerald-300">
                 <ShieldPlus size={20} aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <div className="font-semibold">Protect your account with an authenticator app</div>
-                <p className="mt-0.5 text-sm text-muted">Add a 6-digit code from Google Authenticator, Authy or 1Password when you sign in. Takes about a minute.</p>
+                <div className="font-semibold">{t('cmp.authDialog.protectYourAccountWithAn')}</div>
+                <p className="mt-0.5 text-sm text-muted">{t('cmp.authDialog.addA6DigitCode')}</p>
               </div>
             </div>
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <Button block variant="accent" className="from-emerald-500 to-emerald-700" leftIcon={<ShieldCheck />} onClick={() => go('totp-setup')}>
-                Set up now
+                {t('cmp.authDialog.setUpNow')}
               </Button>
               <Button block variant="secondary" onClick={() => void finish('signup')}>
-                {intent ? 'Later, continue to checkout' : 'Later'}
+                {intent ? t('cmp.authDialog.laterContinueToCheckout') : t('cmp.authDialog.later')}
               </Button>
             </div>
           </div>
@@ -507,8 +509,8 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     case 'totp-setup':
       body = (
         <>
-          <Header variant={variant} icon={<StepIcon><ShieldPlus /></StepIcon>} title="Set up your authenticator app" subtitle="Scan the QR code, then enter the code your app shows." />
-          <TotpSetup onCancel={() => void finish(doneKind)} onDone={() => void finish(doneKind)} doneLabel={intent ? 'Continue to checkout' : 'Done'} />
+          <Header variant={variant} icon={<StepIcon><ShieldPlus /></StepIcon>} title={t('cmp.authDialog.setUpYourAuthenticatorApp')} subtitle={t('cmp.authDialog.scanTheQrCodeThen')} />
+          <TotpSetup onCancel={() => void finish(doneKind)} onDone={() => void finish(doneKind)} doneLabel={intent ? t('cmp.authDialog.continueToCheckout') : t('common.done')} />
         </>
       )
       break
@@ -516,7 +518,7 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     case 'mfa':
       body = (
         <>
-          <Header variant={variant} icon={<StepIcon><ShieldCheck /></StepIcon>} title="Two-factor authentication" subtitle="Open Google Authenticator or your authenticator app and enter the 6-digit code for Folio PDF." />
+          <Header variant={variant} icon={<StepIcon><ShieldCheck /></StepIcon>} title={t('cmp.authDialog.twoFactorAuthentication')} subtitle={t('cmp.authDialog.openGoogleAuthenticatorOrYour')} />
           <form
             noValidate
             className="space-y-5"
@@ -525,14 +527,14 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
               submitMfa()
             }}
           >
-            <OtpInput value={code} onChange={setCode} onComplete={(v) => submitMfa(v)} disabled={busy} error={error ? shake : undefined} autoFocus aria-label="Authenticator code" />
+            <OtpInput value={code} onChange={setCode} onComplete={(v) => submitMfa(v)} disabled={busy} error={error ? shake : undefined} autoFocus aria-label={t('common.authenticatorCode')} />
             <ErrorNote error={error?.message ?? null} />
             <Button type="submit" size="lg" block loading={busy} disabled={code.length !== 6} variant="accent" className={cta}>
-              Verify
+              {t('common.verify')}
             </Button>
             <div className="text-center text-sm">
               <button type="button" onClick={() => void switchAccount()} className="inline-flex items-center gap-1.5 font-medium text-muted transition hover:text-fg">
-                <LogOut size={14} aria-hidden="true" /> Sign in with a different account
+                <LogOut size={14} aria-hidden="true" /> {t('cmp.authDialog.signInWithADifferent')}
               </button>
             </div>
           </form>
@@ -543,16 +545,16 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
     case 'forgot':
       body = (
         <>
-          <Header variant={variant} icon={<StepIcon><KeyRound /></StepIcon>} title="Reset your password" subtitle="Enter your account’s email and we’ll send you a 6-digit code." />
+          <Header variant={variant} icon={<StepIcon><KeyRound /></StepIcon>} title={t('cmp.authDialog.resetYourPassword')} subtitle={t('cmp.authDialog.enterYourAccountsEmailAnd')} />
           <form onSubmit={submitForgot} noValidate className="space-y-4">
-            <TextField label="Email" type="email" inputMode="email" autoComplete="email" data-autofocus icon={<Mail />} value={email} onChange={setEmail} error={emailErr} placeholder="you@company.com" />
+            <TextField label={t('common.email')} type="email" inputMode="email" autoComplete="email" data-autofocus icon={<Mail />} value={email} onChange={setEmail} error={emailErr} placeholder="you@company.com" />
             <ErrorNote error={error?.message ?? null} />
             <Button type="submit" size="lg" block loading={busy} variant="accent" className={cta} rightIcon={<ArrowRight />}>
-              Send reset code
+              {t('cmp.authDialog.sendResetCode')}
             </Button>
             <div className="text-center text-sm">
               <button type="button" onClick={() => go('signin')} className="inline-flex items-center gap-1 font-medium text-muted transition hover:text-fg">
-                <ArrowLeft size={14} aria-hidden="true" /> Back to sign in
+                <ArrowLeft size={14} aria-hidden="true" /> {t('cmp.authDialog.backToSignIn')}
               </button>
             </div>
           </form>
@@ -562,29 +564,29 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
 
     case 'forgot-code':
       body = codeStep({
-        title: 'Check your email',
+        title: t('cmp.authDialog.checkYourEmail'),
         subtitle: (
           <>
-            If an account exists for <span className="font-medium text-fg">{cleanEmail}</span>, we sent it a 6-digit reset code.
+            {t('cmp.authDialog.ifAnAccountExistsFor')} <span className="font-medium text-fg">{cleanEmail}</span>{t('cmp.authDialog.weSentItA6')}
           </>
         ),
         onSubmit: submitForgotCode,
         onResend: () => a().sendPasswordReset(cleanEmail),
-        back: { label: 'Different email', to: 'forgot' },
-        submitLabel: 'Continue',
+        back: { label: t('cmp.authDialog.differentEmail'), to: 'forgot' },
+        submitLabel: t('common.continue'),
       })
       break
 
     case 'forgot-new':
       body = (
         <>
-          <Header variant={variant} icon={<StepIcon><KeyRound /></StepIcon>} title="Choose a new password" subtitle="Use at least 8 characters. You’ll stay signed in on this device." />
+          <Header variant={variant} icon={<StepIcon><KeyRound /></StepIcon>} title={t('cmp.authDialog.chooseANewPassword')} subtitle={t('cmp.authDialog.useAtLeast8Characters2')} />
           <form onSubmit={submitNewPassword} noValidate className="space-y-4">
-            <PasswordField label="New password" value={password} onChange={setPassword} meter autoComplete="new-password" autoFocus error={touched && password.length < 8 ? 'Use at least 8 characters.' : null} />
-            <PasswordField label="Confirm new password" value={confirm} onChange={setConfirm} autoComplete="new-password" error={confirm && confirm !== password ? 'The passwords don’t match.' : null} />
+            <PasswordField label={t('common.newPassword')} value={password} onChange={setPassword} meter autoComplete="new-password" autoFocus error={touched && password.length < 8 ? t('cmp.authDialog.useAtLeast8Characters') : null} />
+            <PasswordField label={t('common.confirmNewPassword')} value={confirm} onChange={setConfirm} autoComplete="new-password" error={confirm && confirm !== password ? t('cmp.authDialog.thePasswordsDontMatch') : null} />
             <ErrorNote error={error?.message ?? null} />
             <Button type="submit" size="lg" block loading={busy} variant="accent" className={cta}>
-              Save password and sign in
+              {t('cmp.authDialog.savePasswordAndSignIn')}
             </Button>
           </form>
         </>
@@ -605,6 +607,7 @@ export function AuthFlow({ mode, onModeChange, intent, onDone, variant = 'dialog
 
 /** Global auth dialog (mounted in Layout, opened via useCheckout().openAuth). */
 export default function AuthDialog() {
+  const t = useT()
   const auth = useCheckout((s) => s.auth)
   const close = useCheckout((s) => s.closeAuth)
   const openAuth = useCheckout((s) => s.openAuth)
@@ -624,7 +627,7 @@ export default function AuthDialog() {
   }
 
   return (
-    <Dialog open={auth.open} onClose={onClose} bare size="sm" aria-label={auth.mode === 'signup' ? 'Create account' : auth.mode === 'forgot' ? 'Reset password' : 'Sign in'} className="max-h-[calc(100dvh-4rem)] overflow-y-auto">
+    <Dialog open={auth.open} onClose={onClose} bare size="sm" aria-label={auth.mode === 'signup' ? t('cmp.authDialog.createAccount') : auth.mode === 'forgot' ? t('cmp.authDialog.resetPassword') : t('common.signIn')} className="max-h-[calc(100dvh-4rem)] overflow-y-auto">
       <div className="relative" style={{ '--accent': 'var(--color-brand-500)' } as CSSProperties}>
         <div className="section-wash pointer-events-none absolute inset-x-0 top-0 h-40" aria-hidden="true" />
         <div className="relative px-6 pt-7 pb-6">

@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import { ApiError, downloadUrl, formatBytes, type FileOut } from '../../../lib/api'
 import { categoryAccent } from '../../../lib/theme'
+import { translate } from '../../../lib/i18n'
 
 export const acc = categoryAccent('security')
 export const accStyle = acc.style as CSSProperties
@@ -35,20 +36,20 @@ export function triggerDownload(f: FileOut) {
 
 /** Read a local text file (import dialogs). */
 export function readLocalText(file: File, maxBytes = 2 * 1024 * 1024): Promise<string> {
-  if (file.size > maxBytes) return Promise.reject(new Error(`${file.name} is larger than ${formatBytes(maxBytes)}`))
+  if (file.size > maxBytes) return Promise.reject(new Error(translate('policies.sharedUtils.nameIsLargerThanBytes', { name: file.name, bytes: formatBytes(maxBytes) })))
   return file.text()
 }
 
-export const PRINT_LABELS: Record<string, string> = { none: 'Not allowed', low: 'Low resolution (150 dpi)', high: 'High resolution' }
+export const PRINT_LABELS: Record<string, string> = { get none() { return translate('policies.sharedUtils.notAllowed') }, get low() { return translate('policies.sharedUtils.lowResolution150Dpi') }, get high() { return translate('policies.sharedUtils.highResolution') } }
 export const MODIFY_LABELS: Record<string, string> = {
-  none: 'None',
-  assembly: 'Inserting, deleting and rotating pages',
-  forms: 'Filling in forms and signing',
-  annotations: 'Commenting, filling in forms and signing',
-  all: 'Any except extracting pages',
+  get none() { return translate('common.none') },
+  get assembly() { return translate('policies.sharedUtils.insertingDeletingAndRotatingPages') },
+  get forms() { return translate('policies.sharedUtils.fillingInFormsAndSigning') },
+  get annotations() { return translate('policies.sharedUtils.commentingFillingInFormsAnd') },
+  get all() { return translate('policies.sharedUtils.anyExceptExtractingPages') },
 }
 export const ENCRYPTION_LABELS: Record<string, string> = {
-  'aes-256': 'AES-256 (Acrobat X and later)',
-  'aes-128': 'AES-128 (Acrobat 7 and later)',
-  'rc4-128': 'RC4-128 (legacy readers)',
+  get 'aes-256'() { return translate('policies.sharedUtils.aes256AcrobatXAnd') },
+  get 'aes-128'() { return translate('policies.sharedUtils.aes128Acrobat7And') },
+  get 'rc4-128'() { return translate('policies.sharedUtils.rc4128LegacyReaders') },
 }

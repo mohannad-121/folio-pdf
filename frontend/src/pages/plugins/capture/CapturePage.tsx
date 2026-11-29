@@ -33,6 +33,7 @@ import { makePage, renderPreview, revokePage, type CapturedPage } from './pages'
 import { InstallButton } from './UpdateToast'
 import { takeHandoff } from './pwa'
 import type { Quad } from './detect'
+import { translate, useT } from '../../../lib/i18n'
 
 type View = 'home' | 'camera' | 'review' | 'card' | 'done'
 type PageSize = 'fit' | 'a4' | 'letter'
@@ -81,7 +82,7 @@ function savePrefs(p: Prefs) {
 function defaultName(): string {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `Scan ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}`
+  return translate('capture.capturePage.scanFullyearPadPad2Pad3', { fullYear: d.getFullYear(), pad: pad(d.getMonth() + 1), pad2: pad(d.getDate()), pad3: pad(d.getHours()), pad4: pad(d.getMinutes()) })
 }
 
 const keyOf = (p: CapturedPage, docFilter: FilterName) => `${p.quad.flat().map((v) => v.toFixed(4)).join(',')}|${p.rotation}|${p.filter ?? docFilter}`
@@ -92,6 +93,7 @@ const selectCls =
   'block min-h-11 w-full rounded-lg border border-border-strong bg-surface px-3 text-base text-fg focus-visible:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500 sm:text-sm'
 
 export default function CapturePage() {
+  const t = useT()
   const location = useLocation()
   const navigate = useNavigate()
   const initialMode: CaptureMode = location.pathname.endsWith('business-card') || new URLSearchParams(location.search).get('mode') === 'card' ? 'card' : 'doc'
@@ -186,7 +188,7 @@ export default function CapturePage() {
   const addBlobs = useCallback(
     async (input: Blob[], live: Quad | null = null, aspect?: number) => {
       const blobs = mode === 'card' ? input.slice(0, 1) : input.slice(0, Math.max(0, maxPages - pagesRef.current.length))
-      if (blobs.length < input.length && mode === 'doc') toast.error(`A scan can have at most ${maxPages} pages`)
+      if (blobs.length < input.length && mode === 'doc') toast.error(t('capture.capturePage.aScanCanHaveAt', { maxPages }))
       setImporting((n) => n + blobs.length)
       for (const b of blobs) {
         try {
@@ -202,13 +204,13 @@ export default function CapturePage() {
             setPages((cur) => [...cur, page])
           }
         } catch {
-          toast.error('This photo could not be read', 'Use JPEG, PNG or WebP. HEIC photos: set your camera to "Most compatible".')
+          toast.error(t('capture.capturePage.thisPhotoCouldNotBe'), t('capture.capturePage.useJpegPngOrWebp'))
         } finally {
           setImporting((n) => n - 1)
         }
       }
     },
-    [mode, maxPages],
+    [mode, maxPages, t],
   )
 
   // photos handed over from the share target / file launch
@@ -240,7 +242,7 @@ export default function CapturePage() {
   }
 
   const close = () => {
-    if (pages.length && view !== 'done' && !window.confirm('Discard the scanned pages?')) return
+    if (pages.length && view !== 'done' && !window.confirm(t('capture.capturePage.discardTheScannedPages'))) return
     if (window.history.length > 1) navigate(-1)
     else navigate('/')
   }
@@ -271,17 +273,17 @@ export default function CapturePage() {
 
   const finalize = async () => {
     if (!pages.length) return
-    setBusy({ frac: 0, message: 'Uploading pages' })
+    setBusy({ frac: 0, message: t('capture.capturePage.uploadingPages') })
     try {
       const todo = pages.filter((p) => !p.fileId)
       if (todo.length) {
         const outs = await uploadFiles(
           todo.map((p, i) => new File([p.blob], `page-${i + 1}.jpg`, { type: p.blob.type || 'image/jpeg' })),
-          (frac) => setBusy({ frac: frac * 0.5, message: 'Uploading pages' }),
+          (frac) => setBusy({ frac: frac * 0.5, message: t('capture.capturePage.uploadingPages') }),
         )
         todo.forEach((p, i) => (p.fileId = outs[i]?.file_id))
       }
-      setBusy({ frac: 0.5, message: 'Straightening and cleaning up' })
+      setBusy({ frac: 0.5, message: t('capture.capturePage.straighteningAndCleaningUp') })
       const body = {
         images: pages.map((p) => p.fileId),
         corners: pages.map((p) => p.quad),
@@ -295,14 +297,14 @@ export default function CapturePage() {
         output: 'pdf',
         name: name.trim() || defaultName(),
       }
-      const res = await runTool('/api/capture/finalize', body, (frac, message) => setBusy({ frac: 0.5 + frac * 0.5, message: message || 'Building PDF' }))
+      const res = await runTool('/api/capture/finalize', body, (frac, message) => setBusy({ frac: 0.5 + frac * 0.5, message: message || t('capture.capturePage.buildingPdf') }))
       setResult(res)
       setView('done')
-      for (const w of res.warnings) toast.info('Note', w)
+      for (const w of res.warnings) toast.info(t('common.note'), w)
     } catch (e) {
       if (!handleGatingError(e)) {
-        const msg = e instanceof ApiError && e.status === 413 ? 'The photos are larger than your upload limit.' : e instanceof Error ? e.message : String(e)
-        toast.error('Could not create the PDF', msg)
+        const msg = e instanceof ApiError && e.status === 413 ? t('capture.capturePage.thePhotosAreLargerThan') : e instanceof Error ? e.message : String(e)
+        toast.error(t('capture.capturePage.couldNotCreateThePdf'), msg)
       }
     } finally {
       setBusy(null)
@@ -350,7 +352,7 @@ export default function CapturePage() {
     if (!cardPage) {
       return (
         <div className="grid min-h-dvh place-items-center bg-canvas text-fg">
-          <LoaderCircle className="size-8 animate-spin text-muted" aria-label="Reading photo" />
+          <LoaderCircle className="size-8 animate-spin text-muted" aria-label={t('capture.capturePage.readingPhoto')} />
         </div>
       )
     }
@@ -374,7 +376,7 @@ export default function CapturePage() {
   const header = (title: string, right?: ReactNode) => (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-border bg-surface/95 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur">
       <Button variant="ghost" onClick={close} leftIcon={<ArrowLeft aria-hidden="true" />}>
-        Back
+        {t('common.back')}
       </Button>
       <h1 className="flex min-w-0 items-center gap-2 truncate text-base font-semibold">
         <ScanLine className="size-5 shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" />
@@ -394,14 +396,14 @@ export default function CapturePage() {
         const file = new File([blob], out.name, { type: 'application/pdf' })
         const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
         if (nav.canShare?.({ files: [file] })) await nav.share({ files: [file], title: out.name })
-        else toast.info('Sharing files is not supported here', 'Use Download instead.')
+        else toast.info(t('capture.capturePage.sharingFilesIsNotSupported'), t('capture.capturePage.useDownloadInstead'))
       } catch (e) {
-        if (!(e instanceof DOMException && e.name === 'AbortError')) toast.error('Could not share', e instanceof Error ? e.message : String(e))
+        if (!(e instanceof DOMException && e.name === 'AbortError')) toast.error(t('capture.capturePage.couldNotShare'), e instanceof Error ? e.message : String(e))
       }
     }
     return (
       <div className="min-h-dvh bg-canvas text-fg">
-        {header('Scan ready')}
+        {header(t('capture.capturePage.scanReady'))}
         <main className="mx-auto max-w-xl space-y-6 px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm">
             {pages[0]?.preview ? (
@@ -412,8 +414,8 @@ export default function CapturePage() {
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold">{out.name}</p>
               <p className="text-sm text-muted">
-                {out.page_count ?? pages.length} page{(out.page_count ?? pages.length) === 1 ? '' : 's'}
-                {result.data.ocr ? ' · searchable text' : ''}
+                {t('capture.capturePage.pageCountPageValue', { page_count: out.page_count ?? pages.length, value: (out.page_count ?? pages.length) === 1 ? '' : 's' })}
+                {result.data.ocr ? t('capture.capturePage.searchableText') : ''}
               </p>
             </div>
           </div>
@@ -424,32 +426,31 @@ export default function CapturePage() {
           ))}
           <div className="grid gap-3 sm:grid-cols-2">
             <Button size="lg" leftIcon={<ExternalLink aria-hidden="true" />} onClick={() => navigate(`/view/${out.file_id}`)}>
-              Open in viewer
+              {t('common.openInViewer')}
             </Button>
             <a
               href={downloadUrl(out)}
               download={out.name}
               className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-6 text-base font-medium text-fg hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
             >
-              <Download className="size-5" aria-hidden="true" /> Download
+              <Download className="size-5" aria-hidden="true" /> {t('common.download')}
             </a>
             {'share' in navigator && (
               <Button size="lg" variant="secondary" leftIcon={<Share2 aria-hidden="true" />} onClick={() => void share()}>
-                Share
+                {t('common.share')}
               </Button>
             )}
             <Button size="lg" variant="secondary" leftIcon={<CameraIcon aria-hidden="true" />} onClick={reset}>
-              New scan
+              {t('capture.capturePage.newScan')}
             </Button>
           </div>
           <p className="text-center text-sm text-muted">
-            Continue with{' '}
+            {t('capture.capturePage.continueWith')}
             <Link className="font-medium text-brand-600 underline-offset-2 hover:underline dark:text-brand-300" to={`/tools/compress?file=${out.file_id}`}>
-              Compress
-            </Link>{' '}
-            or{' '}
+              {t('capture.capturePage.compress')}
+            </Link> {t('capture.capturePage.or')}
             <Link className="font-medium text-brand-600 underline-offset-2 hover:underline dark:text-brand-300" to={`/tools/protect?file=${out.file_id}`}>
-              Protect
+              {t('capture.capturePage.protect')}
             </Link>
             .
           </p>
@@ -462,35 +463,35 @@ export default function CapturePage() {
     return (
       <div className="min-h-dvh bg-canvas text-fg">
         {fileInput}
-        {header('Scan with Camera', <InstallButton />)}
+        {header(t('capture.capturePage.scanWithCamera'), <InstallButton />)}
         <main className="mx-auto max-w-2xl px-4 py-10 text-center">
           <div className="mx-auto mb-6 grid size-16 place-items-center rounded-2xl bg-brand-600/10 text-brand-600 dark:text-brand-300">
             <ScanLine className="size-8" aria-hidden="true" />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight">Turn paper into PDFs</h2>
+          <h2 className="text-2xl font-bold tracking-tight">{t('capture.capturePage.turnPaperIntoPdfs')}</h2>
           <p className="mx-auto mt-2 max-w-md text-muted">
-            Point your camera at a page. Folio finds the edges, flattens the perspective and cleans it up. Add as many pages as you need, then make one searchable PDF.
+            {t('capture.capturePage.pointYourCameraAtA')}
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
             <Button size="lg" leftIcon={<CameraIcon aria-hidden="true" />} onClick={() => setView('camera')}>
-              {mode === 'card' ? 'Scan a business card' : 'Open camera'}
+              {mode === 'card' ? t('capture.capturePage.scanABusinessCard') : t('capture.capturePage.openCamera')}
             </Button>
             <Button size="lg" variant="secondary" leftIcon={<Images aria-hidden="true" />} onClick={() => fileRef.current?.click()}>
-              Import photos
+              {t('capture.capturePage.importPhotos')}
             </Button>
           </div>
           <div className="mt-6">
             <Segmented<CaptureMode>
-              aria-label="What to scan"
+              aria-label={t('capture.capturePage.whatToScan')}
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'doc', label: 'Documents' },
-                { value: 'card', label: 'Business card' },
+                { value: 'doc', label: t('common.documents') },
+                { value: 'card', label: t('capture.capturePage.businessCard') },
               ]}
             />
           </div>
-          <p className="mt-10 text-sm text-muted">Tip: on a phone, install Folio to scan straight from your home screen and share PDFs into it.</p>
+          <p className="mt-10 text-sm text-muted">{t('capture.capturePage.tipOnAPhoneInstall')}</p>
         </main>
       </div>
     )
@@ -500,48 +501,48 @@ export default function CapturePage() {
   return (
     <div className="min-h-dvh bg-canvas text-fg">
       {fileInput}
-      {header(`${pages.length} page${pages.length === 1 ? '' : 's'}`, <InstallButton className="hidden sm:inline-flex" />)}
+      {header(t('capture.capturePage.lengthPageValue', { length: pages.length, value: pages.length === 1 ? '' : 's' }), <InstallButton className="hidden sm:inline-flex" />)}
       <main className="mx-auto max-w-6xl px-4 py-5 pb-[max(10rem,calc(env(safe-area-inset-bottom)+10rem))]">
         {pages.length === 0 && importing === 0 ? (
           <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-10 text-center">
-            <p className="font-medium">No pages yet</p>
-            <p className="mt-1 text-sm text-muted">Take photos with the camera or import them from your gallery.</p>
+            <p className="font-medium">{t('capture.capturePage.noPagesYet')}</p>
+            <p className="mt-1 text-sm text-muted">{t('capture.capturePage.takePhotosWithTheCamera')}</p>
           </div>
         ) : (
-          <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label="Scanned pages">
+          <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" aria-label={t('capture.capturePage.scannedPages')}>
             {pages.map((p, i) => (
               <li key={p.id} className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
                 <button
                   type="button"
                   className="relative aspect-[3/4] bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
                   onClick={() => setEditing(p.id)}
-                  aria-label={`Edit page ${i + 1}`}
+                  aria-label={t('capture.capturePage.editPageCount', { count: i + 1 })}
                 >
                   <img src={p.preview ?? p.url} alt="" className={clsx('absolute inset-0 size-full object-contain p-2', !p.preview && 'opacity-60')} />
                   {!p.preview && <LoaderCircle className="absolute top-1/2 left-1/2 size-6 -translate-1/2 animate-spin text-muted" aria-hidden="true" />}
                   <span className="absolute top-2 left-2 rounded-md bg-black/70 px-2 py-0.5 text-xs font-semibold text-white">{i + 1}</span>
                 </button>
                 <div className="flex items-center justify-between gap-1 border-t border-border p-1">
-                  <IconBtn label={`Move page ${i + 1} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <IconBtn label={t('capture.capturePage.movePageCountEarlier', { count: i + 1 })} disabled={i === 0} onClick={() => move(i, -1)}>
                     <ArrowLeft />
                   </IconBtn>
-                  <IconBtn label={`Crop page ${i + 1}`} onClick={() => setEditing(p.id)}>
+                  <IconBtn label={t('capture.capturePage.cropPageCount', { count: i + 1 })} onClick={() => setEditing(p.id)}>
                     <Crop />
                   </IconBtn>
-                  <IconBtn label={`Rotate page ${i + 1}`} onClick={() => rotate(p.id)}>
+                  <IconBtn label={t('capture.capturePage.rotatePageCount', { count: i + 1 })} onClick={() => rotate(p.id)}>
                     <RotateCw />
                   </IconBtn>
-                  <IconBtn label={`Delete page ${i + 1}`} onClick={() => remove(p.id)} danger>
+                  <IconBtn label={t('capture.capturePage.deletePageCount', { count: i + 1 })} onClick={() => remove(p.id)} danger>
                     <Trash />
                   </IconBtn>
-                  <IconBtn label={`Move page ${i + 1} later`} disabled={i === pages.length - 1} onClick={() => move(i, 1)}>
+                  <IconBtn label={t('capture.capturePage.movePageCountLater', { count: i + 1 })} disabled={i === pages.length - 1} onClick={() => move(i, 1)}>
                     <ArrowRight />
                   </IconBtn>
                 </div>
               </li>
             ))}
             {Array.from({ length: importing }, (_, i) => (
-              <li key={`loading-${i}`} className="grid aspect-[3/4] place-items-center rounded-xl border border-border bg-surface-2" aria-label="Processing photo">
+              <li key={`loading-${i}`} className="grid aspect-[3/4] place-items-center rounded-xl border border-border bg-surface-2" aria-label={t('capture.capturePage.processingPhoto')}>
                 <LoaderCircle className="size-6 animate-spin text-muted" aria-hidden="true" />
               </li>
             ))}
@@ -551,14 +552,14 @@ export default function CapturePage() {
                 onClick={() => setView('camera')}
                 className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border-strong text-sm font-medium text-muted hover:border-brand-500 hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
               >
-                <Plus className="size-6" aria-hidden="true" /> Add with camera
+                <Plus className="size-6" aria-hidden="true" /> {t('capture.capturePage.addWithCamera')}
               </button>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border-strong text-sm font-medium text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-brand-500"
               >
-                <Images className="size-4" aria-hidden="true" /> Import
+                <Images className="size-4" aria-hidden="true" /> {t('common.import')}
               </button>
             </li>
           </ol>
@@ -566,11 +567,11 @@ export default function CapturePage() {
 
         <section aria-labelledby="scan-settings" className="mt-8 grid gap-5 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2 sm:p-6">
           <h2 id="scan-settings" className="text-base font-semibold sm:col-span-2">
-            PDF settings
+            {t('capture.capturePage.pdfSettings')}
           </h2>
           <div className="space-y-2 sm:col-span-2">
             <p className="text-sm font-medium" id="filter-label">
-              Filter
+              {t('common.filter')}
             </p>
             <div className="flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-labelledby="filter-label">
               {FILTERS.map((f) => (
@@ -591,15 +592,15 @@ export default function CapturePage() {
             </div>
           </div>
           <label className="space-y-1">
-            <span className="block text-sm font-medium">File name</span>
+            <span className="block text-sm font-medium">{t('capture.capturePage.fileName')}</span>
             <input className={selectCls} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
           </label>
           <label className="space-y-1">
-            <span className="block text-sm font-medium">Page size</span>
+            <span className="block text-sm font-medium">{t('capture.capturePage.pageSize')}</span>
             <select className={selectCls} value={prefs.pageSize} onChange={(e) => updatePrefs({ pageSize: e.target.value as PageSize })}>
-              <option value="fit">Fit to the page photo</option>
+              <option value="fit">{t('capture.capturePage.fitToThePagePhoto')}</option>
               <option value="a4">A4</option>
-              <option value="letter">US Letter</option>
+              <option value="letter">{t('capture.capturePage.usLetter')}</option>
             </select>
           </label>
           <div className="sm:col-span-2">
@@ -607,13 +608,13 @@ export default function CapturePage() {
               checked={prefs.ocr && !ocrUnavailable}
               disabled={ocrUnavailable}
               onChange={(v) => updatePrefs({ ocr: v })}
-              label="Make text searchable (OCR)"
-              description={ocrUnavailable ? 'Text recognition (Tesseract) is not installed on this server.' : 'Recognise the text so you can search, select and copy it.'}
+              label={t('capture.capturePage.makeTextSearchableOcr')}
+              description={ocrUnavailable ? t('capture.capturePage.textRecognitionTesseractIsNot') : t('capture.capturePage.recogniseTheTextSoYou')}
             />
           </div>
           {prefs.ocr && !ocrUnavailable && (
             <label className="space-y-1">
-              <span className="block text-sm font-medium">Document language</span>
+              <span className="block text-sm font-medium">{t('capture.capturePage.documentLanguage')}</span>
               <select className={selectCls} value={prefs.language} onChange={(e) => updatePrefs({ language: e.target.value })}>
                 {langOptions.map((l) => (
                   <option key={l} value={l}>
@@ -638,11 +639,11 @@ export default function CapturePage() {
           ) : (
             <>
               <Button size="lg" variant="secondary" leftIcon={<CameraIcon aria-hidden="true" />} onClick={() => setView('camera')}>
-                <span className="hidden sm:inline">Add pages</span>
-                <span className="sm:hidden">Add</span>
+                <span className="hidden sm:inline">{t('capture.capturePage.addPages')}</span>
+                <span className="sm:hidden">{t('common.add2')}</span>
               </Button>
               <Button size="lg" block disabled={!pages.length || importing > 0} leftIcon={<FileText aria-hidden="true" />} onClick={() => void finalize()}>
-                Create PDF
+                {t('common.createPdf')}
               </Button>
             </>
           )}

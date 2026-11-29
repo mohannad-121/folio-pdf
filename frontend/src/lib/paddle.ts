@@ -16,6 +16,7 @@ import { useAuth, type Me } from './auth'
 import { getPlanTier, type BillingInterval, type PaidTier, type Tier } from './plans'
 import { useTheme } from './theme'
 import { toast } from '../components/ui/Toaster'
+import { translate } from './i18n'
 
 export interface BillingConfig {
   enabled: boolean
@@ -87,7 +88,7 @@ export async function getBillingConfig(): Promise<BillingConfig> {
 
 async function getPaddle(): Promise<Paddle> {
   const cfg = await getBillingConfig()
-  if (!cfg.enabled || !cfg.client_token) throw new Error('Billing is not configured on this server.')
+  if (!cfg.enabled || !cfg.client_token) throw new Error(translate('lib.paddle.billingIsNotConfiguredOn'))
   if (!paddlePromise) {
     paddlePromise = import('@paddle/paddle-js').then(({ initializePaddle }) => initializePaddle({ environment: cfg.environment, token: cfg.client_token, eventCallback: onPaddleEvent })).catch((e: unknown) => {
       paddlePromise = null
@@ -97,7 +98,7 @@ async function getPaddle(): Promise<Paddle> {
   const p = await paddlePromise
   if (!p) {
     paddlePromise = null
-    throw new Error('Could not load the secure checkout. Check your connection or ad blocker and try again.')
+    throw new Error(translate('lib.paddle.couldNotLoadTheSecure'))
   }
   return p
 }
@@ -109,7 +110,7 @@ function onPaddleEvent(ev: PaddleEventData) {
   } else if (ev.name === 'checkout.closed') {
     useCheckout.setState({ busy: null })
   } else if (ev.name === 'checkout.error' && ev.detail) {
-    toast.error('Checkout error', ev.detail)
+    toast.error(translate('lib.paddle.checkoutError'), ev.detail)
   }
 }
 
@@ -139,7 +140,7 @@ async function afterCheckout(intent: CheckoutIntent | null) {
     const tier = (me?.plan && me.plan !== 'free' ? me.plan : intent?.plan) ?? 'pro'
     const name = getPlanTier(tier).name
     const trialing = !me || me.plan_status === 'trialing' || me.plan_status == null
-    toast.success(trialing ? `Your 7-day ${name} trial has started 🎉` : `Welcome to ${name} 🎉`, 'Everything in your plan is unlocked.')
+    toast.success(trialing ? translate('lib.paddle.your7DayNameTrial', { name }) : translate('lib.paddle.welcomeToName', { name }), translate('lib.paddle.everythingInYourPlanIs'))
     try {
       const p = await paddlePromise
       p?.Checkout.close()
@@ -200,7 +201,7 @@ export async function startCheckout(plan: Tier, interval: BillingInterval = 'mon
       useCheckout.getState().setChange(intent)
       return
     }
-    toast.error('Could not start checkout', e instanceof Error ? e.message : String(e))
+    toast.error(translate('lib.paddle.couldNotStartCheckout'), e instanceof Error ? e.message : String(e))
   }
 }
 
@@ -210,8 +211,8 @@ export type AuthDoneKind = 'signin' | 'signup' | 'reset'
 export function announceAuth(kind: AuthDoneKind, intent: CheckoutIntent | null) {
   const me = useAuth.getState().me
   const who = me?.user?.name?.split(' ')[0] || me?.user?.email
-  if (kind === 'signin') toast.success(`Welcome back${who ? `, ${who}` : ''}`, intent ? 'Opening secure checkout…' : undefined)
-  else if (kind === 'signup') toast.success('Your account is ready', intent ? 'Opening secure checkout…' : undefined)
+  if (kind === 'signin') toast.success(translate('lib.paddle.welcomeBackValue', { value: who ? `, ${who}` : '' }), intent ? translate('lib.paddle.openingSecureCheckout') : undefined)
+  else if (kind === 'signup') toast.success(translate('lib.paddle.yourAccountIsReady'), intent ? translate('lib.paddle.openingSecureCheckout') : undefined)
 }
 
 /** Called by the auth dialog after a successful sign-in / sign-up. */
@@ -237,6 +238,6 @@ export async function openBillingPortal(): Promise<void> {
     } else window.location.href = url
   } catch (e) {
     tab?.close()
-    toast.error('Could not open billing', e instanceof Error ? e.message : String(e))
+    toast.error(translate('lib.paddle.couldNotOpenBilling'), e instanceof Error ? e.message : String(e))
   }
 }

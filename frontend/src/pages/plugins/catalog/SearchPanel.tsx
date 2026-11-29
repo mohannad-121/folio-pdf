@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import { Bookmark, ChevronLeft, ChevronRight, Download, FileText, Info, MessageSquare, Paperclip, Plus, Search, SlidersHorizontal, TextCursorInput } from 'lucide-react'
+import { Bookmark, ChevronLeft, ChevronRight, Code, Download, FileText, Image as ImageIcon, Info, MessageSquare, Paperclip, PenLine, Plus, Search, SlidersHorizontal, Tags, TextCursorInput } from 'lucide-react'
 import clsx from 'clsx'
 import { downloadUrl } from '../../../lib/api'
 import { Badge, Button, Card, EmptyState, toast } from '../../../components/ui'
@@ -17,6 +17,7 @@ import {
   type SearchHit,
   type SearchResponse,
 } from './catalogApi'
+import { useT } from '../../../lib/i18n'
 
 const SCOPE_ICON: Record<Scope, typeof FileText> = {
   text: FileText,
@@ -25,6 +26,10 @@ const SCOPE_ICON: Record<Scope, typeof FileText> = {
   fields: TextCursorInput,
   metadata: Info,
   attachments: Paperclip,
+  tags: Tags,
+  signatures: PenLine,
+  custom: ImageIcon,
+  xmp: Code,
 }
 
 const SCOPE_LABEL: Record<Scope, string> = Object.fromEntries(SCOPES.map((s) => [s.value, s.label])) as Record<Scope, string>
@@ -32,6 +37,7 @@ const SCOPE_LABEL: Record<Scope, string> = Object.fromEntries(SCOPES.map((s) => 
 const PAGE_SIZE = 20
 
 export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: CatalogIndex[]; searchIds: string[] | 'all'; onCreate: () => void }) {
+  const t = useT()
   const navigate = useNavigate()
   const reduce = useReducedMotion()
   const qId = useId()
@@ -105,7 +111,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
         a.click()
       }
     } catch (e) {
-      toast.error('Export failed', errorMessage(e))
+      toast.error(t('common.exportFailed'), errorMessage(e))
     } finally {
       setExporting(false)
     }
@@ -118,7 +124,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
       const res = await openDocument(docId, hit?.page ?? null)
       navigate(`/view/${res.file.file_id}?page=${res.page}`)
     } catch (e) {
-      toast.error('Could not open the document', errorMessage(e))
+      toast.error(t('catalog.searchPanel.couldNotOpenTheDocument'), errorMessage(e))
     } finally {
       setOpening(null)
     }
@@ -131,7 +137,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
       <Card padding="md">
         <form onSubmit={submit} className="space-y-4" role="search">
           <label htmlFor={qId} className="sr-only">
-            Search query
+            {t('catalog.searchPanel.searchQuery')}
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
@@ -141,16 +147,16 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                 className="field pl-9"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder='budget "fiscal year" OR forecast*'
+                placeholder={t('catalog.searchPanel.budgetFiscalYearOrForecast')}
                 autoComplete="off"
               />
             </div>
             <Button type="submit" loading={busy} disabled={!q.trim() || scopes.length === 0 || noTargets}>
-              Search
+              {t('common.search')}
             </Button>
           </div>
           <fieldset>
-            <legend className="mb-2 text-xs font-medium text-muted">Look in</legend>
+            <legend className="mb-2 text-xs font-medium text-muted">{t('catalog.searchPanel.lookIn')}</legend>
             <div className="flex flex-wrap gap-2">
               {SCOPES.map(({ value, label }) => {
                 const Icon = SCOPE_ICON[value]
@@ -159,7 +165,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                   <label
                     key={value}
                     className={clsx(
-                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors focus-within:outline-none focus-within:ring-2 focus-within:ring-brand-500',
                       on ? 'bg-brand-50 text-brand-700 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30' : 'bg-surface text-muted ring-border hover:text-fg',
                     )}
                   >
@@ -175,7 +181,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                 aria-expanded={showOptions}
                 onClick={() => setShowOptions((v) => !v)}
               >
-                <SlidersHorizontal size={13} aria-hidden="true" /> Options
+                <SlidersHorizontal size={13} aria-hidden="true" /> {t('catalog.searchPanel.options')}
               </button>
             </div>
           </fieldset>
@@ -183,13 +189,13 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
             <motion.div initial={reduce ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="overflow-hidden">
               <div className="grid gap-4 rounded-xl bg-surface-2/60 p-4 ring-1 ring-inset ring-border sm:grid-cols-2 lg:grid-cols-3">
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-4 accent-brand-600" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> Match case
+                  <input type="checkbox" className="size-4 accent-brand-600" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} /> {t('catalog.searchPanel.matchCase')}
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" className="size-4 accent-brand-600" checked={wholeWords} onChange={(e) => setWholeWords(e.target.checked)} /> Whole words only
+                  <input type="checkbox" className="size-4 accent-brand-600" checked={wholeWords} onChange={(e) => setWholeWords(e.target.checked)} /> {t('catalog.searchPanel.wholeWordsOnly')}
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block font-medium">Proximity (words apart)</span>
+                  <span className="mb-1 block font-medium">{t('catalog.searchPanel.proximityWordsApart')}</span>
                   <input
                     type="number"
                     min={0}
@@ -200,31 +206,31 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                   />
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block font-medium">Author contains</span>
+                  <span className="mb-1 block font-medium">{t('catalog.searchPanel.authorContains')}</span>
                   <input className="field" value={author} onChange={(e) => setAuthor(e.target.value)} />
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block font-medium">Title or file name contains</span>
+                  <span className="mb-1 block font-medium">{t('catalog.searchPanel.titleOrFileNameContains')}</span>
                   <input className="field" value={titleContains} onChange={(e) => setTitleContains(e.target.value)} />
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block font-medium">Sort documents by</span>
+                  <span className="mb-1 block font-medium">{t('catalog.searchPanel.sortDocumentsBy')}</span>
                   <select className="field" value={sort} onChange={(e) => setSort(e.target.value as SearchBody['sort'])}>
-                    <option value="relevance">Relevance</option>
-                    <option value="name">Name</option>
-                    <option value="modified">Date modified</option>
+                    <option value="relevance">{t('catalog.searchPanel.relevance')}</option>
+                    <option value="name">{t('common.name')}</option>
+                    <option value="modified">{t('catalog.searchPanel.dateModified')}</option>
                   </select>
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block font-medium">Modified after</span>
+                  <span className="mb-1 block font-medium">{t('catalog.searchPanel.modifiedAfter')}</span>
                   <input type="date" className="field" value={after} onChange={(e) => setAfter(e.target.value)} />
                 </label>
                 <label className="text-sm">
-                  <span className="mb-1 block font-medium">Modified before</span>
+                  <span className="mb-1 block font-medium">{t('catalog.searchPanel.modifiedBefore')}</span>
                   <input type="date" className="field" value={before} onChange={(e) => setBefore(e.target.value)} />
                 </label>
                 <p className="text-xs text-muted sm:col-span-2 lg:col-span-3">
-                  Query syntax: words are combined with AND; use "quotes" for phrases, <code>word*</code> for prefixes, <code>OR</code>, <code>NOT</code>, parentheses and{' '}
+                  {t('catalog.searchPanel.querySyntaxWordsAreCombined')} <code>word*</code> {t('catalog.searchPanel.forPrefixes')} <code>OR</code>, <code>NOT</code>{t('catalog.searchPanel.parenthesesAnd')}
                   <code>NEAR(a b, 5)</code>.
                 </p>
               </div>
@@ -232,15 +238,15 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
           )}
           <p className="text-xs text-muted">
             {indexes.length === 0
-              ? 'No indexes yet.'
+              ? t('catalog.searchPanel.noIndexesYet')
               : searchIds === 'all'
-                ? `Searching all ${indexes.length} ${indexes.length === 1 ? 'index' : 'indexes'}.`
+                ? t('catalog.searchPanel.searchingAllLengthValue', { length: indexes.length, value: indexes.length === 1 ? 'index' : 'indexes' })
                 : searchIds.length === 0
-                  ? 'Tick at least one index on the left.'
-                  : `Searching ${indexes
+                  ? t('catalog.searchPanel.tickAtLeastOneIndex')
+                  : t('catalog.searchPanel.searchingMap', { map: indexes
                       .filter((i) => searchIds.includes(i.id))
                       .map((i) => i.name)
-                      .join(', ')}.`}
+                      .join(', ') })}
           </p>
         </form>
       </Card>
@@ -249,11 +255,11 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
         <Card padding="md">
           <EmptyState
             icon={<Search />}
-            title="Build an index first"
-            description="Create an index and add PDFs to it. Searching is instant afterwards, even across thousands of pages."
+            title={t('catalog.searchPanel.buildAnIndexFirst')}
+            description={t('catalog.searchPanel.createAnIndexAndAdd')}
             action={
               <Button size="sm" leftIcon={<Plus />} onClick={onCreate}>
-                New index
+                {t('catalog.searchPanel.newIndex')}
               </Button>
             }
           />
@@ -270,13 +276,13 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
         <div className="space-y-3" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <p className="text-sm text-muted">
-              <span className="font-semibold text-fg tabular">{result.total_hits}</span> {result.total_hits === 1 ? 'hit' : 'hits'} in{' '}
+              <span className="font-semibold text-fg tabular">{result.total_hits}</span> {result.total_hits === 1 ? 'hit' : 'hits'} {t('catalog.searchPanel.in')}
               <span className="font-semibold text-fg tabular">{result.total_docs}</span> {result.total_docs === 1 ? 'document' : 'documents'}
-              <span className="ml-2 text-xs tabular">({result.took_ms} ms)</span>
+              <span className="ml-2 text-xs tabular">{t('catalog.searchPanel.tookMsMs', { took_ms: result.took_ms })}</span>
             </p>
             {result.total_hits > 0 && (
               <Button size="sm" variant="secondary" leftIcon={<Download />} loading={exporting} onClick={() => void doExport()}>
-                Export CSV
+                {t('catalog.searchPanel.exportCsv')}
               </Button>
             )}
           </div>
@@ -287,7 +293,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
           ))}
           {result.results.length === 0 ? (
             <Card padding="md">
-              <EmptyState compact icon={<Search />} title="No matches" description="Try fewer words, a prefix search (word*), or include more places to look in." />
+              <EmptyState compact icon={<Search />} title={t('common.noMatches')} description={t('catalog.searchPanel.tryFewerWordsAPrefix')} />
             </Card>
           ) : (
             <ul className="space-y-3">
@@ -310,14 +316,14 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                           <span>
                             {doc.pages} {doc.pages === 1 ? 'page' : 'pages'}
                           </span>
-                          {indexes.length > 1 && <span>in {doc.index_name}</span>}
+                          {indexes.length > 1 && <span>{t('catalog.searchPanel.inIndexName', { index_name: doc.index_name })}</span>}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge tone="brand">
                           {doc.total_hits} {doc.total_hits === 1 ? 'hit' : 'hits'}
                         </Badge>
-                        <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3" title={`Relevance ${doc.relevance}%`}>
+                        <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-3" title={t('catalog.searchPanel.relevanceRelevance', { relevance: doc.relevance })}>
                           <span className="block h-full rounded-full bg-brand-500" style={{ width: `${Math.max(6, doc.relevance)}%` }} />
                         </span>
                       </div>
@@ -333,7 +339,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                               className="flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
                               onClick={() => void openHit(doc.doc_id, hit)}
                               disabled={opening === key}
-                              aria-label={`Open ${doc.name}${hit.page ? ` on page ${hit.page}` : ''}`}
+                              aria-label={t('catalog.searchPanel.openNameValue', { name: doc.name, value: hit.page ? t('catalog.searchPanel.onPagePage', { page: hit.page }) : '' })}
                             >
                               <span className="mt-0.5 flex w-20 shrink-0 items-center gap-1.5 text-xs text-muted" title={SCOPE_LABEL[hit.scope]}>
                                 <Icon size={13} aria-hidden="true" />
@@ -354,7 +360,7 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
                     </ul>
                     {doc.total_hits > doc.hits.length && (
                       <p className="border-t border-border px-4 py-2 text-xs text-muted">
-                        {doc.total_hits - doc.hits.length} more {doc.total_hits - doc.hits.length === 1 ? 'hit' : 'hits'} in this document (export CSV to see them all).
+                        {t('catalog.searchPanel.countMore', { count: doc.total_hits - doc.hits.length })} {doc.total_hits - doc.hits.length === 1 ? 'hit' : 'hits'} {t('catalog.searchPanel.inThisDocumentExportCsv')}
                       </p>
                     )}
                   </Card>
@@ -363,15 +369,15 @@ export function SearchPanel({ indexes, searchIds, onCreate }: { indexes: Catalog
             </ul>
           )}
           {result.pages > 1 && (
-            <nav className="flex items-center justify-center gap-2" aria-label="Result pages">
+            <nav className="flex items-center justify-center gap-2" aria-label={t('catalog.searchPanel.resultPages')}>
               <Button size="sm" variant="secondary" leftIcon={<ChevronLeft />} disabled={result.page <= 1 || busy} onClick={() => goPage(result.page - 1)}>
-                Previous
+                {t('common.previous')}
               </Button>
               <span className="text-sm text-muted tabular">
                 {result.page} / {result.pages}
               </span>
               <Button size="sm" variant="secondary" rightIcon={<ChevronRight />} disabled={result.page >= result.pages || busy} onClick={() => goPage(result.page + 1)}>
-                Next
+                {t('common.next')}
               </Button>
             </nav>
           )}

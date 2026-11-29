@@ -1,4 +1,5 @@
 import type { ToolInput } from '../lib/tools'
+import { translate } from '../lib/i18n'
 
 /** react-dropzone `accept` map (mime -> extensions) for a tool input kind. `undefined` = anything. */
 export type AcceptMap = Record<string, string[]>
@@ -38,17 +39,17 @@ export function acceptFor(input: ToolInput): AcceptMap | undefined {
 export function acceptLabel(input: ToolInput): string {
   switch (input.kind) {
     case 'pdf':
-      return input.multiple ? 'PDF files' : 'a PDF file'
+      return input.multiple ? translate('tools.accept.pdfFiles') : translate('tools.accept.aPdfFile')
     case 'pdf-pair':
-      return 'two PDF files'
+      return translate('tools.accept.twoPdfFiles')
     case 'images':
-      return 'JPG, PNG, WebP, TIFF, HEIC images'
+      return translate('tools.accept.jpgPngWebpTiffHeic')
     case 'office':
-      return 'Word, Excel or PowerPoint documents'
+      return translate('tools.accept.wordExcelOrPowerpointDocuments')
     case 'html':
-      return 'an HTML file'
+      return translate('tools.accept.anHtmlFile')
     case 'any':
-      return input.multiple ? 'PDFs, images or documents' : 'any file'
+      return input.multiple ? translate('tools.accept.pdfsImagesOrDocuments') : translate('tools.accept.anyFile')
   }
 }
 

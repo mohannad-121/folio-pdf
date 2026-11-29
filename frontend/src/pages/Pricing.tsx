@@ -12,6 +12,7 @@ import { instant, spring, staggerContainer, staggerItem, tween } from '../lib/mo
 import ToolIcon from '../components/ToolIcon'
 import { TierIcon } from '../components/TierBadge'
 import { Badge, Button, Segmented } from '../components/ui'
+import { translate, useT } from '../lib/i18n'
 
 const GITHUB_URL = 'https://github.com/mohannad-121/folio-pdf'
 
@@ -49,6 +50,7 @@ export default function Pricing() {
 // ---------------------------------------------------------------------------
 
 function Hero({ interval, setInterval, maxSaving }: { interval: BillingInterval; setInterval: (v: BillingInterval) => void; maxSaving: number }) {
+  const tr = useT()
   const reduce = useReducedMotion()
   const container = staggerContainer(0.07, 0.05)
   return (
@@ -62,30 +64,30 @@ function Hero({ interval, setInterval, maxSaving }: { interval: BillingInterval;
       <motion.div variants={reduce ? undefined : container} initial="initial" animate="animate" className="mx-auto max-w-4xl px-4 pt-14 pb-10 text-center sm:pt-20 sm:pb-14">
         <motion.div variants={reduce ? undefined : staggerItem} className="flex justify-center">
           <Badge tone="brand" size="md" className="shadow-soft">
-            <Gift size={13} aria-hidden="true" /> 7-day free trial on every paid plan
+            <Gift size={13} aria-hidden="true" /> {tr('pages.pricing.n7DayFreeTrialOn')}
           </Badge>
         </motion.div>
         <motion.h1 variants={reduce ? undefined : staggerItem} className="text-display mx-auto mt-6 max-w-4xl text-[2.5rem] text-balance sm:text-6xl lg:text-[4.25rem]">
-          Simple pricing.
+          {tr('pages.pricing.simplePricing')}
           <br />
-          <span className="text-gradient">Every plan starts free for&nbsp;7&nbsp;days.</span>
+          <span className="text-gradient">{tr('pages.pricing.everyPlanStartsFreeFor')}</span>
         </motion.h1>
         <motion.p variants={reduce ? undefined : staggerItem} className="mx-auto mt-6 max-w-[46ch] text-base leading-relaxed text-muted text-pretty sm:text-lg">
-          Start with the essentials for free. Upgrade when you need converters, OCR, redaction or bigger files. Cancel anytime, in two clicks.
+          {tr('pages.pricing.startWithTheEssentialsFor')}
         </motion.p>
         <motion.div variants={reduce ? undefined : staggerItem} className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Segmented
-            aria-label="Billing interval"
+            aria-label={tr('pages.pricing.billingInterval')}
             value={interval}
             onChange={setInterval}
             className="shadow-soft"
             options={[
-              { value: 'monthly', label: 'Monthly' },
-              { value: 'yearly', label: 'Yearly' },
+              { value: 'monthly', label: tr('pages.pricing.monthly') },
+              { value: 'yearly', label: tr('pages.pricing.yearly') },
             ]}
           />
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30">
-            <Sparkles size={12} aria-hidden="true" /> Save up to {maxSaving}% yearly
+            <Sparkles size={12} aria-hidden="true" /> {tr('pages.pricing.saveUpToMaxsavingYearly', { maxSaving })}
           </span>
         </motion.div>
       </motion.div>
@@ -94,14 +96,15 @@ function Hero({ interval, setInterval, maxSaving }: { interval: BillingInterval;
 }
 
 function SelfHostedBanner() {
+  const tr = useT()
   return (
     <div className="card-wash mb-10 flex items-start gap-4 rounded-2xl border border-emerald-200 bg-surface p-5 shadow-card dark:border-emerald-500/30" style={{ '--accent': 'var(--color-cat-convert-from-500)' } as CSSProperties} role="status">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
         <Server size={20} aria-hidden="true" />
       </span>
       <div className="min-w-0">
-        <h2 className="font-semibold">Self-hosted edition: everything is unlocked</h2>
-        <p className="mt-1 text-sm text-muted">This server runs Folio without billing, so every tool and limit is available to everyone. The plans below are shown for reference only.</p>
+        <h2 className="font-semibold">{tr('pages.pricing.selfHostedEditionEverythingIs')}</h2>
+        <p className="mt-1 text-sm text-muted">{tr('pages.pricing.thisServerRunsFolioWithout')}</p>
       </div>
     </div>
   )
@@ -112,9 +115,10 @@ function SelfHostedBanner() {
 // ---------------------------------------------------------------------------
 
 function TierGrid({ tiers, interval, me, billing }: { tiers: PlanTier[]; interval: BillingInterval; me: Me | null; billing: boolean }) {
+  const tr = useT()
   const reduce = useReducedMotion()
   return (
-    <motion.ul variants={reduce ? undefined : staggerContainer(0.07)} initial={reduce ? false : 'initial'} animate="animate" className="grid items-stretch gap-6 pt-4 md:grid-cols-2 xl:grid-cols-4 xl:gap-5" aria-label="Plans">
+    <motion.ul variants={reduce ? undefined : staggerContainer(0.07)} initial={reduce ? false : 'initial'} animate="animate" className="grid items-stretch gap-6 pt-4 md:grid-cols-2 xl:grid-cols-4 xl:gap-5" aria-label={tr('pages.pricing.plans')}>
       {tiers.map((t) => (
         <TierCard key={t.id} tier={t} interval={interval} me={me} billing={billing} />
       ))}
@@ -130,25 +134,27 @@ interface Cta {
 }
 
 function useCta(t: PlanTier, interval: BillingInterval, me: Me | null, billing: boolean): Cta | null {
+  const tr = useT()
   const openAuth = useCheckout((s) => s.openAuth)
   const setChange = useCheckout((s) => s.setChange)
   if (!billing) return null
   const user = me?.user
   const subscribed = !!me && me.plan !== 'free' && !!me.plan_status && me.plan_status !== 'canceled' && me.plan_status !== 'none'
   if (t.id === 'free') {
-    if (!user) return { label: 'Get started', onClick: () => openAuth('signup') }
-    if (!subscribed) return { label: 'Current plan', disabled: true, current: true }
-    return { label: 'Manage billing', onClick: () => void openBillingPortal() }
+    if (!user) return { label: tr('pages.pricing.getStarted'), onClick: () => openAuth('signup') }
+    if (!subscribed) return { label: tr('pages.pricing.currentPlan'), disabled: true, current: true }
+    return { label: tr('pages.pricing.manageBilling'), onClick: () => void openBillingPortal() }
   }
   if (user && me?.plan === t.id && subscribed) {
-    if (!me.plan_interval || me.plan_interval === interval) return { label: 'Current plan', disabled: true, current: true }
-    return { label: `Switch to ${interval}`, onClick: () => setChange({ plan: t.id as Exclude<Tier, 'free'>, interval }) }
+    if (!me.plan_interval || me.plan_interval === interval) return { label: tr('pages.pricing.currentPlan'), disabled: true, current: true }
+    return { label: tr('pages.pricing.switchToInterval', { interval }), onClick: () => setChange({ plan: t.id as Exclude<Tier, 'free'>, interval }) }
   }
-  if (subscribed) return { label: `Switch to ${t.name}`, onClick: () => void startCheckout(t.id, interval) }
-  return { label: 'Start free trial', onClick: () => void startCheckout(t.id, interval) }
+  if (subscribed) return { label: tr('pages.pricing.switchToName', { name: t.name }), onClick: () => void startCheckout(t.id, interval) }
+  return { label: tr('pages.pricing.startFreeTrial'), onClick: () => void startCheckout(t.id, interval) }
 }
 
 function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval: BillingInterval; me: Me | null; billing: boolean }) {
+  const tr = useT()
   const reduce = useReducedMotion()
   const busy = useCheckout((s) => s.busy)
   const cta = useCta(t, interval, me, billing)
@@ -160,7 +166,7 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
   const limits: [string, ReactNode][] = [
     ['File size', formatMb(t.limits.max_file_mb)],
     ['Daily tasks', t.limits.daily_tasks == null ? 'Unlimited' : t.limits.daily_tasks],
-    ['Batch', t.limits.batch ? <Check key="b" size={16} strokeWidth={2.75} className="text-[var(--accent)]" aria-label="Included" /> : <Minus key="b" size={16} className="text-muted-2" aria-label="Not included" />],
+    ['Batch', t.limits.batch ? <Check key="b" size={16} strokeWidth={2.75} className="text-[var(--accent)]" aria-label={tr('pages.pricing.included')} /> : <Minus key="b" size={16} className="text-muted-2" aria-label={tr('pages.pricing.notIncluded')} />],
   ]
 
   const inkStyle: CSSProperties | undefined = isMax
@@ -183,7 +189,7 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
       >
         {featured && (
           <span className="absolute -top-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-linear-to-r from-brand-600 via-cat-organize-600 to-cat-review-600 px-3 py-1 text-[11px] font-bold tracking-wider whitespace-nowrap text-white uppercase shadow-glow">
-            <Sparkles size={12} aria-hidden="true" /> Most popular
+            <Sparkles size={12} aria-hidden="true" /> {tr('pages.pricing.mostPopular')}
           </span>
         )}
 
@@ -198,7 +204,7 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
               </h2>
               {isMax && (
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-linear-to-r from-tier-max-200 to-tier-max-400 px-2 py-0.5 text-[10px] font-bold tracking-wider text-tier-max-950 uppercase">
-                  <Crown size={11} aria-hidden="true" /> Everything
+                  <Crown size={11} aria-hidden="true" /> {tr('pages.pricing.everything')}
                 </span>
               )}
             </div>
@@ -216,7 +222,7 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
           <div className={clsx('mt-1 h-5 text-sm', isMax ? 'text-white/70' : 'text-muted')}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.span key={`${interval}-${t.id}`} initial={reduce ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={tween} className="block tabular">
-                {t.price_monthly === 0 ? 'No credit card required' : interval === 'yearly' ? `Billed ${formatPrice(t.price_yearly)} yearly · save ${saving}%` : `Billed monthly · or ${formatPrice(t.price_yearly)}/year`}
+                {t.price_monthly === 0 ? tr('pages.pricing.noCreditCardRequired') : interval === 'yearly' ? tr('pages.pricing.billedPriceYearlySaveSaving', { price: formatPrice(t.price_yearly), saving }) : tr('pages.pricing.billedMonthlyOrPriceYear', { price: formatPrice(t.price_yearly) })}
               </motion.span>
             </AnimatePresence>
           </div>
@@ -226,10 +232,10 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
         <div className="mt-4">
           {t.trial_days > 0 ? (
             <span className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold', isMax ? 'bg-white/10 text-tier-max-200 ring-1 ring-inset ring-white/15' : 'bg-[color-mix(in_oklab,var(--accent)_12%,transparent)] text-[color-mix(in_oklab,var(--accent)_70%,var(--color-fg))] ring-1 ring-inset ring-[color-mix(in_oklab,var(--accent)_28%,transparent)]')}>
-              <Gift size={12} aria-hidden="true" /> {t.trial_days}-day free trial
+              <Gift size={12} aria-hidden="true" /> {tr('pages.pricing.trialDaysDayFreeTrial', { trial_days: t.trial_days })}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted ring-1 ring-inset ring-border">Free forever</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted ring-1 ring-inset ring-border">{tr('pages.pricing.freeForever')}</span>
           )}
         </div>
 
@@ -251,7 +257,7 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
             </Button>
           ) : (
             <div className={clsx('flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-medium', isMax ? 'bg-white/10 text-white/80' : 'bg-surface-2 text-muted')}>
-              <Check size={16} aria-hidden="true" /> Unlocked on this server
+              <Check size={16} aria-hidden="true" /> {tr('pages.pricing.unlockedOnThisServer')}
             </div>
           )}
         </div>
@@ -312,14 +318,15 @@ function AnimatedPrice({ value, className }: { value: number; className?: string
 // ---------------------------------------------------------------------------
 
 function TrustStrip() {
+  const tr = useT()
   const items = [
-    { Icon: ShieldCheck, title: 'Secure checkout by Paddle', text: 'Card details never touch our servers.', color: 'text-emerald-600 dark:text-emerald-400' },
-    { Icon: CalendarX, title: 'Cancel anytime', text: 'No contracts. Two clicks in the billing portal.', color: 'text-brand-600 dark:text-brand-300' },
-    { Icon: Trash2, title: 'Files auto-delete in 24h', text: 'Processed files are never kept or shared.', color: 'text-cat-optimize-600 dark:text-cat-optimize-400' },
-    { Icon: Receipt, title: 'Taxes handled for you', text: 'Paddle is our Merchant of Record.', color: 'text-tier-max-700 dark:text-tier-max-300' },
+    { Icon: ShieldCheck, title: tr('pages.pricing.secureCheckoutByPaddle'), text: tr('pages.pricing.cardDetailsNeverTouchOur'), color: 'text-emerald-600 dark:text-emerald-400' },
+    { Icon: CalendarX, title: tr('pages.pricing.cancelAnytime'), text: tr('pages.pricing.noContractsTwoClicksIn'), color: 'text-brand-600 dark:text-brand-300' },
+    { Icon: Trash2, title: tr('pages.pricing.filesAutoDeleteIn24h'), text: tr('pages.pricing.processedFilesAreNeverKept'), color: 'text-cat-optimize-600 dark:text-cat-optimize-400' },
+    { Icon: Receipt, title: tr('pages.pricing.taxesHandledForYou'), text: tr('pages.pricing.paddleIsOurMerchantOf'), color: 'text-tier-max-700 dark:text-tier-max-300' },
   ]
   return (
-    <section aria-label="Why you can trust us" className="mt-16">
+    <section aria-label={tr('pages.pricing.whyYouCanTrustUs')} className="mt-16">
       <ul className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border shadow-card sm:grid-cols-2 lg:grid-cols-4">
         {items.map(({ Icon, title, text, color }) => (
           <li key={title} className="flex items-start gap-3 bg-surface p-5">
@@ -371,15 +378,15 @@ function buildGroups(plans: PlansResponse): Group[] {
   const groups: Group[] = [
     {
       id: 'limits',
-      label: 'Limits & extras',
+      label: translate('pages.pricing.limitsExtras'),
       rows: [
-        { key: 'size', label: 'Max file size', cells: by((t) => formatMb(t.limits.max_file_mb)) },
-        { key: 'daily', label: 'Daily tasks', cells: by((t) => (t.limits.daily_tasks == null ? 'Unlimited' : String(t.limits.daily_tasks))) },
-        { key: 'files', label: 'Files per task', cells: by((t) => (t.limits.max_files_per_task == null ? 'Unlimited' : String(t.limits.max_files_per_task))) },
-        { key: 'batch', label: 'Batch processing', cells: by((t) => t.limits.batch) },
-        { key: 'priority', label: 'Priority processing', cells: by((t) => t.limits.priority_processing) },
-        { key: 'api', label: 'REST API access', cells: by((t) => t.limits.api_access) },
-        { key: 'seats', label: 'Team seats (coming soon)', cells: by((t) => (t.limits.team_seats > 1 ? `${t.limits.team_seats} (soon)` : '1')) },
+        { key: 'size', label: translate('pages.pricing.maxFileSize'), cells: by((t) => formatMb(t.limits.max_file_mb)) },
+        { key: 'daily', label: translate('pages.pricing.dailyTasks'), cells: by((t) => (t.limits.daily_tasks == null ? 'Unlimited' : String(t.limits.daily_tasks))) },
+        { key: 'files', label: translate('pages.pricing.filesPerTask'), cells: by((t) => (t.limits.max_files_per_task == null ? 'Unlimited' : String(t.limits.max_files_per_task))) },
+        { key: 'batch', label: translate('pages.pricing.batchProcessing'), cells: by((t) => t.limits.batch) },
+        { key: 'priority', label: translate('pages.pricing.priorityProcessing'), cells: by((t) => t.limits.priority_processing) },
+        { key: 'api', label: translate('pages.pricing.restApiAccess'), cells: by((t) => t.limits.api_access) },
+        { key: 'seats', label: translate('pages.pricing.teamSeatsComingSoon'), cells: by((t) => (t.limits.team_seats > 1 ? `${t.limits.team_seats} (soon)` : '1')) },
       ],
     },
   ]
@@ -410,6 +417,7 @@ function buildGroups(plans: PlansResponse): Group[] {
 }
 
 function Comparison({ plans }: { plans: PlansResponse }) {
+  const tr = useT()
   const groups = useMemo(() => buildGroups(plans), [plans])
   const isMd = useIsMd()
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
@@ -419,19 +427,19 @@ function Comparison({ plans }: { plans: PlansResponse }) {
   return (
     <section className="mt-24" aria-labelledby="compare-h">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="text-eyebrow text-brand-600 dark:text-brand-300">Compare plans</div>
+        <div className="text-eyebrow text-brand-600 dark:text-brand-300">{tr('common.comparePlans')}</div>
         <h2 id="compare-h" className="text-title mt-2 text-3xl sm:text-4xl">
-          Every tool, <span className="text-gradient">side by side</span>
+          {tr('pages.pricing.everyTool')} <span className="text-gradient">{tr('pages.pricing.sideBySide')}</span>
         </h2>
-        <p className="mt-3 max-w-[52ch] text-muted text-pretty">{TOOLS.length} tools across eight categories. Here is exactly what each plan unlocks.</p>
+        <p className="mt-3 max-w-[52ch] text-muted text-pretty">{tr('pages.pricing.lengthToolsAcrossEightCategories', { length: TOOLS.length })}</p>
         <button type="button" onClick={() => setToggled(Object.fromEntries(groups.map((g) => [g.id, !allOpen])))} className="mt-4 rounded-md px-2 py-1 text-sm font-medium text-brand-600 transition hover:underline dark:text-brand-300">
-          {allOpen ? 'Collapse all' : 'Expand all'}
+          {allOpen ? tr('pages.pricing.collapseAll') : tr('pages.pricing.expandAll')}
         </button>
       </div>
 
       <div className="rounded-2xl border border-border bg-surface shadow-card">
         <table className="w-full table-fixed border-separate border-spacing-0 text-sm">
-          <caption className="sr-only">Feature comparison between the Free, Plus, Pro and Max plans</caption>
+          <caption className="sr-only">{tr('pages.pricing.featureComparisonBetweenTheFree')}</caption>
           <colgroup>
             <col />
             {TIER_ORDER.map((t) => (
@@ -441,7 +449,7 @@ function Comparison({ plans }: { plans: PlansResponse }) {
           <thead>
             <tr>
               <th scope="col" className="glass sticky top-14 z-20 rounded-tl-2xl border-b border-border px-3 py-3 text-left text-xs font-medium text-muted sm:px-5">
-                <span className="hidden sm:inline">Features</span>
+                <span className="hidden sm:inline">{tr('pages.pricing.features')}</span>
               </th>
               {TIER_ORDER.map((t, i) => {
                 const plan = plans.tiers.find((x) => x.id === t)
@@ -452,7 +460,7 @@ function Comparison({ plans }: { plans: PlansResponse }) {
                         <TierIcon tier={t} size={14} />
                       </span>
                       <span className={clsx('text-xs font-bold sm:text-sm', TIER_META[t].text)}>{TIER_META[t].name}</span>
-                      {plan && <span className="hidden text-[11px] font-normal text-muted tabular sm:block">{plan.price_monthly ? `${formatPrice(plan.price_monthly)}/mo` : 'Free'}</span>}
+                      {plan && <span className="hidden text-[11px] font-normal text-muted tabular sm:block">{plan.price_monthly ? `${formatPrice(plan.price_monthly)}/mo` : tr('pages.pricing.free')}</span>}
                     </span>
                   </th>
                 )
@@ -508,6 +516,7 @@ function ComparisonGroup({ group: g, open, onToggle }: { group: Group; open: boo
 }
 
 function CellValue({ value, tier, required }: { value: Cell; tier: Tier; required?: Tier }) {
+  const tr = useT()
   if (typeof value === 'string') {
     if (value === 'Unlimited')
       return (
@@ -515,7 +524,7 @@ function CellValue({ value, tier, required }: { value: Cell; tier: Tier; require
           <span className="sm:hidden" aria-hidden="true">
             ∞
           </span>
-          <span className="sr-only sm:not-sr-only">Unlimited</span>
+          <span className="sr-only sm:not-sr-only">{tr('pages.pricing.unlimited')}</span>
         </span>
       )
     return <span className="text-[11px] font-medium whitespace-nowrap tabular sm:text-sm">{value.replace(' (soon)', '')}</span>
@@ -523,10 +532,10 @@ function CellValue({ value, tier, required }: { value: Cell; tier: Tier; require
   if (value)
     return (
       <span className="inline-grid size-6 place-items-center rounded-full bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-[color-mix(in_oklab,var(--accent)_80%,var(--color-fg))]">
-        <Check size={14} strokeWidth={3} aria-label={`Included in ${TIER_META[tier].name}`} />
+        <Check size={14} strokeWidth={3} aria-label={tr('pages.pricing.includedInName', { name: TIER_META[tier].name })} />
       </span>
     )
-  return required ? <Lock size={14} className="inline text-muted-2" aria-label={`Requires ${TIER_META[required].name}`} /> : <Minus size={14} className="inline text-muted-2" aria-label="Not included" />
+  return required ? <Lock size={14} className="inline text-muted-2" aria-label={tr('pages.pricing.requiresName', { name: TIER_META[required].name })} /> : <Minus size={14} className="inline text-muted-2" aria-label={tr('pages.pricing.notIncluded')} />
 }
 
 // ---------------------------------------------------------------------------
@@ -535,57 +544,62 @@ function CellValue({ value, tier, required }: { value: Cell; tier: Tier; require
 
 const FAQ: { q: string; a: ReactNode }[] = [
   {
-    q: 'How does the 7-day free trial work?',
-    a: 'Pick Plus, Pro or Max and add a payment method at checkout. You get the full plan right away and are not charged for 7 days. You can cancel at any time during the trial and pay nothing.',
+    get q() { return translate('pages.pricing.howDoesThe7Day') },
+    get a() { return translate('pages.pricing.pickPlusProOrMax') },
   },
   {
-    q: 'What happens when the trial ends?',
-    a: 'If you keep the plan, your first payment is taken on day 8 and renews monthly or yearly. If you cancel, your account simply moves back to the Free plan. Nothing is deleted from your account.',
+    get q() { return translate('pages.pricing.whatHappensWhenTheTrial') },
+    get a() { return translate('pages.pricing.ifYouKeepThePlan') },
   },
   {
-    q: 'Can I cancel or switch plans later?',
-    a: 'Yes, anytime from Account → Plan & billing. Upgrades apply immediately and are prorated, so you only pay the difference. Cancelling keeps your plan until the end of the period you already paid for.',
+    get q() { return translate('pages.pricing.canICancelOrSwitch') },
+    get a() { return translate('pages.pricing.yesAnytimeFromAccountPlan') },
   },
   {
-    q: 'What happens to my files?',
-    a: 'Files are processed on our servers only to run the tool you chose, are never shared or used for training, and are deleted automatically within 24 hours. You can delete them sooner from the Recent files list.',
+    get q() { return translate('pages.pricing.whatHappensToMyFiles') },
+    get a() { return translate('pages.pricing.filesAreProcessedOnOur') },
   },
   {
-    q: 'Is Folio really free to self-host?',
-    a: (
+    get q() { return translate('pages.pricing.isFolioReallyFreeTo') },
+    get a() {
+    return (
+      (
       <>
-        Yes. Folio is open source under the MIT license. Run it on your own machine or server with Docker and every tool is unlocked with no limits.{' '}
+        {translate('pages.pricing.yesFolioIsOpenSource')}
         <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-fg underline underline-offset-2">
-          <Github size={13} aria-hidden="true" /> Get it on GitHub
+          <Github size={13} aria-hidden="true" /> {translate('pages.pricing.getItOnGithub')}
         </a>
-        . The paid plans fund development and cover our hosted servers.
+        {translate('pages.pricing.thePaidPlansFundDevelopment')}
       </>
-    ),
+    )
+    )
+  },
   },
   {
-    q: 'Which payment methods do you accept?',
-    a: 'Checkout is run by Paddle and supports major credit and debit cards, PayPal, Apple Pay and Google Pay, plus local methods in many countries.',
+    get q() { return translate('pages.pricing.whichPaymentMethodsDoYou') },
+    get a() { return translate('pages.pricing.checkoutIsRunByPaddle') },
   },
   {
-    q: 'Do you offer refunds?',
-    a: 'If something is not right, contact us within 14 days of a charge and we will refund it, no questions asked. Trials are free, so you are never charged before day 8.',
+    get q() { return translate('pages.pricing.doYouOfferRefunds') },
+    get a() { return translate('pages.pricing.ifSomethingIsNotRight') },
   },
   {
-    q: 'How are taxes and invoices handled?',
-    a: 'Paddle is our Merchant of Record. It calculates and collects VAT, GST or sales tax for your country, and emails you a proper invoice for every payment. Businesses can add a tax ID at checkout.',
+    get q() { return translate('pages.pricing.howAreTaxesAndInvoices') },
+    get a() { return translate('pages.pricing.paddleIsOurMerchantOf2') },
   },
 ]
 
 function Faq() {
+  const tr = useT()
   const [open, setOpen] = useState<number | null>(0)
   const reduce = useReducedMotion()
   const baseId = useId()
   return (
     <section className="mx-auto mt-24 max-w-3xl" aria-labelledby="faq-h">
       <div className="mb-8 text-center">
-        <div className="text-eyebrow text-brand-600 dark:text-brand-300">FAQ</div>
+        <div className="text-eyebrow text-brand-600 dark:text-brand-300">{tr('pages.pricing.faq')}</div>
         <h2 id="faq-h" className="text-title mt-2 text-3xl sm:text-4xl">
-          Questions, answered
+          {tr('pages.pricing.questionsAnswered')}
         </h2>
       </div>
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
@@ -630,6 +644,7 @@ function Faq() {
 // ---------------------------------------------------------------------------
 
 function FinalCta({ interval }: { interval: BillingInterval }) {
+  const tr = useT()
   const busy = useCheckout((s) => s.busy)
   return (
     <section className="relative mt-24 overflow-hidden rounded-3xl bg-[linear-gradient(140deg,#1a1f4d,#2a1a5e_45%,#0b0d1f)] px-6 py-14 text-center text-white shadow-lift sm:px-12" aria-labelledby="final-cta-h">
@@ -637,15 +652,15 @@ function FinalCta({ interval }: { interval: BillingInterval }) {
       <div className="bg-grid pointer-events-none absolute inset-0 opacity-40 [--grid-line:rgb(255_255_255/0.08)] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" aria-hidden="true" />
       <div className="relative">
         <h2 id="final-cta-h" className="text-display text-3xl sm:text-5xl">
-          Try Pro free for 7 days.
+          {tr('pages.pricing.tryProFreeFor7')}
         </h2>
-        <p className="mx-auto mt-4 max-w-[44ch] text-white/75">OCR, redaction, compare, digital signatures and batch processing. Cancel anytime before day 8 and pay nothing.</p>
+        <p className="mx-auto mt-4 max-w-[44ch] text-white/75">{tr('pages.pricing.ocrRedactionCompareDigitalSignatures')}</p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button size="lg" variant="accent" className="min-w-56 from-white to-brand-100 font-semibold text-brand-800! hover:shadow-[0_10px_30px_-10px_rgb(255_255_255/0.6)]" loading={busy?.plan === 'pro'} rightIcon={<ArrowRight />} onClick={() => void startCheckout('pro', interval)}>
-            Start free trial
+            {tr('pages.pricing.startFreeTrial')}
           </Button>
           <a href="#compare-h" className="rounded-lg px-4 py-3 text-sm font-medium text-white/80 transition hover:text-white">
-            Compare every feature
+            {tr('pages.pricing.compareEveryFeature')}
           </a>
         </div>
       </div>

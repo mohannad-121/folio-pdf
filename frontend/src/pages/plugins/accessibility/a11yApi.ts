@@ -6,7 +6,9 @@
  * Every bounding box the a11y endpoints report is in PDF points from the top-left of the *unrotated*
  * page (PyMuPDF space); `toDisplay` / `fromDisplay` convert to and from the rendered (rotated) page.
  */
+import { createContext, useContext } from 'react'
 import { ApiError, getJson } from '../../../lib/api'
+import { translate } from '../../../lib/i18n'
 
 export type BBox = [number, number, number, number]
 
@@ -22,9 +24,22 @@ export interface TagNode {
   page: number | null
   pages: number[]
   bbox: BBox | null
+  /** The element's /ID (header cells are referenced by it from data cells' Headers). */
+  element_id?: string | null
+  /** Class names (/C) from the class map. */
+  classes?: string[]
+  /** Table attributes (cells and tables only). */
+  rowspan?: number
+  colspan?: number
+  scope?: 'Row' | 'Column' | 'Both' | null
+  headers?: string[]
+  summary?: string | null
   text?: string
   children: TagNode[]
 }
+
+/** An attribute object of the class map, e.g. { O: 'Layout', TextAlign: 'Center' }. */
+export type AttrObject = Record<string, string | number | boolean | (string | number)[]>
 
 export interface TagsReport {
   tagged: boolean
@@ -32,6 +47,7 @@ export interface TagsReport {
   language: string | null
   title: string | null
   role_map: Record<string, string>
+  class_map?: Record<string, AttrObject[]>
   element_counts: Record<string, number>
   untagged_total: number
   untagged: { page: number; untagged: number; tagged: number; artifacts: number }[]
@@ -256,6 +272,35 @@ export function layoutGrid(rows: { id: string }[][], spanOf: (id: string) => { r
   return { col, width }
 }
 
+// ---- region tool (draw a box on the page, then tag it or add it to a tag) ---------------------------
+
+export interface RegionSelection {
+  page: number
+  rect: BBox
+}
+
+export interface RegionTool {
+  /** 'select': dragging on the page draws the selection instead of an artifact region. */
+  selecting: boolean
+  setSelecting: (on: boolean) => void
+  selection: RegionSelection | null
+  setSelection: (s: RegionSelection | null) => void
+}
+
+const INERT: RegionTool = { selecting: false, setSelecting: () => {}, selection: null, setSelection: () => {} }
+
+export const RegionContext = createContext<RegionTool>(INERT)
+
+export function useRegionTool(): RegionTool {
+  return useContext(RegionContext)
+}
+
+/** Region types offered by the Tag region tool: [tags/edit type, label]. 'Artifact' marks background. */
+export const REGION_TYPES: [string, string][] = [
+  ['P', 'Text'], ['H1', 'Heading 1'], ['H2', 'Heading 2'], ['H3', 'Heading 3'], ['H4', 'Heading 4'], ['H5', 'Heading 5'],
+  ['H6', 'Heading 6'], ['Figure', 'Figure'], ['Table', 'Table'], ['L', 'List'], ['Formula', 'Formula'], ['Artifact', 'Background'],
+] // prettier-ignore
+
 /**
  * Estimate RowSpan/ColSpan of table cells from their boxes: the number of column (row) starts the
  * cell covers. The tags report does not include span attributes, so this is a layout estimate.
@@ -293,28 +338,28 @@ export const COMMON_TYPES = [
 ] // prettier-ignore
 
 export const TYPE_LABELS: Record<string, string> = {
-  P: 'Paragraph',
-  H: 'Heading',
-  H1: 'Heading 1',
-  H2: 'Heading 2',
-  H3: 'Heading 3',
-  H4: 'Heading 4',
-  H5: 'Heading 5',
-  H6: 'Heading 6',
-  L: 'List',
-  LI: 'List item',
-  Lbl: 'Label',
-  LBody: 'List body',
-  TR: 'Table row',
-  TH: 'Header cell',
-  TD: 'Data cell',
-  THead: 'Table head',
-  TBody: 'Table body',
-  TFoot: 'Table foot',
-  Sect: 'Section',
-  Art: 'Article',
-  Div: 'Division',
-  TOCI: 'TOC item',
+  get P() { return translate('accessibility.a11yApi.paragraph') },
+  get H() { return translate('accessibility.a11yApi.heading') },
+  get H1() { return translate('accessibility.a11yApi.heading1') },
+  get H2() { return translate('accessibility.a11yApi.heading2') },
+  get H3() { return translate('accessibility.a11yApi.heading3') },
+  get H4() { return translate('accessibility.a11yApi.heading4') },
+  get H5() { return translate('accessibility.a11yApi.heading5') },
+  get H6() { return translate('accessibility.a11yApi.heading6') },
+  get L() { return translate('accessibility.a11yApi.list') },
+  get LI() { return translate('accessibility.a11yApi.listItem') },
+  get Lbl() { return translate('accessibility.a11yApi.label') },
+  get LBody() { return translate('accessibility.a11yApi.listBody') },
+  get TR() { return translate('accessibility.a11yApi.tableRow') },
+  get TH() { return translate('accessibility.a11yApi.headerCell') },
+  get TD() { return translate('accessibility.a11yApi.dataCell') },
+  get THead() { return translate('accessibility.a11yApi.tableHead') },
+  get TBody() { return translate('accessibility.a11yApi.tableBody') },
+  get TFoot() { return translate('accessibility.a11yApi.tableFoot') },
+  get Sect() { return translate('common.section') },
+  get Art() { return translate('common.article') },
+  get Div() { return translate('accessibility.a11yApi.division') },
+  get TOCI() { return translate('accessibility.a11yApi.tocItem') },
 }
 
 /** Overlay colour family for a standard role. */

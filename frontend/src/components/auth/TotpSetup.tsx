@@ -8,6 +8,7 @@ import { authErrorMessage } from '../../lib/authErrors'
 import { step as stepVariants, instant } from '../../lib/motion'
 import { Button, OtpInput, Skeleton, toast } from '../ui'
 import { ErrorNote, StepIcon } from './AuthBits'
+import { useT } from '../../lib/i18n'
 
 const APPS = ['Google Authenticator', 'Microsoft Authenticator', 'Authy', '1Password']
 
@@ -22,6 +23,7 @@ export interface TotpSetupProps {
 }
 
 export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', className }: TotpSetupProps) {
+  const t = useT()
   const reduce = useReducedMotion()
   const enrollTotp = useAuth((s) => s.enrollTotp)
   const verifyEnrollment = useAuth((s) => s.verifyEnrollment)
@@ -58,7 +60,7 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('Could not copy. Select the key and copy it manually.')
+      toast.error(t('cmp.auth.totpSetup.couldNotCopySelectThe'))
     }
   }
 
@@ -85,20 +87,20 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
       <AnimatePresence mode="wait" initial={false}>
         {phase === 'scan' && (
           <motion.div key="scan" variants={reduce ? undefined : stepVariants} initial="initial" animate="animate" exit="exit" transition={reduce ? instant : undefined} className="space-y-5">
-            <ol className="flex items-center gap-2 text-xs font-medium text-muted" aria-label="Steps">
+            <ol className="flex items-center gap-2 text-xs font-medium text-muted" aria-label={t('common.steps')}>
               <li className="inline-flex items-center gap-1.5 text-fg">
-                <span className="grid size-5 place-items-center rounded-full bg-brand-600 text-[11px] text-white">1</span> Scan
+                <span className="grid size-5 place-items-center rounded-full bg-brand-600 text-[11px] text-white">1</span> {t('cmp.auth.totpSetup.scan')}
               </li>
               <span className="h-px w-6 bg-border" aria-hidden="true" />
               <li className="inline-flex items-center gap-1.5">
-                <span className="grid size-5 place-items-center rounded-full bg-surface-3 text-[11px]">2</span> Verify
+                <span className="grid size-5 place-items-center rounded-full bg-surface-3 text-[11px]">2</span> {t('common.verify')}
               </li>
             </ol>
 
             <div className="grid gap-5 sm:grid-cols-[auto_1fr] sm:items-start">
               <div className="mx-auto grid size-44 place-items-center rounded-2xl border border-border bg-white p-2.5 shadow-card sm:mx-0">
                 {enrollment ? (
-                  <img src={enrollment.qr} alt="QR code to add Folio PDF to your authenticator app" className="size-full [image-rendering:pixelated]" />
+                  <img src={enrollment.qr} alt={t('cmp.auth.totpSetup.qrCodeToAddFolio')} className="size-full [image-rendering:pixelated]" />
                 ) : loadError ? (
                   <QrCode size={40} className="text-neutral-300" aria-hidden="true" />
                 ) : (
@@ -107,9 +109,9 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
               </div>
               <div className="min-w-0 space-y-3">
                 <p className="text-sm text-muted">
-                  Open your authenticator app, tap <span className="font-medium text-fg">+</span> or <span className="font-medium text-fg">Add account</span>, and scan this QR code.
+                  {t('cmp.auth.totpSetup.openYourAuthenticatorAppTap')} <span className="font-medium text-fg">+</span> {t('cmp.auth.totpSetup.or')} <span className="font-medium text-fg">{t('cmp.auth.totpSetup.addAccount')}</span>{t('cmp.auth.totpSetup.andScanThisQrCode')}
                 </p>
-                <div className="flex flex-wrap gap-1.5" aria-label="Works with">
+                <div className="flex flex-wrap gap-1.5" aria-label={t('cmp.auth.totpSetup.worksWith')}>
                   {APPS.map((a) => (
                     <span key={a} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted ring-1 ring-inset ring-border">
                       <Smartphone size={12} aria-hidden="true" /> {a}
@@ -117,18 +119,18 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
                   ))}
                 </div>
                 <div>
-                  <div className="mb-1.5 text-xs font-medium text-muted">Can’t scan? Enter this setup key instead</div>
+                  <div className="mb-1.5 text-xs font-medium text-muted">{t('cmp.auth.totpSetup.cantScanEnterThisSetup')}</div>
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 p-1.5 pl-3">
                     {enrollment ? (
                       <code className="min-w-0 flex-1 font-mono text-[13px] leading-5 tracking-wide break-words select-all">{secretGroups}</code>
                     ) : (
                       <Skeleton className="h-4 flex-1" />
                     )}
-                    <Button size="xs" variant={copied ? 'secondary' : 'ghost'} onClick={copy} disabled={!enrollment} leftIcon={copied ? <Check /> : <Copy />} aria-label="Copy setup key">
-                      {copied ? 'Copied' : 'Copy'}
+                    <Button size="xs" variant={copied ? 'secondary' : 'ghost'} onClick={copy} disabled={!enrollment} leftIcon={copied ? <Check /> : <Copy />} aria-label={t('cmp.auth.totpSetup.copySetupKey')}>
+                      {copied ? t('common.copied') : t('common.copy')}
                     </Button>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-muted-2">Time-based, 6 digits, 30 seconds. Account: Folio PDF.</p>
+                  <p className="mt-1.5 text-[11px] text-muted-2">{t('cmp.auth.totpSetup.timeBased6Digits30')}</p>
                 </div>
               </div>
             </div>
@@ -136,18 +138,18 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
             <ErrorNote error={loadError}>
               {' '}
               <button type="button" className="font-semibold underline underline-offset-2" onClick={start}>
-                Try again
+                {t('common.tryAgain')}
               </button>
             </ErrorNote>
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               {onCancel && (
                 <Button variant="ghost" onClick={onCancel}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
               )}
               <Button variant="accent" className="from-brand-600 to-cat-organize-600" disabled={!enrollment} onClick={() => setPhase('verify')} rightIcon={<ArrowRight />}>
-                I’ve added it
+                {t('cmp.auth.totpSetup.iveAddedIt')}
               </Button>
             </div>
           </motion.div>
@@ -156,16 +158,16 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
         {phase === 'verify' && (
           <motion.div key="verify" variants={reduce ? undefined : stepVariants} initial="initial" animate="animate" exit="exit" className="space-y-5">
             <div className="text-center">
-              <p className="text-sm text-muted">Enter the 6-digit code your app shows for <span className="font-medium text-fg">Folio PDF</span> to finish.</p>
+              <p className="text-sm text-muted">{t('cmp.auth.totpSetup.enterThe6DigitCode')} <span className="font-medium text-fg">Folio PDF</span> {t('cmp.auth.totpSetup.toFinish')}</p>
             </div>
-            <OtpInput value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} error={error ? shake : undefined} autoFocus aria-label="Authenticator code" />
+            <OtpInput value={code} onChange={setCode} onComplete={(v) => void verify(v)} disabled={busy} error={error ? shake : undefined} autoFocus aria-label={t('common.authenticatorCode')} />
             <ErrorNote error={error} />
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
               <Button variant="ghost" leftIcon={<ArrowLeft />} onClick={() => setPhase('scan')} disabled={busy}>
-                Back to QR code
+                {t('cmp.auth.totpSetup.backToQrCode')}
               </Button>
               <Button variant="accent" className="from-brand-600 to-cat-organize-600" loading={busy} disabled={code.length !== 6} onClick={() => void verify()} leftIcon={<ShieldCheck />}>
-                Verify and turn on
+                {t('cmp.auth.totpSetup.verifyAndTurnOn')}
               </Button>
             </div>
           </motion.div>
@@ -178,8 +180,8 @@ export default function TotpSetup({ onDone, onCancel, doneLabel = 'Done', classN
                 <ShieldCheck />
               </StepIcon>
             </motion.div>
-            <h3 className="text-title mt-4 text-lg">Two-factor authentication is on</h3>
-            <p className="mt-1 max-w-sm text-sm text-muted">From now on Folio asks for a code from your authenticator app when you sign in and before billing or account changes.</p>
+            <h3 className="text-title mt-4 text-lg">{t('cmp.auth.totpSetup.twoFactorAuthenticationIsOn')}</h3>
+            <p className="mt-1 max-w-sm text-sm text-muted">{t('cmp.auth.totpSetup.fromNowOnFolioAsks')}</p>
             <Button className="mt-5" onClick={onDone} block>
               {doneLabel}
             </Button>

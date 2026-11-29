@@ -25,10 +25,13 @@ import functools
 import hashlib
 import html
 import io
+import json
 import logging
 import math
 import os
 import re
+import string
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta, timezone
@@ -40,13 +43,13 @@ import pymupdf
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.orm import Session
 
 from ..auth import Principal, get_principal
 from ..config import settings
 from ..db import get_db, iso
-from ..models.stamps import CustomStamp, StampCategory, StampIdentity
+from ..models.stamps import CUSTOM_STAMP_ADDED_COLUMNS, CustomStamp, StampCategory, StampIdentity
 from ..pdfutil import file_out, open_pdf, require_pdf, save_doc, with_suffix
 from ..schemas import ToolResult, parse_page_spec
 from ..storage import sanitize_filename, store
@@ -114,13 +117,17 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/stamps/custom"): "stamp-custom",
     ("PUT", "/api/stamps/custom/{stamp_id}"): "stamp-custom",
     ("DELETE", "/api/stamps/custom/{stamp_id}"): "stamp-custom",
+    ("POST", "/api/stamps/custom/{stamp_id}/duplicate"): "stamp-custom",
     ("POST", "/api/stamps/categories"): "stamp-categories",
     ("POST", "/api/stamps/identity"): "stamp-identity",
     ("POST", "/api/stamps/annotations"): "stamp-annotations",
 }
 NON_TASK_TOOLS: set[str] = {"stamp-custom", "stamp-categories", "stamp-identity", "stamp-annotations"}
 FEATURES: dict[str, list[str]] = {
-    "plus": ["Stamp library: business, dynamic and Sign Here stamps, plus custom stamps from your images"],
+    "plus": [
+        "Stamp library: business, dynamic and Sign Here stamps, plus custom stamps from your images",
+        "Dynamic custom stamps with your name, e-mail, date and time, and stamps shared by your organization",
+    ],
 }
 
 # ---- built-in catalog -------------------------------------------------------------------------
@@ -534,11 +541,31 @@ def expand_template(
         datetime=f"{date_s} {time_s}",
         tz=now.tzname() or "",
     )
-    try:
-        text = template.format_map(values)
-    except (ValueError, IndexError) as e:
-        raise HTTPException(status_code=422, detail=f"Bad stamp text template: {e}") from e
+    text = _substitute(template, values)
     return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+_PLACEHOLDER_RE = re.compile(r"\{\{|\}\}|\{([A-Za-z_]+)\}")
+
+
+def _substitute(template: str, values: dict[str, str]) -> str:
+    """Plain placeholder substitution - never ``str.format``.
+
+    ``format_map`` would evaluate attribute/index traversal (``{name.__doc__}``) and nested,
+    value-controlled format specs (``{name:{title}}`` -> unbounded padding), so only bare
+    ``{field}`` names are replaced; ``{{``/``}}`` are literal braces and anything else is left as is.
+    """
+
+    def repl(m: re.Match[str]) -> str:
+        tok = m.group(0)
+        if tok == "{{":
+            return "{"
+        if tok == "}}":
+            return "}"
+        key = m.group(1)
+        return values[key] if key in _TEMPLATE_FIELDS else tok
+
+    return _PLACEHOLDER_RE.sub(repl, template)
 
 
 # ---- custom stamp storage ---------------------------------------------------------------------
@@ -582,6 +609,129 @@ def custom_png(row: CustomStamp) -> bytes:
 
 def _custom_id(row: CustomStamp) -> str:
     return CUSTOM_PREFIX + row.id
+
+
+_schema_checked: set[int] = set()
+_schema_lock = threading.Lock()
+
+
+def ensure_stamp_schema(db: Session) -> None:
+    """Add the dynamic-stamp columns to a ``custom_stamps`` table created by an older version."""
+    bind = db.get_bind()
+    key = id(getattr(bind, "engine", bind))
+    if key in _schema_checked:
+        return
+    with _schema_lock:
+        if key in _schema_checked:
+            return
+        table = CustomStamp.__table__
+        try:
+            have = {c["name"] for c in inspect(bind).get_columns(table.name, schema=table.schema)}
+        except Exception:  # noqa: BLE001 - no table yet (create_all makes it with every column)
+            have = None
+        if have:
+            for name, ddl in CUSTOM_STAMP_ADDED_COLUMNS:
+                if name not in have:
+                    db.execute(text(f"ALTER TABLE {table.fullname} ADD COLUMN {name} {ddl}"))
+            db.commit()
+        _schema_checked.add(key)
+
+
+def _shared_custom(db: Session, principal: Principal, raw_id: str) -> CustomStamp | None:
+    """A custom stamp shared with the caller's organization (read-only use), or None."""
+    if principal.user is None:
+        return None
+    from . import teams  # noqa: PLC0415 - optional feature module, imported lazily to avoid cycles
+
+    if teams.can_use_shared(db, principal.user, "stamp", raw_id) is None:
+        return None
+    return db.get(CustomStamp, raw_id)
+
+
+def _usable_custom(db: Session, principal: Principal, stamp_id: str) -> tuple[CustomStamp, bool]:
+    """(row, shared) for a custom stamp the caller owns or that their organization shares."""
+    raw = stamp_id[len(CUSTOM_PREFIX) :] if stamp_id.startswith(CUSTOM_PREFIX) else stamp_id
+    try:
+        return _get_custom(db, principal.subject, stamp_id), False
+    except HTTPException:
+        row = _shared_custom(db, principal, raw) if re.fullmatch(r"[0-9a-f-]{36}", raw) else None
+        if row is None:
+            raise
+        return row, True
+
+
+DYNAMIC_FONTS: dict[str, tuple[str, str]] = {
+    # editor font -> (Base-14 code, CSS family for non-WinAnsi text)
+    "helvetica": ("helv", "sans-serif"),
+    "helvetica-bold": ("hebo", "sans-serif"),
+    "times": ("tiro", "serif"),
+    "times-bold": ("tibo", "serif"),
+    "courier": ("cour", "monospace"),
+    "courier-bold": ("cobo", "monospace"),
+}
+CUSTOM_NAT_W = 144.0  # natural width of a custom stamp, points
+DEFAULT_TEXT_RECT = (0.06, 0.55, 0.94, 0.95)
+
+
+def _text_rect_of(row: CustomStamp) -> tuple[float, float, float, float]:
+    try:
+        r = json.loads(row.text_rect or "null")
+        if isinstance(r, list) and len(r) == 4:
+            x0, y0, x1, y1 = (float(v) for v in r)
+            if 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1:
+                return x0, y0, x1, y1
+    except (TypeError, ValueError):
+        pass
+    return DEFAULT_TEXT_RECT
+
+
+def render_dynamic_custom(row: CustomStamp, png: bytes, lines: list[str], opacity: float = 1.0) -> pymupdf.Document:
+    """The custom stamp's image with the expanded template lines drawn into its text box.
+
+    One-page document of the stamp's natural size (144 pt wide). Lines are centred in the box; the
+    font size starts at ``row.size`` and shrinks until every line fits its width and the block fits
+    the box height.
+    """
+    nat_h = CUSTOM_NAT_W * row.height_px / max(1, row.width_px)
+    doc = pymupdf.open()
+    page = doc.new_page(width=CUSTOM_NAT_W, height=nat_h)
+    page.insert_image(page.rect, stream=png, keep_proportion=False)
+    if not lines:
+        return doc
+    fx0, fy0, fx1, fy1 = _text_rect_of(row)
+    box = pymupdf.Rect(fx0 * CUSTOM_NAT_W, fy0 * nat_h, fx1 * CUSTOM_NAT_W, fy1 * nat_h)
+    base14, family = DYNAMIC_FONTS.get(row.font or "helvetica", DYNAMIC_FONTS["helvetica"])
+    bold = base14 in ("hebo", "tibo", "cobo")
+    rgb = _rgb(row.colour or "#1F4FA3")
+    size = float(row.size or 9.0)
+    lead = 1.2
+    while size > 3:
+        widest = max(text_width(t, base14, family, bold, size) for t in lines)
+        if widest <= box.width and size * lead * len(lines) <= box.height:
+            break
+        size -= 0.25
+    block_h = size * lead * len(lines)
+    top = box.y0 + max(0.0, (box.height - block_h) / 2)
+    cx = (box.x0 + box.x1) / 2
+    for i, t in enumerate(lines):
+        baseline = top + size * (i * lead + 0.95)
+        draw_text_line(page, t, cx, baseline, base14=base14, family=family, bold=bold, size=size, rgb=rgb,
+                       opacity=opacity)  # fmt: skip
+    return doc
+
+
+def _expand_for(row: CustomStamp, ident: dict[str, Any], **kw: Any) -> list[str]:
+    return expand_template(
+        row.dynamic_template,
+        name=(kw.get("name") or ident.get("name") or "Unknown").strip(),
+        title=(kw.get("title") if kw.get("title") is not None else ident.get("title")) or "",
+        organization=(kw.get("organization") if kw.get("organization") is not None else ident.get("organization"))
+        or "",
+        email=ident.get("email") or "",
+        date_format=kw.get("date_format") or "%b %d, %Y",
+        time_format=kw.get("time_format") or "%I:%M %p",
+        tz=kw.get("tz"),
+    )
 
 
 def _get_custom(db: Session, owner: str, stamp_id: str) -> CustomStamp:
@@ -649,7 +799,12 @@ def _custom_dict(row: CustomStamp, category: str) -> dict[str, Any]:
         "category_id": row.category_id,
         "label": row.name,
         "custom": True,
-        "dynamic": False,
+        "dynamic": bool(row.dynamic_template),
+        "dynamic_template": row.dynamic_template,
+        "text_rect": list(_text_rect_of(row)) if row.dynamic_template else None,
+        "font": row.font or "helvetica",
+        "size": row.size or 9.0,
+        "colour": row.colour or "#1F4FA3",
         "source": row.source_kind,
         "source_name": row.source_name,
         "width_px": row.width_px,
@@ -735,19 +890,54 @@ def library(principal: Principal = Depends(get_principal), db: Session = Depends
         stamps = [_builtin_dict(s) for s in BUILTINS.values() if s.category == cat]
         cats.append({"id": _slug(cat), "name": cat, "builtin": True, "stamps": stamps})
     owner = principal.subject
+    ensure_stamp_schema(db)
     rows = list(db.scalars(select(CustomStamp).where(CustomStamp.owner == owner).order_by(CustomStamp.name)))
     custom_count = 0
     for c in _categories(db, owner):
         stamps = [_custom_dict(r, c.name) for r in rows if r.category_id == c.id]
         custom_count += len(stamps)
         cats.append({"id": c.id, "name": c.name, "builtin": False, "stamps": stamps})
+    shared = organization_stamps(db, principal)
+    if shared:
+        cats.append({"id": "organization", "name": "Organization", "builtin": False, "shared": True, "stamps": shared})
     return {
         "categories": cats,
         "builtin_count": len(BUILTINS),
         "custom_count": custom_count,
+        "shared_count": len(shared),
         "identity": _identity(db, principal),
         "positions": list(POSITIONS),
     }
+
+
+def organization_stamps(db: Session, principal: Principal) -> list[dict[str, Any]]:
+    """Custom stamps shared with the caller's organizations (read-only; ``Duplicate`` copies one)."""
+    if principal.user is None:
+        return []
+    from . import teams  # noqa: PLC0415 - optional feature module, imported lazily to avoid cycles
+
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for ref in teams.shared_refs(db, principal.user, "stamp"):
+        raw = str(ref.get("ref_id") or "")
+        if raw in seen or not re.fullmatch(r"[0-9a-f-]{36}", raw):
+            continue
+        row = db.get(CustomStamp, raw)
+        if row is None or row.owner == principal.subject:
+            continue
+        if teams.can_use_shared(db, principal.user, "stamp", raw) is None:
+            continue
+        seen.add(raw)
+        d = _custom_dict(row, "Organization")
+        d.update(
+            shared=True,
+            read_only=True,
+            org_id=ref.get("org_id"),
+            org_name=ref.get("org_name"),
+            shared_label=ref.get("label"),
+        )
+        out.append(d)
+    return out
 
 
 @router.get("/categories")
@@ -834,6 +1024,52 @@ def manage_categories(
 
 MAX_STAMP_PX = 2400
 MAX_SOURCE_PIXELS = 60_000_000
+DynamicFont = Literal["helvetica", "helvetica-bold", "times", "times-bold", "courier", "courier-bold"]
+_TEMPLATE_FIELDS = {"name", "title", "organization", "email", "date", "time", "datetime", "tz"}
+
+
+def _valid_text_rect(v):
+    if v is None:
+        return v
+    x0, y0, x1, y1 = (float(c) for c in v)
+    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+        raise ValueError("text_rect is [x0, y0, x1, y1] in fractions of the image (0-1) with x0 < x1 and y0 < y1")
+    if (x1 - x0) < 0.02 or (y1 - y0) < 0.02:
+        raise ValueError("text_rect is too small")
+    return (x0, y0, x1, y1)
+
+
+def _valid_template(v):
+    if v is None:
+        return v
+    v = v.strip()
+    if not v:
+        return None
+    allowed = ", ".join(sorted(_TEMPLATE_FIELDS))
+    try:
+        parts = list(string.Formatter().parse(v))
+    except ValueError as e:
+        raise ValueError(f"Bad template: {e}; use {{field}} placeholders ({allowed}) and {{{{ }}}} for braces") from e
+    for _literal, field, spec, conversion in parts:
+        if field is None:
+            continue
+        if field not in _TEMPLATE_FIELDS:
+            raise ValueError(f"Unknown placeholder {{{field}}}; use {allowed}")
+        if spec or conversion:
+            raise ValueError(f"Placeholder {{{field}}} cannot have a format spec or conversion")
+    return v
+
+
+def _blank_frame_png(colour: str) -> tuple[bytes, int, int]:
+    """A transparent 600 x 220 px canvas with a rounded frame, for text-only dynamic stamps."""
+    from PIL import Image, ImageDraw
+
+    rgb = tuple(round(c * 255) for c in _rgb(colour))
+    img = Image.new("RGBA", (600, 220), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle((6, 6, 593, 213), radius=28, outline=(*rgb, 255), width=10)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue(), 600, 220
 
 
 class CustomStampRequest(BaseModel):
@@ -848,6 +1084,23 @@ class CustomStampRequest(BaseModel):
     trim: bool = True  # crop transparent margins
     remove_white_background: bool = False  # make (near-)white pixels transparent, e.g. scanned signatures
     dpi: int = Field(default=200, ge=72, le=600)
+    # Dynamic text drawn over the image at placement ({name} {date} {time} {email} {title} {organization}).
+    # Without an image, a text-only stamp (a coloured frame) is created.
+    dynamic_template: str | None = Field(default=None, max_length=300)
+    text_rect: tuple[float, float, float, float] | None = None
+    font: DynamicFont = "helvetica-bold"
+    size: float = Field(default=9.0, ge=3, le=72)
+    colour: str = Field(default="#1F4FA3", pattern=r"^#[0-9A-Fa-f]{6}$")
+
+    @field_validator("text_rect")
+    @classmethod
+    def _check_rect(cls, v):
+        return _valid_text_rect(v)
+
+    @field_validator("dynamic_template")
+    @classmethod
+    def _check_template(cls, v):
+        return _valid_template(v)
 
 
 def _image_rgba(data: bytes, name: str):
@@ -949,7 +1202,12 @@ def create_custom(
     name = re.sub(r"\s+", " ", req.name.strip())
     if not name:
         raise HTTPException(status_code=422, detail="Stamp name is required")
-    png, w, h, kind, source_name = _source_png(req)
+    ensure_stamp_schema(db)
+    if not (req.image_file_id or req.pdf_file_id or req.file_id) and req.dynamic_template:
+        png, w, h = _blank_frame_png(req.colour)
+        kind, source_name = "text", "dynamic text"
+    else:
+        png, w, h, kind, source_name = _source_png(req)
     cat = _ensure_category(db, owner, req.category or DEFAULT_CUSTOM_CATEGORY)
     sid = str(uuid.uuid4())
     filename = f"{sid}.png"
@@ -966,6 +1224,11 @@ def create_custom(
         height_px=h,
         keep_aspect=req.keep_aspect,
         image_png=png,
+        dynamic_template=req.dynamic_template,
+        text_rect=json.dumps(list(req.text_rect or DEFAULT_TEXT_RECT)) if req.dynamic_template else None,
+        font=req.font,
+        size=req.size,
+        colour=req.colour,
     )
     db.add(row)
     db.flush()
@@ -980,6 +1243,24 @@ class CustomStampUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     category: str | None = Field(default=None, min_length=1, max_length=100)
     keep_aspect: bool | None = None
+    # Dynamic text; an empty template turns the stamp back into a plain image stamp.
+    dynamic_template: str | None = Field(default=None, max_length=300)
+    text_rect: tuple[float, float, float, float] | None = None
+    font: DynamicFont | None = None
+    size: float | None = Field(default=None, ge=3, le=72)
+    colour: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+
+    @field_validator("text_rect")
+    @classmethod
+    def _check_rect(cls, v):
+        return _valid_text_rect(v)
+
+    @field_validator("dynamic_template")
+    @classmethod
+    def _check_template(cls, v):
+        if v is not None and not v.strip():
+            return ""
+        return _valid_template(v)
 
 
 @router.put("/custom/{stamp_id}")
@@ -998,9 +1279,70 @@ def update_custom(
         row.category_id = _ensure_category(db, owner, body.category).id
     if body.keep_aspect is not None:
         row.keep_aspect = body.keep_aspect
+    if body.dynamic_template is not None:
+        row.dynamic_template = body.dynamic_template or None
+        if row.dynamic_template and not row.text_rect:
+            row.text_rect = json.dumps(list(DEFAULT_TEXT_RECT))
+    if body.text_rect is not None:
+        row.text_rect = json.dumps(list(body.text_rect))
+    if body.font is not None:
+        row.font = body.font
+    if body.size is not None:
+        row.size = body.size
+    if body.colour is not None:
+        row.colour = body.colour
     db.flush()
     cat = db.get(StampCategory, row.category_id)
     return {"stamp": _custom_dict(row, cat.name if cat else DEFAULT_CUSTOM_CATEGORY)}
+
+
+class DuplicateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    category: str = Field(default=DEFAULT_CUSTOM_CATEGORY, min_length=1, max_length=100)
+
+
+@router.post("/custom/{stamp_id}/duplicate")
+def duplicate_custom(
+    stamp_id: str,
+    body: DuplicateRequest | None = None,
+    principal: Principal = Depends(get_principal),
+    db: Session = Depends(get_db),
+):
+    """Copy one of your custom stamps, or one your organization shares, into your own library."""
+    body = body or DuplicateRequest()
+    owner = principal.subject
+    ensure_stamp_schema(db)
+    src, shared = _usable_custom(db, principal, stamp_id)
+    count = db.scalar(select(func.count()).select_from(CustomStamp).where(CustomStamp.owner == owner)) or 0
+    if count >= stamp_settings.max_custom_stamps:
+        raise HTTPException(status_code=422, detail="Too many custom stamps; delete some first")
+    png = custom_png(src)
+    cat = _ensure_category(db, owner, body.category)
+    sid = str(uuid.uuid4())
+    filename = f"{sid}.png"
+    (owner_dir(owner) / filename).write_bytes(png)
+    name = re.sub(r"\s+", " ", (body.name or (src.name if shared else f"{src.name} (copy)")).strip())[:100]
+    row = CustomStamp(
+        id=sid,
+        owner=owner,
+        category_id=cat.id,
+        name=name,
+        filename=filename,
+        source_kind=src.source_kind,
+        source_name=src.source_name,
+        width_px=src.width_px,
+        height_px=src.height_px,
+        keep_aspect=src.keep_aspect,
+        image_png=png,
+        dynamic_template=src.dynamic_template,
+        text_rect=src.text_rect,
+        font=src.font,
+        size=src.size,
+        colour=src.colour,
+    )
+    db.add(row)
+    db.flush()
+    return {"stamp": _custom_dict(row, cat.name)}
 
 
 @router.delete("/custom/{stamp_id}")
@@ -1034,15 +1376,27 @@ def preview(
     w: int = Query(default=240, ge=16, le=2000),
     format: Literal["png", "svg"] = "png",  # noqa: A002 - public query parameter name
     timezone_: str | None = Query(default=None, alias="timezone", max_length=64),
+    raw: bool = Query(default=False, description="Custom dynamic stamps: the image without its text"),
     principal: Principal = Depends(get_principal),
     db: Session = Depends(get_db),
 ):
     """Render a stamp to PNG (``w`` pixels wide) or SVG. Dynamic stamps use ``name`` or the identity."""
     if stamp_id.startswith(CUSTOM_PREFIX):
-        row = _get_custom(db, principal.subject, stamp_id)
+        ensure_stamp_schema(db)
+        row, _shared = _usable_custom(db, principal, stamp_id)
         png = custom_png(row)
         if format == "svg":
             raise HTTPException(status_code=422, detail="Custom stamps are images; request format=png")
+        if row.dynamic_template and not raw:
+            ident = _identity(db, principal)
+            art = render_dynamic_custom(row, png, _expand_for(row, ident, name=name, tz=timezone_))
+            try:
+                page = art[0]
+                zoom = w / page.rect.width
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=True)
+                return Response(pix.tobytes("png"), media_type="image/png", headers={"Cache-Control": "no-cache"})
+            finally:
+                art.close()
         return Response(_png_resize(png, w), media_type="image/png", headers={"Cache-Control": "private, max-age=60"})
     stamp = BUILTINS.get(stamp_id)
     if stamp is None:
@@ -1177,14 +1531,31 @@ def _resolve_art(pl: StampPlacement, db: Session, principal: Principal, ident: d
     if not sid:
         raise HTTPException(status_code=422, detail="stamp_id is required")
     row = None
+    ensure_stamp_schema(db)
     if sid.startswith(CUSTOM_PREFIX):
-        row = _get_custom(db, principal.subject, sid)
+        row, _shared = _usable_custom(db, principal, sid)
     elif sid not in BUILTINS:
         row = _custom_by_name(db, principal.subject, sid)
     if row is not None:
         png = custom_png(row)
-        nat_w = 144.0
+        nat_w = CUSTOM_NAT_W
         nat_h = nat_w * row.height_px / max(1, row.width_px)
+        if row.dynamic_template:
+            # Expanded now, at placement: who is stamping and when.
+            lines = _expand_for(
+                row,
+                ident,
+                name=pl.name,
+                title=pl.title,
+                organization=pl.organization,
+                date_format=pl.date_format,
+                time_format=pl.time_format,
+                tz=pl.timezone,
+            )
+            bake = pl.opacity if (not pl.as_annotation and pl.render == "vector") else 1.0
+            art = render_dynamic_custom(row, png, lines, bake)
+            contents = " - ".join([row.name, *lines]) if lines else row.name
+            return _Art(row.name, "Custom", art, None, nat_w, nat_h, 0.0, row.keep_aspect, contents)
         return _Art(row.name, "Custom", None, png, nat_w, nat_h, 0.0, row.keep_aspect, row.name)
     stamp = BUILTINS.get(sid)
     if stamp is None:

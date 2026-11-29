@@ -173,9 +173,23 @@ class TagsRequest(_Base):
 class EditOp(BaseModel):
     op: Literal[
         "rename", "retype", "delete", "move", "set-alt", "set-actual-text", "set-lang", "set-expansion",
-        "set-title", "add-child",
+        "set-title", "add-child", "tag-region", "associate", "set-scope", "set-rolemap", "delete-rolemap",
+        "set-classmap", "delete-classmap", "set-class",
     ]  # fmt: skip
     id: str | None = None
+    page: int | None = Field(default=None, ge=1, description="tag-region/associate: 1-based page")
+    rect: tuple[float, float, float, float] | None = Field(
+        default=None, description="tag-region/associate: [x0, y0, x1, y1] in points from the top-left of the page"
+    )
+    include_tagged: bool = Field(default=False, description="tag-region: also take tagged content and artifacts")
+    element_id: str | None = Field(default=None, description="associate/set-class: the target element id")
+    scope: str | None = Field(default=None, description="set-scope: Row, Column, Both or None")
+    remap_to: str | None = Field(default=None, description="delete-rolemap: retype elements using the type to this")
+    name: str | None = Field(default=None, description="set-classmap/delete-classmap: class name")
+    attributes: dict[str, Any] | list[dict[str, Any]] | None = Field(
+        default=None, description="set-classmap: attribute object(s), e.g. {'O': 'Layout', 'TextAlign': 'Center'}"
+    )
+    classes: list[str] | str | None = Field(default=None, description="set-class: class names (empty removes)")
     type: str | None = None
     role: str | None = Field(default=None, description="Standard type a custom 'rename' type maps to (RoleMap)")
     parent: str | None = Field(default=None, description="Element id, or 'root' for the StructTreeRoot")
@@ -1916,6 +1930,72 @@ def _elem_info(an: Analysis, obj: Any, memo: dict, inherited_pg: Any = None, dep
     return info
 
 
+def _attr_dicts(elem: Any, owner: str) -> list[Any]:
+    """Every attribute dictionary with ``/O owner`` in an element's /A: a single dictionary, an array of
+    dictionaries, or an array where dictionaries are followed by revision numbers."""
+    a = elem.get("/A") if _is_dict(elem) else None
+    cands = [a] if _is_dict(a) else [x for x in a if _is_dict(x)] if isinstance(a, Array) else []
+    return [d for d in cands if _name(d.get("/O")) == owner.lstrip("/")]
+
+
+def _table_attrs(elem: Any) -> dict[str, Any]:
+    """The /Table attributes of an element merged in order (later revisions override earlier ones)."""
+    out: dict[str, Any] = {}
+    for d in _attr_dicts(elem, "/Table"):
+        for k, v in d.items():
+            if k != "/O":
+                out[k] = v
+    return out
+
+
+def _pos_int(v: Any, default: int = 1) -> int:
+    try:
+        return max(1, int(v)) if v is not None else default
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _classes_of(elem: Any) -> list[str]:
+    """Class names in /C: a name, or an array of names possibly followed by revision numbers."""
+    c = elem.get("/C") if _is_dict(elem) else None
+    if isinstance(c, Name):
+        return [_name(c)]
+    if isinstance(c, Array):
+        return [_name(x) for x in c if isinstance(x, Name)]
+    return []
+
+
+def _json_value(v: Any, depth: int = 0) -> Any:
+    """A PDF attribute value as JSON (names without the slash)."""
+    if isinstance(v, Name):
+        return _name(v)
+    if isinstance(v, String):
+        return str(v)
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int | float):
+        return v
+    if isinstance(v, Array) and depth < 4:
+        return [_json_value(x, depth + 1) for x in v]
+    if _is_dict(v) and depth < 4:
+        return {k[1:]: _json_value(x, depth + 1) for k, x in v.items()}
+    try:
+        return float(v)  # pikepdf decimals
+    except Exception:  # noqa: BLE001
+        return _text(v)
+
+
+def _class_map(pdf: pikepdf.Pdf) -> dict[str, list[dict[str, Any]]]:
+    root = pdf.Root.get("/StructTreeRoot")
+    cm = root.get("/ClassMap") if _is_dict(root) else None
+    out: dict[str, list[dict[str, Any]]] = {}
+    if _is_dict(cm):
+        for k, v in cm.items():
+            items = [v] if _is_dict(v) else [x for x in v if _is_dict(x)] if isinstance(v, Array) else []
+            out[k[1:]] = [_json_value(x) for x in items]
+    return out
+
+
 def _elem_json(an: Analysis, ref: ElemRef, info: ElemInfo, rolemap: dict[str, str], include_text: bool) -> dict:
     o = ref.obj
     tag = _name(o.get("/S"))
@@ -1940,8 +2020,20 @@ def _elem_json(an: Analysis, ref: ElemRef, info: ElemInfo, rolemap: dict[str, st
             for p, a in info.annots
         ],
         "bbox": _rect_list(info.boxes.get(page)) if page is not None else None,
+        "element_id": _text(o.get("/ID")),
+        "classes": _classes_of(o),
         "children": [],
     }  # fmt: skip
+    role = d["role"]
+    tattr = _table_attrs(o)
+    if role in CELL_TYPES or tattr:
+        d["rowspan"] = _pos_int(tattr.get("/RowSpan"))
+        d["colspan"] = _pos_int(tattr.get("/ColSpan"))
+        d["scope"] = _name(tattr.get("/Scope")) or None
+        hdrs = tattr.get("/Headers")
+        d["headers"] = [str(h) for h in hdrs if isinstance(h, String)] if isinstance(hdrs, Array) else []
+        if role == "Table" and tattr.get("/Summary") is not None:
+            d["summary"] = _text(tattr.get("/Summary"))
     if include_text:
         d["text"] = info.text[:200]
     return d
@@ -2578,6 +2670,7 @@ def _tags_report(file_id: str, password: str | None, include_text: bool = True) 
             "language": _text(pdf.Root.get("/Lang")),
             "title": _text(pdf.docinfo.get("/Title")),
             "role_map": _role_map(pdf),
+            "class_map": _class_map(pdf),
             "element_counts": dict(sorted(counts.items())),
             "untagged_total": sum(u["untagged"] for u in untagged),
             "untagged": untagged,
@@ -2656,6 +2749,370 @@ def _pt_replace(tree: dict[int, Any], old: Any, new: Any | None) -> None:
             tree[k] = new
 
 
+# ---- region tagging (Acrobat "Touch Up Reading Order": draw a box, pick a type) ---------------------
+
+SCOPES = {"row": "Row", "column": "Column", "both": "Both"}
+_ATTR_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,63}$")
+
+
+@dataclass
+class RegionHits:
+    untagged: list[Event]  # top-level untagged painting objects in the region
+    mcids: set[int]  # tagged marked content mostly inside the region
+    artifacts: dict[int, list[Event]]  # artifact section index -> its objects (mostly inside the region)
+    boxes: dict[Any, pymupdf.Rect]  # event start / ("mcid", m) / ("art", s) -> page box
+
+
+def _region_rect(o: EditOp, n_pages: int, where: str) -> tuple[int, pymupdf.Rect]:
+    if o.page is None or o.rect is None:
+        raise HTTPException(status_code=422, detail=f"{where}: needs a page and a rect [x0, y0, x1, y1]")
+    if o.page > n_pages:
+        raise HTTPException(status_code=404, detail=f"{where}: page {o.page} does not exist")
+    r = pymupdf.Rect(o.rect)
+    r.normalize()
+    if r.is_empty or r.width < 1 or r.height < 1 or not all(math.isfinite(v) for v in o.rect):
+        raise HTTPException(status_code=422, detail=f"{where}: the region is empty")
+    return o.page - 1, r
+
+
+def _region_hits(an: Analysis, page: int, rect: pymupdf.Rect) -> RegionHits:
+    """What lies in a region of a page: objects by their centre (forms by most of their area); marked
+    content and artifact sections count when most of their objects are inside."""
+    d = an.page(page)
+    scan: Scan = d["scan"]
+    untagged: list[Event] = []
+    per_mcid: dict[int, list[bool]] = defaultdict(list)
+    per_art: dict[int, list[tuple[Event, bool]]] = defaultdict(list)
+    boxes: dict[Any, pymupdf.Rect] = {}
+    for ev in scan.events:
+        if ev.kind == "form" and ev.mcid is None and not ev.artifact and _form_is_tagged(ev.xobj):
+            continue  # its own marked content belongs to elements through MCRs; leave it alone
+        box = _event_box(ev, d)
+        if box is None or box.is_empty and ev.kind != "text":
+            continue
+        if ev.kind == "form":
+            area = max(box.width * box.height, 1e-6)
+            inter = rect & box
+            inside = not inter.is_empty and inter.width * inter.height > 0.5 * area
+        else:
+            inside = rect.contains((box.tl + box.br) / 2)
+        if ev.mcid is not None:
+            per_mcid[ev.mcid].append(inside)
+            if inside:
+                boxes[("mcid", ev.mcid)] = _union(boxes.get(("mcid", ev.mcid)), box)
+        elif ev.artifact:
+            sec = next((s for s in reversed(ev.sections) if scan.sections[s].kind == "artifact"), None)
+            if sec is not None:
+                per_art[sec].append((ev, inside))
+                boxes[("art", sec)] = _union(boxes.get(("art", sec)), box)
+        elif inside:
+            untagged.append(ev)
+            boxes[ev.start] = box
+    mcids = {m for m, f in per_mcid.items() if sum(f) * 2 > len(f)}
+    arts = {s: [e for e, _i in f] for s, f in per_art.items() if sum(1 for _e, i in f if i) * 2 > len(f)}
+    for m in mcids:
+        if ("mcid", m) not in boxes and d["boxes"].get(m) is not None:
+            boxes[("mcid", m)] = d["boxes"][m]
+    return RegionHits(untagged, mcids, arts, boxes)
+
+
+def _line_groups(boxes: dict[Any, pymupdf.Rect]) -> dict[Any, int]:
+    """Cluster boxes into lines top to bottom: key -> line index."""
+    items = sorted(boxes.items(), key=lambda kv: ((kv[1].y0 + kv[1].y1) / 2, kv[1].x0))
+    out: dict[Any, int] = {}
+    line, cy, ch = -1, None, 0.0
+    for k, b in items:
+        c = (b.y0 + b.y1) / 2
+        h = max(b.height, 1.0)
+        if cy is None or c - cy > max(2.0, 0.5 * min(h, ch or h)):
+            line += 1
+            cy, ch = c, h
+        out[k] = line
+    return out
+
+
+def _cell_groups(fpage: pymupdf.Page, rect: pymupdf.Rect, boxes: dict[Any, pymupdf.Rect]) -> dict[Any, tuple[int, int]]:
+    """Table cells of the region: from PyMuPDF's table finder when it sees a table there, otherwise
+    rows are lines and columns are clusters of left edges."""
+    centres = {k: (b.tl + b.br) / 2 for k, b in boxes.items()}
+    try:
+        found = fpage.find_tables(clip=rect).tables
+    except Exception:  # noqa: BLE001
+        found = []
+    if found:
+        t = found[0]
+        out: dict[Any, tuple[int, int]] = {}
+        rows = list(t.rows)
+        for k, c in centres.items():
+            hit = None
+            for ri, row in enumerate(rows):
+                for ci, cell in enumerate(row.cells):
+                    if cell is not None and pymupdf.Rect(cell).contains(c):
+                        hit = (ri, ci)
+                        break
+                if hit:
+                    break
+            if hit is None:  # outside every cell: nearest row, first column
+                ri = min(range(len(rows)), key=lambda i: abs((rows[i].bbox[1] + rows[i].bbox[3]) / 2 - c.y))
+                hit = (ri, 0)
+            out[k] = hit
+        return out
+    lines = _line_groups(boxes)
+    lefts = sorted({round(b.x0) for b in boxes.values()})
+    cols: list[float] = []
+    for x in lefts:
+        if not cols or x - cols[-1] > 12:
+            cols.append(x)
+    out = {}
+    for k, b in boxes.items():
+        col = max((i for i, x in enumerate(cols) if b.x0 >= x - 6), default=0)
+        out[k] = (lines[k], col)
+    return out
+
+
+def _remove_mcids(
+    pdf: pikepdf.Pdf, tree: dict[int, Any], pg_obj: Any, key: int | None, mcids: set[int], keep: Any
+) -> None:
+    """Detach page MCIDs from the elements that own them (pruning emptied elements, except ``keep``)."""
+    if key is None or not mcids:
+        return
+    arr = tree.get(key)
+    items = list(arr) if isinstance(arr, Array) else []
+    owners: dict[Any, Any] = {}
+    for m in mcids:
+        if m < len(items) and _is_dict(items[m]):
+            e = items[m]
+            owners[e.objgen if e.is_indirect else id(e)] = e
+    for e in owners.values():
+        pg_e = e.get("/Pg")
+        kids = []
+        for k in _kids(e):
+            if isinstance(k, int) and k in mcids and (not _is_dict(pg_e) or _same(pg_e, pg_obj)):
+                continue
+            if _is_dict(k) and _name(k.get("/Type")) == "MCR" and "/Stm" not in k:
+                try:
+                    if int(k.MCID) in mcids and _same(k.get("/Pg") or pg_e, pg_obj):
+                        continue
+                except Exception:  # noqa: BLE001
+                    pass
+            kids.append(k)
+        _set_kids(e, kids)
+        if keep is None or not _same(e, keep):
+            _prune(pdf, e)
+
+
+def _mcid_kid(elem: Any, pg_obj: Any, mcid: int) -> Any:
+    """How ``elem`` references an MCID of ``pg_obj``: the bare integer when it is the element's page."""
+    pg_e = elem.get("/Pg")
+    if _is_dict(pg_e) and _same(pg_e, pg_obj):
+        return mcid
+    if not _is_dict(pg_e) and not any(isinstance(k, int) for k in _kids(elem)):
+        elem.Pg = pg_obj
+        return mcid
+    return Dictionary(Type=Name.MCR, Pg=pg_obj, MCID=mcid)
+
+
+def _wrap_region(
+    pdf: pikepdf.Pdf,
+    an: Analysis,
+    page: int,
+    hits: RegionHits,
+    group: Callable[[Any], Hashable],
+    bdc_tag: Callable[[Hashable], str],
+) -> dict[int, Hashable]:
+    """Wrap a region's untagged objects (one sequence per run of the same group) and turn its artifact
+    sections into structure content, all with fresh MCIDs. Returns {mcid: group}."""
+    pg = pdf.pages[page]
+    scan: Scan = an.page(page)["scan"]
+    key = pg.obj.get("/StructParents")
+    nxt = [scan.max_mcid() + 1]
+    if key is not None:
+        arr = _parent_tree(pdf).get(int(key))
+        if isinstance(arr, Array):
+            nxt[0] = max(nxt[0], len(arr))
+    assigned: dict[int, Hashable] = {}
+
+    def fresh(g: Hashable) -> int:
+        m = nxt[0]
+        nxt[0] += 1
+        assigned[m] = g
+        return m
+
+    def begin(tgt: Hashable, _ev: Event) -> pikepdf.ContentStreamInstruction:
+        g = tgt[1]  # type: ignore[index]
+        return _instr([Name("/" + bdc_tag(g)), Dictionary(MCID=fresh(g))], "BDC")
+
+    targets: dict[int, Hashable | None] = {ev.start: ("wrap", group(ev.start)) for ev in hits.untagged}
+    replace: dict[int, Any] = {}
+    for s in sorted(hits.artifacts):
+        g = group(("art", s))
+        replace[scan.sections[s].index] = _instr([Name("/" + bdc_tag(g)), Dictionary(MCID=fresh(g))], "BDC")
+    new_ops = _rewrite(scan, targets, begin, replace=replace)
+    pg.obj.Contents = pdf.make_stream(pikepdf.unparse_content_stream(new_ops))
+    an._cache.pop(page, None)
+    return assigned
+
+
+def _new_elem(pdf: pikepdf.Pdf, tag: str, parent: Any, pg_obj: Any | None = None) -> Any:
+    e = pdf.make_indirect(Dictionary(Type=Name.StructElem, S=Name("/" + tag), P=parent))
+    if pg_obj is not None:
+        e.Pg = pg_obj
+    return e
+
+
+def _tag_region(
+    pdf: pikepdf.Pdf, an: Analysis, tree: dict[int, Any], o: EditOp, tag: str, parent: Any | None, where: str
+) -> tuple[Any | None, dict[str, int]]:
+    """``tag-region``: content in a rect becomes a new element of type ``tag`` (or artifacts)."""
+    page, rect = _region_rect(o, len(pdf.pages), where)
+    hits = _region_hits(an, page, rect)
+    if not o.include_tagged:
+        hits.mcids, hits.artifacts = set(), {}
+    if not (hits.untagged or hits.mcids or hits.artifacts):
+        raise HTTPException(
+            status_code=422,
+            detail=f"{where}: no untagged content in that region on page {page + 1}"
+            + ("" if o.include_tagged else " (enable 'include tagged content' to retag tagged content)"),
+        )
+    pg = pdf.pages[page]
+    stats = {"wrapped": len(hits.untagged), "retagged": len(hits.mcids), "from_artifacts": len(hits.artifacts)}
+    if tag == "Artifact":
+        if hits.untagged:
+            _wrap_events(pdf, an, page, {ev.start: ("artifact", "Layout", None) for ev in hits.untagged}, tree)  # type: ignore[misc]
+        if hits.mcids:
+            _mcids_to_artifacts(pdf, an, page, hits.mcids, ("artifact", "Layout", None), tree)
+        return None, stats
+    role = _std(tag, _role_map(pdf))
+    keys = [ev.start for ev in hits.untagged] + [("art", s) for s in hits.artifacts] + [("mcid", m) for m in hits.mcids]
+    boxes = {k: hits.boxes.get(k) or rect for k in keys}
+    if role == "Table":
+        cells = _cell_groups(an.fdoc[page], rect, boxes)
+        group: Callable[[Any], Hashable] = lambda k: cells.get(k, (0, 0))  # noqa: E731
+        leaf_tag = lambda _g: "TD"  # noqa: E731
+    elif role == "L":
+        lines = _line_groups(boxes)
+        group = lambda k: lines.get(k, 0)  # noqa: E731
+        leaf_tag = lambda _g: "LBody"  # noqa: E731
+    else:
+        group = lambda _k: 0  # noqa: E731
+        leaf_tag = lambda _g: tag  # noqa: E731
+    assigned = _wrap_region(pdf, an, page, hits, group, leaf_tag)
+    moved: dict[int, Hashable] = {m: group(("mcid", m)) for m in hits.mcids}
+    _root, doc_elem = _ensure_root(pdf)
+    _mark_tagged(pdf)
+    holder = parent if parent is not None else doc_elem
+    elem = _new_elem(pdf, tag, holder, pg.obj)
+    by_group: dict[Hashable, list[int]] = defaultdict(list)
+    for m, g in {**assigned, **moved}.items():
+        by_group[g].append(m)
+    leaves: dict[Hashable, Any] = {}
+    if role == "Table":
+        rows: dict[int, Any] = {}
+        for g in sorted(by_group):  # (row, col)
+            r, _c = g  # type: ignore[misc]
+            if r not in rows:
+                rows[r] = _new_elem(pdf, "TR", elem, pg.obj)
+            leaves[g] = _new_elem(pdf, "TD", rows[r], pg.obj)
+            _set_kids(rows[r], [*_kids(rows[r]), leaves[g]])
+        _set_kids(elem, [rows[r] for r in sorted(rows)])
+    elif role == "L":
+        lis = []
+        for g in sorted(by_group):  # type: ignore[type-var]
+            li = _new_elem(pdf, "LI", elem, pg.obj)
+            leaves[g] = _new_elem(pdf, "LBody", li, pg.obj)
+            li.K = Array([leaves[g]])
+            lis.append(li)
+        _set_kids(elem, lis)
+    else:
+        leaves[0] = elem
+    if role == "Figure":
+        lay = _attr(elem, "/Layout")
+        lay.Placement = Name.Block
+        lay.BBox = Array(_to_pdf_box(an.fdoc[page].transformation_matrix)(rect))
+    key = pg.obj.get("/StructParents")
+    if moved:
+        _remove_mcids(pdf, tree, pg.obj, int(key) if key is not None else None, set(moved), None)
+    for g, ms in by_group.items():
+        _set_kids(leaves[g], [*_kids(leaves[g]), *sorted(ms)])
+    if parent is None:
+        _insert_by_position(pdf, an, page, rect, elem)
+    else:
+        kids = _kids(parent)
+        kids.insert(len(kids) if o.index is None else min(o.index, len(kids)), elem)
+        _set_kids(parent, kids)
+        elem.P = parent
+    k = _page_key(pdf, pg.obj, tree)
+    for g, ms in by_group.items():
+        for m in ms:
+            _set_pt_mcid(tree, k, m, leaves[g])
+    an._cache.pop(page, None)
+    return elem, stats
+
+
+def _associate(
+    pdf: pikepdf.Pdf, an: Analysis, tree: dict[int, Any], o: EditOp, target: Any, where: str
+) -> dict[str, int]:
+    """``associate``: marked content (and untagged content) in a rect becomes content of ``target``."""
+    page, rect = _region_rect(o, len(pdf.pages), where)
+    if not _is_elem(target):
+        raise HTTPException(status_code=422, detail=f"{where}: the target must be a structure element")
+    pg = pdf.pages[page]
+    hits = _region_hits(an, page, rect)
+    hits.artifacts = {}
+    key = pg.obj.get("/StructParents")
+    arr = tree.get(int(key)) if key is not None else None
+    own = list(arr) if isinstance(arr, Array) else []
+    hits.mcids = {m for m in hits.mcids if not (m < len(own) and _is_dict(own[m]) and _same(own[m], target))}
+    if not (hits.mcids or hits.untagged):
+        raise HTTPException(
+            status_code=422, detail=f"{where}: no content outside this tag in that region on page {page + 1}"
+        )
+    tag = _name(target.get("/S")) or "Span"
+    assigned = _wrap_region(pdf, an, page, hits, lambda _k: 0, lambda _g: tag) if hits.untagged else {}
+    _remove_mcids(pdf, tree, pg.obj, int(key) if key is not None else None, hits.mcids, target)
+    mcids = sorted([*hits.mcids, *assigned])
+    _set_kids(target, [*_kids(target), *(_mcid_kid(target, pg.obj, m) for m in mcids)])
+    k = _page_key(pdf, pg.obj, tree)
+    for m in mcids:
+        _set_pt_mcid(tree, k, m, target)
+    an._cache.pop(page, None)
+    return {"moved": len(hits.mcids), "wrapped": len(hits.untagged)}
+
+
+def _attr_value(v: Any, where: str, depth: int = 0) -> Any:
+    if isinstance(v, bool) or isinstance(v, int | float) and math.isfinite(v):
+        return v
+    if isinstance(v, str):
+        if len(v) > 1000:
+            raise HTTPException(status_code=422, detail=f"{where}: attribute value too long")
+        return Name("/" + v) if _ATTR_NAME_RE.match(v) else String(v)
+    if isinstance(v, list) and depth < 2 and len(v) <= 16:
+        return Array([_attr_value(x, where, depth + 1) for x in v])
+    raise HTTPException(status_code=422, detail=f"{where}: unsupported attribute value {v!r}")
+
+
+def _attr_objects(raw: Any, where: str) -> list[Any]:
+    items = raw if isinstance(raw, list) else [raw] if isinstance(raw, dict) else []
+    if not items or len(items) > 8:
+        raise HTTPException(status_code=422, detail=f"{where}: give one to eight attribute objects")
+    out = []
+    for it in items:
+        if not isinstance(it, dict) or len(it) > 64:
+            raise HTTPException(status_code=422, detail=f"{where}: each attribute object is a dictionary")
+        owner = str(it.get("O") or "Layout")
+        if not _TYPE_RE.match(owner):
+            raise HTTPException(status_code=422, detail=f"{where}: invalid attribute owner {owner!r}")
+        d = Dictionary(O=Name("/" + owner))
+        for k, v in it.items():
+            if k == "O":
+                continue
+            if not _ATTR_NAME_RE.match(str(k)):
+                raise HTTPException(status_code=422, detail=f"{where}: invalid attribute name {k!r}")
+            d["/" + str(k)] = _attr_value(v, where)
+        out.append(d)
+    return out
+
+
 @router.post("/tags/edit", response_model=ToolResult)
 def edit_tags(req: EditRequest):
     """Apply tag-tree edits: retype/rename, unwrap, move, alt/actual text, language, expansion, title, add."""
@@ -2675,11 +3132,13 @@ def edit_tags(req: EditRequest):
     applied: list[dict] = []
     try:
         if not _is_dict(pdf.Root.get("/StructTreeRoot")):
-            if not any(o.op == "add-child" for o in ops):
+            if not any(o.op in ("add-child", "tag-region", "set-rolemap", "set-classmap") for o in ops):
                 raise HTTPException(status_code=422, detail="This PDF has no tags; auto-tag it first")
         _indirectify(pdf)
         refs = _walk(pdf)
         tree = _parent_tree(pdf)
+        an = Analysis(pdf, fdoc)
+        region_stats: Counter = Counter()
 
         def obj_of(eid: str | None, allow_root: bool = False) -> Any:
             if eid is None:
@@ -2732,6 +3191,107 @@ def edit_tags(req: EditRequest):
                 kids.insert(idx, obj)
                 _set_kids(new_parent, kids)
                 obj.P = new_parent
+            elif o.op == "tag-region":
+                is_artifact = (o.type or "").lower() in ("artifact", "background")
+                tag = "Artifact" if is_artifact else _check_type(pdf, o.type, o.role, allow_custom=True)
+                parent = obj_of(o.parent, allow_root=True) if o.parent else None
+                new, st = _tag_region(pdf, an, tree, o, tag, parent, where)
+                region_stats.update(st)
+                if new is not None:
+                    created[o.key or f"op{n + 1}"] = new
+            elif o.op == "associate":
+                target = obj_of(o.element_id or o.id)
+                region_stats.update(_associate(pdf, an, tree, o, target, where))
+            elif o.op == "set-scope":
+                obj = obj_of(o.element_id or o.id)
+                if _std(_name(obj.get("/S")), _role_map(pdf)) != "TH":
+                    raise HTTPException(status_code=422, detail=f"{where}: scope applies to header cells (TH)")
+                s = (o.scope or o.value or "none").strip().lower()
+                if s not in (*SCOPES, "none", ""):
+                    raise HTTPException(status_code=422, detail=f"{where}: scope is Row, Column, Both or None")
+                if s in SCOPES:
+                    _attr(obj, "/Table").Scope = Name("/" + SCOPES[s])
+                else:
+                    for d in _attr_dicts(obj, "/Table"):
+                        if "/Scope" in d:
+                            del d["/Scope"]
+            elif o.op == "set-rolemap":
+                typ, role = o.type or "", o.role or o.value or ""
+                if not _TYPE_RE.match(typ):
+                    raise HTTPException(status_code=422, detail=f"{where}: invalid structure type {typ!r}")
+                if typ in STANDARD_TYPES:
+                    raise HTTPException(status_code=422, detail=f"{where}: standard type {typ} cannot be remapped")
+                if role not in STANDARD_TYPES:
+                    raise HTTPException(status_code=422, detail=f"{where}: map {typ} to a standard type, not {role!r}")
+                root, _doc = _ensure_root(pdf)
+                rm = root.get("/RoleMap")
+                if not _is_dict(rm):
+                    rm = Dictionary()
+                    root.RoleMap = rm
+                rm["/" + typ] = Name("/" + role)
+            elif o.op == "delete-rolemap":
+                typ = o.type or o.name or ""
+                root = pdf.Root.StructTreeRoot
+                rm = root.get("/RoleMap")
+                if not _is_dict(rm) or "/" + typ not in rm:
+                    raise HTTPException(status_code=404, detail=f"{where}: {typ!r} is not in the role map")
+                users = [r.obj for r in _walk(pdf) if _name(r.obj.get("/S")) == typ]
+                if users and not o.remap_to:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"{where}: {len(users)} element(s) use {typ}; give remap_to to retype them first",
+                    )
+                if users:
+                    if o.remap_to == typ:
+                        raise HTTPException(status_code=422, detail=f"{where}: remap_to must differ from {typ}")
+                    new_tag = _check_type(pdf, o.remap_to, None, allow_custom=False)
+                    for u in users:
+                        u.S = Name("/" + new_tag)
+                del rm["/" + typ]
+                if not len(rm.keys()):
+                    del root["/RoleMap"]
+            elif o.op == "set-classmap":
+                name = o.name or ""
+                if not _TYPE_RE.match(name):
+                    raise HTTPException(status_code=422, detail=f"{where}: invalid class name {name!r}")
+                objs = _attr_objects(o.attributes, where)
+                root, _doc = _ensure_root(pdf)
+                cm = root.get("/ClassMap")
+                if not _is_dict(cm):
+                    cm = Dictionary()
+                    root.ClassMap = cm
+                cm["/" + name] = objs[0] if len(objs) == 1 else Array(objs)
+            elif o.op == "delete-classmap":
+                name = o.name or ""
+                root = pdf.Root.StructTreeRoot
+                cm = root.get("/ClassMap")
+                if not _is_dict(cm) or "/" + name not in cm:
+                    raise HTTPException(status_code=404, detail=f"{where}: no class {name!r} in the class map")
+                del cm["/" + name]
+                if not len(cm.keys()):
+                    del root["/ClassMap"]
+                for r in _walk(pdf):
+                    if name in _classes_of(r.obj):
+                        rest = [c for c in _classes_of(r.obj) if c != name]
+                        if rest:
+                            r.obj.C = Array([Name("/" + c) for c in rest])
+                        else:
+                            del r.obj["/C"]
+            elif o.op == "set-class":
+                obj = obj_of(o.element_id or o.id)
+                raw = o.classes if o.classes is not None else (o.value or "")
+                names = [c.strip() for c in (raw.split(",") if isinstance(raw, str) else raw) if c.strip()]
+                known = _class_map(pdf)
+                missing = [c for c in names if c not in known]
+                if missing:
+                    raise HTTPException(status_code=422, detail=f"{where}: not in the class map: {missing[:10]}")
+                if not names:
+                    if "/C" in obj:
+                        del obj["/C"]
+                elif len(names) == 1:
+                    obj.C = Name("/" + names[0])
+                else:
+                    obj.C = Array([Name("/" + c) for c in dict.fromkeys(names)])
             elif o.op.startswith("set-"):
                 obj = obj_of(o.id)
                 field_name, key = {
@@ -2779,6 +3339,8 @@ def edit_tags(req: EditRequest):
     finally:
         _close(pdf, fdoc)
     data = {"applied": len(applied), "operations": applied, "created": created_ids}
+    if region_stats:
+        data["region"] = dict(region_stats)
     return ToolResult(outputs=[file_out(out, pages)], data=data)
 
 

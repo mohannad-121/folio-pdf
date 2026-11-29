@@ -1,20 +1,24 @@
 /**
- * /embed/:fileId - a minimal, read-only viewer for <iframe> embedding (see ./protocol.ts for the
- * query options and the postMessage API). Rendered outside the app Layout: no header, no footer,
- * no account chrome.
+ * A minimal, read-only viewer for <iframe> embedding (see ./protocol.ts for the query options and
+ * the postMessage API). Rendered outside the app Layout: no header, no footer, no account chrome.
+ *
+ * The default export is the /embed/:fileId route. <EmbedDocument source={...}> renders any other
+ * source (share links and library documents, see pages/plugins/embed.tsx): the source loads the
+ * bytes and says whether downloading and printing are allowed, which always wins over the query.
  */
 import clsx from 'clsx'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, FileWarning, Minus, Plus, Printer, Search, X } from 'lucide-react'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, FileWarning, Lock, MessageSquarePlus, Minus, Plus, Printer, Search, Trash2, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, downloadUrl } from '../../lib/api'
+import { ApiError } from '../../lib/api'
 import { fetchPdfBytes } from '../api'
 import { IconButton, Spinner } from '../components/ui'
 import { getPage, loadDocument, PasswordRequiredError, pdfjsLib, renderPage, AnnotationMode, type PDFDocumentProxy, type RenderTask } from '../pdfjs'
 import { printPdfFile } from '../print'
-import { parseEmbedOptions, parseHostMessage, ZOOM_MAX, ZOOM_MIN, type EmbedEvent, type EmbedTheme, type EmbedZoom } from './protocol'
+import { parseEmbedOptions, parseHostMessage, sanitizeAnnotations, ZOOM_MAX, ZOOM_MIN, type EmbedAnnotation, type EmbedEvent, type EmbedSourceKind, type EmbedTheme, type EmbedZoom } from './protocol'
 import { searchDocument, type Hit } from './textSearch'
 import '../viewer.css'
+import { translate, useT } from '../../lib/i18n'
 
 const PAD = 16
 const GAP = 12
@@ -51,13 +55,98 @@ function useEmbedTheme(theme: EmbedTheme) {
   }, [theme])
 }
 
-/** Keyed by file id so switching documents starts from a clean state. */
-export default function EmbedRoute() {
-  const { fileId = '' } = useParams()
-  return <EmbedPage key={fileId} fileId={fileId} />
+export interface EmbedLoaded {
+  bytes: ArrayBuffer
+  name: string
+  canDownload: boolean
+  canPrint: boolean
 }
 
-function EmbedPage({ fileId }: { fileId: string }) {
+/** Where an embedded document comes from and what the viewer may do with it. */
+export interface EmbedSource {
+  kind: EmbedSourceKind
+  /** Stable identity (file id, share token, library id): a new key starts from a clean state. */
+  key: string
+  load: () => Promise<EmbedLoaded>
+  /** Called before a download / print; throw to refuse (e.g. the server says it is not allowed). */
+  beforeDownload?: () => Promise<void>
+  beforePrint?: () => Promise<void>
+  /** Print with the source's own mechanism (default: print the loaded bytes). */
+  print?: (bytes: ArrayBuffer) => Promise<void>
+  /** "Open in Folio" target (null hides it). */
+  openHref?: string | null
+  /** Unlock a password-protected source; load() is retried afterwards. */
+  unlock?: (password: string) => Promise<void>
+}
+
+/** Thrown by EmbedSource.load() when a password is needed first (shows the password form). */
+class EmbedLockedError extends Error {
+  constructor(message = 'This document is protected with a password.') {
+    super(message)
+    this.name = 'EmbedLockedError'
+  }
+}
+
+function saveBytes(bytes: ArrayBuffer, name: string) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = /\.pdf$/i.test(name) ? name : `${name || 'document'}.pdf`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+/** Print PDF bytes through a hidden same-origin frame (the browser's own PDF printing). */
+function printBytes(bytes: ArrayBuffer): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+    const f = document.createElement('iframe')
+    f.title = 'print'
+    f.setAttribute('aria-hidden', 'true')
+    f.tabIndex = -1
+    Object.assign(f.style, { position: 'fixed', width: '1px', height: '1px', left: '-10px', bottom: '0', border: '0', opacity: '0', pointerEvents: 'none' })
+    f.onload = () => {
+      try {
+        f.contentWindow?.focus()
+        f.contentWindow?.print()
+        resolve()
+      } catch {
+        const w = window.open(url, '_blank')
+        if (w) resolve()
+        else reject(new Error('popup-blocked'))
+      }
+      window.setTimeout(() => {
+        f.remove()
+        URL.revokeObjectURL(url)
+      }, 60_000)
+    }
+    f.src = url
+    document.body.appendChild(f)
+  })
+}
+
+/** /embed/:fileId (keyed by file id so switching documents starts from a clean state). */
+export default function EmbedRoute() {
+  const { fileId = '' } = useParams()
+  const source = useMemo<EmbedSource>(
+    () => ({
+      kind: 'file',
+      key: fileId,
+      load: async () => {
+        if (!/^[0-9a-f]{32}$/i.test(fileId)) throw new ApiError(404, 'Not found')
+        return { bytes: await fetchPdfBytes(fileId), name: 'document.pdf', canDownload: true, canPrint: true }
+      },
+      print: () => printPdfFile(fileId),
+      openHref: `/view/${encodeURIComponent(fileId)}`,
+    }),
+    [fileId],
+  )
+  return <EmbedDocument key={fileId} source={source} />
+}
+
+export function EmbedDocument({ source }: { source: EmbedSource }) {
   const [sp] = useSearchParams()
   const opts = useMemo(() => parseEmbedOptions(sp), [sp])
   useEmbedTheme(opts.theme)
@@ -75,18 +164,20 @@ function EmbedPage({ fileId }: { fileId: string }) {
   )
 
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
+  const [loaded, setLoaded] = useState<EmbedLoaded | null>(null)
   const [sizes, setSizes] = useState<Size[]>([])
   const [error, setError] = useState<{ title: string; message: string } | null>(null)
+  const [locked, setLocked] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let alive = true
-    let loaded: PDFDocumentProxy | null = null
+    let pdf: PDFDocumentProxy | null = null
     ;(async () => {
       try {
-        if (!/^[0-9a-f]{32}$/i.test(fileId)) throw new ApiError(404, 'Not found')
-        const bytes = await fetchPdfBytes(fileId)
-        const d = await loadDocument(bytes)
-        loaded = d
+        const got = await source.load()
+        const d = await loadDocument(got.bytes.slice(0))
+        pdf = d
         const pages = await Promise.all(Array.from({ length: d.numPages }, (_, i) => getPage(d, i + 1)))
         if (!alive) return
         setSizes(
@@ -95,29 +186,41 @@ function EmbedPage({ fileId }: { fileId: string }) {
             return { w: vp.width, h: vp.height }
           }),
         )
+        setLoaded(got)
+        setLocked(false)
         setDoc(d)
+        post({ type: 'open', kind: source.kind, name: got.name, pageCount: d.numPages })
       } catch (e) {
         if (!alive) return
+        if (e instanceof EmbedLockedError && source.unlock) {
+          setLocked(true)
+          return
+        }
         const err =
           e instanceof PasswordRequiredError
-            ? { title: 'Protected document', message: 'Password-protected PDFs cannot be shown in an embedded viewer.' }
-            : e instanceof ApiError && (e.status === 404 || e.status === 400)
-              ? { title: 'Document not available', message: 'This document no longer exists. Files on this Folio server are removed automatically after a while, so the embed link may have expired.' }
-              : { title: 'Could not open the document', message: e instanceof Error ? e.message : 'Unknown error' }
+            ? { title: translate('viewer.embed.embedPage.protectedDocument'), message: translate('viewer.embed.embedPage.passwordProtectedPdfsCannotBe') }
+            : e instanceof ApiError && (e.status === 404 || e.status === 400 || e.status === 410)
+              ? { title: translate('viewer.embed.embedPage.documentNotAvailable'), message: source.kind === 'file' ? translate('viewer.embed.embedPage.thisDocumentNoLongerExists') : e.message || translate('viewer.embed.embedPage.thisLinkHasExpiredOr') }
+              : e instanceof ApiError && (e.status === 401 || e.status === 403)
+                ? { title: translate('viewer.embed.embedPage.notAllowed'), message: e.message || translate('viewer.embed.embedPage.youDoNotHaveAccess') }
+                : { title: translate('viewer.embed.embedPage.couldNotOpenTheDocument'), message: e instanceof Error ? e.message : translate('viewer.embed.embedPage.unknownError') }
         setError(err)
         post({ type: 'error', message: err.message })
       }
     })()
     return () => {
       alive = false
-      void loaded?.loadingTask.destroy().catch(() => undefined)
+      void pdf?.loadingTask.destroy().catch(() => undefined)
     }
-  }, [fileId, post])
+  }, [source, post, attempt])
 
+  if (locked && source.unlock) {
+    return <EmbedUnlock unlock={source.unlock} onUnlocked={() => setAttempt((n) => n + 1)} />
+  }
   if (error) {
     return (
       <div className="grid h-dvh place-items-center bg-neutral-100 p-6 text-center text-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
-        <div className="max-w-sm">
+        <div className="max-w-sm" role="alert">
           <FileWarning size={32} className="mx-auto text-neutral-400" aria-hidden />
           <h1 className="mt-3 text-base font-semibold">{error.title}</h1>
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{error.message}</p>
@@ -125,17 +228,71 @@ function EmbedPage({ fileId }: { fileId: string }) {
       </div>
     )
   }
-  if (!doc) {
+  if (!doc || !loaded) {
     return (
       <div className="grid h-dvh place-items-center bg-neutral-100 dark:bg-neutral-900" aria-busy="true">
         <Spinner className="h-6 w-6" />
       </div>
     )
   }
-  return <EmbedViewer key={fileId} fileId={fileId} doc={doc} sizes={sizes} opts={opts} post={post} />
+  return <EmbedViewer key={source.key} source={source} loaded={loaded} doc={doc} sizes={sizes} opts={opts} post={post} />
 }
 
-function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: PDFDocumentProxy; sizes: Size[]; opts: ReturnType<typeof parseEmbedOptions>; post: (e: EmbedEvent) => void }) {
+function EmbedUnlock({ unlock, onUnlocked }: { unlock: (password: string) => Promise<void>; onUnlocked: () => void }) {
+  const tr = useT()
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!password || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await unlock(password)
+      onUnlocked()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : tr('viewer.embed.embedPage.wrongPassword'))
+      setPassword('')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="grid h-dvh place-items-center bg-neutral-100 p-6 text-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
+      <form onSubmit={(e) => void submit(e)} className="w-full max-w-xs rounded-xl border border-neutral-200 bg-white p-5 text-center shadow-sm dark:border-neutral-800 dark:bg-neutral-950">
+        <Lock size={28} className="mx-auto text-neutral-400" aria-hidden />
+        <h1 className="mt-3 text-base font-semibold">{tr('viewer.embed.embedPage.passwordRequired')}</h1>
+        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{tr('viewer.embed.embedPage.theOwnerProtectedThisDocument')}</p>
+        <label htmlFor="embed-password" className="sr-only">
+          {tr('common.password')}
+        </label>
+        <input
+          id="embed-password"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="mt-4 h-9 w-full rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
+        />
+        {error && (
+          <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={!password || busy} className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-md bg-brand-600 text-sm font-medium text-white transition hover:bg-brand-700 disabled:opacity-50">
+          {busy ? <Spinner className="h-4 w-4" /> : tr('common.open')}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function EmbedViewer({ source, loaded, doc, sizes, opts: rawOpts, post }: { source: EmbedSource; loaded: EmbedLoaded; doc: PDFDocumentProxy; sizes: Size[]; opts: ReturnType<typeof parseEmbedOptions>; post: (e: EmbedEvent) => void }) {
+  const tr = useT()
+  // The source's permissions win over the query string.
+  const opts = useMemo(() => ({ ...rawOpts, download: rawOpts.download && loaded.canDownload, print: rawOpts.print && loaded.canPrint, open: rawOpts.open && !!source.openHref }), [rawOpts, loaded, source.openHref])
   const pageCount = sizes.length
   const scrollRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -261,6 +418,86 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
     post({ type: 'page', page, pageCount })
   }, [page, pageCount, post, box.w, opts.page])
 
+  // ---- page view timing (pageview {page, ms} when the reader leaves a page or the tab) ----
+  const viewRef = useRef<{ page: number; since: number } | null>(null)
+  useEffect(() => {
+    if (!startedRef.current) return
+    const now = performance.now()
+    const prev = viewRef.current
+    if (prev && prev.page !== page) {
+      const ms = Math.round(now - prev.since)
+      if (ms >= 250) post({ type: 'pageview', page: prev.page, ms })
+    }
+    if (!prev || prev.page !== page) viewRef.current = { page, since: now }
+  }, [page, post, box.w])
+  useEffect(() => {
+    const flush = () => {
+      const v = viewRef.current
+      if (!v) return
+      const ms = Math.round(performance.now() - v.since)
+      if (ms >= 250) post({ type: 'pageview', page: v.page, ms })
+      viewRef.current = { page: v.page, since: performance.now() }
+    }
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') flush()
+      else if (viewRef.current) viewRef.current = { page: viewRef.current.page, since: performance.now() }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [post])
+
+  // ---- comment tool (annotations=1) ----
+  const [notes, setNotes] = useState<EmbedAnnotation[]>([])
+  const [commentMode, setCommentMode] = useState(false)
+  const [activeNote, setActiveNote] = useState<string | null>(null)
+  const publishNotes = useCallback(
+    (next: EmbedAnnotation[]) => {
+      setNotes(next)
+      post({ type: 'annotationsChanged', annotations: next, json: JSON.stringify(next) })
+    },
+    [post],
+  )
+  const addNote = useCallback(
+    (p: number, x: number, y: number) => {
+      const n: EmbedAnnotation = { id: `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, page: p, x, y, text: '', created: new Date().toISOString() }
+      setNotes((cur) => [...cur, n])
+      setActiveNote(n.id)
+    },
+    [],
+  )
+  const saveNote = useCallback(
+    (id: string, text: string) => {
+      const t = text.trim()
+      setActiveNote(null)
+      setNotes((cur) => {
+        const next = t ? cur.map((n) => (n.id === id ? { ...n, text: t.slice(0, 5000), updated: new Date().toISOString() } : n)) : cur.filter((n) => n.id !== id)
+        post({ type: 'annotationsChanged', annotations: next, json: JSON.stringify(next) })
+        return next
+      })
+    },
+    [post],
+  )
+  const deleteNote = useCallback(
+    (id: string) => {
+      setActiveNote(null)
+      setNotes((cur) => {
+        const next = cur.filter((n) => n.id !== id)
+        post({ type: 'annotationsChanged', annotations: next, json: JSON.stringify(next) })
+        return next
+      })
+    },
+    [post],
+  )
+  const cancelNote = useCallback((id: string) => {
+    setActiveNote(null)
+    // A brand-new empty note is dropped when its editor is dismissed.
+    setNotes((cur) => cur.filter((n) => n.id !== id || n.text))
+  }, [])
+
   const visible = useMemo(() => {
     const lo = view.top - view.height
     const hi = view.top + view.height * 2
@@ -284,6 +521,7 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
         setActive(-1)
         setSearching(false)
         post({ type: 'searchresults', q, count: 0 })
+        post({ type: 'search', q, count: 0 })
         return
       }
       setSearching(true)
@@ -294,11 +532,12 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
       const first = found.findIndex((h) => h.page >= page)
       const idx = found.length ? (first === -1 ? 0 : first) : -1
       setActive(idx)
-      setAnnounce(found.length ? `${found.length} matches for ${q}` : `No matches for ${q}`)
+      setAnnounce(found.length ? tr('viewer.embed.embedPage.lengthMatchesForQ', { length: found.length, q }) : tr('viewer.embed.embedPage.noMatchesForQ', { q }))
       post({ type: 'searchresults', q, count: found.length })
+      post({ type: 'search', q, count: found.length })
       if (idx >= 0) goto(found[idx].page, Math.max(0, found[idx].rects[0][1] - 60))
     },
-    [doc, page, goto, post],
+    [doc, page, goto, post, tr],
   )
   const step = useCallback(
     (dir: 1 | -1) => {
@@ -306,9 +545,9 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
       const i = (active + dir + hits.length) % hits.length
       setActive(i)
       goto(hits[i].page, Math.max(0, hits[i].rects[0][1] - 60))
-      setAnnounce(`Match ${i + 1} of ${hits.length}, page ${hits[i].page}`)
+      setAnnounce(tr('viewer.embed.embedPage.matchCountOfLengthPage', { count: i + 1, length: hits.length, page: hits[i].page }))
     },
-    [hits, active, goto],
+    [hits, active, goto, tr],
   )
   const initialSearch = useRef(opts.q)
   useEffect(() => {
@@ -320,9 +559,9 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
   }, [box.w, runSearch])
 
   // ---- host messages ----
-  const handlers = useRef({ goto, runSearch, changeZoom })
+  const handlers = useRef({ goto, runSearch, changeZoom, publishNotes })
   useLayoutEffect(() => {
-    handlers.current = { goto, runSearch, changeZoom }
+    handlers.current = { goto, runSearch, changeZoom, publishNotes }
   })
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -334,11 +573,15 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
       else if (msg.type === 'search') {
         setSearchOpen(true)
         void handlers.current.runSearch(msg.q)
+      } else if (msg.type === 'loadAnnotations') {
+        if (!opts.annotations) return
+        setActiveNote(null)
+        setNotes(sanitizeAnnotations(msg.annotations, pageCount))
       } else handlers.current.changeZoom(msg.zoom)
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [opts.origin])
+  }, [opts.origin, opts.annotations, pageCount])
 
   // ---- selection events ----
   useEffect(() => {
@@ -369,7 +612,7 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement
       if (mod && e.key.toLowerCase() === 'f' && opts.toolbar && opts.search) {
         e.preventDefault()
         setSearchOpen(true)
@@ -394,14 +637,30 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
   }, [opts.toolbar, opts.search, zoomBy, changeZoom, goto, page])
 
   const [printing, setPrinting] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const print = async () => {
+    if (!opts.print) return
     setPrinting(true)
+    setActionError(null)
     try {
-      await printPdfFile(fileId)
-    } catch {
-      window.open(downloadUrl(fileId, true), '_blank', 'noopener')
+      await source.beforePrint?.()
+      post({ type: 'print' })
+      await (source.print ? source.print(loaded.bytes) : printBytes(loaded.bytes))
+    } catch (e) {
+      setActionError(e instanceof Error && e.message !== 'popup-blocked' ? e.message : tr('viewer.embed.embedPage.printingWasBlockedByThe'))
     } finally {
       setPrinting(false)
+    }
+  }
+  const download = async () => {
+    if (!opts.download) return
+    setActionError(null)
+    try {
+      await source.beforeDownload?.()
+      post({ type: 'download' })
+      saveBytes(loaded.bytes, loaded.name)
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : tr('common.downloadFailed'))
     }
   }
 
@@ -409,10 +668,10 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
   const zoomOptions = ZOOM_STEPS.includes(percent) || typeof zoom !== 'number' ? ZOOM_STEPS : [...ZOOM_STEPS, percent].sort((a, b) => a - b)
 
   return (
-    <div className="flex h-dvh flex-col bg-neutral-100 text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
+    <div className="relative flex h-dvh flex-col bg-neutral-100 text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100">
       {opts.toolbar && (
-        <div role="toolbar" aria-label="Document viewer" className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-neutral-200 bg-white px-2 [scrollbar-width:none] dark:border-neutral-800 dark:bg-neutral-950">
-          <IconButton label="Previous page" disabled={page <= 1} onClick={() => goto(page - 1)}>
+        <div role="toolbar" aria-label={tr('viewer.embed.embedPage.documentViewer')} className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-neutral-200 bg-white px-2 [scrollbar-width:none] dark:border-neutral-800 dark:bg-neutral-950">
+          <IconButton label={tr('common.previousPage')} disabled={page <= 1} onClick={() => goto(page - 1)}>
             <ChevronLeft size={17} />
           </IconButton>
           <form
@@ -424,7 +683,7 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
             }}
           >
             <label htmlFor="embed-page" className="sr-only">
-              Page number
+              {tr('common.pageNumber')}
             </label>
             <input
               id="embed-page"
@@ -437,15 +696,15 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
             />
             <span aria-hidden>/ {pageCount}</span>
           </form>
-          <IconButton label="Next page" disabled={page >= pageCount} onClick={() => goto(page + 1)}>
+          <IconButton label={tr('common.nextPage')} disabled={page >= pageCount} onClick={() => goto(page + 1)}>
             <ChevronRight size={17} />
           </IconButton>
           <span className="mx-1 h-6 w-px shrink-0 bg-neutral-200 dark:bg-neutral-700" aria-hidden />
-          <IconButton label="Zoom out" shortcut="Ctrl+-" disabled={percent <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
+          <IconButton label={tr('common.zoomOut')} shortcut="Ctrl+-" disabled={percent <= ZOOM_MIN} onClick={() => zoomBy(-1)}>
             <Minus size={17} />
           </IconButton>
           <label htmlFor="embed-zoom" className="sr-only">
-            Zoom
+            {tr('common.zoom')}
           </label>
           <select
             id="embed-zoom"
@@ -453,15 +712,15 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
             onChange={(e) => changeZoom(e.target.value === 'width' || e.target.value === 'page' ? e.target.value : Number(e.target.value))}
             className="hidden h-7 rounded-md border border-neutral-300 bg-white px-1 text-xs text-neutral-900 outline-none focus:border-brand-500 sm:block dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
           >
-            <option value="width">Fit width{zoom === 'width' ? ` (${percent}%)` : ''}</option>
-            <option value="page">Fit page{zoom === 'page' ? ` (${percent}%)` : ''}</option>
+            <option value="width">{tr('common.fitWidth')}{zoom === 'width' ? ` (${percent}%)` : ''}</option>
+            <option value="page">{tr('common.fitPage')}{zoom === 'page' ? ` (${percent}%)` : ''}</option>
             {zoomOptions.map((z) => (
               <option key={z} value={String(z)}>
                 {z}%
               </option>
             ))}
           </select>
-          <IconButton label="Zoom in" shortcut="Ctrl++" disabled={percent >= ZOOM_MAX} onClick={() => zoomBy(1)}>
+          <IconButton label={tr('common.zoomIn')} shortcut="Ctrl++" disabled={percent >= ZOOM_MAX} onClick={() => zoomBy(1)}>
             <Plus size={17} />
           </IconButton>
           <span className="min-w-2 flex-1" aria-hidden />
@@ -477,7 +736,7 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
                 }}
               >
                 <label htmlFor="embed-search" className="sr-only">
-                  Find in document
+                  {tr('viewer.embed.embedPage.findInDocument')}
                 </label>
                 <div className="relative">
                   <Search size={14} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-neutral-400" aria-hidden />
@@ -488,7 +747,7 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     autoFocus={!opts.q}
-                    placeholder="Find"
+                    placeholder={tr('common.find')}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && e.shiftKey) {
                         e.preventDefault()
@@ -505,14 +764,14 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
                 <span className="min-w-12 px-1 text-center text-[11px] text-neutral-500 tabular-nums" aria-hidden>
                   {searching ? <Spinner className="h-3 w-3" /> : query.trim() ? (hits.length ? `${active + 1}/${hits.length}` : '0/0') : ''}
                 </span>
-                <IconButton label="Previous match" disabled={!hits.length} onClick={() => step(-1)}>
+                <IconButton label={tr('viewer.embed.embedPage.previousMatch')} disabled={!hits.length} onClick={() => step(-1)}>
                   <ChevronUp size={16} />
                 </IconButton>
-                <IconButton label="Next match" disabled={!hits.length} onClick={() => step(1)}>
+                <IconButton label={tr('viewer.embed.embedPage.nextMatch')} disabled={!hits.length} onClick={() => step(1)}>
                   <ChevronDown size={16} />
                 </IconButton>
                 <IconButton
-                  label="Close search"
+                  label={tr('viewer.embed.embedPage.closeSearch')}
                   onClick={() => {
                     void runSearch('')
                     setSearchOpen(false)
@@ -522,38 +781,72 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
                 </IconButton>
               </form>
             ) : (
-              <IconButton label="Find in document" shortcut="Ctrl+F" onClick={() => setSearchOpen(true)}>
+              <IconButton label={tr('viewer.embed.embedPage.findInDocument')} shortcut="Ctrl+F" onClick={() => setSearchOpen(true)}>
                 <Search size={17} />
               </IconButton>
             ))}
-          {(opts.print || opts.download || opts.open) && <span className="mx-1 h-6 w-px shrink-0 bg-neutral-200 dark:bg-neutral-700" aria-hidden />}
+          {(opts.print || opts.download || opts.open || opts.annotations) && <span className="mx-1 h-6 w-px shrink-0 bg-neutral-200 dark:bg-neutral-700" aria-hidden />}
           {opts.print && (
-            <IconButton label="Print" disabled={printing} onClick={() => void print()}>
+            <IconButton label={tr('common.print')} disabled={printing} onClick={() => void print()}>
               <Printer size={17} />
             </IconButton>
           )}
-          {opts.download && (
-            <a href={downloadUrl(fileId)} download aria-label="Download" data-tip="Download" data-tip-side="bottom" className="v-tip relative grid h-8 w-8 shrink-0 place-items-center rounded-md text-neutral-600 transition hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white">
-              <Download size={17} />
-            </a>
+          {opts.annotations && (
+            <IconButton label={commentMode ? tr('viewer.embed.embedPage.stopAddingComments') : tr('viewer.embed.embedPage.addCommentClickThePage')} active={commentMode} onClick={() => setCommentMode((v) => !v)}>
+              <MessageSquarePlus size={17} />
+            </IconButton>
           )}
-          {opts.open && (
-            <a href={`/view/${encodeURIComponent(fileId)}`} target="_blank" rel="noopener" aria-label="Open in Folio (new tab)" data-tip="Open in Folio" data-tip-side="left" className="v-tip relative grid h-8 w-8 shrink-0 place-items-center rounded-md text-neutral-600 transition hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white">
+          {opts.download && (
+            <IconButton label={tr('common.download')} onClick={() => void download()}>
+              <Download size={17} />
+            </IconButton>
+          )}
+          {opts.open && source.openHref && (
+            <a href={source.openHref} target="_blank" rel="noopener" aria-label={tr('viewer.embed.embedPage.openInFolioNewTab')} data-tip={tr('viewer.embed.embedPage.openInFolio')} data-tip-side="left" className="v-tip relative grid h-8 w-8 shrink-0 place-items-center rounded-md text-neutral-600 transition hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white">
               <ExternalLink size={16} />
             </a>
           )}
         </div>
       )}
-      <div ref={scrollRef} onScroll={onScroll} tabIndex={0} role="document" aria-label={`PDF document, ${pageCount} pages`} className="v-scroll relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-inset">
+      <div ref={scrollRef} onScroll={onScroll} tabIndex={0} role="document" aria-label={tr('viewer.embed.embedPage.pdfDocumentPagecountPages', { pageCount })} className="v-scroll relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:ring-inset">
         <div className="relative" style={{ width: layout.width, height: layout.height }}>
           {visible.map((p) => {
             const s = sizes[p - 1]
             const w = s.w * scale
             const left = Math.max(PAD, (layout.width - w) / 2)
-            return <EmbedPageView key={p} doc={doc} page={p} scale={scale} left={left} top={layout.tops[p - 1]} w={w} h={s.h * scale} hits={hits} active={active} />
+            return (
+              <EmbedPageView
+                key={p}
+                doc={doc}
+                page={p}
+                scale={scale}
+                left={left}
+                top={layout.tops[p - 1]}
+                w={w}
+                h={s.h * scale}
+                hits={hits}
+                active={active}
+                notes={opts.annotations ? notes : NO_NOTES}
+                commentMode={opts.annotations && commentMode}
+                activeNote={activeNote}
+                onAddNote={addNote}
+                onOpenNote={setActiveNote}
+                onSaveNote={saveNote}
+                onDeleteNote={deleteNote}
+                onCancelNote={cancelNote}
+              />
+            )
           })}
         </div>
       </div>
+      {actionError && (
+        <div role="alert" className="absolute inset-x-0 bottom-3 mx-auto w-fit max-w-[90%] rounded-md bg-neutral-900/90 px-3 py-1.5 text-xs text-white shadow-lg dark:bg-neutral-100/90 dark:text-neutral-900">
+          {actionError}
+          <button type="button" className="ms-2 underline" onClick={() => setActionError(null)}>
+            {tr('common.dismiss')}
+          </button>
+        </div>
+      )}
       <div className="sr-only" aria-live="polite">
         {announce}
       </div>
@@ -561,7 +854,21 @@ function EmbedViewer({ fileId, doc, sizes, opts, post }: { fileId: string; doc: 
   )
 }
 
-const EmbedPageView = memo(function EmbedPageView({ doc, page, scale, left, top, w, h, hits, active }: { doc: PDFDocumentProxy; page: number; scale: number; left: number; top: number; w: number; h: number; hits: Hit[]; active: number }) {
+const NO_NOTES: EmbedAnnotation[] = []
+
+interface NoteProps {
+  notes: EmbedAnnotation[]
+  commentMode: boolean
+  activeNote: string | null
+  onAddNote: (page: number, x: number, y: number) => void
+  onOpenNote: (id: string) => void
+  onSaveNote: (id: string, text: string) => void
+  onDeleteNote: (id: string) => void
+  onCancelNote: (id: string) => void
+}
+
+const EmbedPageView = memo(function EmbedPageView({ doc, page, scale, left, top, w, h, hits, active, notes, commentMode, activeNote, onAddNote, onOpenNote, onSaveNote, onDeleteNote, onCancelNote }: { doc: PDFDocumentProxy; page: number; scale: number; left: number; top: number; w: number; h: number; hits: Hit[]; active: number } & NoteProps) {
+  const tr = useT()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -602,8 +909,17 @@ const EmbedPageView = memo(function EmbedPageView({ doc, page, scale, left, top,
   }, [doc, page, scale])
 
   return (
-    <div className="v-page mode-select" style={{ left, top, width: w, height: h }} data-page={page}>
-      <canvas ref={canvasRef} aria-label={`Page ${page}`} />
+    <div
+      className={clsx('v-page', commentMode ? 'cursor-crosshair' : 'mode-select')}
+      style={{ left, top, width: w, height: h }}
+      data-page={page}
+      onClick={(e) => {
+        if (!commentMode || e.target !== e.currentTarget.querySelector('.embed-note-hit')) return
+        const r = e.currentTarget.getBoundingClientRect()
+        onAddNote(page, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
+      }}
+    >
+      <canvas ref={canvasRef} aria-label={tr('viewer.embed.embedPage.pagePage', { page })} />
       <div ref={textRef} className="textLayer" />
       <div className="pointer-events-none absolute inset-0 z-[2]" aria-hidden>
         {hits.map((hit, i) =>
@@ -618,6 +934,168 @@ const EmbedPageView = memo(function EmbedPageView({ doc, page, scale, left, top,
               )),
         )}
       </div>
+      {commentMode && <div className="embed-note-hit absolute inset-0 z-[3]" aria-hidden />}
+      {notes.map((n) =>
+        n.page !== page ? null : (
+          <NoteMarker key={n.id} note={n} w={w} h={h} open={activeNote === n.id} onOpen={onOpenNote} onSave={onSaveNote} onDelete={onDeleteNote} onCancel={onCancelNote} />
+        ),
+      )}
     </div>
   )
 })
+
+function NoteMarker({ note, w, h, open, onOpen, onSave, onDelete, onCancel }: { note: EmbedAnnotation; w: number; h: number; open: boolean; onOpen: (id: string) => void; onSave: (id: string, text: string) => void; onDelete: (id: string) => void; onCancel: (id: string) => void }) {
+  const tr = useT()
+  const x = note.x * w
+  const y = note.y * h
+  const flip = x > w - 240
+  return (
+    <div className="absolute z-[4]" style={{ left: x, top: y }} onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        aria-label={note.text ? tr('viewer.embed.embedPage.commentSlice', { slice: note.text.slice(0, 80) }) : tr('viewer.embed.embedPage.newComment')}
+        aria-expanded={open}
+        onClick={() => onOpen(note.id)}
+        className="-translate-x-1/2 -translate-y-full grid h-7 w-7 place-items-center rounded-full rounded-bl-none border-2 border-white text-white shadow-md outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-neutral-900"
+        style={{ background: note.color ?? '#f59e0b' }}
+      >
+        <MessageSquarePlus size={13} aria-hidden />
+      </button>
+      {open && <NoteEditor note={note} flip={flip} onSave={onSave} onDelete={onDelete} onCancel={onCancel} />}
+    </div>
+  )
+}
+
+/** Mounted each time a note opens, so the draft starts from the saved text. */
+function NoteEditor({ note, flip, onSave, onDelete, onCancel }: { note: EmbedAnnotation; flip: boolean; onSave: (id: string, text: string) => void; onDelete: (id: string) => void; onCancel: (id: string) => void }) {
+  const tr = useT()
+  const [text, setText] = useState(note.text)
+  return (
+        <form
+          className={clsx('absolute top-1 w-56 rounded-lg border border-neutral-200 bg-white p-2 text-neutral-900 shadow-xl dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100', flip ? 'right-3' : 'left-3')}
+          onSubmit={(e) => {
+            e.preventDefault()
+            onSave(note.id, text)
+          }}
+        >
+          <label htmlFor={`note-${note.id}`} className="sr-only">
+            {tr('common.comment')}
+          </label>
+          <textarea
+            id={`note-${note.id}`}
+            autoFocus
+            rows={3}
+            maxLength={5000}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                onCancel(note.id)
+              } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault()
+                onSave(note.id, text)
+              }
+            }}
+            placeholder={tr('viewer.embed.embedPage.addAComment')}
+            className="w-full resize-none rounded-md border border-neutral-300 bg-white p-1.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-600 dark:bg-neutral-800"
+          />
+          <div className="mt-1.5 flex items-center gap-1">
+            {note.text && (
+              <button type="button" aria-label={tr('common.deleteComment')} onClick={() => onDelete(note.id)} className="grid h-7 w-7 place-items-center rounded-md text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
+                <Trash2 size={14} />
+              </button>
+            )}
+            <span className="flex-1" />
+            <button type="button" onClick={() => onCancel(note.id)} className="h-7 rounded-md px-2 text-xs text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
+              {tr('common.cancel')}
+            </button>
+            <button type="submit" className="h-7 rounded-md bg-brand-600 px-2.5 text-xs font-medium text-white hover:bg-brand-700">
+              {tr('common.save')}
+            </button>
+          </div>
+        </form>
+  )
+}
+
+// ---- other sources (routes registered by pages/plugins/embed.tsx) ------------------------------
+
+/** /embed/share/:token - a share link through the public share API (its permissions apply). */
+export function EmbedShareRoute() {
+  const tr = useT()
+  const { token = '' } = useParams()
+  const source = useMemo<EmbedSource>(
+    () => ({
+      kind: 'share',
+      key: `share:${token}`,
+      load: async () => {
+        const share = await import('../../pages/plugins/share/shareClient')
+        let meta
+        try {
+          meta = await share.publicMeta(token)
+        } catch (e) {
+          if (e instanceof ApiError && (e.code === 'password_required' || e.code === 'wrong_password')) throw new EmbedLockedError()
+          throw e
+        }
+        const { blob, name } = await share.fileBlob(token, false)
+        return { bytes: await blob.arrayBuffer(), name: meta.name || name, canDownload: !!meta.permissions?.download, canPrint: !!meta.permissions?.print }
+      },
+      // The server re-checks the permission and records the activity for the owner.
+      beforeDownload: async () => {
+        const share = await import('../../pages/plugins/share/shareClient')
+        await share.recordEvent(token, 'downloaded')
+      },
+      beforePrint: async () => {
+        const share = await import('../../pages/plugins/share/shareClient')
+        await share.recordEvent(token, 'printed')
+      },
+      openHref: `/s/${encodeURIComponent(token)}`,
+      unlock: async (password) => {
+        const share = await import('../../pages/plugins/share/shareClient')
+        try {
+          await share.unlock(token, password)
+        } catch (e) {
+          throw new Error(e instanceof ApiError && e.code === 'wrong_password' ? tr('viewer.embed.embedPage.wrongPasswordTryAgain') : e instanceof Error ? e.message : tr('viewer.embed.embedPage.couldNotUnlock'))
+        }
+      },
+    }),
+    [token, tr],
+  )
+  if (!/^[A-Za-z0-9_-]{8,200}$/.test(token)) return <EmbedMissing />
+  return <EmbedDocument key={source.key} source={source} />
+}
+
+/** /embed/library/:docId - a library document of the signed-in user. */
+export function EmbedLibraryRoute() {
+  const { docId = '' } = useParams()
+  const source = useMemo<EmbedSource>(
+    () => ({
+      kind: 'library',
+      key: `library:${docId}`,
+      load: async () => {
+        const lib = await import('../../lib/libraryClient')
+        const meta = await lib.getDocument(docId)
+        if (!meta.is_pdf) throw new ApiError(415, 'Only PDF documents can be embedded.')
+        const out = await lib.openDocument(docId, { track: false })
+        return { bytes: await fetchPdfBytes(out.file_id), name: meta.name, canDownload: true, canPrint: true }
+      },
+      openHref: '/library',
+    }),
+    [docId],
+  )
+  if (!/^[0-9a-f-]{36}$/i.test(docId)) return <EmbedMissing />
+  return <EmbedDocument key={source.key} source={source} />
+}
+
+function EmbedMissing() {
+  const tr = useT()
+  return (
+    <div className="grid h-dvh place-items-center bg-neutral-100 p-6 text-center text-neutral-800 dark:bg-neutral-900 dark:text-neutral-100">
+      <div className="max-w-sm" role="alert">
+        <FileWarning size={32} className="mx-auto text-neutral-400" aria-hidden />
+        <h1 className="mt-3 text-base font-semibold">{tr('viewer.embed.embedPage.documentNotAvailable')}</h1>
+        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">{tr('viewer.embed.embedPage.thisEmbedLinkIsNot')}</p>
+      </div>
+    </div>
+  )
+}

@@ -1,15 +1,17 @@
 /**
  * Per-page overlay: renders pending ops optimistically, outlines existing
  * annotations/links/images, search hits, and handles pointer interactions for
- * the drawing/placement tools.
+ * the drawing/placement tools. Edit Object (vector paths) and Snapshot mount their own layers
+ * on top; the content panel's hovered / selected object is outlined here.
  */
 import clsx from 'clsx'
 import { Check, ExternalLink, StickyNote, Trash2, X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { downloadUrl } from '../../lib/api'
 import { clampRect, cssRectToPdf, cssToPdf, normRect, pdfRectToCss, pdfToCss, roundRect, type CssRect, type PageGeom } from '../coords'
-import { canMove, canResize, isVisualOp, opBounds, resizeOp, translateOp } from '../ops'
+import { canMove, canResize, isVisualOp, linkSummary, opBounds, resizeOp, translateOp } from '../ops'
 import { stampSubtext, useViewer } from '../store'
+import { openExternal } from '../openExternal'
 import { fontCss } from '../fonts'
 import { continueList } from '../textedit'
 import { ExistingImageFrame, ImageEditPreview } from './ImageEditor'
@@ -18,6 +20,11 @@ import type { EditOp, FieldType, PendingOp, PointT, RectT } from '../types'
 import { usePageSnapper } from '../hooks/usePageSnapper'
 import { MeasureShape } from './MeasureLayer'
 import { placeLibraryStamp } from '../stampActions'
+import { useT } from '../../lib/i18n'
+
+// Mode layers, loaded on first use (they are only needed while their tool is active).
+const PathEditLayer = lazy(() => import('./PathEditLayer'))
+const SnapshotLayer = lazy(() => import('./SnapshotLayer'))
 
 const CAPTURE_MODES = new Set(['draw', 'eraser', 'shape', 'text', 'note', 'image', 'link', 'redact', 'sign', 'stamp'])
 /** Placement modes: existing pending ops remain clickable/movable while the tool is active. */
@@ -36,6 +43,7 @@ interface Props {
 }
 
 export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
+  const tr = useT()
   const mode = useViewer((s) => s.mode)
   const fieldTool = useViewer((s) => s.fieldTool)
   const ops = useViewer((s) => s.ops)
@@ -109,7 +117,9 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
         const h = s.style.fontSize * 1.5
         const rect = clampRect(geom, roundRect([pdfP[0], pdfP[1], pdfP[0] + Math.max(60, w), pdfP[1] + h]))
         const base = { page, rect, text: '', font_size: s.style.fontSize, color: s.style.color === '#ffd400' ? '#000000' : s.style.color, font: s.style.font, align: s.style.align, underline: s.style.underline || undefined, strike: s.style.strike || undefined }
-        const id = s.addOp(s.textBaked ? { type: 'text', ...base } : { type: 'freetext', ...base })
+        // a "Document font" (embedded in this PDF or bundled) is written into the page content: baked text only
+        const docFont = s.textBaked && s.textDocFont ? { font_xref: s.textDocFont.font_xref, fontfile: s.textDocFont.fontfile } : {}
+        const id = s.addOp(s.textBaked ? { type: 'text', ...base, ...docFont } : { type: 'freetext', ...base })
         s.setEditingOpId(id)
         break
       }
@@ -286,6 +296,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
   const showImages = mode === 'edit-text' || mode === 'image'
 
   return (
+    <>
     <div
       ref={ref}
       className={clsx('v-overlay', capture ? 'capture' : 'passthrough', opsInteractive && 'ops-interactive')}
@@ -301,7 +312,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
       ))}
       {/* redact search matches */}
       {pageRedactMatches.map((m, i) => (
-        <div key={`rm-${i}`} className="v-redact-match" style={rectStyle(pdfRectToCss(geom, m.rect))} title="Will be redacted" />
+        <div key={`rm-${i}`} className="v-redact-match" style={rectStyle(pdfRectToCss(geom, m.rect))} title={tr('viewer.overlayLayer.willBeRedacted')} />
       ))}
 
       {/* existing annotations */}
@@ -326,10 +337,15 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
             key={`l-${l.xref}`}
             className={clsx('v-annot-outline', selection?.kind === 'link' && selection.xref === l.xref && 'selected', deletedLinks.has(l.xref) && 'deleted')}
             style={{ ...rectStyle(pdfRectToCss(geom, l.rect)), borderColor: mode === 'link' ? 'rgba(37,99,235,0.7)' : undefined, borderStyle: 'dashed' }}
-            title={l.uri ?? (l.target_page ? `Page ${l.target_page}` : l.kind)}
+            title={l.uri ?? (l.target_page ? tr('viewer.overlayLayer.pageTargetPage', { target_page: l.target_page }) : l.kind)}
             onClick={(e) => {
               e.stopPropagation()
               useViewer.getState().select({ kind: 'link', xref: l.xref, page })
+            }}
+            onDoubleClick={(e) => {
+              // follow a web / email link through the Trust Manager (never window.open directly)
+              e.stopPropagation()
+              if (l.uri) void openExternal(l.uri, { source: 'link' })
             }}
           />
         ))}
@@ -357,7 +373,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
       {pageFields.map(([f, i]) => (
         <div key={`nf-${i}`} className="absolute border-2 border-dashed border-emerald-500 bg-emerald-100/50 text-[10px] text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200" style={rectStyle(pdfRectToCss(geom, f.rect))}>
           <span className="absolute left-1 top-0.5 truncate font-medium">{f.type}: {f.name}</span>
-          <button type="button" aria-label="Remove field" className="absolute -right-2 -top-2 grid h-4 w-4 place-items-center rounded-full bg-emerald-600 text-white" onClick={() => useViewer.getState().removeField(i)}>
+          <button type="button" aria-label={tr('viewer.overlayLayer.removeField')} className="absolute -right-2 -top-2 grid h-4 w-4 place-items-center rounded-full bg-emerald-600 text-white" onClick={() => useViewer.getState().removeField(i)}>
             <X size={10} />
           </button>
         </div>
@@ -370,7 +386,34 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
 
       {/* in-progress draft */}
       {draft && <DraftView draft={draft} />}
+
+      {/* content panel: hovered / selected object */}
+      <ContentHighlight page={page} geom={geom} />
     </div>
+    {mode === 'edit-object' && (
+      <Suspense fallback={null}>
+        <PathEditLayer page={page} geom={geom} />
+      </Suspense>
+    )}
+    {mode === 'snapshot' && (
+      <Suspense fallback={null}>
+        <SnapshotLayer page={page} geom={geom} cssW={cssW} cssH={cssH} />
+      </Suspense>
+    )}
+    </>
+  )
+}
+
+/** Outline of the content-panel node under the pointer (and of the selected one). */
+function ContentHighlight({ page, geom }: { page: number; geom: PageGeom }) {
+  const hover = useViewer((s) => (s.contentHover?.page === page ? s.contentHover.rect : null))
+  const sel = useViewer((s) => (s.contentSel?.page === page && s.contentSel.fileId === s.fileId ? s.contentSel.bbox : null))
+  if (!hover && !sel) return null
+  return (
+    <>
+      {sel && <div className="pointer-events-none absolute z-[5] outline outline-2 outline-offset-1 outline-brand-600" style={rectStyle(pdfRectToCss(geom, sel))} aria-hidden />}
+      {hover && <div className="pointer-events-none absolute z-[5] bg-brand-500/15 outline outline-1 outline-offset-1 outline-brand-500" style={rectStyle(pdfRectToCss(geom, hover))} aria-hidden />}
+    </>
   )
 }
 
@@ -775,6 +818,7 @@ function StampBody({ op }: { op: Extract<EditOp, { type: 'stamp' }> }) {
 }
 
 function NoteBody({ op, id, selected, pad }: { op: Extract<EditOp, { type: 'note' }>; id: string; selected: boolean; pad: number }) {
+  const tr = useT()
   const editing = useViewer((s) => s.editingOpId === id)
   const [text, setText] = useState(op.contents)
   const [prevContents, setPrevContents] = useState(op.contents)
@@ -798,13 +842,13 @@ function NoteBody({ op, id, selected, pad }: { op: Extract<EditOp, { type: 'note
               if (text !== op.contents) useViewer.getState().updateOp(id, { contents: text })
               useViewer.getState().setEditingOpId(null)
             }}
-            placeholder="Type a comment…"
+            placeholder={tr('viewer.overlayLayer.typeAComment')}
             className="h-20 w-full resize-none rounded border border-yellow-200 bg-white p-1 text-xs text-neutral-900 outline-none focus:border-yellow-400 dark:border-yellow-800 dark:bg-neutral-900 dark:text-neutral-100"
           />
           <div className="mt-1 flex justify-between text-[10px] text-neutral-500">
             <span>{op.author}</span>
             <button type="button" className="text-red-600 hover:underline" onClick={() => useViewer.getState().removeOp(id)}>
-              Delete
+              {tr('common.delete')}
             </button>
           </div>
         </div>
@@ -814,6 +858,7 @@ function NoteBody({ op, id, selected, pad }: { op: Extract<EditOp, { type: 'note
 }
 
 function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'freetext' }>; id: string; scale: number }) {
+  const tr = useT()
   const editing = useViewer((s) => s.editingOpId === id)
   const [value, setValue] = useState(op.text)
   const [prevText, setPrevText] = useState(op.text)
@@ -846,7 +891,7 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
           else if (value !== op.text) s.updateOp(id, { text: value })
           s.setEditingOpId(null)
         }}
-        placeholder="Type…"
+        placeholder={tr('viewer.overlayLayer.type')}
         spellCheck
         className="absolute inset-0 h-full w-full resize-none overflow-hidden bg-white/90 outline-none ring-2 ring-brand-500"
         style={common}
@@ -855,13 +900,14 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
   }
   return (
     <div className={clsx('absolute inset-0 overflow-hidden whitespace-pre-wrap break-words', op.type === 'freetext' && 'bg-white/70', !op.text && 'text-neutral-400')} style={common}>
-      {op.text || 'Double-click to edit'}
+      {op.text || tr('viewer.overlayLayer.doubleClickToEdit')}
     </div>
   )
 }
 
 /** A pending retype of existing text: white-out box with the new text; double-click to edit it again. */
 function ReplaceTextBody({ op, id, scale, boxHeight, erase }: { op: Extract<EditOp, { type: 'replace_text' }>; id: string; scale: number; boxHeight: number; erase: CssRect | null }) {
+  const tr = useT()
   const editing = useViewer((s) => s.editingOpId === id)
   const fromSearch = useViewer((s) => s.sidebarOpen && s.sidebarTab === 'search' && s.replaceOpen)
   const [value, setValue] = useState(op.text)
@@ -893,7 +939,7 @@ function ReplaceTextBody({ op, id, scale, boxHeight, erase }: { op: Extract<Edit
         ref={areaRef}
         autoFocus
         spellCheck
-        aria-label="Edit replacement text"
+        aria-label={tr('viewer.overlayLayer.editReplacementText')}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onPointerDown={(e) => e.stopPropagation()}
@@ -953,8 +999,10 @@ function ReplaceTextBody({ op, id, scale, boxHeight, erase }: { op: Extract<Edit
 }
 
 function LinkBody({ op, id, selected }: { op: Extract<EditOp, { type: 'link' }>; id: string; selected: boolean }) {
+  const tr = useT()
   const editing = useViewer((s) => s.editingOpId === id)
-  const empty = !op.uri && !op.target_page
+  const empty = !op.uri && !op.target_page && !op.name && !op.file && !op.email
+  const label = linkSummary(op)
   const [uri, setUri] = useState(op.uri ?? '')
   const [target, setTarget] = useState(op.target_page ? String(op.target_page) : '')
   const pageCount = useViewer((s) => s.info?.page_count ?? 1)
@@ -964,10 +1012,15 @@ function LinkBody({ op, id, selected }: { op: Extract<EditOp, { type: 'link' }>;
     const tp = Number(target)
     s.updateOp(id, (cur) => {
       const c = cur as Extract<EditOp, { type: 'link' }>
-      const next: Extract<EditOp, { type: 'link' }> = { type: 'link', page: c.page, rect: c.rect }
+      const { border_width, border_style, color, highlight } = c
+      const next: Extract<EditOp, { type: 'link' }> = { type: 'link', page: c.page, rect: c.rect, border_width, border_style, color, highlight }
       if (c.remove_xref != null) next.remove_xref = c.remove_xref
-      if (uri.trim()) next.uri = /^[a-z]+:/i.test(uri.trim()) ? uri.trim() : `https://${uri.trim()}`
-      else if (tp >= 1 && tp <= pageCount) next.target_page = Math.floor(tp)
+      const u = uri.trim()
+      if (u) {
+        if (/^mailto:/i.test(u)) Object.assign(next, { kind: 'email', uri: u })
+        else Object.assign(next, { kind: 'uri', uri: /^[a-z]+:/i.test(u) ? u : `https://${u}` })
+      } else if (tp >= 1 && tp <= pageCount) Object.assign(next, { kind: 'page', target_page: Math.floor(tp), zoom_mode: c.zoom_mode })
+      else if (c.kind && c.kind !== 'uri' && c.kind !== 'page') return c // other kinds are edited in the Properties panel
       return next
     })
     s.setEditingOpId(null)
@@ -975,10 +1028,14 @@ function LinkBody({ op, id, selected }: { op: Extract<EditOp, { type: 'link' }>;
   }
   return (
     <>
-      <div className="absolute inset-0 border-2 border-dashed border-blue-500 bg-blue-500/10" title={op.uri ?? (op.target_page ? `Page ${op.target_page}` : 'Link')}>
+      <div
+        className={clsx('absolute inset-0 bg-blue-500/10', op.border_width ? '' : 'border-2 border-dashed border-blue-500')}
+        style={op.border_width ? { border: `${Math.max(1, op.border_width)}px ${op.border_style === 'dashed' ? 'dashed' : 'solid'} ${op.color ?? '#000000'}`, borderTopStyle: op.border_style === 'underline' ? 'none' : undefined, borderLeftStyle: op.border_style === 'underline' ? 'none' : undefined, borderRightStyle: op.border_style === 'underline' ? 'none' : undefined } : undefined}
+        title={label}
+      >
         {!empty && (
-          <span className="absolute -top-5 left-0 flex items-center gap-1 rounded bg-blue-600 px-1 text-[10px] text-white">
-            <ExternalLink size={10} /> {op.uri ?? `Page ${op.target_page}`}
+          <span className="absolute -top-5 left-0 flex max-w-64 items-center gap-1 truncate rounded bg-blue-600 px-1 text-[10px] text-white">
+            <ExternalLink size={10} /> {label}
           </span>
         )}
       </div>
@@ -993,19 +1050,19 @@ function LinkBody({ op, id, selected }: { op: Extract<EditOp, { type: 'link' }>;
               if (e.key === 'Enter') commit()
               e.stopPropagation()
             }}
-            aria-label="Link URL"
+            aria-label={tr('viewer.overlayLayer.linkUrl')}
             placeholder="https://example.com"
             className="mb-1.5 w-full rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs outline-none focus:border-brand-500 dark:border-neutral-600 dark:bg-neutral-800"
           />
-          <label className="block text-[11px] font-medium text-neutral-600 dark:text-neutral-400">or go to page</label>
+          <label className="block text-[11px] font-medium text-neutral-600 dark:text-neutral-400">{tr('viewer.overlayLayer.orGoToPage')}</label>
           <div className="flex items-center gap-1">
-            <input type="number" aria-label="Go to page" min={1} max={pageCount} value={target} onChange={(e) => setTarget(e.target.value)} onKeyDown={(e) => e.stopPropagation()} className="w-20 rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs outline-none focus:border-brand-500 dark:border-neutral-600 dark:bg-neutral-800" />
-            <span className="text-neutral-500">of {pageCount}</span>
+            <input type="number" aria-label={tr('viewer.overlayLayer.goToPage')} min={1} max={pageCount} value={target} onChange={(e) => setTarget(e.target.value)} onKeyDown={(e) => e.stopPropagation()} className="w-20 rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs outline-none focus:border-brand-500 dark:border-neutral-600 dark:bg-neutral-800" />
+            <span className="text-neutral-500">{tr('viewer.overlayLayer.ofPagecount', { pageCount })}</span>
             <span className="flex-1" />
-            <button type="button" aria-label="Delete link" className="rounded p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" onClick={() => useViewer.getState().removeOp(id)}>
+            <button type="button" aria-label={tr('viewer.overlayLayer.deleteLink')} className="rounded p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" onClick={() => useViewer.getState().removeOp(id)}>
               <Trash2 size={13} />
             </button>
-            <button type="button" aria-label="Done" className="rounded bg-brand-600 p-1 text-white hover:bg-brand-700" onClick={commit}>
+            <button type="button" aria-label={tr('common.done')} className="rounded bg-brand-600 p-1 text-white hover:bg-brand-700" onClick={commit}>
               <Check size={13} />
             </button>
           </div>

@@ -544,3 +544,200 @@ def test_custom_stamp_files_survive_store_sweep(client):
     os.utime(root, (1, 1))
     store.sweep(10**9)
     assert root.exists()
+
+
+# ---- dynamic custom stamps ----------------------------------------------------------------------
+
+
+def test_dynamic_text_only_custom_stamp_expands_at_placement(client):
+    from datetime import datetime
+
+    r = client.post("/api/stamps/identity", json={"name": "Grace Hopper", "email": "grace@navy.example"})
+    assert r.status_code == 200
+    r = client.post(
+        "/api/stamps/custom",
+        json={
+            "name": "Reviewed",
+            "category": _cat("Dynamic mine"),
+            "dynamic_template": "Reviewed by {name}\n{date} {time}\n{email}",
+            "font": "helvetica-bold",
+            "size": 10,
+            "colour": "#C0262D",
+        },
+    )
+    assert r.status_code == 200, r.text
+    stamp = r.json()["data"]["stamp"]
+    assert stamp["dynamic"] is True and stamp["source"] == "text"
+    assert stamp["dynamic_template"].startswith("Reviewed by") and stamp["colour"] == "#C0262D"
+    assert stamp["text_rect"] == [0.06, 0.55, 0.94, 0.95]
+
+    up = upload(client, make_pdf(1))
+    r = client.post(
+        "/api/stamps/apply",
+        json={"file_id": up["file_id"], "stamp_id": stamp["id"], "as_annotation": False, "render": "vector"},
+    )
+    assert r.status_code == 200, r.text
+    text = _open(client, r.json()["outputs"][0])[0].get_text()
+    assert "Reviewed by Grace Hopper" in text and "grace@navy.example" in text
+    assert str(datetime.now().year) in text
+
+    # As a comment, the expanded text is the annotation's contents; per-placement name override.
+    r = client.post(
+        "/api/stamps/apply", json={"file_id": up["file_id"], "stamp_id": stamp["id"], "name": "Ada Lovelace"}
+    )
+    assert r.status_code == 200, r.text
+    out_doc = _open(client, r.json()["outputs"][0])
+    annot = next(out_doc[0].annots())
+    assert "Reviewed by Ada Lovelace" in annot.info["content"]
+
+    prev = client.get(f"/api/stamps/preview/{stamp['id']}", params={"w": 120})
+    assert prev.status_code == 200 and pymupdf.Pixmap(prev.content).width == 120
+    raw = client.get(f"/api/stamps/preview/{stamp['id']}", params={"w": 120, "raw": True})
+    assert raw.status_code == 200 and raw.content != prev.content
+
+
+def test_dynamic_custom_stamp_over_image_update_and_validation(client):
+    img = upload(client, _png(300, 120), name="frame.png", ctype="image/png")
+    base = {"name": "Frame", "category": _cat("Frames"), "image_file_id": img["file_id"], "trim": False}
+    bad = client.post("/api/stamps/custom", json={**base, "dynamic_template": "Hi {nope}"})
+    assert bad.status_code == 422
+    bad = client.post(
+        "/api/stamps/custom", json={**base, "dynamic_template": "{name}", "text_rect": [0.5, 0.5, 0.4, 1]}
+    )
+    assert bad.status_code == 422
+    bad = client.post("/api/stamps/custom", json={**base, "dynamic_template": "{name}", "colour": "red"})
+    assert bad.status_code == 422
+    r = client.post(
+        "/api/stamps/custom",
+        json={**base, "dynamic_template": "{name}", "text_rect": [0.1, 0.1, 0.9, 0.5], "font": "times-bold"},
+    )
+    assert r.status_code == 200, r.text
+    stamp = r.json()["data"]["stamp"]
+    assert stamp["source"] == "image" and stamp["font"] == "times-bold" and stamp["text_rect"] == [0.1, 0.1, 0.9, 0.5]
+
+    r = client.put(
+        f"/api/stamps/custom/{stamp['id']}",
+        json={"dynamic_template": "OK {date}", "size": 14, "colour": "#1B7A3A", "text_rect": [0, 0.6, 1, 1]},
+    )
+    assert r.status_code == 200, r.text
+    upd = r.json()["stamp"]
+    assert upd["dynamic_template"] == "OK {date}" and upd["size"] == 14 and upd["text_rect"] == [0, 0.6, 1, 1]
+    up = upload(client, make_pdf(1))
+    r = client.post(
+        "/api/stamps/apply",
+        json={"file_id": up["file_id"], "stamp_id": stamp["id"], "as_annotation": False, "render": "vector"},
+    )
+    assert r.status_code == 200 and "OK " in _open(client, r.json()["outputs"][0])[0].get_text()
+    # An empty template turns it back into a plain image stamp.
+    r = client.put(f"/api/stamps/custom/{stamp['id']}", json={"dynamic_template": ""})
+    assert r.status_code == 200 and r.json()["stamp"]["dynamic"] is False
+
+    # Duplicate your own stamp.
+    r = client.post(f"/api/stamps/custom/{stamp['id']}/duplicate", json={})
+    assert r.status_code == 200, r.text
+    copy = r.json()["stamp"]
+    assert copy["id"] != stamp["id"] and copy["label"] == "Frame (copy)"
+
+
+def test_schema_upgrade_adds_dynamic_columns(tmp_path):
+    from sqlalchemy import create_engine, inspect, text
+    from sqlalchemy.orm import Session
+
+    from app.tools import stamps
+
+    engine = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE custom_stamps (id VARCHAR(36) PRIMARY KEY, owner VARCHAR(80))"))
+    with Session(engine) as s:
+        stamps.ensure_stamp_schema(s)
+    cols = {c["name"] for c in inspect(engine).get_columns("custom_stamps")}
+    assert {"dynamic_template", "text_rect", "font", "size", "colour"} <= cols
+    engine.dispose()
+
+
+# ---- organization stamps (teams.shared_refs) -------------------------------------------------------
+
+
+def test_organization_stamps_are_shared_read_only_and_duplicable(aclient):
+    from .test_teams import create_org, join, login
+
+    owner_id, owner = login(aclient, "boss@stampco.example")
+    org = create_org(aclient, owner, "Stamp Co")
+    _member_id, member = join(aclient, org["id"], owner, "clerk@stampco.example")
+    _outsider_id, outsider = login(aclient, "nobody@else.example")
+
+    img = aclient.post(
+        "/api/files", files=[("files", ("seal.png", io.BytesIO(_png()), "image/png"))], headers=owner
+    ).json()[0]
+    r = aclient.post(
+        "/api/stamps/custom",
+        json={"name": "Company seal", "image_file_id": img["file_id"], "dynamic_template": "{name}"},
+        headers=owner,
+    )
+    assert r.status_code == 200, r.text
+    stamp = r.json()["data"]["stamp"]
+    raw_id = stamp["id"].removeprefix("custom-")
+    r = aclient.post(f"/api/teams/orgs/{org['id']}/shared", json={"kind": "stamp", "ref_id": raw_id}, headers=owner)
+    assert r.status_code == 201, r.text
+
+    lib = aclient.get("/api/stamps/library", headers=member).json()
+    org_cat = next(c for c in lib["categories"] if c.get("shared"))
+    assert org_cat["name"] == "Organization" and lib["shared_count"] == 1
+    [shared] = org_cat["stamps"]
+    assert shared["id"] == stamp["id"] and shared["read_only"] is True and shared["org_name"] == "Stamp Co"
+    # the owner does not see their own stamp twice; outsiders see nothing
+    assert not any(c.get("shared") for c in aclient.get("/api/stamps/library", headers=owner).json()["categories"])
+    assert not any(c.get("shared") for c in aclient.get("/api/stamps/library", headers=outsider).json()["categories"])
+
+    # members can preview and apply it, but not change or delete it
+    assert aclient.get(f"/api/stamps/preview/{stamp['id']}", headers=member).status_code == 200
+    assert aclient.get(f"/api/stamps/preview/{stamp['id']}", headers=outsider).status_code == 404
+    pdf = aclient.post(
+        "/api/files", files=[("files", ("doc.pdf", io.BytesIO(make_pdf(1)), "application/pdf"))], headers=member
+    ).json()[0]
+    r = aclient.post("/api/stamps/apply", json={"file_id": pdf["file_id"], "stamp_id": stamp["id"]}, headers=member)
+    assert r.status_code == 200, r.text
+    assert aclient.put(f"/api/stamps/custom/{stamp['id']}", json={"name": "Mine"}, headers=member).status_code == 404
+    assert aclient.delete(f"/api/stamps/custom/{stamp['id']}", headers=member).status_code == 404
+
+    # Duplicate to mine: an editable copy in the member's own library
+    r = aclient.post(f"/api/stamps/custom/{stamp['id']}/duplicate", json={"category": "Copied"}, headers=member)
+    assert r.status_code == 200, r.text
+    copy = r.json()["stamp"]
+    assert copy["label"] == "Company seal" and copy["dynamic_template"] == "{name}" and copy["category"] == "Copied"
+    assert aclient.put(f"/api/stamps/custom/{copy['id']}", json={"name": "Mine"}, headers=member).status_code == 200
+    r = aclient.post(f"/api/stamps/custom/{stamp['id']}/duplicate", json={}, headers=outsider)
+    assert r.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "tpl",
+    [
+        "{name:{title}}",
+        "{name.__doc__:{title}}",
+        "{name.__class__.__mro__[1]}",
+        "{name[0]}",
+        "{name!r}",
+        "{name:>999999}",
+        "{}",
+        "{0}",
+        "unbalanced {name",
+    ],
+)
+def test_dynamic_template_rejects_format_injection(client, tpl):
+    r = client.post("/api/stamps/custom", json={"name": "t", "dynamic_template": tpl})
+    assert r.status_code == 422, (tpl, r.text)
+
+
+def test_expand_template_never_uses_str_format():
+    from app.tools.stamps import expand_template
+
+    # Even a template stored before validation was tightened must not evaluate format semantics.
+    out = expand_template(
+        "{name:{title}} {name.__doc__} {{literal}} {name} {nope}", name="Ada", title="2000000000", tz="UTC"
+    )
+    assert out == ["{name:2000000000} {name.__doc__} {literal} Ada {nope}"]
+    assert expand_template("{{name}} by {name}\n{organization}", name="Ada", organization="AE", tz="UTC") == [
+        "{name} by Ada",
+        "AE",
+    ]

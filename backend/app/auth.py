@@ -406,8 +406,39 @@ def forget_factor_cache(user_id: str) -> None:
         _factor_cache.pop(user_id, None)
 
 
+def org_requires_mfa(user: User | None) -> bool:
+    """True when an organization the user belongs to requires two-step verification (app.tools.teams)."""
+    if user is None:
+        return False
+    try:
+        from .tools import teams
+    except Exception:  # noqa: BLE001 - teams is an optional module
+        return False
+    try:
+        return bool(teams.org_requires_mfa(user))
+    except Exception as e:  # noqa: BLE001
+        log.warning("Could not read the org MFA policy: %s", e)
+        return False
+
+
 def require_sensitive(principal: Principal = Depends(require_user)) -> Principal:
-    """Signed-in user who, if they have TOTP set up, proved it in this session (aal2)."""
+    """Signed-in user who, if they have TOTP set up, proved it in this session (aal2).
+
+    An organization policy (``require_mfa`` on any org the user belongs to) is stricter and applies
+    even when ``FOLIO_REQUIRE_MFA_FOR_SENSITIVE`` is off: the session must be aal2, and a member
+    without a verified factor gets ``mfa_enrollment_required`` so the UI can start TOTP enrolment.
+    API keys are exempt (creating one is itself a sensitive action, so it already passed this check).
+    """
+    if principal.via == "supabase" and principal.aal != "aal2" and org_requires_mfa(principal.user):
+        if has_verified_factor(principal):
+            raise _err(
+                403, "mfa_required", "Your organization requires two-step verification. Enter your authenticator code."
+            )
+        raise _err(
+            403,
+            "mfa_enrollment_required",
+            "Your organization requires two-step verification. Set up an authenticator app to continue.",
+        )
     if not settings.require_mfa_for_sensitive or principal.via != "supabase" or principal.aal == "aal2":
         return principal
     if has_verified_factor(principal):
@@ -425,6 +456,8 @@ def build_me(principal: Principal, user: User | None = None) -> dict:
     tier = effective_tier(user)
     limits = plans.limits_for(tier) if settings.billing_enabled else plans.unlocked_limits()
     subject = user.id if user else f"ip:{principal.ip}"
+    enrolled = bool(has_verified_factor(principal)) if user else False
+    org_mfa = org_requires_mfa(user) if user else False
     return {
         "user": (
             {"id": user.id, "email": user.email, "name": user.name, "created_at": iso(user.created_at)}
@@ -441,7 +474,9 @@ def build_me(principal: Principal, user: User | None = None) -> dict:
         "billing_enabled": settings.billing_enabled,
         "accounts_enabled": settings.accounts_enabled,
         "aal": principal.aal,
-        "mfa_enabled": bool(has_verified_factor(principal)) if user else False,
+        "mfa_enabled": enrolled,
+        "mfa_enrolled": enrolled,
+        "org_requires_mfa": org_mfa,
         "limits": limits,
         "usage": {
             "today": usage_today(subject) if settings.billing_enabled else 0,

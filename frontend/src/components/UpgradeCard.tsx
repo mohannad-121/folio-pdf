@@ -8,9 +8,11 @@ import { startCheckout, useCheckout } from '../lib/paddle'
 import { spring } from '../lib/motion'
 import { Button } from './ui'
 import TierBadge, { TierIcon } from './TierBadge'
+import { useT } from '../lib/i18n'
 
 /** Inline "this tool needs <tier>" card shown at the top of a locked tool page. */
 export default function UpgradeCard({ tier, toolName, className }: { tier: Tier; toolName: string; className?: string }) {
+  const t = useT()
   const reduce = useReducedMotion()
   usePlans((s) => s.plans)
   const me = useAuth((s) => s.me)
@@ -36,10 +38,10 @@ export default function UpgradeCard({ tier, toolName, className }: { tier: Tier;
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <TierBadge tier={tier} locked />
-              <span className="text-xs text-muted">7-day free trial · cancel anytime</span>
+              <span className="text-xs text-muted">{t('cmp.upgradeCard.n7DayFreeTrialCancel')}</span>
             </div>
             <h2 id="upgrade-card-h" className="text-title mt-2 text-lg sm:text-xl">
-              Unlock {toolName} with {plan.name}
+              {t('cmp.upgradeCard.unlockToolnameWithName', { toolName, name: plan.name })}
             </h2>
             <ul className="mt-3 grid gap-x-5 gap-y-1.5 text-sm text-muted sm:grid-cols-2 lg:grid-cols-3">
               {TIER_VALUE[tier].map((v) => (
@@ -53,10 +55,10 @@ export default function UpgradeCard({ tier, toolName, className }: { tier: Tier;
         </div>
         <div className="flex shrink-0 flex-col items-stretch gap-2 sm:flex-row sm:items-center md:flex-col md:items-stretch">
           <Button variant="accent" size="lg" className={clsx(meta.fill, meta.fgOnFill)} loading={busy?.plan === tier} rightIcon={<ArrowRight />} onClick={() => void startCheckout(tier, 'monthly')}>
-            {onPaid ? `Upgrade to ${plan.name}` : 'Start 7-day free trial'}
+            {onPaid ? t('cmp.upgradeCard.upgradeToName', { name: plan.name }) : t('cmp.upgradeCard.start7DayFreeTrial')}
           </Button>
           <Link to="/pricing" className="rounded-md px-2 py-1 text-center text-sm font-medium text-muted transition hover:text-fg">
-            See all plans · from {formatPrice(plan.price_yearly / 12)}/mo
+            {t('cmp.upgradeCard.seeAllPlansFromPrice', { price: formatPrice(plan.price_yearly / 12) })}
           </Link>
         </div>
       </div>

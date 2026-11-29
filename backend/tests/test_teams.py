@@ -725,3 +725,48 @@ def test_share_only_own_existing_resources(aclient):
     pick = aclient.get(f"{P}/orgs/{org['id']}/shareable", params={"kind": "policy"}, headers=owner).json()
     assert pick["available"] is True
     assert pick["items"] == [{"ref_id": mine_id, "label": "Confidential", "shared": True}]
+
+
+def test_esign_template_share_and_can_use_shared(aclient):
+    from app.models.esign import EsignTemplate
+
+    owner_id, owner = login(aclient, "tpl-owner@acme.com")
+    org = create_org(aclient, owner, "Template Co")
+    member_id, _member = join(aclient, org["id"], owner, "tpl-member@acme.com")
+    outsider_id, _ = login(aclient, "outsider@else.com")
+    with session_scope() as s:
+        tpl = EsignTemplate(owner=owner_id, name="NDA", doc_id="d" * 32)
+        s.add(tpl)
+        s.flush()
+        tpl_id = tpl.id
+        theirs = EsignTemplate(owner=outsider_id, name="Not yours", doc_id="e" * 32)
+        s.add(theirs)
+        s.flush()
+        theirs_id = theirs.id
+    assert "esign-template" in teams.SHARE_KINDS
+    # Only your own template can be shared.
+    r = aclient.post(
+        f"{P}/orgs/{org['id']}/shared", json={"kind": "esign-template", "ref_id": theirs_id}, headers=owner
+    )
+    assert r.status_code == 404
+    r = aclient.post(f"{P}/orgs/{org['id']}/shared", json={"kind": "esign-template", "ref_id": tpl_id}, headers=owner)
+    assert r.status_code == 201, r.text
+    assert r.json()["label"] == "NDA"
+
+    with session_scope() as s:
+        refs = teams.shared_refs(s, _user(member_id), "esign-template")
+        assert [x["ref_id"] for x in refs] == [tpl_id]
+        assert teams.can_use_shared(s, _user(member_id), "esign-template", tpl_id) is not None
+        assert teams.can_use_shared(s, _user(outsider_id), "esign-template", tpl_id) is None
+        assert teams.can_use_shared(s, _user(member_id), "esign-template", theirs_id) is None
+        assert teams.can_use_shared(s, None, "esign-template", tpl_id) is None
+        # The template changes hands: the old share no longer grants anything.
+        s.get(EsignTemplate, tpl_id).owner = outsider_id
+    with session_scope() as s:
+        assert teams.can_use_shared(s, _user(member_id), "esign-template", tpl_id) is None
+        s.get(EsignTemplate, tpl_id).owner = owner_id
+    with session_scope() as s:
+        assert teams.can_use_shared(s, _user(member_id), "esign-template", tpl_id) is not None
+        s.delete(s.get(EsignTemplate, tpl_id))
+    with session_scope() as s:
+        assert teams.can_use_shared(s, _user(member_id), "esign-template", tpl_id) is None

@@ -1,17 +1,19 @@
 /**
  * Tags panel: the structure tree as an ARIA tree (arrow-key navigation, Alt+arrows to move),
  * drag-and-drop to move elements (before / after / inside), and an editor for the selected element
- * (type, alt text, actual text, language, expansion, title), unwrap, add child and mark as artifact.
+ * (type, alt text, actual text, language, expansion, title, classes), unwrap, add child, mark as
+ * artifact and "add the selected page region to this tag"; plus Role map and Class map dialogs.
  * Every edit is one /api/a11y/tags/edit call; ids refer to the file they were read from.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, EyeOff, GripVertical, ImageOff, IndentDecrease, IndentIncrease, Plus, Trash } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, EyeOff, GripVertical, ImageOff, IndentDecrease, IndentIncrease, Map as MapIcon, Palette, Plus, SquareDashedMousePointer, Trash } from 'lucide-react'
 import clsx from 'clsx'
 import { Badge, Button, Dialog } from '../../../components/ui'
-import { COMMON_TYPES, LANG_RE, TYPE_LABELS, findNode, indexOf, inputCls, labelCls, parentId, remapAfterMove, remapAfterUnwrap, roleColor, type TagNode } from './a11yApi'
+import { COMMON_TYPES, LANG_RE, TYPE_LABELS, findNode, indexOf, inputCls, labelCls, parentId, remapAfterMove, remapAfterUnwrap, roleColor, useRegionTool, type AttrObject, type TagNode } from './a11yApi'
 import { useWorkspace } from './context'
 import { Hint, Loading, NeedsTags, PanelHeading, ErrorNote } from './common'
+import { translate, useT } from '../../../lib/i18n'
 
 type DropPos = 'before' | 'after' | 'inside'
 
@@ -54,6 +56,7 @@ function prevSibling(tree: TagNode[], n: TagNode): TagNode | null {
 }
 
 export default function TagsPanel() {
+  const tr = useT()
   const ws = useWorkspace()
   const { tags, tagsError, selectedId } = ws
   const [expanded, setExpanded] = useState<Set<string> | null>(null)
@@ -61,6 +64,7 @@ export default function TagsPanel() {
   const [drop, setDrop] = useState<{ id: string; pos: DropPos } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
+  const [dialog, setDialog] = useState<'rolemap' | 'classmap' | null>(null)
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map())
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
@@ -115,8 +119,8 @@ export default function TagsPanel() {
   }, [tags, filter])
 
   if (tagsError) return <ErrorNote>{tagsError}</ErrorNote>
-  if (!tags || !expanded) return <Loading label="Reading tags…" />
-  if (!tags.tagged || tags.tree.length === 0) return <NeedsTags what="the tags editor" />
+  if (!tags || !expanded) return <Loading label={tr('accessibility.tagsPanel.readingTags')} />
+  if (!tags.tagged || tags.tree.length === 0) return <NeedsTags what={tr('accessibility.tagsPanel.theTagsEditor')} />
 
   const tree = filtered ?? tags.tree
   const exp = filtered ? new Set(flatIds(filtered)) : expanded
@@ -255,19 +259,25 @@ export default function TagsPanel() {
 
   return (
     <div className="space-y-3">
-      <PanelHeading title="Tags">
-        <div className="flex gap-1">
+      <PanelHeading title={tr('accessibility.tagsPanel.tags')}>
+        <div className="flex flex-wrap justify-end gap-1">
+          <Button size="xs" variant="ghost" leftIcon={<MapIcon />} onClick={() => setDialog('rolemap')} aria-haspopup="dialog">
+            {tr('accessibility.tagsPanel.roleMap')}
+          </Button>
+          <Button size="xs" variant="ghost" leftIcon={<Palette />} onClick={() => setDialog('classmap')} aria-haspopup="dialog">
+            {tr('accessibility.tagsPanel.classMap')}
+          </Button>
           <Button
             size="xs"
             variant="ghost"
-            aria-label="Expand all"
+            aria-label={tr('accessibility.tagsPanel.expandAll')}
             onClick={() => setExpanded(new Set(flatIds(tags.tree)))}
             leftIcon={<ChevronsUpDown />}
           >
-            Expand
+            {tr('common.expand')}
           </Button>
-          <Button size="xs" variant="ghost" aria-label="Collapse all" onClick={() => setExpanded(new Set())} leftIcon={<ChevronsDownUp />}>
-            Collapse
+          <Button size="xs" variant="ghost" aria-label={tr('accessibility.tagsPanel.collapseAll')} onClick={() => setExpanded(new Set())} leftIcon={<ChevronsDownUp />}>
+            {tr('accessibility.tagsPanel.collapse')}
           </Button>
         </div>
       </PanelHeading>
@@ -280,13 +290,13 @@ export default function TagsPanel() {
               {t} {c}
             </span>
           ))}
-        {tags.untagged_total > 0 && <Badge tone="warning">{tags.untagged_total} untagged items</Badge>}
+        {tags.untagged_total > 0 && <Badge tone="warning">{tr('accessibility.tagsPanel.untaggedTotalUntaggedItems', { untagged_total: tags.untagged_total })}</Badge>}
       </div>
       <input
         type="search"
         className={inputCls}
-        placeholder="Filter by type or text (e.g. Figure, H2, revenue)"
-        aria-label="Filter tags"
+        placeholder={tr('accessibility.tagsPanel.filterByTypeOrText')}
+        aria-label={tr('accessibility.tagsPanel.filterTags')}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
@@ -303,11 +313,11 @@ export default function TagsPanel() {
       >
         <div
           role="tree"
-          aria-label="Tag tree"
+          aria-label={tr('accessibility.tagsPanel.tagTree')}
           aria-describedby="a11y-tree-help"
           className="max-h-[46vh] overflow-auto rounded-xl border border-border py-1 text-sm lg:max-h-[42vh]"
         >
-          {rows.length === 0 && <p className="px-3 py-4 text-center text-xs text-muted">No tags match the filter.</p>}
+          {rows.length === 0 && <p className="px-3 py-4 text-center text-xs text-muted">{tr('accessibility.tagsPanel.noTagsMatchTheFilter')}</p>}
           {rows.map((r, i) => (
             <TreeRow
               key={r.node.id}
@@ -333,13 +343,13 @@ export default function TagsPanel() {
         <DragOverlay dropAnimation={null}>
           {dragging && (
             <span className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs shadow-lg">
-              <GripVertical size={12} aria-hidden="true" /> {findNode(tags.tree, dragging)?.type ?? 'Tag'}
+              <GripVertical size={12} aria-hidden="true" /> {findNode(tags.tree, dragging)?.type ?? tr('accessibility.tagsPanel.tag')}
             </span>
           )}
         </DragOverlay>
       </DndContext>
       <p id="a11y-tree-help" className="text-[11px] text-muted">
-        Arrow keys move through the tree, Enter selects. Alt+↑/↓ moves the tag among its siblings, Alt+→ nests it in the tag above, Alt+← moves it out of its parent. Drag a tag onto the top or bottom edge of another to place it before or after, or onto its middle to nest it.
+        {tr('accessibility.tagsPanel.arrowKeysMoveThroughThe')}
       </p>
       {selected ? <TagEditor
           key={`${ws.fileId}:${selected.id}`}
@@ -348,7 +358,9 @@ export default function TagsPanel() {
           onIndent={prevSibling(tags.tree, selected) ? () => indent(selected) : null}
           onOutdent={selected.id.includes('.') ? () => outdent(selected) : null}
           onUnwrap={() => void unwrap(selected)}
-        /> : <Hint>Select a tag (here or on the page) to edit it.</Hint>}
+        /> : <Hint>{tr('accessibility.tagsPanel.selectATagHereOr')}</Hint>}
+      <RoleMapDialog open={dialog === 'rolemap'} onClose={() => setDialog(null)} />
+      <ClassMapDialog open={dialog === 'classmap'} onClose={() => setDialog(null)} />
     </div>
   )
 }
@@ -375,12 +387,13 @@ interface TreeRowProps {
 }
 
 function TreeRow({ row, expanded, selected, focusable, disabled, dropPos, onToggle, onSelect, onKeyDown, refFn }: TreeRowProps) {
+  const tr = useT()
   const n = row.node
   const drag = useDraggable({ id: n.id, disabled })
   const dropTarget = useDroppable({ id: n.id, disabled })
   const color = roleColor(n.role)
   const missingAlt = n.role === 'Figure' && !n.alt && !n.actual_text
-  const label = `${TYPE_LABELS[n.role] ?? n.type}${n.type !== n.role ? ` (${n.type})` : ''}${n.text ? `: ${n.text.slice(0, 60)}` : ''}${missingAlt ? ', missing alt text' : ''}`
+  const label = `${TYPE_LABELS[n.role] ?? n.type}${n.type !== n.role ? ` (${n.type})` : ''}${n.text ? `: ${n.text.slice(0, 60)}` : ''}${missingAlt ? tr('accessibility.tagsPanel.missingAltText') : ''}`
   return (
     <div
       ref={(el) => {
@@ -434,7 +447,7 @@ function TreeRow({ row, expanded, selected, focusable, disabled, dropPos, onTogg
         {n.type}
       </span>
       <span className="min-w-0 flex-1 truncate text-xs text-muted" aria-hidden="true">
-        {n.alt ? <span className="italic">alt: {n.alt}</span> : n.text || (n.title ?? '')}
+        {n.alt ? <span className="italic">{tr('accessibility.tagsPanel.altAlt', { alt: n.alt })}</span> : n.text || (n.title ?? '')}
       </span>
       {missingAlt && <ImageOff size={13} className="shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />}
       {n.page != null && (
@@ -455,6 +468,7 @@ interface TagEditorProps {
 }
 
 function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorProps) {
+  const tr = useT()
   const ws = useWorkspace()
   const roleMap = ws.tags?.role_map ?? {}
   const [type, setType] = useState(node.type)
@@ -466,6 +480,9 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
   const [title, setTitle] = useState(node.title ?? '')
   const [childType, setChildType] = useState('P')
   const [confirm, setConfirm] = useState(false)
+  const rt = useRegionTool()
+  const classNames = Object.keys(ws.tags?.class_map ?? {})
+  const [classes, setClasses] = useState<string[]>(node.classes ?? [])
 
   const t = type.trim()
   const custom = t !== '' && !STANDARD.has(t) && !(t in roleMap)
@@ -480,6 +497,7 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
   if (!same(lang, node.lang) && langOk) ops.push({ op: 'set-lang', id: node.id, lang: lang.trim() })
   if (!same(expansion, node.expansion)) ops.push({ op: 'set-expansion', id: node.id, expansion: expansion.trim() })
   if (!same(title, node.title)) ops.push({ op: 'set-title', id: node.id, title: title.trim() })
+  if (classes.join('|') !== (node.classes ?? []).join('|')) ops.push({ op: 'set-class', element_id: node.id, classes })
 
   const save = () => {
     if (!ops.length) return
@@ -489,22 +507,22 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
   const f = (id: string) => `tag-${id}`
 
   return (
-    <section aria-label={`Edit ${node.type} tag`} className="rounded-xl border border-border p-3">
+    <section aria-label={tr('accessibility.tagsPanel.editTypeTag', { type: node.type })} className="rounded-xl border border-border p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">
           {TYPE_LABELS[node.role] ?? node.type} <span className="font-mono text-xs font-normal text-muted">#{node.id}</span>
         </h3>
         <div className="flex gap-1">
-          <Button size="xs" variant="ghost" onClick={() => onMove(-1)} disabled={ws.busy} aria-label="Move up">
+          <Button size="xs" variant="ghost" onClick={() => onMove(-1)} disabled={ws.busy} aria-label={tr('common.moveUp')}>
             ↑
           </Button>
-          <Button size="xs" variant="ghost" onClick={() => onMove(1)} disabled={ws.busy} aria-label="Move down">
+          <Button size="xs" variant="ghost" onClick={() => onMove(1)} disabled={ws.busy} aria-label={tr('common.moveDown')}>
             ↓
           </Button>
-          <Button size="xs" variant="ghost" onClick={() => onOutdent?.()} disabled={ws.busy || !onOutdent} aria-label="Move out of parent">
+          <Button size="xs" variant="ghost" onClick={() => onOutdent?.()} disabled={ws.busy || !onOutdent} aria-label={tr('accessibility.tagsPanel.moveOutOfParent')}>
             <IndentDecrease />
           </Button>
-          <Button size="xs" variant="ghost" onClick={() => onIndent?.()} disabled={ws.busy || !onIndent} aria-label="Nest in the tag above">
+          <Button size="xs" variant="ghost" onClick={() => onIndent?.()} disabled={ws.busy || !onIndent} aria-label={tr('accessibility.tagsPanel.nestInTheTagAbove')}>
             <IndentIncrease />
           </Button>
         </div>
@@ -520,7 +538,7 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
         <div className="grid grid-cols-2 gap-2">
           <div className={custom ? '' : 'col-span-2'}>
             <label htmlFor={f('type')} className={labelCls}>
-              Type
+              {tr('common.type')}
             </label>
             <input id={f('type')} list="a11y-types" className={clsx(inputCls, !typeOk && 'border-red-500')} value={type} onChange={(e) => setType(e.target.value)} aria-invalid={!typeOk} />
             <datalist id="a11y-types">
@@ -534,7 +552,7 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
           {custom && (
             <div>
               <label htmlFor={f('role')} className={labelCls}>
-                Maps to (role)
+                {tr('accessibility.tagsPanel.mapsToRole')}
               </label>
               <select id={f('role')} className={inputCls} value={role} onChange={(e) => setRole(e.target.value)}>
                 {COMMON_TYPES.map((c) => (
@@ -548,46 +566,70 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
         </div>
         <div>
           <label htmlFor={f('alt')} className={labelCls}>
-            Alternate text {isFigure && <span className="text-amber-600 dark:text-amber-400">(required for figures)</span>}
+            {tr('accessibility.tagsPanel.alternateText')} {isFigure && <span className="text-amber-600 dark:text-amber-400">{tr('accessibility.tagsPanel.requiredForFigures')}</span>}
           </label>
-          <textarea id={f('alt')} rows={2} className={inputCls} value={alt} onChange={(e) => setAlt(e.target.value)} placeholder={isFigure ? 'Describe what the image shows' : 'Optional'} maxLength={2000} />
+          <textarea id={f('alt')} rows={2} className={inputCls} value={alt} onChange={(e) => setAlt(e.target.value)} placeholder={isFigure ? tr('accessibility.tagsPanel.describeWhatTheImageShows') : tr('common.optional')} maxLength={2000} />
         </div>
         <div>
           <label htmlFor={f('actual')} className={labelCls}>
-            Actual text
+            {tr('accessibility.tagsPanel.actualText')}
           </label>
-          <input id={f('actual')} className={inputCls} value={actual} onChange={(e) => setActual(e.target.value)} placeholder="Replacement text read instead of the content" maxLength={2000} />
+          <input id={f('actual')} className={inputCls} value={actual} onChange={(e) => setActual(e.target.value)} placeholder={tr('accessibility.tagsPanel.replacementTextReadInsteadOf')} maxLength={2000} />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label htmlFor={f('lang')} className={labelCls}>
-              Language
+              {tr('common.language')}
             </label>
             <input id={f('lang')} className={clsx(inputCls, !langOk && 'border-red-500')} value={lang} onChange={(e) => setLang(e.target.value)} placeholder="inherit" aria-invalid={!langOk} maxLength={35} />
           </div>
           <div>
             <label htmlFor={f('exp')} className={labelCls}>
-              Expansion
+              {tr('accessibility.tagsPanel.expansion')}
             </label>
-            <input id={f('exp')} className={inputCls} value={expansion} onChange={(e) => setExpansion(e.target.value)} placeholder="For abbreviations" maxLength={500} />
+            <input id={f('exp')} className={inputCls} value={expansion} onChange={(e) => setExpansion(e.target.value)} placeholder={tr('accessibility.tagsPanel.forAbbreviations')} maxLength={500} />
           </div>
         </div>
         <div>
           <label htmlFor={f('title')} className={labelCls}>
-            Title
+            {tr('common.title')}
           </label>
-          <input id={f('title')} className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Optional element title" maxLength={500} />
+          <input id={f('title')} className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr('accessibility.tagsPanel.optionalElementTitle')} maxLength={500} />
         </div>
+        {classNames.length > 0 && (
+          <fieldset>
+            <legend className={labelCls}>{tr('accessibility.tagsPanel.classes')}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {classNames.map((c) => {
+                const on = classes.includes(c)
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setClasses(on ? classes.filter((x) => x !== c) : [...classes, c])}
+                    className={clsx(
+                      'rounded-md border px-2 py-0.5 font-mono text-[11px] transition focus-visible:outline-2 focus-visible:outline-brand-500',
+                      on ? 'border-[var(--accent)] bg-[color-mix(in_oklab,var(--accent)_14%,transparent)] text-fg' : 'border-border text-muted hover:bg-surface-2',
+                    )}
+                  >
+                    {c}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button type="submit" size="sm" disabled={!ops.length || ws.busy || !typeOk || !langOk}>
-            Save {ops.length > 1 ? `${ops.length} changes` : 'changes'}
+            {tr('common.save')} {ops.length > 1 ? tr('accessibility.tagsPanel.lengthChanges', { length: ops.length }) : 'changes'}
           </Button>
         </div>
       </form>
       <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
         <div className="min-w-0 flex-1">
           <label htmlFor={f('child')} className={labelCls}>
-            Add child tag
+            {tr('accessibility.tagsPanel.addChildTag')}
           </label>
           <select id={f('child')} className={inputCls} value={childType} onChange={(e) => setChildType(e.target.value)}>
             {COMMON_TYPES.map((c) => (
@@ -605,7 +647,7 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
           disabled={ws.busy}
           onClick={() => void ws.apply('/api/a11y/tags/edit', { ops: [{ op: 'add-child', parent: node.id, type: childType }] }, `Add ${childType} tag`)}
         >
-          Add
+          {tr('common.add2')}
         </Button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
@@ -617,17 +659,45 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
             disabled={ws.busy}
             onClick={() => void ws.apply('/api/a11y/artifacts', { mode: 'regions', regions: [{ page: node.page, rect: node.bbox }], artifact_type: 'layout' }, `Mark ${node.type} as artifact`)}
           >
-            Mark as artifact
+            {tr('accessibility.tagsPanel.markAsArtifact')}
           </Button>
         )}
         <Button size="sm" variant="danger" leftIcon={<Trash />} disabled={ws.busy} onClick={() => setConfirm(true)}>
-          Unwrap tag
+          {tr('accessibility.tagsPanel.unwrapTag')}
         </Button>
       </div>
-      <Dialog open={confirm} onClose={() => setConfirm(false)} title={`Unwrap the ${node.type} tag?`} description="The tag is removed; its children and content move up to its parent and stay tagged." size="sm">
+      <div className="mt-3 rounded-lg bg-surface-2 p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            leftIcon={<SquareDashedMousePointer />}
+            disabled={ws.busy || !rt.selection}
+            onClick={async () => {
+              const sel = rt.selection
+              if (!sel) return
+              const op = { op: 'associate', page: sel.page, rect: sel.rect, element_id: node.id }
+              if (await ws.apply('/api/a11y/tags/edit', { ops: [op] }, `Add region to ${node.type} tag`)) rt.setSelection(null)
+            }}
+          >
+            {tr('accessibility.tagsPanel.tagSelectionIntoSelectedTag')}
+          </Button>
+          {!rt.selection && (
+            <Button size="xs" variant="ghost" aria-pressed={rt.selecting} onClick={() => rt.setSelecting(!rt.selecting)}>
+              {rt.selecting ? tr('accessibility.tagsPanel.stopSelecting') : tr('accessibility.tagsPanel.selectARegion')}
+            </Button>
+          )}
+        </div>
+        <p className="mt-1 text-[11px] text-muted">
+          {rt.selection
+            ? tr('accessibility.tagsPanel.contentInTheRegionSelected', { page: rt.selection.page })
+            : tr('accessibility.tagsPanel.selectARegionOnThe')}
+        </p>
+      </div>
+      <Dialog open={confirm} onClose={() => setConfirm(false)} title={tr('accessibility.tagsPanel.unwrapTheTypeTag', { type: node.type })} description={tr('accessibility.tagsPanel.theTagIsRemovedIts')} size="sm">
         <div className="flex justify-end gap-2">
           <Button variant="secondary" size="sm" onClick={() => setConfirm(false)}>
-            Cancel
+            {tr('common.cancel')}
           </Button>
           <Button
             variant="danger"
@@ -637,10 +707,296 @@ function TagEditor({ node, onMove, onIndent, onOutdent, onUnwrap }: TagEditorPro
               onUnwrap()
             }}
           >
-            Unwrap
+            {tr('accessibility.tagsPanel.unwrap')}
           </Button>
         </div>
       </Dialog>
     </section>
+  )
+}
+
+// ---- role map / class map ----------------------------------------------------------------------------
+
+const TYPE_RE = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/
+const ATTR_RE = /^[A-Za-z][A-Za-z0-9]{0,63}$/
+const OWNERS = ['Layout', 'List', 'Table', 'PrintField', 'Artifact', 'CSS-2.00', 'HTML-4.01']
+
+function RoleMapDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useT()
+  const ws = useWorkspace()
+  const roleMap = ws.tags?.role_map ?? {}
+  const counts = ws.tags?.element_counts ?? {}
+  const [type, setType] = useState('')
+  const [role, setRole] = useState('P')
+  const [remap, setRemap] = useState<Record<string, string>>({})
+  const t = type.trim()
+  const typeOk = TYPE_RE.test(t) && !STANDARD.has(t)
+  const entries = Object.entries(roleMap).sort((a, b) => a[0].localeCompare(b[0]))
+
+  const add = async () => {
+    if (!typeOk) return
+    if (await ws.apply('/api/a11y/tags/edit', { ops: [{ op: 'set-rolemap', type: t, role }] }, `Map ${t} to ${role}`)) setType('')
+  }
+  const remove = (k: string, target: string) => {
+    const used = counts[k] ?? 0
+    const op: Record<string, unknown> = { op: 'delete-rolemap', type: k }
+    if (used) op.remap_to = target
+    void ws.apply('/api/a11y/tags/edit', { ops: [op] }, used ? `Remove ${k} mapping, retag ${used} as ${target}` : `Remove ${k} mapping`)
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} title={tr('accessibility.tagsPanel.roleMap')} description={tr('accessibility.tagsPanel.customStructureTypesAndThe')} size="md">
+      <div className="space-y-3">
+        {entries.length === 0 ? (
+          <p className="rounded-lg bg-surface-2 px-3 py-3 text-center text-sm text-muted">{tr('accessibility.tagsPanel.noCustomTypesAreMapped')}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">{tr('accessibility.tagsPanel.mappedCustomTypes')}</caption>
+              <thead>
+                <tr className="text-left text-xs text-muted">
+                  <th scope="col" className="pb-1 font-medium">
+                    {tr('accessibility.tagsPanel.customType')}
+                  </th>
+                  <th scope="col" className="pb-1 font-medium">
+                    {tr('accessibility.tagsPanel.readAs')}
+                  </th>
+                  <th scope="col" className="pb-1 font-medium">
+                    {tr('accessibility.tagsPanel.inUse')}
+                  </th>
+                  <th scope="col" className="pb-1">
+                    <span className="sr-only">{tr('common.actions')}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map(([k, v]) => {
+                  const used = counts[k] ?? 0
+                  const target = remap[k] ?? v
+                  return (
+                    <tr key={k} className="border-t border-border align-middle">
+                      <td className="py-1.5 font-mono text-xs">{k}</td>
+                      <td className="py-1.5 font-mono text-xs">{v}</td>
+                      <td className="py-1.5 text-xs text-muted tabular">{used}</td>
+                      <td className="py-1.5 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {used > 0 && (
+                            <select
+                              aria-label={tr('accessibility.tagsPanel.retagTheUsedKElement', { used, k })}
+                              className="h-7 rounded-md border border-border bg-surface px-1 text-xs text-fg"
+                              value={target}
+                              onChange={(e) => setRemap({ ...remap, [k]: e.target.value })}
+                            >
+                              {COMMON_TYPES.map((c) => (
+                                <option key={c} value={c}>
+                                  {tr('accessibility.tagsPanel.retagAsC', { c })}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <Button size="xs" variant="ghost" leftIcon={<Trash />} disabled={ws.busy} onClick={() => remove(k, target)} aria-label={tr('accessibility.tagsPanel.removeTheKMapping', { k })}>
+                            {tr('common.remove')}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <form
+          className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 border-t border-border pt-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void add()
+          }}
+        >
+          <div>
+            <label htmlFor="rm-type" className={labelCls}>
+              {tr('accessibility.tagsPanel.customType')}
+            </label>
+            <input id="rm-type" className={clsx(inputCls, t && !typeOk && 'border-red-500')} value={type} onChange={(e) => setType(e.target.value)} placeholder={tr('accessibility.tagsPanel.eGBody')} aria-invalid={!!t && !typeOk} maxLength={64} />
+          </div>
+          <div>
+            <label htmlFor="rm-role" className={labelCls}>
+              {tr('accessibility.tagsPanel.readAs')}
+            </label>
+            <select id="rm-role" className={inputCls} value={role} onChange={(e) => setRole(e.target.value)}>
+              {COMMON_TYPES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" size="sm" leftIcon={<Plus />} disabled={!typeOk || ws.busy}>
+            {tr('accessibility.tagsPanel.map')}
+          </Button>
+        </form>
+        {t && !typeOk && <p className="text-xs text-red-600 dark:text-red-400">{STANDARD.has(t) ? tr('accessibility.tagsPanel.standardTypesCannotBeRemapped') : tr('accessibility.tagsPanel.useLettersDigitsOrStarting')}</p>}
+        <div className="flex justify-end">
+          <Button variant="secondary" size="sm" onClick={onClose}>
+            {tr('common.done')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+/** "Key = value" lines -> an attribute object (numbers, true/false and number lists are typed). */
+function parseAttrs(owner: string, text: string): { attrs: AttrObject | null; error: string | null } {
+  const out: AttrObject = { O: owner }
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+  if (!lines.length) return { attrs: null, error: translate('accessibility.tagsPanel.addAtLeastOneAttribute') }
+  for (const line of lines) {
+    const m = /^([^=:]+)[=:](.*)$/.exec(line)
+    if (!m) return { attrs: null, error: translate('accessibility.tagsPanel.lineIsNotKeyValue', { line }) }
+    const key = m[1].trim()
+    const raw = m[2].trim()
+    if (!ATTR_RE.test(key)) return { attrs: null, error: translate('accessibility.tagsPanel.keyIsNotAValid', { key }) }
+    const nums = raw.split(/[\s,]+/).filter(Boolean)
+    if (raw === 'true' || raw === 'false') out[key] = raw === 'true'
+    else if (nums.length > 1 && nums.every((x) => Number.isFinite(Number(x)))) out[key] = nums.map(Number)
+    else if (raw !== '' && Number.isFinite(Number(raw))) out[key] = Number(raw)
+    else out[key] = raw
+  }
+  return { attrs: out, error: null }
+}
+
+const showValue = (v: AttrObject[string]) => (Array.isArray(v) ? `[${v.join(' ')}]` : String(v))
+
+function ClassMapDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useT()
+  const ws = useWorkspace()
+  const classMap = ws.tags?.class_map ?? {}
+  const [name, setName] = useState('')
+  const [owner, setOwner] = useState('Layout')
+  const [text, setText] = useState('TextAlign = Center')
+  const n = name.trim()
+  const nameOk = TYPE_RE.test(n)
+  const parsed = parseAttrs(owner, text)
+  const usage = useMemo(() => {
+    const c: Record<string, number> = {}
+    const walk = (ns: TagNode[]) => {
+      for (const x of ns) {
+        for (const k of x.classes ?? []) c[k] = (c[k] ?? 0) + 1
+        walk(x.children)
+      }
+    }
+    walk(ws.tags?.tree ?? [])
+    return c
+  }, [ws.tags])
+
+  const save = async () => {
+    if (!nameOk || !parsed.attrs) return
+    const exists = n in classMap
+    if (await ws.apply('/api/a11y/tags/edit', { ops: [{ op: 'set-classmap', name: n, attributes: parsed.attrs }] }, `${exists ? 'Update' : 'Add'} class ${n}`)) setName('')
+  }
+  const edit = (k: string) => {
+    const first = classMap[k]?.[0]
+    if (!first) return
+    setName(k)
+    setOwner(String(first.O ?? 'Layout'))
+    setText(
+      Object.entries(first)
+        .filter(([a]) => a !== 'O')
+        .map(([a, v]) => `${a} = ${Array.isArray(v) ? v.join(' ') : String(v)}`)
+        .join('\n'),
+    )
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} title={tr('accessibility.tagsPanel.classMap')} description={tr('accessibility.tagsPanel.namedSetsOfAttributesLayout')} size="md">
+      <div className="space-y-3">
+        {Object.keys(classMap).length === 0 ? (
+          <p className="rounded-lg bg-surface-2 px-3 py-3 text-center text-sm text-muted">{tr('accessibility.tagsPanel.noClassesAreDefined')}</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {Object.entries(classMap).map(([k, objs]) => (
+              <li key={k} className="flex items-start gap-2 px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-mono text-xs font-semibold">
+                    {k} <span className="font-sans font-normal text-muted">{tr('accessibility.tagsPanel.usedByValue', { value: usage[k] ?? 0 })}</span>
+                  </p>
+                  {objs.map((o, i) => (
+                    <p key={i} className="truncate text-[11px] text-muted">
+                      {String(o.O ?? '')}:{' '}
+                      {Object.entries(o)
+                        .filter(([a]) => a !== 'O')
+                        .map(([a, v]) => `${a} ${showValue(v)}`)
+                        .join(', ')}
+                    </p>
+                  ))}
+                </div>
+                <Button size="xs" variant="ghost" onClick={() => edit(k)} aria-label={tr('accessibility.tagsPanel.editClassK', { k })}>
+                  {tr('common.edit')}
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  leftIcon={<Trash />}
+                  disabled={ws.busy}
+                  aria-label={tr('accessibility.tagsPanel.deleteClassK', { k })}
+                  onClick={() => void ws.apply('/api/a11y/tags/edit', { ops: [{ op: 'delete-classmap', name: k }] }, `Delete class ${k}`)}
+                >
+                  {tr('common.delete')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid gap-2 border-t border-border pt-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save()
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor="cm-name" className={labelCls}>
+                {tr('accessibility.tagsPanel.className')}
+              </label>
+              <input id="cm-name" className={clsx(inputCls, n && !nameOk && 'border-red-500')} value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('accessibility.tagsPanel.eGCentred')} aria-invalid={!!n && !nameOk} maxLength={64} />
+            </div>
+            <div>
+              <label htmlFor="cm-owner" className={labelCls}>
+                {tr('accessibility.tagsPanel.attributeOwner')}
+              </label>
+              <select id="cm-owner" className={inputCls} value={owner} onChange={(e) => setOwner(e.target.value)}>
+                {OWNERS.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="cm-attrs" className={labelCls}>
+              {tr('accessibility.tagsPanel.attributesOneKeyValuePer')}
+            </label>
+            <textarea id="cm-attrs" rows={4} className={clsx(inputCls, 'font-mono text-xs')} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={!!parsed.error} aria-describedby="cm-attrs-help" />
+            <p id="cm-attrs-help" className={clsx('mt-1 text-[11px]', parsed.error ? 'text-red-600 dark:text-red-400' : 'text-muted')}>
+              {parsed.error ?? tr('accessibility.tagsPanel.examplesTextalignCenterSpacebefore6')}
+            </p>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              {tr('common.done')}
+            </Button>
+            <Button type="submit" size="sm" disabled={!nameOk || !parsed.attrs || ws.busy}>
+              {n in classMap ? tr('accessibility.tagsPanel.updateClass') : tr('accessibility.tagsPanel.addClass')}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </Dialog>
   )
 }

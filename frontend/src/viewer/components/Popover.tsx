@@ -14,6 +14,10 @@ export function PopoverButton({
   panelClassName,
   align = 'left',
   onOpenChange,
+  desc,
+  group,
+  showLabel,
+  text,
 }: {
   label: string
   icon: ReactNode
@@ -23,6 +27,13 @@ export function PopoverButton({
   panelClassName?: string
   align?: 'left' | 'right'
   onOpenChange?: (open: boolean) => void
+  /** Tooltip line saying what the menu holds. */
+  desc?: string
+  group?: string
+  /** Small label under the icon ("Show labels"). */
+  showLabel?: boolean
+  /** Visible text next to the icon (a labelled button such as "More tools"). */
+  text?: string
 }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
@@ -77,15 +88,20 @@ export function PopoverButton({
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
-        data-tip={shortcut ? `${label} (${shortcut})` : label}
+        data-tip={label}
+        data-tip-key={shortcut}
+        data-tip-desc={desc}
+        data-tip-group={group}
         data-tip-side="bottom"
         onClick={() => setOpen((o) => !o)}
         className={clsx(
-          'v-tip relative grid h-8 w-8 shrink-0 place-items-center rounded-md transition',
+          'v-tip relative shrink-0 rounded-md transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+          showLabel ? 'flex h-12 min-w-12 max-w-20 flex-col items-center justify-center gap-0.5 px-1' : text ? 'inline-flex h-8 items-center gap-1.5 px-2 text-xs font-medium' : 'grid h-8 w-8 place-items-center',
           active || open ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-700 dark:hover:text-white',
         )}
       >
         {icon}
+        {showLabel ? <span className="max-w-full truncate text-[10px] leading-tight">{text ?? label}</span> : text ? <span className="whitespace-nowrap">{text}</span> : null}
       </button>
       {open && (
         <div

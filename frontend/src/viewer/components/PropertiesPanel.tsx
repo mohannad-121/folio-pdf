@@ -4,7 +4,9 @@ import { AlignCenter, AlignLeft, AlignRight, Maximize2, Trash2 } from 'lucide-re
 import { downloadUrl } from '../../lib/api'
 import { opLabel, opSummary } from '../ops'
 import { INK_COLORS, MARKUP_COLORS, useViewer } from '../store'
-import type { Align, EditOp, RectT } from '../types'
+import type { Align, DocFontRef, EditOp, LinkSpec, PdfLink, RectT } from '../types'
+import LinkPropertiesEditor, { linkSpecFromPdfLink } from './LinkPropertiesEditor'
+import { PathProps } from './PathEditLayer'
 import { ImageEditControls } from './ImageEditor'
 import FieldPropertiesPanel from './FieldPropertiesPanel'
 import { useT } from '../../lib/i18n'
@@ -23,7 +25,7 @@ export default function PropertiesPanel() {
   const t = useT()
 
   let body: React.ReactNode
-  let title = 'Properties'
+  let title = t('viewer.propertiesPanel.properties')
   if (mode === 'prepare') {
     title = t('fd.properties')
     body = <FieldPropertiesPanel />
@@ -36,37 +38,40 @@ export default function PropertiesPanel() {
   } else if (selection?.kind === 'annot') {
     const a = annotations.find((x) => x.xref === selection.xref)
     if (a) {
-      title = `${a.type} annotation`
+      title = t('viewer.propertiesPanel.typeAnnotation', { type: a.type })
       body = <AnnotProps xref={a.xref} page={a.page} contents={a.contents} color={a.color} opacity={a.opacity} author={a.author} />
     }
   } else if (selection?.kind === 'link') {
     const l = links.find((x) => x.xref === selection.xref)
     if (l) {
-      title = 'Link'
-      body = <ExistingLinkProps xref={l.xref} page={l.page} rect={l.rect} uri={l.uri ?? ''} targetPage={l.target_page ?? null} />
+      title = t('common.link')
+      body = <ExistingLinkProps key={l.xref} link={l} />
     }
   } else if (selection?.kind === 'image') {
     const im = (images[selection.page] ?? []).find((x) => x.xref === selection.xref)
     if (im) {
-      title = 'Image'
+      title = t('common.image')
       body = <ImageProps xref={im.xref} page={selection.page} width={im.width} height={im.height} bbox={im.bbox} />
     }
+  } else if (selection?.kind === 'path') {
+    title = t('viewer.propertiesPanel.vectorObject')
+    body = <PathProps page={selection.page} seqno={selection.seqno} />
   } else if (selection?.kind === 'field') {
     const f = fields.find((x) => x.name === selection.name)
     if (f) {
-      title = 'Form field'
+      title = t('viewer.propertiesPanel.formField')
       body = (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-          <dt className="text-neutral-500">Name</dt>
+          <dt className="text-neutral-500">{t('common.name')}</dt>
           <dd className="truncate font-medium">{f.name}</dd>
-          <dt className="text-neutral-500">Type</dt>
+          <dt className="text-neutral-500">{t('common.type')}</dt>
           <dd>{f.type}</dd>
-          <dt className="text-neutral-500">Page</dt>
+          <dt className="text-neutral-500">{t('common.page')}</dt>
           <dd>{f.page}</dd>
           {f.required && (
             <>
-              <dt className="text-neutral-500">Required</dt>
-              <dd>yes</dd>
+              <dt className="text-neutral-500">{t('common.required')}</dt>
+              <dd>{t('viewer.propertiesPanel.yes')}</dd>
             </>
           )}
         </dl>
@@ -84,26 +89,27 @@ export default function PropertiesPanel() {
 }
 
 function EmptyProps() {
+  const tr = useT()
   const mode = useViewer((s) => s.mode)
   const dirty = useViewer((s) => s.ops.length)
   return (
     <div className="text-xs text-neutral-500">
-      <p>Select an object on the page to edit its properties.</p>
+      <p>{tr('viewer.propertiesPanel.selectAnObjectOnThe')}</p>
       <p className="mt-2">
-        Mode: <span className="font-medium text-neutral-700 dark:text-neutral-300">{mode}</span>
+        {tr('viewer.propertiesPanel.mode')} <span className="font-medium text-neutral-700 dark:text-neutral-300">{mode}</span>
       </p>
-      {dirty > 0 && <p className="mt-2">{dirty} pending change{dirty === 1 ? '' : 's'} — press Save to apply them.</p>}
+      {dirty > 0 && <p className="mt-2">{tr('viewer.propertiesPanel.dirtyPendingChangeValuePress', { dirty, value: dirty === 1 ? '' : 's' })}</p>}
       <p className="mt-4 text-[11px] leading-relaxed text-neutral-400">
-        Tip: double-click a text box to edit it, press Delete to remove the selected object, Ctrl+Z to undo.
+        {tr('viewer.propertiesPanel.tipDoubleClickAText')}
       </p>
     </div>
   )
 }
 
 function OpProps({ id, op }: { id: string; op: EditOp }) {
+  const tr = useT()
   const update = (patch: Partial<EditOp>) => useViewer.getState().updateOp(id, patch)
   const remove = () => useViewer.getState().removeOp(id)
-  const info = useViewer((s) => s.info)
 
   const color = 'color' in op && typeof op.color === 'string' ? op.color : 'stroke' in op ? op.stroke : null
   const colorKey = 'color' in op ? 'color' : 'stroke' in op ? 'stroke' : null
@@ -111,14 +117,14 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
 
   return (
     <>
-      {'page' in op && <div className="text-xs text-neutral-500">Page {op.page}</div>}
+      {'page' in op && <div className="text-xs text-neutral-500">{tr('viewer.propertiesPanel.pagePage', { page: op.page })}</div>}
       {color && colorKey && (
-        <Field label={colorKey === 'stroke' ? 'Stroke color' : 'Color'}>
+        <Field label={colorKey === 'stroke' ? tr('viewer.propertiesPanel.strokeColor') : tr('common.color')}>
           <ColorSwatches colors={isMarkup ? MARKUP_COLORS : INK_COLORS} value={color} onChange={(c) => update({ [colorKey]: c } as Partial<EditOp>)} />
         </Field>
       )}
       {(op.type === 'rect' || op.type === 'ellipse') && (
-        <Field label="Fill">
+        <Field label={tr('common.fill')}>
           <div className="flex items-center gap-2">
             <input type="checkbox" checked={op.fill != null} onChange={(e) => update({ fill: e.target.checked ? '#ffd400' : null } as Partial<EditOp>)} className="accent-brand-600" />
             {op.fill != null && <ColorSwatches colors={INK_COLORS} value={op.fill} onChange={(c) => update({ fill: c } as Partial<EditOp>)} />}
@@ -126,45 +132,44 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
         </Field>
       )}
       {'opacity' in op && typeof op.opacity === 'number' && (
-        <Field label={`Opacity ${Math.round(op.opacity * 100)}%`}>
+        <Field label={tr('viewer.propertiesPanel.opacityRound', { round: Math.round(op.opacity * 100) })}>
           <input type="range" min={0.1} max={1} step={0.05} value={op.opacity} onChange={(e) => update({ opacity: Number(e.target.value) } as Partial<EditOp>)} className="accent-brand-600" />
         </Field>
       )}
       {'width' in op && typeof op.width === 'number' && (
-        <Field label={`Stroke width ${op.width}pt`}>
+        <Field label={tr('viewer.propertiesPanel.strokeWidthWidthPt', { width: op.width })}>
           <input type="range" min={0.5} max={12} step={0.5} value={op.width} onChange={(e) => update({ width: Number(e.target.value) } as Partial<EditOp>)} className="accent-brand-600" />
         </Field>
       )}
       {(op.type === 'text' || op.type === 'freetext' || op.type === 'replace_text') && (
         <>
-          <Field label="Text">
+          <Field label={tr('common.text')}>
             <textarea value={op.text} spellCheck onChange={(e) => update({ text: e.target.value } as Partial<EditOp>)} rows={op.text.includes('\n') ? 5 : 3} className={inputCls} />
           </Field>
           <div className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-            <span className="font-medium">Font</span>
+            <span className="font-medium">{tr('common.font')}</span>
             <TextStyleControls
-              value={{ font: op.font ?? 'helv', underline: op.underline, strike: op.strike }}
-              onChange={(patch: TextStylePatch) => {
-                // a different face replaces the document's embedded font
-                const next = { ...patch } as Partial<EditOp>
-                if (op.type === 'replace_text' && patch.font && patch.font !== op.font) (next as { font_xref?: number }).font_xref = undefined
-                update(next)
-              }}
+              value={{ font: op.font ?? 'helv', underline: op.underline, strike: op.strike, ...(op.type !== 'freetext' ? { font_xref: op.font_xref, fontfile: op.fontfile } : {}) }}
+              page={op.page}
+              onChange={(patch: TextStylePatch) => update(patch as Partial<EditOp>)}
+              onDocFont={op.type === 'freetext' ? undefined : (ref: DocFontRef | null) => update({ font_xref: ref?.font_xref, fontfile: ref?.fontfile } as Partial<EditOp>)}
             />
           </div>
-          {op.type === 'replace_text' && op.font_xref != null && (
+          {(op.type === 'replace_text' || op.type === 'text') && (op.font_xref != null || op.fontfile) && (
             <div className="flex items-start gap-2 rounded-md bg-emerald-50 p-2 text-[11px] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <span className="flex-1">Uses the document’s own embedded font (falls back to {opFontLabel(op.font)} if a character is missing).</span>
-              <button type="button" className="shrink-0 underline" onClick={() => update({ font_xref: undefined } as Partial<EditOp>)}>
-                Use standard
+              <span className="flex-1">
+                {op.fontfile ? (op.fontfile.startsWith('gf-') ? tr('viewer.propertiesPanel.usesADownloadedFontEmbedded') : tr('viewer.propertiesPanel.usesABundledFont')) : tr('viewer.propertiesPanel.usesTheDocumentsOwnEmbedded')}{tr('viewer.propertiesPanel.aCharacterItLacksIs', { opFontLabel: opFontLabel(op.font) })}
+              </span>
+              <button type="button" className="shrink-0 underline" onClick={() => update({ font_xref: undefined, fontfile: undefined } as Partial<EditOp>)}>
+                {tr('viewer.propertiesPanel.useStandard')}
               </button>
             </div>
           )}
-          <Field label="Font size" inline>
+          <Field label={tr('common.fontSize')} inline>
             <input type="number" min={4} max={144} step={0.5} value={op.font_size ?? 11} onChange={(e) => update({ font_size: Number(e.target.value) } as Partial<EditOp>)} className={clsx(inputCls, 'w-20')} />
           </Field>
-          <Field label="Alignment">
-            <div className="flex gap-1" role="group" aria-label="Alignment">
+          <Field label={tr('viewer.propertiesPanel.alignment')}>
+            <div className="flex gap-1" role="group" aria-label={tr('viewer.propertiesPanel.alignment')}>
               {(
                 [
                   ['left', <AlignLeft size={14} key="l" />, 'Align left'],
@@ -182,53 +187,48 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
             </div>
           </Field>
           {op.type === 'replace_text' && op.text.includes('\n') && (
-            <Field label={`Line spacing ${(op.line_height ?? 1.2).toFixed(2)}×`}>
+            <Field label={tr('viewer.propertiesPanel.lineSpacingLineHeight', { line_height: (op.line_height ?? 1.2).toFixed(2) })}>
               <input type="range" min={0.8} max={2.5} step={0.05} value={op.line_height ?? 1.2} onChange={(e) => update({ line_height: Number(e.target.value) } as Partial<EditOp>)} className="accent-brand-600" />
             </Field>
           )}
           <div className="text-[11px] text-neutral-500">
-            {op.type === 'text' ? 'Baked into the page content (not editable afterwards).' : op.type === 'freetext' ? 'Stored as a FreeText annotation.' : 'The original text is removed and retyped in this box on save. Double-click it on the page to edit.'}
+            {op.type === 'text' ? tr('viewer.propertiesPanel.bakedIntoThePageContent') : op.type === 'freetext' ? tr('viewer.propertiesPanel.storedAsAFreetextAnnotation') : tr('viewer.propertiesPanel.theOriginalTextIsRemoved')}
           </div>
         </>
       )}
       {op.type === 'note' && (
         <>
-          <Field label="Contents">
+          <Field label={tr('viewer.propertiesPanel.contents')}>
             <textarea value={op.contents} onChange={(e) => update({ contents: e.target.value } as Partial<EditOp>)} rows={4} className={inputCls} />
           </Field>
-          <Field label="Author" inline>
+          <Field label={tr('viewer.propertiesPanel.author')} inline>
             <input value={op.author} onChange={(e) => update({ author: e.target.value } as Partial<EditOp>)} className={clsx(inputCls, 'w-32')} />
           </Field>
         </>
       )}
       {op.type === 'link' && (
         <>
-          <Field label="URL">
-            <input value={op.uri ?? ''} onChange={(e) => update({ uri: e.target.value || undefined, target_page: e.target.value ? undefined : op.target_page } as Partial<EditOp>)} placeholder="https://" className={inputCls} />
-          </Field>
-          <Field label="Target page" inline>
-            <input type="number" min={1} max={info?.page_count ?? 1} value={op.target_page ?? ''} onChange={(e) => update({ target_page: e.target.value ? Number(e.target.value) : undefined, uri: e.target.value ? undefined : op.uri } as Partial<EditOp>)} className={clsx(inputCls, 'w-20')} />
-          </Field>
-          {op.remove_xref != null && <div className="text-[11px] text-neutral-500">Replaces existing link #{op.remove_xref}.</div>}
+          <LinkPropertiesEditor value={op} onChange={(next) => useViewer.getState().updateOp(id, (cur) => linkOpWith(cur, next))} />
+          {op.remove_xref != null && <div className="text-[11px] text-neutral-500">{tr('viewer.propertiesPanel.replacesExistingLinkRemoveXref', { remove_xref: op.remove_xref })}</div>}
         </>
       )}
       {op.type === 'stamp' && (
         <>
-          <Field label="Stamp text">
+          <Field label={tr('common.stampText')}>
             <input value={op.text} maxLength={60} onChange={(e) => update({ text: e.target.value.toUpperCase() } as Partial<EditOp>)} className={clsx(inputCls, 'font-semibold uppercase')} />
           </Field>
-          <Field label="Second line">
-            <input value={op.subtext ?? ''} maxLength={120} onChange={(e) => update({ subtext: e.target.value || undefined } as Partial<EditOp>)} placeholder="Date, name…" className={inputCls} />
+          <Field label={tr('viewer.propertiesPanel.secondLine')}>
+            <input value={op.subtext ?? ''} maxLength={120} onChange={(e) => update({ subtext: e.target.value || undefined } as Partial<EditOp>)} placeholder={tr('viewer.propertiesPanel.dateName')} className={inputCls} />
           </Field>
-          <Field label={`Tilt ${op.rotate}°`}>
+          <Field label={tr('viewer.propertiesPanel.tiltRotate', { rotate: op.rotate })}>
             <input type="range" min={-30} max={30} step={1} value={op.rotate} onChange={(e) => update({ rotate: Number(e.target.value) } as Partial<EditOp>)} className="accent-brand-600" />
           </Field>
-          {!op.text.trim() && <div className="text-[11px] text-red-600">A stamp needs text; empty stamps are skipped on save.</div>}
+          {!op.text.trim() && <div className="text-[11px] text-red-600">{tr('viewer.propertiesPanel.aStampNeedsTextEmpty')}</div>}
         </>
       )}
       {op.type === 'image' && (
         <>
-          <Field label="Rotation" inline>
+          <Field label={tr('viewer.propertiesPanel.rotation')} inline>
             <select value={op.rotate} onChange={(e) => update({ rotate: Number(e.target.value) } as Partial<EditOp>)} className={clsx(inputCls, 'w-24')}>
               {[0, 90, 180, 270].map((r) => (
                 <option key={r} value={r}>
@@ -237,11 +237,11 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
               ))}
             </select>
           </Field>
-          <Toggle checked={op.keep_proportion !== false} onChange={(b) => update({ keep_proportion: b } as Partial<EditOp>)} label="Keep aspect ratio" />
+          <Toggle checked={op.keep_proportion !== false} onChange={(b) => update({ keep_proportion: b } as Partial<EditOp>)} label={tr('viewer.propertiesPanel.keepAspectRatio')} />
           <button type="button" className={clsx(btnCls, 'w-full')} onClick={() => void fitToImage(id, op.image_file_id, op.rect, op.rotate)}>
-            <Maximize2 size={14} /> Fit box to image
+            <Maximize2 size={14} /> {tr('viewer.propertiesPanel.fitBoxToImage')}
           </button>
-          <div className="text-[11px] text-neutral-500">{op.keep_proportion !== false ? 'Corner handles keep the proportions; hold Shift to stretch.' : 'The picture stretches to fill its box.'}</div>
+          <div className="text-[11px] text-neutral-500">{op.keep_proportion !== false ? tr('viewer.propertiesPanel.cornerHandlesKeepTheProportions') : tr('viewer.propertiesPanel.thePictureStretchesToFill')}</div>
         </>
       )}
       {op.type === 'edit_image' && (
@@ -252,27 +252,28 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
       )}
       {op.type === 'redact' && (
         <>
-          <Field label="Fill color">
+          <Field label={tr('viewer.propertiesPanel.fillColor')}>
             <ColorSwatches colors={['#000000', '#ffffff', '#dc2626', '#525252']} value={op.fill} onChange={(c) => update({ fill: c } as Partial<EditOp>)} />
           </Field>
-          <Field label="Overlay text (optional)">
+          <Field label={tr('viewer.propertiesPanel.overlayTextOptional')}>
             <input value={op.text ?? ''} onChange={(e) => update({ text: e.target.value || undefined } as Partial<EditOp>)} className={inputCls} placeholder="REDACTED" />
           </Field>
         </>
       )}
       {'rect' in op && Array.isArray(op.rect) && (
         <div className="text-[11px] tabular-nums text-neutral-400">
-          Rect: {op.rect.map((n) => Math.round(n)).join(', ')} pt
+          {tr('viewer.propertiesPanel.rect')} {op.rect.map((n) => Math.round(n)).join(', ')} {tr('viewer.propertiesPanel.pt')}
         </div>
       )}
       <button type="button" onClick={remove} className={clsx(btnDangerCls, 'w-full')}>
-        <Trash2 size={14} /> Remove
+        <Trash2 size={14} /> {tr('common.remove')}
       </button>
     </>
   )
 }
 
 function AnnotProps({ xref, page, contents, color, opacity, author }: { xref: number; page: number; contents: string; color: string | null; opacity: number; author: string }) {
+  const tr = useT()
   const ops = useViewer((s) => s.ops)
   const pending = ops.find((p) => p.op.type === 'update_annot' && p.op.xref === xref)?.op as Extract<EditOp, { type: 'update_annot' }> | undefined
   const deleted = ops.some((p) => p.op.type === 'delete_annot' && p.op.xref === xref)
@@ -281,24 +282,24 @@ function AnnotProps({ xref, page, contents, color, opacity, author }: { xref: nu
   return (
     <>
       <div className="text-xs text-neutral-500">
-        Page {page} · xref {xref}
-        {author && <> · by {author}</>}
+        {tr('viewer.propertiesPanel.pagePageXrefXref', { page, xref })}
+        {author && <> {tr('viewer.propertiesPanel.byAuthor', { author })}</>}
       </div>
       {deleted ? (
-        <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">Will be deleted on save.</div>
+        <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{tr('viewer.propertiesPanel.willBeDeletedOnSave')}</div>
       ) : (
         <>
-          <Field label="Contents">
+          <Field label={tr('viewer.propertiesPanel.contents')}>
             <textarea value={cur.contents} onChange={(e) => upd({ contents: e.target.value })} rows={3} className={inputCls} />
           </Field>
-          <Field label="Color">
+          <Field label={tr('common.color')}>
             <ColorSwatches colors={MARKUP_COLORS} value={cur.color} onChange={(c) => upd({ color: c })} />
           </Field>
-          <Field label={`Opacity ${Math.round(cur.opacity * 100)}%`}>
+          <Field label={tr('viewer.propertiesPanel.opacityRound', { round: Math.round(cur.opacity * 100) })}>
             <input type="range" min={0.1} max={1} step={0.05} value={cur.opacity} onChange={(e) => upd({ opacity: Number(e.target.value) })} className="accent-brand-600" />
           </Field>
           <button type="button" className={clsx(btnDangerCls, 'w-full')} onClick={() => useViewer.getState().addOp({ type: 'delete_annot', page, xref }, false)}>
-            <Trash2 size={14} /> Delete annotation
+            <Trash2 size={14} /> {tr('viewer.propertiesPanel.deleteAnnotation')}
           </button>
         </>
       )}
@@ -306,61 +307,77 @@ function AnnotProps({ xref, page, contents, color, opacity, author }: { xref: nu
   )
 }
 
-function ExistingLinkProps({ xref, page, rect, uri, targetPage }: { xref: number; page: number; rect: [number, number, number, number]; uri: string; targetPage: number | null }) {
+/** `cur` (a link op) with the target / appearance of `spec` (fields of the old kind are dropped). */
+function linkOpWith(cur: EditOp, spec: LinkSpec): EditOp {
+  if (cur.type !== 'link') return cur
+  const out: Extract<EditOp, { type: 'link' }> = { ...spec, type: 'link', page: cur.page, rect: cur.rect }
+  if (cur.remove_xref != null) out.remove_xref = cur.remove_xref
+  return out
+}
+
+function ExistingLinkProps({ link }: { link: PdfLink }) {
+  const tr = useT()
+  const { xref, page, rect } = link
   const ops = useViewer((s) => s.ops)
   const replaced = ops.find((p) => p.op.type === 'link' && p.op.remove_xref === xref)
   const deleted = ops.some((p) => p.op.type === 'delete_link' && p.op.xref === xref)
   const info = useViewer((s) => s.info)
-  if (deleted) return <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">Will be deleted on save.</div>
-  if (replaced) return <div className="text-xs text-neutral-500">Being replaced — edit the new link on the page.</div>
+  if (deleted) return <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{tr('viewer.propertiesPanel.willBeDeletedOnSave')}</div>
+  const spec: LinkSpec = replaced?.op.type === 'link' ? replaced.op : linkSpecFromPdfLink(link)
+  // the first change queues a replacement of this link; later changes edit that pending op
+  const change = (next: LinkSpec) => {
+    const s = useViewer.getState()
+    const cur = s.ops.find((p) => p.op.type === 'link' && p.op.remove_xref === xref)
+    if (cur) s.updateOp(cur.id, (op) => linkOpWith(op, next))
+    else s.addOp({ ...next, type: 'link', page, rect, remove_xref: xref }, false)
+  }
   return (
     <>
-      <div className="text-xs text-neutral-500">Page {page}</div>
-      <Field label="URL">
-        <input value={uri} readOnly className={clsx(inputCls, 'bg-neutral-50 dark:bg-neutral-900')} />
-      </Field>
-      {targetPage != null && (
-        <Field label="Target page" inline>
-          <span>{targetPage}</span>
-        </Field>
+      <div className="text-xs text-neutral-500">
+        {tr('common.page')} {info?.page_count ? tr('viewer.propertiesPanel.pageOfPageCount', { page, page_count: info.page_count }) : page}
+        {replaced && <span className="ms-1 rounded bg-violet-100 px-1 text-[10px] text-violet-700 dark:bg-violet-950/50 dark:text-violet-300">{tr('viewer.propertiesPanel.edited')}</span>}
+      </div>
+      <LinkPropertiesEditor value={spec} onChange={change} />
+      {replaced && (
+        <button type="button" className={clsx(btnCls, 'w-full')} onClick={() => useViewer.getState().removeOp(replaced.id)}>
+          {tr('viewer.propertiesPanel.discardChanges')}
+        </button>
       )}
       <button
         type="button"
         className={clsx(btnCls, 'w-full')}
         onClick={() => {
           const s = useViewer.getState()
-          const id = s.addOp({ type: 'link', page, rect, uri: uri || undefined, target_page: targetPage ?? undefined, remove_xref: xref })
-          s.setEditingOpId(id)
+          const id = replaced?.id ?? s.addOp({ ...spec, type: 'link', page, rect, remove_xref: xref }, false)
           s.setMode('link')
+          s.select({ kind: 'op', id })
         }}
       >
-        Edit link…
+        {tr('viewer.propertiesPanel.moveOrResizeOnThe')}
       </button>
       <button type="button" className={clsx(btnDangerCls, 'w-full')} onClick={() => useViewer.getState().addOp({ type: 'delete_link', page, xref }, false)}>
-        <Trash2 size={14} /> Remove link
+        <Trash2 size={14} /> {tr('viewer.propertiesPanel.removeLink')}
       </button>
-      <div className="text-[11px] text-neutral-400">
-        Page {info?.page_count ? `${page} of ${info.page_count}` : page}
-      </div>
     </>
   )
 }
 
 function ImageProps({ xref, page, width, height, bbox }: { xref: number; page: number; width: number; height: number; bbox: RectT }) {
+  const tr = useT()
   const ops = useViewer((s) => s.ops)
   const deleted = ops.some((p) => p.op.type === 'delete_image' && p.op.xref === xref)
   const replaced = ops.some((p) => p.op.type === 'replace_image' && p.op.xref === xref)
   return (
     <>
       <div className="text-xs text-neutral-500">
-        Page {page} · {width}×{height}px · xref {xref}
+        {tr('viewer.propertiesPanel.pagePageWidthHeightPx', { page, width, height, xref })}
       </div>
-      {deleted && <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">Will be deleted on save.</div>}
-      {replaced && <div className="rounded-md bg-violet-50 p-2 text-xs text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">Will be replaced on save.</div>}
+      {deleted && <div className="rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{tr('viewer.propertiesPanel.willBeDeletedOnSave')}</div>}
+      {replaced && <div className="rounded-md bg-violet-50 p-2 text-xs text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">{tr('viewer.propertiesPanel.willBeReplacedOnSave')}</div>}
       {!deleted && (
         <>
           <ImageEditControls im={{ xref, bbox }} page={page} />
-          <p className="text-[11px] leading-relaxed text-neutral-400">Double-click the image on the page to crop it; drag its handles (or press Alt+arrow keys) to resize it. Edits are previewed on the page and applied when you save.</p>
+          <p className="text-[11px] leading-relaxed text-neutral-400">{tr('viewer.propertiesPanel.doubleClickTheImageOn')}</p>
         </>
       )}
     </>

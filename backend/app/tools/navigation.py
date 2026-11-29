@@ -1336,3 +1336,263 @@ def autolink(req: AutoLinkRequest):
         outputs=[file_out(sf, n)],
         data={"created": len(created), "skipped_existing": skipped, "links": created},
     )
+
+
+# ---- articles (threads and beads) -------------------------------------------------------------------
+#
+# An article is a ``/Thread`` in the catalog's ``/Threads`` array: ``<< /Type /Thread /F first-bead
+# /I << /Title (...) >> >>``. Its beads are ``<< /Type /Bead /T thread /N next /V previous /P page
+# /R [x0 y0 x1 y1] >>`` in PDF user space, linked into a circle (the last bead's /N is the first, the
+# first bead's /V the last). Each page lists the beads on it in its ``/B`` array.
+
+TOOL_TIERS["articles"] = "plus"
+TOOL_LABELS["articles"] = "Article threads"
+ROUTE_TOOLS[("POST", "/api/navigation/articles")] = "articles"
+ROUTE_TOOLS[("PUT", "/api/navigation/articles/{index}")] = "articles"
+ROUTE_TOOLS[("DELETE", "/api/navigation/articles/{index}")] = "articles"
+# Reading articles is free, like the GET; the POST form keeps a PDF password out of the URL.
+TOOL_TIERS["list-articles"] = "free"
+TOOL_LABELS["list-articles"] = "Reading article threads"
+ROUTE_TOOLS[("POST", "/api/navigation/articles/list")] = "list-articles"
+NON_TASK_TOOLS.add("list-articles")
+FEATURES["plus"].append("Article threads: draw reading-order boxes across pages and follow them in the viewer")
+
+_MAX_BEADS = 2000
+_MAX_THREADS = 2000
+
+
+class BeadSpec(BaseModel):
+    page: int = Field(ge=1)
+    rect: Rect4 = Field(description="[x0, y0, x1, y1] in displayed points, top-left origin")
+
+
+class ArticleCreateRequest(_Base):
+    title: str = Field(default="", max_length=500)
+    beads: list[BeadSpec] = Field(min_length=1, max_length=_MAX_BEADS)
+
+
+class ArticleUpdateRequest(_Base):
+    title: str | None = Field(default=None, max_length=500)
+    beads: list[BeadSpec] | None = Field(default=None, min_length=1, max_length=_MAX_BEADS)
+
+
+class ArticleDeleteRequest(_Base):
+    pass
+
+
+def _thread_beads(thread) -> list:
+    """The beads of a thread in reading order (following /N from /F, guarded against bad cycles)."""
+    first = thread.get("/F")
+    if not isinstance(first, pikepdf.Dictionary):
+        return []
+    out = []
+    seen: set[tuple[int, int]] = set()
+    bead = first
+    while isinstance(bead, pikepdf.Dictionary) and len(out) < _MAX_BEADS:
+        key = bead.objgen if bead.is_indirect else (0, id(bead))
+        if key in seen:
+            break
+        seen.add(key)
+        out.append(bead)
+        bead = bead.get("/N")
+    return out
+
+
+def _threads(pdf: pikepdf.Pdf) -> list:
+    arr = pdf.Root.get("/Threads")
+    if not isinstance(arr, pikepdf.Array):
+        return []
+    return [t for t in list(arr)[:_MAX_THREADS] if isinstance(t, pikepdf.Dictionary)]
+
+
+def _thread_at(pdf: pikepdf.Pdf, index: int):
+    threads = _threads(pdf)
+    if index < 0 or index >= len(threads):
+        raise HTTPException(status_code=404, detail=f"No article {index}")
+    return threads[index]
+
+
+def _display_rect(page: pymupdf.Page, r) -> list[float]:
+    vals = [_num(v) or 0.0 for v in list(r)[:4]] if isinstance(r, pikepdf.Array) else [0.0, 0.0, 0.0, 0.0]
+    while len(vals) < 4:
+        vals.append(0.0)
+    ax, ay = _from_pdf_point(page, vals[0], vals[1])
+    bx, by = _from_pdf_point(page, vals[2], vals[3])
+    xs, ys = [ax or 0.0, bx or 0.0], [ay or 0.0, by or 0.0]
+    return [round(min(xs), 2), round(min(ys), 2), round(max(xs), 2), round(max(ys), 2)]
+
+
+def _describe_articles(doc: pymupdf.Document, pdf: pikepdf.Pdf) -> list[dict[str, Any]]:
+    pages = _page_index_map(pdf)
+    out = []
+    for i, thread in enumerate(_threads(pdf)):
+        info = thread.get("/I")
+        info = info if isinstance(info, pikepdf.Dictionary) else pikepdf.Dictionary()
+        beads = []
+        for bead in _thread_beads(thread):
+            p = bead.get("/P")
+            pno = pages.get(p.objgen) if isinstance(p, pikepdf.Dictionary) and p.is_indirect else None
+            if pno is None:
+                continue
+            beads.append({"page": pno + 1, "rect": _display_rect(doc[pno], bead.get("/R"))})
+        out.append(
+            {
+                "index": i,
+                "title": _text(info.get("/Title")) or "",
+                "author": _text(info.get("/Author")) or "",
+                "subject": _text(info.get("/Subject")) or "",
+                "beads": beads,
+            }
+        )
+    return out
+
+
+class ArticleListRequest(BaseModel):
+    file_id: str
+    password: str | None = None
+
+
+@router.post("/articles/list")
+def post_list_articles(req: ArticleListRequest):
+    """``GET /articles/{file_id}`` with the password in the body (kept out of URLs and logs)."""
+    return list_articles(req.file_id, req.password)
+
+
+@router.get("/articles/{file_id}")
+def list_articles(file_id: str, password: str | None = None):
+    """Every article thread with its title and its beads (page + displayed rect) in reading order."""
+    doc = open_pdf(file_id, password)
+    try:
+        with _pike_open(file_id, password) as pdf:
+            articles = _describe_articles(doc, pdf)
+    finally:
+        doc.close()
+    return {"count": len(articles), "articles": articles}
+
+
+def _pdf_rect(doc: pymupdf.Document, spec: BeadSpec) -> list[float]:
+    page = _page(doc, spec.page)
+    x0, y0, x1, y1 = spec.rect
+    vis = pymupdf.Rect(min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)) & page.rect
+    if vis.is_empty or vis.width < 1 or vis.height < 1:
+        raise HTTPException(status_code=400, detail=f"Article box on page {spec.page} is empty or off the page")
+    ax, ay = _to_pdf_point(page, vis.x0, vis.y0)
+    bx, by = _to_pdf_point(page, vis.x1, vis.y1)
+    return [round(min(ax, bx), 3), round(min(ay, by), 3), round(max(ax, bx), 3), round(max(ay, by), 3)]
+
+
+def _unlink_beads(pdf: pikepdf.Pdf, beads: list) -> None:
+    """Remove beads from every page's /B array (dropping /B when it empties) and break their links."""
+    gone = {b.objgen for b in beads if b.is_indirect}
+    for pg in pdf.pages:
+        arr = pg.obj.get("/B")
+        if not isinstance(arr, pikepdf.Array):
+            continue
+        kept = [b for b in arr if not (isinstance(b, pikepdf.Object) and b.is_indirect and b.objgen in gone)]
+        if not kept:
+            del pg.obj["/B"]
+        elif len(kept) != len(arr):
+            pg.obj.B = pikepdf.Array(kept)
+    for b in beads:  # nothing keeps the stale beads reachable, so qpdf drops them on save
+        for key in ("/N", "/V", "/T", "/P"):
+            if key in b:
+                del b[key]
+
+
+def _link_beads(pdf: pikepdf.Pdf, doc: pymupdf.Document, thread, specs: list[BeadSpec]) -> None:
+    """Build a circular bead list for ``thread`` and register each bead in its page's /B."""
+    rects = [_pdf_rect(doc, s) for s in specs]
+    beads = []
+    for spec, rect in zip(specs, rects, strict=True):
+        page = pdf.pages[spec.page - 1].obj
+        bead = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Bead, T=thread, P=page, R=pikepdf.Array(rect)))
+        beads.append(bead)
+        arr = page.get("/B")
+        if not isinstance(arr, pikepdf.Array):
+            page.B = pikepdf.Array([bead])
+        else:
+            arr.append(bead)
+    n = len(beads)
+    for i, bead in enumerate(beads):
+        bead.N = beads[(i + 1) % n]
+        bead.V = beads[(i - 1) % n]
+    thread.F = beads[0]
+
+
+def _articles_result(sf, password: str | None, extra: dict[str, Any]) -> ToolResult:
+    doc = open_pdf(sf.file_id, password)
+    try:
+        with _pike_open(sf.file_id, password) as pdf:
+            articles = _describe_articles(doc, pdf)
+        n = doc.page_count
+    finally:
+        doc.close()
+    return ToolResult(outputs=[file_out(sf, n)], data={**extra, "articles": articles})
+
+
+@router.post("/articles", response_model=ToolResult)
+def create_article(req: ArticleCreateRequest):
+    """Add an article thread whose beads follow the boxes in the order given."""
+    fid = req.fid()
+    doc = open_pdf(fid, req.password)
+    try:
+        with _pike_open(fid, req.password) as pdf:
+            count = len(_threads(pdf))
+            if count >= _MAX_THREADS:
+                raise HTTPException(status_code=400, detail="This PDF has too many articles")
+            title = req.title.strip() or f"Article {count + 1}"
+            thread = pdf.make_indirect(
+                pikepdf.Dictionary(Type=pikepdf.Name.Thread, I=pikepdf.Dictionary(Title=pikepdf.String(title)))
+            )
+            _link_beads(pdf, doc, thread, req.beads)
+            arr = pdf.Root.get("/Threads")
+            if not isinstance(arr, pikepdf.Array):
+                pdf.Root.Threads = pikepdf.Array([thread])
+            else:
+                arr.append(thread)
+            index = len(_threads(pdf)) - 1
+            sf = _pike_save(pdf, with_suffix(store.get(fid).name, "-articles"))
+    finally:
+        doc.close()
+    return _articles_result(sf, req.password, {"index": index, "title": title})
+
+
+@router.put("/articles/{index}", response_model=ToolResult)
+def update_article(index: int, req: ArticleUpdateRequest):
+    """Retitle an article and/or replace its beads (stale beads leave their pages' /B arrays)."""
+    if req.title is None and req.beads is None:
+        raise HTTPException(status_code=400, detail="Nothing to change: give a title or beads")
+    fid = req.fid()
+    doc = open_pdf(fid, req.password)
+    try:
+        with _pike_open(fid, req.password) as pdf:
+            thread = _thread_at(pdf, index)
+            if req.title is not None:
+                info = thread.get("/I")
+                if not isinstance(info, pikepdf.Dictionary):
+                    info = pikepdf.Dictionary()
+                    thread.I = info
+                info.Title = pikepdf.String(req.title.strip() or f"Article {index + 1}")
+            if req.beads is not None:
+                _unlink_beads(pdf, _thread_beads(thread))
+                _link_beads(pdf, doc, thread, req.beads)
+            sf = _pike_save(pdf, with_suffix(store.get(fid).name, "-articles"))
+    finally:
+        doc.close()
+    return _articles_result(sf, req.password, {"index": index})
+
+
+@router.delete("/articles/{index}", response_model=ToolResult)
+def delete_article(index: int, req: ArticleDeleteRequest):
+    """Remove an article thread and its beads from every page."""
+    fid = req.fid()
+    with _pike_open(fid, req.password) as pdf:
+        thread = _thread_at(pdf, index)
+        _unlink_beads(pdf, _thread_beads(thread))
+        remaining = [t for i, t in enumerate(_threads(pdf)) if i != index]
+        if remaining:
+            pdf.Root.Threads = pikepdf.Array(remaining)
+        elif "/Threads" in pdf.Root:
+            del pdf.Root["/Threads"]
+        sf = _pike_save(pdf, with_suffix(store.get(fid).name, "-articles"))
+    return _articles_result(sf, req.password, {"deleted": index})

@@ -735,3 +735,94 @@ def test_run_default_events_remove_everything(client):
     assert r.status_code == 200, r.text
     g = upload(client, download(client, r.json()["outputs"][0]), "nofield.pdf")
     assert _inv(client, g["file_id"])["field_actions"] == []
+
+
+# ---- document actions and calculation order -------------------------------------------------------
+
+
+def test_document_actions_set_append_list_and_remove(client):
+    f = upload(client, _form_pdf(), "form.pdf")
+    r = client.post(
+        "/api/scripting/document-actions",
+        json={"file_id": f["file_id"], "event": "will-save", "js": 'console.println("saving");'},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["data"] == {"event": "will-save", "mode": "replace"}
+    out = r.json()["outputs"][0]
+    r = client.post(
+        "/api/scripting/document-actions",
+        json={"file_id": out["file_id"], "event": "will-save", "js": "1;", "mode": "append"},
+    )
+    out = r.json()["outputs"][0]
+    r = client.post(
+        "/api/scripting/document-actions", json={"file_id": out["file_id"], "event": "did-print", "js": "2;"}
+    )
+    out = r.json()["outputs"][0]
+    with _pike(client, out) as pdf:
+        aa = pdf.Root.AA
+        assert set(aa.keys()) == {"/WS", "/DP"}
+        assert str(aa.WS.JS) == 'console.println("saving");' and str(aa.WS.Next.JS) == "1;"
+    inv = _inv(client, out["file_id"])
+    events = [(a["event"], a["code"]) for a in inv["document_actions"]]
+    assert ("will-save", 'console.println("saving");') in events and ("did-print", "2;") in events
+    assert inv["calc_order"] == []
+
+    r = client.post("/api/scripting/document-actions/remove", json={"file_id": out["file_id"], "event": "will-save"})
+    assert r.status_code == 200 and r.json()["data"]["removed"]["document_actions"] == 2
+    out2 = r.json()["outputs"][0]
+    with _pike(client, out2) as pdf:
+        assert set(pdf.Root.AA.keys()) == {"/DP"}
+    r = client.post("/api/scripting/document-actions/remove", json={"file_id": out2["file_id"]})
+    with _pike(client, r.json()["outputs"][0]) as pdf:
+        assert "/AA" not in pdf.Root
+    none = client.post("/api/scripting/document-actions/remove", json={"file_id": f["file_id"], "event": "all"})
+    assert none.status_code == 404
+    bad = client.post("/api/scripting/document-actions", json={"file_id": f["file_id"], "event": "open", "js": "1;"})
+    assert bad.status_code == 422
+    body = {"file_id": f["file_id"], "event": "will-close", "js": " "}
+    empty = client.post("/api/scripting/document-actions", json=body)
+    assert empty.status_code == 400
+
+
+def test_document_actions_through_run(client):
+    f = upload(client, _form_pdf(), "form.pdf")
+    r = client.post(
+        "/api/scripting/run",
+        json={"file_id": f["file_id"], "action": "add-document-action", "doc_event": "will-close", "code": "3;"},
+    )
+    assert r.status_code == 200, r.text
+    out = r.json()["outputs"][0]
+    with _pike(client, out) as pdf:
+        assert str(pdf.Root.AA.WC.JS) == "3;"
+    r = client.post("/api/scripting/run", json={"file_id": out["file_id"], "action": "remove-document-action"})
+    assert r.status_code == 200 and r.json()["data"]["removed"]["document_actions"] == 1
+    body = {"file_id": f["file_id"], "action": "add-document-action", "code": "1;"}
+    missing = client.post("/api/scripting/run", json=body)
+    assert missing.status_code == 400
+
+
+def test_calc_order_endpoint_and_run(client):
+    f = upload(client, _form_pdf(), "form.pdf")
+    fid = f["file_id"]
+    for field in ("total", "name"):
+        r = client.post(
+            "/api/scripting/field-actions",
+            json={"file_id": fid, "field": field, "event": "calculate", "js": "event.value = 1;"},
+        )
+        fid = r.json()["outputs"][0]["file_id"]
+    assert _inv(client, fid)["calc_order"] == ["total", "name"]
+    r = client.post("/api/scripting/calc-order", json={"file_id": fid, "order": ["name"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["calc_order"] == ["name", "total"]
+    assert r.json()["data"]["appended"] == ["total"]
+    out = r.json()["outputs"][0]
+    assert _inv(client, out["file_id"])["calc_order"] == ["name", "total"]
+    r = client.post("/api/scripting/calc-order", json={"file_id": fid, "order": ["total", "agree", "name"]})
+    assert r.status_code == 200
+    assert any("agree" in w for w in r.json()["warnings"])
+    assert client.post("/api/scripting/calc-order", json={"file_id": fid, "order": ["nope"]}).status_code == 400
+    r = client.post("/api/scripting/run", json={"file_id": fid, "action": "set-calc-order", "order": "name, total"})
+    assert r.status_code == 200 and r.json()["data"]["calc_order"] == ["name", "total"]
+    plain = upload(client, make_pdf(1), "plain.pdf")
+    r = client.post("/api/scripting/calc-order", json={"file_id": plain["file_id"], "order": ["x"]})
+    assert r.status_code == 404

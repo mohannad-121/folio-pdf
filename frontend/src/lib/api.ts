@@ -3,11 +3,12 @@
  * (Tauri/Electron) can swap `API_BASE` to point at a sidecar backend.
  *
  * Every request carries the Supabase access token (`Authorization: Bearer <jwt>`) when the user
- * is signed in. A 403 `mfa_required` opens the authenticator-code dialog and retries once; a 401
+ * is signed in. A 403 `mfa_required` opens the authenticator-code dialog and retries once (403
+ * `mfa_enrollment_required` opens the organization's authenticator set-up gate); a 401
  * `invalid_token` refreshes the session and retries once.
  */
 import { getAccessToken, refreshAccessToken } from './supabase'
-import { requestMfa } from './mfa'
+import { requestMfa, requestMfaEnrollment } from './mfa'
 
 export const API_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
@@ -56,7 +57,7 @@ export interface PdfInfo {
 }
 
 /** Gating / error codes the backend puts in `detail.code`. */
-export type ApiErrorCode = 'upgrade_required' | 'file_too_large' | 'daily_limit' | 'login_required' | 'mfa_required' | 'invalid_token' | (string & {})
+export type ApiErrorCode = 'upgrade_required' | 'file_too_large' | 'daily_limit' | 'login_required' | 'mfa_required' | 'mfa_enrollment_required' | 'invalid_token' | (string & {})
 
 export class ApiError extends Error {
   status: number
@@ -139,8 +140,15 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     const fresh = await refreshAccessToken()
     if (fresh) res = await fetch(url, withAuth(init, fresh))
   }
-  if (res.status === 403 && (await errorCode(res)) === 'mfa_required') {
-    if (await requestMfa()) res = await fetch(url, withAuth(init, await getAccessToken()))
+  if (res.status === 403) {
+    const code = await errorCode(res)
+    if (code === 'mfa_required') {
+      if (await requestMfa()) res = await fetch(url, withAuth(init, await getAccessToken()))
+    } else if (code === 'mfa_enrollment_required') {
+      // The organization requires an authenticator the user has not set up yet: open the enrolment
+      // gate. The original 403 is returned; the user retries once the factor is verified.
+      requestMfaEnrollment()
+    }
   }
   return res
 }

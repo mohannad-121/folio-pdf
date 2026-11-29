@@ -90,6 +90,14 @@ def require_actionable(ag: EsignAgreement, p: EsignParticipant) -> None:
         raise err(
             410, p.status, f"You {p.status} this document.", participant_status=p.status, download_available=False
         )
+    if p.status == "skipped":
+        raise err(
+            410,
+            "skipped",
+            "Your step in this agreement was not needed, so there is nothing for you to do.",
+            participant_status=p.status,
+            download_available=False,
+        )
     if p.role == "cc":
         raise err(403, "cc_only", "You are copied on this agreement and will get the signed document when it is done.")
     if p.status == "waiting":
@@ -243,6 +251,7 @@ def view(db: Session, ag: EsignAgreement, p: EsignParticipant, token: str) -> di
         "consent_text": core.consent_text(),
         "fields": mine,
         "others": others,
+        "branding": flow.branding_for(db, ag.owner),
     }
 
 
@@ -268,6 +277,7 @@ def sign_view(
                 "role_label": flow.ROLE_LABELS[p.role],
             },
             "signed_in_as": principal.email if p.auth_method == "account" else None,
+            "branding": flow.branding_for(db, ag.owner),
         }
     if p.viewed_at is None:
         p.viewed_at = core.now()
@@ -285,6 +295,7 @@ def sign_view(
         )
         flow._notify(db, ag, "esign.viewed", f'{p.name or p.email} opened "{ag.name}"')
         db.commit()
+        flow.owner_event(ag, "viewed", {"email": p.email, "name": p.name, "role": p.role})
     return view(db, ag, p, token)
 
 
@@ -684,11 +695,13 @@ def submit(token: str, request: Request, principal: Principal = Depends(get_prin
         if not flow.field_active(f, by_id):
             f.value = ""
     flow.record_action(db, ag, p, meta)
+    redirect = flow.branding_for(db, ag.owner).get("redirect_url") or ""
     mails = flow.flush_mail(db)
     return {
         "status": p.status,
         "agreement_status": ag.status,
         "download_available": _can_download(ag, p),
+        "redirect_url": redirect,
         "emails": [{"kind": m["kind"], "delivered": m["delivered"]} for m in mails],
     }
 

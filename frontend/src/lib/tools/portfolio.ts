@@ -156,7 +156,22 @@ export const TOOLS: ToolDef[] = [
       { type: 'textarea', key: 'description', label: 'Description', placeholder: 'Leave empty to keep' },
       { type: 'text', key: 'folder', label: 'Move to folder', placeholder: 'Leave empty to keep', help: 'Use / to move it to the top level.' },
       { type: 'text', key: 'file_type', label: 'Type label', placeholder: 'Leave empty to keep' },
+      { type: 'textarea', key: 'fields', label: 'Custom fields (JSON)', placeholder: '{"Owner": "Ada", "Pages": 12}', help: 'Values for the portfolio’s custom columns; unknown names become new text columns. An empty value clears it.' },
       REFRESH_COVER,
+    ],
+  },
+  {
+    id: 'portfolio-folders',
+    name: 'Portfolio Folders',
+    description: 'Create a folder in a PDF Portfolio, or rename or move a folder together with everything inside it.',
+    category: 'organize',
+    icon: 'FolderTree',
+    input: { kind: 'pdf' },
+    endpoint: '/api/portfolio/folders',
+    options: [
+      { type: 'select', key: 'action', label: 'Action', default: 'create', options: [{ value: 'create', label: 'Create a folder' }, { value: 'rename', label: 'Rename or move a folder' }] },
+      { type: 'text', key: 'path', label: 'Folder', placeholder: 'Finance/2024', help: 'Use / for folders inside folders.' },
+      { type: 'text', key: 'new_path', label: 'New folder path (rename only)', placeholder: 'Archive/Finance' },
     ],
   },
   {
@@ -200,6 +215,7 @@ export const TOOL_ORDER: string[] = [
   'portfolio-add',
   'portfolio-remove',
   'portfolio-update',
+  'portfolio-folders',
   'portfolio-view',
   'portfolio-to-pdf',
 ]

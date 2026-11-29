@@ -37,6 +37,7 @@ TOOL_TIERS: dict[str, str] = {
     "esign-webforms": "max",
     "esign-recipient": "free",
     "esign-maintenance": "free",
+    **manage.WORKFLOW_TOOL_TIERS,
 }
 TOOL_LABELS: dict[str, str] = {
     "esign-send": "Sending documents for signature",
@@ -46,6 +47,7 @@ TOOL_LABELS: dict[str, str] = {
     "esign-webforms": "Signing web forms",
     "esign-recipient": "Signing a document",
     "esign-maintenance": "E-signature reminders",
+    **manage.WORKFLOW_TOOL_LABELS,
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     **{
@@ -96,6 +98,7 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
         ]
     },
     ("POST", _P + "/maintenance/run"): "esign-maintenance",
+    **manage.WORKFLOW_ROUTE_TOOLS,
 }
 NON_TASK_TOOLS: set[str] = {
     "esign-drafts",
@@ -103,12 +106,14 @@ NON_TASK_TOOLS: set[str] = {
     "esign-webforms",
     "esign-recipient",
     "esign-maintenance",
+    *manage.WORKFLOW_NON_TASK,
 }
 FEATURES: dict[str, list[str]] = {
     "plus": ["Send 5 documents a month for e-signature, with tracking and an audit trail"],
     "pro": [
         "Unlimited e-signature requests, signing order, reminders and reusable templates",
         "Bulk send for signature to up to 100 recipients from a CSV",
+        *manage.WORKFLOW_FEATURES["pro"],
     ],
     "max": ["Bulk send to up to 1,000 recipients at once and public signing web forms"],
 }

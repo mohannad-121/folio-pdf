@@ -37,6 +37,7 @@ import type {
   Mode,
   NewFormField,
   PageImage,
+  PagePath,
   PageTextSpans,
   PdfLink,
   PendingOp,
@@ -49,6 +50,7 @@ import type {
   Toast,
   ViewRotation,
 } from './types'
+import { translate } from '../lib/i18n'
 
 /** Re-fit the layout box of `replace_text` ops that are new or changed (text, size, font…). */
 function refitReplacements(next: PendingOp[], prev: PendingOp[], spans: Record<number, PageTextSpans | undefined>): PendingOp[] {
@@ -76,6 +78,25 @@ export interface StyleState {
   underline: boolean
   strike: boolean
 }
+
+/** A "Document font" picked for new text: a font embedded in this document or a bundled one. */
+export interface DocFontChoice {
+  font_xref?: number
+  fontfile?: string
+  label: string
+}
+
+/** The content-panel node that is selected (Ctrl+C copies it, the page shows its box). */
+export interface ContentSelection {
+  fileId: string
+  page: number
+  path: number[]
+  kind: string
+  label: string
+  bbox: RectT | null
+}
+
+export type SnapshotDpi = 72 | 150 | 300
 
 /** What a click selects in "Edit text" mode: one line, or a whole paragraph / block. */
 export type TextEditUnit = 'line' | 'block'
@@ -187,6 +208,12 @@ export interface FlashRequest {
 }
 
 const MEASURE_SNAP_KEY = 'folio.viewer.measureSnap'
+const SNAPSHOT_DPI_KEY = 'folio.viewer.snapshotDpi'
+
+function loadDpi(): SnapshotDpi {
+  const v = loadPref<number>(SNAPSHOT_DPI_KEY, 150)
+  return v === 72 || v === 300 ? v : 150
+}
 const STAMP_PICK_KEY = 'folio.viewer.stampPick'
 
 /** Form designer, fill-in and signing state (per document unless noted). */
@@ -234,6 +261,17 @@ interface DocState {
   fingerprint: string | null
 }
 
+/** Content editing state (per document): document font for the text tool, content panel, Edit Object. */
+interface ContentEditState {
+  /** "Document font" for the Add text tool (null: the base-14 font of `style.font`). */
+  textDocFont: DocFontChoice | null
+  /** Box of the content-panel node under the pointer. */
+  contentHover: { page: number; rect: RectT } | null
+  contentSel: ContentSelection | null
+  /** Vector paths per page (GET /api/edit/paths) for the version `fileId`. */
+  paths: Record<number, { fileId: string; items: PagePath[] } | undefined>
+}
+
 export interface OpenDocumentParams {
   fileId: string
   info: PdfInfo
@@ -247,7 +285,7 @@ export interface OpenDocumentParams {
   guides?: Guide[]
 }
 
-export interface ViewerState extends DocState, DesignState {
+export interface ViewerState extends DocState, DesignState, ContentEditState {
   // view
   zoom: number
   fitMode: 'width' | 'page' | null
@@ -272,6 +310,8 @@ export interface ViewerState extends DocState, DesignState {
   fieldTool: FieldType | null
   pendingImage: { fileId: string; aspect: number } | null
   flattenOnSave: boolean
+  /** Snapshot tool resolution (dots per inch). */
+  snapshotDpi: SnapshotDpi
 
   // edits
   ops: PendingOp[]
@@ -420,6 +460,12 @@ export interface ViewerState extends DocState, DesignState {
   setDesign: (patch: Partial<DesignState>) => void
   setStampPick: (p: StampPick | null) => void
 
+  setTextDocFont: (f: DocFontChoice | null) => void
+  setContentHover: (h: { page: number; rect: RectT } | null) => void
+  setContentSel: (s: ContentSelection | null) => void
+  setPaths: (page: number, fileId: string, items: PagePath[]) => void
+  setSnapshotDpi: (dpi: SnapshotDpi) => void
+
   notify: (kind: Toast['kind'], text: string, action?: Toast['action']) => void
   dismissToast: (id: number) => void
 }
@@ -461,7 +507,7 @@ let toastSeq = 1
 const docDefaults = (): DocState &
   Pick<
     ViewerState,
-    'ops' | 'past' | 'future' | 'newFields' | 'selection' | 'editingOpId' | 'annotations' | 'links' | 'fields' | 'textSpans' | 'images' | 'search' | 'redactMatches' | 'pendingImage' | 'currentPage' | 'bookmarks' | 'spelling' | 'comments' | 'flash' | 'layerVisibility' | 'measureLive' | 'drawings' | 'serverBusy' | 'origin' | 'fieldDetails' | 'fieldSel' | 'tabDraft' | 'proposals' | 'focusField' | 'signTarget' | 'certTarget' | 'signatureCheck'
+    'ops' | 'past' | 'future' | 'newFields' | 'selection' | 'editingOpId' | 'annotations' | 'links' | 'fields' | 'textSpans' | 'images' | 'search' | 'redactMatches' | 'pendingImage' | 'currentPage' | 'bookmarks' | 'spelling' | 'comments' | 'flash' | 'layerVisibility' | 'measureLive' | 'drawings' | 'serverBusy' | 'origin' | 'fieldDetails' | 'fieldSel' | 'tabDraft' | 'proposals' | 'focusField' | 'signTarget' | 'certTarget' | 'signatureCheck' | keyof ContentEditState
   > => ({
   fileId: null,
   info: null,
@@ -504,12 +550,16 @@ const docDefaults = (): DocState &
   signTarget: null,
   certTarget: null,
   signatureCheck: { status: 'idle', fileId: null, data: null, error: null },
+  textDocFont: null,
+  contentHover: null,
+  contentSel: null,
+  paths: {},
 })
 
 /** UI preferences a new tab inherits from the active one so switching documents feels continuous. */
 // The tool (`mode`) is deliberately not inherited: a new document opens with the selection tool
 // rather than, say, redact or sign. A saved document (re-keyed tab) keeps it, see rekeyDocStore.
-const UI_SEED_KEYS = ['zoom', 'fitMode', 'viewRotation', 'layout', 'sidebarOpen', 'sidebarTab', 'propsOpen', 'markupType', 'shapeType', 'style', 'textBaked', 'signPlacement', 'activeSignature', 'flattenOnSave', 'textEditUnit', 'replaceOpen', 'commentTool', 'measureKind', 'highlightRequired', 'prepareView'] as const
+const UI_SEED_KEYS = ['zoom', 'fitMode', 'viewRotation', 'layout', 'sidebarOpen', 'sidebarTab', 'propsOpen', 'markupType', 'shapeType', 'style', 'textBaked', 'signPlacement', 'activeSignature', 'flattenOnSave', 'textEditUnit', 'replaceOpen', 'commentTool', 'measureKind', 'highlightRequired', 'prepareView', 'snapshotDpi'] as const
 type SeedExtra = 'currentPage' | 'guides' | 'bookmarks' | 'mode' | 'fullScreenAsked' | 'measureScale' | 'measurements'
 export type UiSeed = Partial<Pick<ViewerState, (typeof UI_SEED_KEYS)[number] | SeedExtra>>
 
@@ -538,9 +588,11 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       viewRotation: 0,
       layout: 'continuous',
       scrollRequest: null,
-      sidebarOpen: true,
+      // The left side belongs to the tools panel; document panels open on the right from the rail.
+      sidebarOpen: false,
       sidebarTab: 'thumbnails',
-      propsOpen: true,
+      // Opens by itself when something is selected (see `select`), or from the right rail.
+      propsOpen: false,
       dialog: null,
 
       mode: 'select',
@@ -555,6 +607,7 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       stamp: loadStamp(),
       fieldTool: null,
       flattenOnSave: false,
+      snapshotDpi: loadDpi(),
       guides: [],
       fullScreenAsked: false,
       toasts: [],
@@ -739,7 +792,7 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       addBookmark: (page, title, note = '') => {
         const s = get()
         const label = s.pageLabels?.[page - 1]
-        const b: Bookmark = { id: newId(), page, title: (title ?? '').trim() || `Page ${label && label !== String(page) ? `${label} (${page})` : page}`, note, created: Date.now() }
+        const b: Bookmark = { id: newId(), page, title: (title ?? '').trim() || translate('viewer.store.pageValue', { value: label && label !== String(page) ? `${label} (${page})` : page }), note, created: Date.now() }
         s.setBookmarks([...s.bookmarks, b])
         return b
       },
@@ -829,6 +882,19 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       setStampPick: (stampPick) => {
         set({ stampPick })
         savePref(STAMP_PICK_KEY, stampPick)
+      },
+
+      setTextDocFont: (textDocFont) => set({ textDocFont }),
+      setContentHover: (contentHover) => {
+        const cur = get().contentHover
+        if (cur === contentHover || (cur && contentHover && cur.page === contentHover.page && cur.rect.every((v, i) => v === contentHover.rect[i]))) return
+        set({ contentHover })
+      },
+      setContentSel: (contentSel) => set({ contentSel }),
+      setPaths: (page, fileId, items) => set((s) => ({ paths: { ...s.paths, [page]: { fileId, items } } })),
+      setSnapshotDpi: (snapshotDpi) => {
+        set({ snapshotDpi })
+        savePref(SNAPSHOT_DPI_KEY, snapshotDpi)
       },
 
       notify: (kind, text, action) => {

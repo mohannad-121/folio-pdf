@@ -1,8 +1,7 @@
 /**
- * A 3D icon tile: a lit, glossy face in the palette's colours, a thick darker edge built from
- * stacked layers in real CSS 3D space, an embossed white glyph floating above the face, and a soft
- * cast shadow. Rests at a slight angle and tilts further on hover (or follows the pointer when the
- * parent sets --rx / --ry). Styles live in index.css under ".i3d".
+ * A flat icon tile: a rounded square softly tinted in the palette's colour with the glyph in that
+ * colour. (Formerly a CSS-3D tile; flattened because the 3D layers made the home page lag. The
+ * name and props are kept so every caller keeps working.) Styles live in index.css under ".i3d".
  */
 import clsx from 'clsx'
 import type { CSSProperties } from 'react'
@@ -17,7 +16,7 @@ interface Props {
   palette: Palette
   /** Tile size in px (the glyph scales with it). */
   size?: number
-  /** Gentle up-and-down idle motion. */
+  /** Ignored (kept for API compatibility; the tiles no longer animate). */
   float?: boolean
   className?: string
 }
@@ -31,28 +30,11 @@ export function paletteVars(palette: Palette): CSSProperties {
   } as CSSProperties
 }
 
-export default function Icon3D({ icon, palette, size = 52, float, className }: Props) {
-  const glyph = Math.round(size * 0.46)
+export default function Icon3D({ icon, palette, size = 52, className }: Props) {
+  const glyph = Math.round(size * 0.5)
   return (
-    <span className={clsx('i3d', float && 'motion-safe:animate-float', className)} style={{ ...paletteVars(palette), '--size': `${size}px` } as CSSProperties} aria-hidden="true">
-      <span className="i3d-shadow" />
-      <span className="i3d-stage">
-        {/* Edge: stacked slices behind the face read as a solid block when the tile is tilted. */}
-        <span className="i3d-side" style={{ '--z': '-2px' } as CSSProperties} />
-        <span className="i3d-side" style={{ '--z': '-4px' } as CSSProperties} />
-        <span className="i3d-side" style={{ '--z': '-6px' } as CSSProperties} />
-        <span className="i3d-side" style={{ '--z': '-8px' } as CSSProperties} />
-        <span className="i3d-side" style={{ '--z': '-10px' } as CSSProperties} />
-        <span className="i3d-face">
-          <span className="i3d-gloss" />
-        </span>
-        <span className="i3d-glyph-back">
-          <ToolIcon name={icon} size={glyph} strokeWidth={2.4} />
-        </span>
-        <span className="i3d-glyph">
-          <ToolIcon name={icon} size={glyph} strokeWidth={2.4} />
-        </span>
-      </span>
+    <span className={clsx('i3d', className)} style={{ ...paletteVars(palette), '--size': `${size}px` } as CSSProperties} aria-hidden="true">
+      <ToolIcon name={icon} size={glyph} strokeWidth={2} />
     </span>
   )
 }

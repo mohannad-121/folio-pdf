@@ -4,14 +4,16 @@
  * built from /openapi.json with ready-to-copy snippets (curl, Python httpx, browser fetch, Node),
  * job webhooks, the embeddable viewer, and rate limits from /api/plans.
  */
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { BookOpen, Check, ChevronRight, Code2, Copy, Download, FileCode2, KeyRound, Search, ShieldCheck, Webhook } from 'lucide-react'
-import { API_BASE, getJson } from '../lib/api'
+import { BookOpen, Boxes, Check, ChevronRight, Code2, Copy, Download, ExternalLink, FileCode2, KeyRound, Plus, RefreshCw, Search, ShieldCheck, Trash2, Webhook } from 'lucide-react'
+import { API_BASE, getJson, sendJson } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatMb, usePlans } from '../lib/plans'
-import { Badge, Button, Segmented, Skeleton, toast } from '../components/ui'
+import { handleGatingError } from '../lib/upgrade'
+import { Badge, Button, Dialog, Segmented, Skeleton, Switch, toast } from '../components/ui'
+import { translate, useT } from '../lib/i18n'
 
 // ---------------------------------------------------------------------------
 // OpenAPI types (the subset we read)
@@ -588,6 +590,7 @@ function saveText(name: string, text: string, type = 'text/plain') {
 // ---------------------------------------------------------------------------
 
 function CodeBlock({ code, label, className }: { code: string; label: string; className?: string }) {
+  const tr = useT()
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -595,14 +598,14 @@ function CodeBlock({ code, label, className }: { code: string; label: string; cl
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1600)
     } catch {
-      toast.error('Could not copy. Select the code and copy it manually.')
+      toast.error(tr('pages.developers.couldNotCopySelectThe'))
     }
   }
   return (
     <div className={clsx('group relative overflow-hidden rounded-xl border border-border bg-neutral-950 text-neutral-100 dark:bg-black/40', className)}>
-      <button type="button" onClick={() => void copy()} aria-label={`Copy ${label}`} className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-xs font-medium text-neutral-200 opacity-90 transition hover:bg-white/20 focus-visible:opacity-100">
+      <button type="button" onClick={() => void copy()} aria-label={tr('pages.developers.copyLabel', { label })} className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-1 text-xs font-medium text-neutral-200 opacity-90 transition hover:bg-white/20 focus-visible:opacity-100">
         {copied ? <Check size={13} /> : <Copy size={13} />}
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? tr('common.copied') : tr('common.copy')}
       </button>
       <pre tabIndex={0} aria-label={label} className="max-h-[28rem] overflow-auto p-4 pr-20 font-mono text-[12.5px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-inset">
         <code>{code}</code>
@@ -629,8 +632,9 @@ function Section({ id, title, icon, children, lead }: { id: string; title: strin
 }
 
 function LangTabs({ lang, setLang, only }: { lang: Lang; setLang: (l: Lang) => void; only?: Lang[] }) {
+  const tr = useT()
   const opts = only ? LANGS.filter((l) => only.includes(l.value)) : LANGS
-  return <Segmented size="sm" value={opts.some((o) => o.value === lang) ? lang : opts[0].value} onChange={setLang} options={opts} aria-label="Language" />
+  return <Segmented size="sm" value={opts.some((o) => o.value === lang) ? lang : opts[0].value} onChange={setLang} options={opts} aria-label={tr('common.language')} />
 }
 
 const METHOD_TONE: Record<Method, string> = {
@@ -646,9 +650,10 @@ function MethodBadge({ m }: { m: Method }) {
 }
 
 function FieldsTable({ spec, schema }: { spec: OpenApi; schema: Schema }) {
+  const tr = useT()
   const s = resolve(spec, schema)
   const props = Object.entries(s.properties ?? {})
-  if (!props.length) return <p className="text-sm text-muted">No fields.</p>
+  if (!props.length) return <p className="text-sm text-muted">{tr('pages.developers.noFields')}</p>
   const req = new Set(s.required ?? [])
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
@@ -656,13 +661,13 @@ function FieldsTable({ spec, schema }: { spec: OpenApi; schema: Schema }) {
         <thead className="bg-surface-2 text-xs text-muted">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">
-              Field
+              {tr('pages.developers.field')}
             </th>
             <th scope="col" className="px-3 py-2 font-medium">
-              Type
+              {tr('common.type')}
             </th>
             <th scope="col" className="px-3 py-2 font-medium">
-              Default
+              {tr('common.default')}
             </th>
           </tr>
         </thead>
@@ -675,7 +680,7 @@ function FieldsTable({ spec, schema }: { spec: OpenApi; schema: Schema }) {
               <tr key={name} className="align-top">
                 <td className="px-3 py-2">
                   <code className="font-mono text-[12.5px] font-semibold">{name}</code>
-                  {req.has(name) && <span className="ms-1.5 text-[10px] font-semibold tracking-wide text-red-600 uppercase dark:text-red-400">required</span>}
+                  {req.has(name) && <span className="ms-1.5 text-[10px] font-semibold tracking-wide text-red-600 uppercase dark:text-red-400">{tr('pages.developers.required')}</span>}
                   {desc && <div className="mt-0.5 text-xs text-muted">{desc}</div>}
                 </td>
                 <td className="px-3 py-2 font-mono text-[12px] text-muted">{typeLabel(raw)}</td>
@@ -700,7 +705,7 @@ function useOpenApi() {
     let alive = true
     getJson<OpenApi>('/openapi.json')
       .then((s) => alive && setSpec(s))
-      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : 'Could not load the API description'))
+      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : translate('pages.developers.couldNotLoadTheApi')))
     return () => {
       alive = false
     }
@@ -722,6 +727,7 @@ function endpointsOf(spec: OpenApi): Endpoint[] {
 }
 
 function Explorer({ spec, base, lang, setLang }: { spec: OpenApi; base: string; lang: Lang; setLang: (l: Lang) => void }) {
+  const tr = useT()
   const searchId = useId()
   const all = useMemo(() => endpointsOf(spec), [spec])
   const [q, setQ] = useState('')
@@ -759,15 +765,15 @@ function Explorer({ spec, base, lang, setLang }: { spec: OpenApi; base: string; 
       <div className="flex min-h-0 flex-col rounded-2xl border border-border bg-surface shadow-card">
         <div className="border-b border-border p-2">
           <label htmlFor={searchId} className="sr-only">
-            Filter endpoints
+            {tr('pages.developers.filterEndpoints')}
           </label>
           <div className="relative">
             <Search size={15} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" aria-hidden />
-            <input id={searchId} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${all.length} endpoints`} className="field h-9 w-full ps-8" />
+            <input id={searchId} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('pages.developers.filterLengthEndpoints', { length: all.length })} className="field h-9 w-full ps-8" />
           </div>
         </div>
-        <nav aria-label="Endpoints" className="max-h-[26rem] overflow-y-auto p-1.5 lg:max-h-[38rem]">
-          {groups.length === 0 && <p className="p-3 text-sm text-muted">No endpoint matches “{q}”.</p>}
+        <nav aria-label={tr('pages.developers.endpoints')} className="max-h-[26rem] overflow-y-auto p-1.5 lg:max-h-[38rem]">
+          {groups.length === 0 && <p className="p-3 text-sm text-muted">{tr('pages.developers.noEndpointMatchesQ', { q })}</p>}
           {groups.map(([tag, eps]) => (
             <div key={tag} className="mb-2">
               <div className="px-2 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">{tag}</div>
@@ -797,7 +803,7 @@ function Explorer({ spec, base, lang, setLang }: { spec: OpenApi; base: string; 
             <div className="flex flex-wrap items-center gap-2">
               <MethodBadge m={ep.method} />
               <code className="font-mono text-sm font-semibold break-all">{ep.path}</code>
-              {resp === 'JobOut' && <Badge tone="info">Background job</Badge>}
+              {resp === 'JobOut' && <Badge tone="info">{tr('pages.developers.backgroundJob')}</Badge>}
             </div>
             {ep.op.summary && <h3 className="mt-2 font-semibold">{ep.op.summary}</h3>}
             {ep.op.description && <p className="mt-1 text-sm whitespace-pre-line text-muted">{ep.op.description.split('\n\n')[0]}</p>}
@@ -805,14 +811,14 @@ function Explorer({ spec, base, lang, setLang }: { spec: OpenApi; base: string; 
 
           {params.length > 0 && (
             <div>
-              <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">Parameters</h4>
+              <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{tr('pages.developers.parameters')}</h4>
               <ul className="space-y-1 text-sm">
                 {params.map((p) => (
                   <li key={`${p.in}-${p.name}`} className="flex flex-wrap items-baseline gap-2">
                     <code className="font-mono text-[12.5px] font-semibold">{p.name}</code>
                     <span className="text-xs text-muted">
                       {p.in} · {p.schema ? typeLabel(p.schema) : 'string'}
-                      {p.required ? ' · required' : ''}
+                      {p.required ? tr('pages.developers.required2') : ''}
                     </span>
                   </li>
                 ))}
@@ -822,28 +828,28 @@ function Explorer({ spec, base, lang, setLang }: { spec: OpenApi; base: string; 
 
           {bodySchema && (
             <div>
-              <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">Request body {body?.['multipart/form-data'] ? '(multipart/form-data)' : '(JSON)'}</h4>
+              <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{tr('pages.developers.requestBody')} {body?.['multipart/form-data'] ? '(multipart/form-data)' : '(JSON)'}</h4>
               <FieldsTable spec={spec} schema={bodySchema} />
               {resp === 'JobOut' && (
                 <p className="mt-2 text-xs text-muted">
-                  Also accepts <code className="font-mono">callback_url</code> and <code className="font-mono">callback_secret</code>: Folio POSTs the finished job there (see <a className="font-medium text-brand-700 hover:underline dark:text-brand-300" href="#webhooks">Webhooks</a>).
+                  {tr('pages.developers.alsoAccepts')} <code className="font-mono">callback_url</code> {tr('pages.developers.and')} <code className="font-mono">callback_secret</code>{tr('pages.developers.folioPostsTheFinishedJob')} <a className="font-medium text-brand-700 hover:underline dark:text-brand-300" href="#webhooks">{tr('pages.developers.webhooks')}</a>).
                 </p>
               )}
             </div>
           )}
 
           <div>
-            <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">Response</h4>
+            <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">{tr('pages.developers.response')}</h4>
             <p className="text-sm text-muted">
               <code className="font-mono">{resp ?? 'JSON'}</code>
-              {resp === 'JobOut' && ': poll GET /api/jobs/{job_id} until state is done, then read result.outputs.'}
-              {resp === 'ToolResult' && ': outputs holds the produced files; download each from its download_url.'}
+              {resp === 'JobOut' && tr('pages.developers.pollGetApiJobsJob')}
+              {resp === 'ToolResult' && tr('pages.developers.outputsHoldsTheProducedFiles')}
             </p>
           </div>
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">Example</h4>
+              <h4 className="text-xs font-semibold tracking-wide text-muted uppercase">{tr('pages.developers.example')}</h4>
               <LangTabs lang={lang} setLang={setLang} />
             </div>
             <CodeBlock code={snippet(lang, base, call)} label={`${LANGS.find((l) => l.value === lang)?.label} example for ${ep.method.toUpperCase()} ${ep.path}`} />
@@ -855,19 +861,440 @@ function Explorer({ spec, base, lang, setLang }: { spec: OpenApi; base: string; 
 }
 
 // ---------------------------------------------------------------------------
+// Account-event webhooks (GET/POST/PATCH/DELETE /api/developer/webhooks)
+// ---------------------------------------------------------------------------
+
+interface WebhookEvent {
+  name: string
+  description: string
+}
+
+interface WebhookSub {
+  id: string
+  url: string
+  description: string
+  events: string[]
+  active: boolean
+  created_at: string | null
+  last_status: { ok: boolean; status_code: number | null; error: string | null; event: string; at: string; attempts: number } | null
+  last_delivery_at: string | null
+  failure_count: number
+  secret_preview: string
+  secret: string | null
+}
+
+const WH = '/api/developer/webhooks'
+const REPO = 'https://github.com/mohannad-121/folio-pdf'
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e)
+}
+
+function groupOf(name: string): string {
+  return name.split('.')[0]
+}
+
+const GROUP_LABELS: Record<string, string> = { get share() { return translate('pages.developers.sharing') }, get form() { return translate('common.forms') }, get library() { return translate('common.library') }, get watch() { return translate('pages.developers.automation') }, get esign() { return translate('common.eSignatures') } }
+
+function SecretOnce({ secret, onDone }: { secret: string; onDone: () => void }) {
+  const tr = useT()
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(secret)
+      toast.success(tr('pages.developers.secretCopied'))
+    } catch {
+      toast.error(tr('pages.developers.couldNotCopySelectThe2'))
+    }
+  }
+  return (
+    <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
+      <p className="font-medium text-amber-800 dark:text-amber-200">{tr('pages.developers.copyTheSigningSecretNow')}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 overflow-x-auto rounded-md bg-surface px-2 py-1.5 font-mono text-[12.5px] break-all">{secret}</code>
+        <Button size="sm" variant="secondary" leftIcon={<Copy />} onClick={() => void copy()}>
+          {tr('common.copy')}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          {tr('common.done')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function EventPicker({ events, value, onChange }: { events: WebhookEvent[]; value: string[]; onChange: (v: string[]) => void }) {
+  const tr = useT()
+  const groups = useMemo(() => {
+    const m = new Map<string, WebhookEvent[]>()
+    for (const e of events) m.set(groupOf(e.name), [...(m.get(groupOf(e.name)) ?? []), e])
+    return [...m.entries()]
+  }, [events])
+  const all = value.includes('*')
+  const toggle = (name: string) => onChange(value.includes(name) ? value.filter((v) => v !== name) : [...value.filter((v) => v !== '*'), name])
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-medium">{tr('pages.developers.events')}</legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-brand-600" checked={all} onChange={() => onChange(all ? [] : ['*'])} />
+        {tr('pages.developers.allEventsIncludingOnesAdded')}
+      </label>
+      {!all && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {groups.map(([g, list]) => {
+            const pattern = `${g}.*`
+            const whole = value.includes(pattern)
+            return (
+              <div key={g} className="rounded-lg border border-border p-3">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" className="size-4 accent-brand-600" checked={whole} onChange={() => onChange(whole ? value.filter((v) => v !== pattern) : [...value.filter((v) => !v.startsWith(`${g}.`)), pattern])} />
+                  {GROUP_LABELS[g] ?? g} <span className="font-mono text-xs text-muted">{pattern}</span>
+                </label>
+                {!whole && (
+                  <ul className="mt-2 space-y-1">
+                    {list.map((e) => (
+                      <li key={e.name}>
+                        <label className="flex items-start gap-2 text-sm" title={e.description}>
+                          <input type="checkbox" className="mt-0.5 size-4 accent-brand-600" checked={value.includes(e.name)} onChange={() => toggle(e.name)} />
+                          <span>
+                            <span className="font-mono text-[12.5px]">{e.name}</span>
+                            <span className="block text-xs text-muted">{e.description}</span>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </fieldset>
+  )
+}
+
+function WebhookManager({ accounts }: { accounts: boolean }) {
+  const tr = useT()
+  const user = useAuth((s) => s.me?.user ?? null)
+  const [events, setEvents] = useState<WebhookEvent[]>([])
+  const [subs, setSubs] = useState<WebhookSub[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [url, setUrl] = useState('')
+  const [description, setDescription] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [secret, setSecret] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<WebhookSub | null>(null)
+  const urlId = useId()
+  const descId = useId()
+  const needsSignIn = accounts && !user
+
+  const load = async () => {
+    try {
+      const [ev, list] = await Promise.all([getJson<WebhookEvent[]>(`${WH}/events`), getJson<WebhookSub[]>(WH)])
+      setEvents(ev)
+      setSubs(list)
+      setLoadError(null)
+    } catch (e) {
+      setSubs([])
+      setLoadError(errorText(e))
+    }
+  }
+  useEffect(() => {
+    if (needsSignIn) return
+    let alive = true
+    Promise.all([getJson<WebhookEvent[]>(`${WH}/events`), getJson<WebhookSub[]>(WH)])
+      .then(([ev, list]) => {
+        if (!alive) return
+        setEvents(ev)
+        setSubs(list)
+      })
+      .catch((e: unknown) => {
+        if (!alive) return
+        setSubs([])
+        setLoadError(errorText(e))
+      })
+    return () => {
+      alive = false
+    }
+  }, [needsSignIn])
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!/^https?:\/\//i.test(url.trim())) {
+      setFormError(tr('pages.developers.enterAnHttpSUrl'))
+      return
+    }
+    if (!picked.length) {
+      setFormError(tr('pages.developers.chooseAtLeastOneEvent'))
+      return
+    }
+    setBusy('create')
+    setFormError(null)
+    try {
+      const sub = await sendJson<WebhookSub>('POST', WH, { url: url.trim(), events: picked, description: description.trim() })
+      setSecret(sub.secret)
+      setSubs((cur) => [...(cur ?? []), { ...sub, secret: null }])
+      setCreating(false)
+      setUrl('')
+      setDescription('')
+      setPicked([])
+      toast.success(tr('pages.developers.webhookAdded'))
+    } catch (err) {
+      if (!handleGatingError(err)) setFormError(errorText(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const patch = async (sub: WebhookSub, body: Partial<Pick<WebhookSub, 'active' | 'events' | 'url'>>) => {
+    setBusy(sub.id)
+    try {
+      const next = await sendJson<WebhookSub>('PATCH', `${WH}/${sub.id}`, body)
+      setSubs((cur) => (cur ?? []).map((s) => (s.id === sub.id ? next : s)))
+    } catch (err) {
+      if (!handleGatingError(err)) toast.error(tr('pages.developers.couldNotUpdateTheWebhook'), errorText(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const test = async (sub: WebhookSub) => {
+    setBusy(sub.id)
+    try {
+      const rec = await sendJson<{ ok: boolean; status_code: number | null; error: string | null }>('POST', `${WH}/${sub.id}/test`)
+      if (rec.ok) toast.success(tr('pages.developers.testDelivered'), tr('pages.developers.httpStatusCode', { status_code: String(rec.status_code) }))
+      else toast.error(tr('pages.developers.testDeliveryFailed'), rec.error ?? tr('pages.developers.httpStatusCode', { status_code: String(rec.status_code) }))
+      await load()
+    } catch (err) {
+      if (!handleGatingError(err)) toast.error(tr('pages.developers.couldNotSendATest'), errorText(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const rotate = async (sub: WebhookSub) => {
+    setBusy(sub.id)
+    try {
+      const next = await sendJson<WebhookSub>('POST', `${WH}/${sub.id}/rotate-secret`)
+      setSecret(next.secret)
+      setSubs((cur) => (cur ?? []).map((s) => (s.id === sub.id ? { ...next, secret: null } : s)))
+    } catch (err) {
+      if (!handleGatingError(err)) toast.error(tr('pages.developers.couldNotRotateTheSecret'), errorText(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const remove = async () => {
+    if (!removing) return
+    setBusy(removing.id)
+    try {
+      await sendJson('DELETE', `${WH}/${removing.id}`)
+      setSubs((cur) => (cur ?? []).filter((s) => s.id !== removing.id))
+      setRemoving(null)
+      toast.success(tr('pages.developers.webhookRemoved'))
+    } catch (err) {
+      toast.error(tr('pages.developers.couldNotRemoveTheWebhook'), errorText(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (needsSignIn) {
+    return <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted">{tr('pages.developers.signInToAddWebhooks')}</p>
+  }
+
+  return (
+    <div className="space-y-4">
+      {secret && <SecretOnce secret={secret} onDone={() => setSecret(null)} />}
+      {loadError && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {loadError}
+        </p>
+      )}
+      {subs === null ? (
+        <Skeleton className="h-24 rounded-xl" />
+      ) : subs.length === 0 && !creating ? (
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted">{tr('pages.developers.noWebhooksYetFolioCan')}</p>
+          <Button leftIcon={<Plus />} onClick={() => setCreating(true)}>
+            {tr('pages.developers.addWebhook')}
+          </Button>
+        </div>
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
+          {subs.map((s) => (
+            <li key={s.id} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate font-mono text-[13px]" title={s.url}>
+                    {s.url}
+                  </span>
+                  {!s.active && <Badge tone="neutral">{tr('common.paused')}</Badge>}
+                  {s.last_status && (s.last_status.ok ? <Badge tone="success">{tr('pages.developers.lastDeliveryOk')}</Badge> : <Badge tone="danger">{s.last_status.error ?? tr('pages.developers.lastDeliveryFailed')}</Badge>)}
+                </div>
+                {s.description && <p className="mt-0.5 text-sm text-muted">{s.description}</p>}
+                <p className="mt-1 flex flex-wrap gap-1">
+                  {s.events.map((ev) => (
+                    <code key={ev} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11.5px]">
+                      {ev}
+                    </code>
+                  ))}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {tr('pages.developers.secretSecretPreview', { secret_preview: s.secret_preview })}
+                  {s.last_delivery_at ? tr('pages.developers.lastSentValue', { value: new Date(s.last_delivery_at).toLocaleString() }) : tr('pages.developers.notSentYet')}
+                  {s.failure_count ? tr('pages.developers.failureCountFailedInA', { failure_count: s.failure_count }) : ''}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Switch size="sm" checked={s.active} disabled={busy === s.id} onChange={(on) => void patch(s, { active: on })} label={<span className="sr-only">{tr('common.active')}</span>} />
+                <Button size="sm" variant="secondary" loading={busy === s.id} onClick={() => void test(s)}>
+                  {tr('pages.developers.sendTest')}
+                </Button>
+                <Button size="sm" variant="ghost" leftIcon={<RefreshCw />} disabled={busy === s.id} onClick={() => void rotate(s)}>
+                  {tr('pages.developers.rotateSecret')}
+                </Button>
+                <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" leftIcon={<Trash2 />} aria-label={tr('pages.developers.removeWebhookUrl', { url: s.url })} onClick={() => setRemoving(s)}>
+                  {tr('common.remove')}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {creating ? (
+        <form onSubmit={(e) => void create(e)} className="space-y-4 rounded-xl border border-border bg-surface p-4" noValidate>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor={urlId} className="text-sm font-medium">
+                {tr('pages.developers.endpointUrl')}
+              </label>
+              <input id={urlId} type="url" inputMode="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/folio-webhook" className="mt-1 h-10 w-full rounded-lg border border-border bg-surface px-3 font-mono text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30" />
+            </div>
+            <div>
+              <label htmlFor={descId} className="text-sm font-medium">
+                {tr('common.description')} <span className="font-normal text-muted">{tr('pages.developers.optional')}</span>
+              </label>
+              <input id={descId} value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} placeholder={tr('pages.developers.crmSync')} className="mt-1 h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30" />
+            </div>
+          </div>
+          {events.length ? <EventPicker events={events} value={picked} onChange={setPicked} /> : <Skeleton className="h-24 rounded-lg" />}
+          {formError && (
+            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              {formError}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setCreating(false)} disabled={busy === 'create'}>
+              {tr('common.cancel')}
+            </Button>
+            <Button type="submit" loading={busy === 'create'}>
+              {tr('pages.developers.addWebhook')}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        subs !== null &&
+        subs.length > 0 && (
+          <div className="flex justify-end">
+            <Button variant="secondary" leftIcon={<Plus />} onClick={() => setCreating(true)}>
+              {tr('pages.developers.addWebhook')}
+            </Button>
+          </div>
+        )
+      )}
+      <Dialog open={!!removing} onClose={() => busy !== removing?.id && setRemoving(null)} size="sm" title={tr('pages.developers.removeThisWebhook')} description={tr('pages.developers.folioStopsSendingEventsTo')}>
+        <div className="flex justify-end gap-2 p-5">
+          <Button variant="ghost" onClick={() => setRemoving(null)}>
+            {tr('common.cancel')}
+          </Button>
+          <Button variant="danger" loading={!!removing && busy === removing.id} onClick={() => void remove()}>
+            {tr('common.remove')}
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// SDKs and connectors
+// ---------------------------------------------------------------------------
+
+function SdkLinks({ base }: { base: string }) {
+  const tr = useT()
+  const host = useMemo(() => {
+    try {
+      return new URL(base).host
+    } catch {
+      return ''
+    }
+  }, [base])
+  const downloadV2 = async () => {
+    try {
+      const doc = await getJson<unknown>(`/api/developer/openapi-v2${host ? `?host=${encodeURIComponent(host)}` : ''}`)
+      saveText('apiDefinition.swagger.json', JSON.stringify(doc, null, 2), 'application/json')
+    } catch {
+      toast.error(tr('pages.developers.couldNotBuildTheConnector'))
+    }
+  }
+  const cards: { title: string; body: ReactNode; href?: string; action?: ReactNode }[] = [
+    { title: tr('pages.developers.nodeTypescript'), body: <>{tr('pages.developers.helperLibraryUploadRuntoolWaitforjob')}</>, href: `${REPO}/tree/main/sdk/node` },
+    { title: 'Python', body: <>{tr('pages.developers.helperLibraryUploadRunTool')}</>, href: `${REPO}/tree/main/sdk/python` },
+    { title: tr('pages.developers.generatedClients'), body: <>{tr('pages.developers.typescriptPythonJavaAndC', { base })}</>, href: `${REPO}/tree/main/sdk` },
+    {
+      title: tr('pages.developers.powerAutomateLogicApps'),
+      body: <>{tr('pages.developers.customConnectorWithUploadfileConverttopdf')}</>,
+      href: `${REPO}/tree/main/integrations/power-automate`,
+      action: (
+        <Button size="sm" variant="secondary" leftIcon={<Download />} onClick={() => void downloadV2()}>
+          {tr('pages.developers.swagger20')}
+        </Button>
+      ),
+    },
+    { title: 'UiPath', body: <>{tr('pages.developers.templatesForTheHttpRequest')}</>, href: `${REPO}/tree/main/integrations/uipath` },
+  ]
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {cards.map((c) => (
+        <li key={c.title} className="flex flex-col rounded-xl border border-border bg-surface p-4">
+          <div className="font-semibold">{c.title}</div>
+          <p className="mt-1 flex-1 text-sm text-muted">{c.body}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {c.href && (
+              <a href={c.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+                <ExternalLink size={14} aria-hidden /> {tr('pages.developers.sourceAndDocs')}
+              </a>
+            )}
+            {c.action}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
 const TOC = [
-  { id: 'auth', label: 'Authentication' },
-  { id: 'quickstart', label: 'Quickstart' },
-  { id: 'explorer', label: 'Endpoint explorer' },
-  { id: 'webhooks', label: 'Webhooks' },
-  { id: 'embed', label: 'Embedding' },
-  { id: 'limits', label: 'Rate limits' },
+  { id: 'auth', get label() { return translate('pages.developers.authentication') } },
+  { id: 'quickstart', get label() { return translate('pages.developers.quickstart') } },
+  { id: 'explorer', get label() { return translate('pages.developers.endpointExplorer') } },
+  { id: 'webhooks', get label() { return translate('pages.developers.webhooks') } },
+  { id: 'account-webhooks', get label() { return translate('pages.developers.eventWebhooks') } },
+  { id: 'sdks', get label() { return translate('pages.developers.sdksConnectors') } },
+  { id: 'embed', get label() { return translate('pages.developers.embedding') } },
+  { id: 'limits', get label() { return translate('pages.developers.rateLimits') } },
 ]
 
 export default function Developers() {
+  const tr = useT()
   const base = useMemo(() => (API_BASE ? new URL(API_BASE, window.location.href).origin : window.location.origin), [])
   const { spec, error } = useOpenApi()
   const [lang, setLangState] = useState<Lang>(loadLang)
@@ -899,7 +1326,7 @@ export default function Developers() {
       const s = spec ?? (await getJson<OpenApi>('/openapi.json'))
       saveText('folio-openapi.json', JSON.stringify(s, null, 2), 'application/json')
     } catch {
-      toast.error('Could not download the OpenAPI description')
+      toast.error(tr('pages.developers.couldNotDownloadTheOpenapi'))
     }
   }
 
@@ -910,27 +1337,27 @@ export default function Developers() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:py-14">
       <header className="max-w-3xl">
         <Badge tone="brand" size="md">
-          <Code2 size={13} aria-hidden /> REST API {spec?.info?.version ? `· v${spec.info.version}` : ''}
+          <Code2 size={13} aria-hidden /> {tr('pages.developers.restApiValue', { value: spec?.info?.version ? `· v${spec.info.version}` : '' })}
         </Badge>
-        <h1 className="text-display mt-4 text-4xl text-balance sm:text-5xl">Build with Folio PDF</h1>
+        <h1 className="text-display mt-4 text-4xl text-balance sm:text-5xl">{tr('pages.developers.buildWithFolioPdf')}</h1>
         <p className="mt-3 text-base text-muted">
-          Every tool in Folio is an HTTP endpoint. Upload a file, call a tool, poll the job (or get a webhook) and download the result. This page is generated from the server you are on, <code className="font-mono text-fg">{base}</code>.
+          {tr('pages.developers.everyToolInFolioIs')} <code className="font-mono text-fg">{base}</code>.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
           <Button onClick={() => void downloadSpec()} leftIcon={<Download />}>
-            Download OpenAPI
+            {tr('pages.developers.downloadOpenapi')}
           </Button>
           <Button variant="secondary" onClick={() => saveText('folio_client.py', pythonClient(base), 'text/x-python')} leftIcon={<FileCode2 />}>
-            Python client
+            {tr('pages.developers.pythonClient')}
           </Button>
           <a href="/docs" target="_blank" rel="noopener" className="inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-fg">
-            <BookOpen size={16} aria-hidden /> Interactive docs
+            <BookOpen size={16} aria-hidden /> {tr('pages.developers.interactiveDocs')}
           </a>
         </div>
       </header>
 
       <div className="mt-12 grid gap-10 lg:grid-cols-[12rem_minmax(0,1fr)]">
-        <nav aria-label="On this page" className="hidden lg:block">
+        <nav aria-label={tr('pages.developers.onThisPage')} className="hidden lg:block">
           <ul className="sticky top-24 space-y-1 text-sm">
             {TOC.map((t) => (
               <li key={t.id}>
@@ -943,32 +1370,32 @@ export default function Developers() {
         </nav>
 
         <div className="min-w-0 space-y-14">
-          <Section id="auth" title="Authentication" icon={<KeyRound size={16} />} lead={accounts ? <>Send an API key in the Authorization header. Create keys in <Link className="font-medium text-brand-700 hover:underline dark:text-brand-300" to="/account?tab=api">Account → API keys</Link>{billing ? ' (part of the Max plan)' : ''}. Keys start with <code className="font-mono">folio_</code>; treat them like passwords.</> : <>This server runs without accounts, so requests need no key. On a hosted Folio with accounts, create a key under Account → API keys and send it as a Bearer token.</>}>
-            <CodeBlock label="Authorization header" code={['Authorization: Bearer folio_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '', `curl -H "Authorization: Bearer $FOLIO_API_KEY" ${base}/api/auth/me`].join('\n')} />
+          <Section id="auth" title={tr('pages.developers.authentication')} icon={<KeyRound size={16} />} lead={accounts ? <>{tr('pages.developers.sendAnApiKeyIn')} <Link className="font-medium text-brand-700 hover:underline dark:text-brand-300" to="/account?tab=api">{tr('pages.developers.accountApiKeys')}</Link>{billing ? tr('pages.developers.partOfTheMaxPlan') : ''}{tr('pages.developers.keysStartWith')} <code className="font-mono">folio_</code>{tr('pages.developers.treatThemLikePasswords')}</> : <>{tr('pages.developers.thisServerRunsWithoutAccounts')}</>}>
+            <CodeBlock label={tr('pages.developers.authorizationHeader')} code={['Authorization: Bearer folio_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '', `curl -H "Authorization: Bearer $FOLIO_API_KEY" ${base}/api/auth/me`].join('\n')} />
             <ul className="grid gap-3 text-sm sm:grid-cols-3">
               <li className="rounded-xl border border-border bg-surface p-4">
-                <div className="font-semibold">401 invalid_api_key</div>
-                <p className="mt-1 text-muted">The key is wrong or was revoked.</p>
+                <div className="font-semibold">{tr('pages.developers.n401InvalidApiKey')}</div>
+                <p className="mt-1 text-muted">{tr('pages.developers.theKeyIsWrongOr')}</p>
               </li>
               <li className="rounded-xl border border-border bg-surface p-4">
-                <div className="font-semibold">402 upgrade_required</div>
-                <p className="mt-1 text-muted">The tool or option needs a higher plan; detail.required_plan names it.</p>
+                <div className="font-semibold">{tr('pages.developers.n402UpgradeRequired')}</div>
+                <p className="mt-1 text-muted">{tr('pages.developers.theToolOrOptionNeeds')}</p>
               </li>
               <li className="rounded-xl border border-border bg-surface p-4">
-                <div className="font-semibold">429 daily_limit</div>
-                <p className="mt-1 text-muted">The daily task quota is used up; detail.reset_at says when it resets.</p>
+                <div className="font-semibold">{tr('pages.developers.n429DailyLimit')}</div>
+                <p className="mt-1 text-muted">{tr('pages.developers.theDailyTaskQuotaIs')}</p>
               </li>
             </ul>
           </Section>
 
-          <Section id="quickstart" title="Quickstart" icon={<Code2 size={16} />} lead={<>Upload → run a tool → poll the job → download. Files are kept for about {ttlHours} hours, then removed automatically.</>}>
+          <Section id="quickstart" title={tr('pages.developers.quickstart')} icon={<Code2 size={16} />} lead={<>{tr('pages.developers.uploadRunAToolPoll', { ttlHours })}</>}>
             <div className="flex justify-end">
               <LangTabs lang={lang} setLang={setLang} />
             </div>
-            <CodeBlock code={quickstart(lang, base)} label="Quickstart" />
+            <CodeBlock code={quickstart(lang, base)} label={tr('pages.developers.quickstart')} />
           </Section>
 
-          <Section id="explorer" title="Endpoint explorer" icon={<Search size={16} />} lead="All endpoints on this server, grouped by area, with request fields and a ready-to-run example.">
+          <Section id="explorer" title={tr('pages.developers.endpointExplorer')} icon={<Search size={16} />} lead={tr('pages.developers.allEndpointsOnThisServer')}>
             {error ? (
               <p role="alert" className="text-sm text-red-600 dark:text-red-400">
                 {error}
@@ -985,54 +1412,71 @@ export default function Developers() {
 
           <Section
             id="webhooks"
-            title="Webhooks"
+            title={tr('pages.developers.webhooks')}
             icon={<Webhook size={16} />}
             lead={
               <>
-                Add <code className="font-mono">callback_url</code> to the JSON body of any endpoint that returns a job. When the job finishes, Folio POSTs the final job object (the same JSON as GET /api/jobs/{'{job_id}'}) to that URL.
+                {tr('common.add2')} <code className="font-mono">callback_url</code> {tr('pages.developers.toTheJsonBodyOf')}
               </>
             }
           >
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div className="rounded-xl border border-border bg-surface p-4">
-                <dt className="font-semibold">Signature</dt>
+                <dt className="font-semibold">{tr('common.signature')}</dt>
                 <dd className="mt-1 text-muted">
-                  <code className="font-mono">{hooks?.signature_header ?? 'X-Folio-Signature'}: sha256=&lt;hex&gt;</code>, an HMAC-SHA256 of the raw body. The key is <code className="font-mono">callback_secret</code> from the request, else your webhook secret ({accounts ? <Link className="font-medium text-brand-700 hover:underline dark:text-brand-300" to="/account?tab=api">Account → API keys</Link> : 'PUT /api/developer/webhook-secret'}), else the server's <code className="font-mono">FOLIO_WEBHOOK_SECRET</code>{hooks ? (hooks.server_secret_configured ? ' (set on this server)' : ' (not set on this server)') : ''}.
+                  <code className="font-mono">{hooks?.signature_header ?? 'X-Folio-Signature'}: sha256=&lt;hex&gt;</code>{tr('pages.developers.anHmacSha256OfThe')} <code className="font-mono">callback_secret</code> {tr('pages.developers.fromTheRequestElseYour')}{accounts ? <Link className="font-medium text-brand-700 hover:underline dark:text-brand-300" to="/account?tab=api">{tr('pages.developers.accountApiKeys')}</Link> : tr('pages.developers.putApiDeveloperWebhookSecret')}{tr('pages.developers.elseTheServers')} <code className="font-mono">FOLIO_WEBHOOK_SECRET</code>{hooks ? (hooks.server_secret_configured ? tr('pages.developers.setOnThisServer') : tr('pages.developers.notSetOnThisServer')) : ''}.
                 </dd>
               </div>
               <div className="rounded-xl border border-border bg-surface p-4">
-                <dt className="font-semibold">Delivery</dt>
+                <dt className="font-semibold">{tr('pages.developers.delivery')}</dt>
                 <dd className="mt-1 text-muted">
-                  {hooks?.retries ?? 3} retries with backoff ({(hooks?.backoff_seconds ?? [1, 4, 16]).join('s, ')}s) on network errors, timeouts, 5xx, 408 and 429. {hooks?.timeout_seconds ?? 10}s timeout per attempt; redirects are not followed. Answer with any 2xx.
+                  {tr('pages.developers.retriesRetriesWithBackoffBackoff', { retries: hooks?.retries ?? 3, backoff_seconds: (hooks?.backoff_seconds ?? [1, 4, 16]).join('s, '), timeout_seconds: hooks?.timeout_seconds ?? 10 })}
                 </dd>
               </div>
               <div className="rounded-xl border border-border bg-surface p-4">
-                <dt className="font-semibold">Headers</dt>
+                <dt className="font-semibold">{tr('pages.developers.headers')}</dt>
                 <dd className="mt-1 text-muted">
                   {(hooks?.headers ?? ['X-Folio-Event', 'X-Folio-Job-Id', 'X-Folio-Delivery', 'X-Folio-Timestamp']).map((h) => (
                     <code key={h} className="me-2 font-mono">
                       {h}
                     </code>
                   ))}
-                  · events: {(hooks?.events ?? ['job.done', 'job.error']).join(', ')}
+                  {tr('pages.developers.events2')} {(hooks?.events ?? ['job.done', 'job.error']).join(', ')}
                 </dd>
               </div>
               <div className="rounded-xl border border-border bg-surface p-4">
                 <dt className="flex items-center gap-1.5 font-semibold">
-                  <ShieldCheck size={15} aria-hidden /> Network safety
+                  <ShieldCheck size={15} aria-hidden /> {tr('pages.developers.networkSafety')}
                 </dt>
-                <dd className="mt-1 text-muted">Only public http(s) addresses are called. Private, loopback and link-local targets are refused, and the address is re-checked before every attempt. GET /api/jobs/{'{job_id}'}/deliveries lists each attempt.</dd>
+                <dd className="mt-1 text-muted">{tr('pages.developers.onlyPublicHttpSAddresses')}</dd>
               </div>
             </dl>
             <div className="flex justify-end">
               <LangTabs lang={lang === 'js' ? 'node' : lang} setLang={setLang} only={['curl', 'python', 'node']} />
             </div>
-            <CodeBlock code={webhookVerify(lang === 'js' ? 'node' : lang)} label="Webhook example" />
+            <CodeBlock code={webhookVerify(lang === 'js' ? 'node' : lang)} label={tr('pages.developers.webhookExample')} />
           </Section>
 
-          <Section id="embed" title="Embedding the viewer" icon={<FileCode2 size={16} />} lead={<>Show any uploaded PDF on your own site with a read-only viewer. Open a document in Folio and choose “Share & embed” in the toolbar to generate the code.</>}>
+          <Section
+            id="account-webhooks"
+            title={tr('pages.developers.eventWebhooks')}
+            icon={<Webhook size={16} />}
+            lead={
+              <>
+                {tr('pages.developers.subscribeAnEndpointToAccount')} <code className="font-mono">{'{"id","event","created_at","data"}'}</code> {tr('pages.developers.signedWithThatSubscriptionsOwn')}<code className="font-mono">X-Folio-Signature-V2: t=&lt;unix&gt;,v1=&lt;hmac of "t.body"&gt;</code>{tr('pages.developers.whichAlsoCoversTheTimestamp')} <code className="font-mono">X-Folio-Signature</code>{tr('pages.developers.withTheSameRetriesAnd')} <code className="font-mono">esign.*</code> {tr('pages.developers.matchAWholeGroup')}
+              </>
+            }
+          >
+            <WebhookManager accounts={accounts} />
+          </Section>
+
+          <Section id="sdks" title={tr('pages.developers.sdksConnectors')} icon={<Boxes size={16} />} lead={tr('pages.developers.smallHelperLibrariesForThe')}>
+            <SdkLinks base={base} />
+          </Section>
+
+          <Section id="embed" title={tr('pages.developers.embeddingTheViewer')} icon={<FileCode2 size={16} />} lead={<>{tr('pages.developers.showAPdfOnYour')}</>}>
             <CodeBlock
-              label="Embed code"
+              label={tr('pages.developers.embedCode')}
               code={[
                 `<iframe src="${base}/embed/FILE_ID?page=1&toolbar=1&download=0&theme=auto"`,
                 '        title="Document" width="100%" height="600" style="border:0"></iframe>',
@@ -1041,9 +1485,14 @@ export default function Developers() {
                 '<div id="viewer"></div>',
                 `<script src="${base}/embed.js"></script>`,
                 '<script>',
-                "  const viewer = FolioEmbed.create('#viewer', { fileId: 'FILE_ID', download: false, height: '600px' })",
-                "  viewer.on('page', (e) => console.log('page', e.page))",
-                "  viewer.on('selection', (e) => console.log(e.text))",
+                "  const viewer = FolioEmbed.create('#viewer', {",
+                "    shareToken: 'SHARE_TOKEN',      // or fileId: 'FILE_ID', or docId: 'DOC_ID'",
+                "    annotations: true, height: '600px',",
+                "    onEvent: (e) => analytics.track('pdf_' + e.type, e),",
+                '  })',
+                "  viewer.on('pageview', (e) => console.log('read page', e.page, 'for', e.ms, 'ms'))",
+                "  viewer.on('annotationsChanged', (e) => localStorage.setItem('notes', e.json))",
+                "  viewer.loadAnnotations(JSON.parse(localStorage.getItem('notes') || '[]'))",
                 '  viewer.goto(3); viewer.search("total")',
                 '</script>',
               ].join('\n')}
@@ -1053,10 +1502,10 @@ export default function Developers() {
                 <thead className="bg-surface-2 text-xs text-muted">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-medium">
-                      Query option
+                      {tr('pages.developers.queryOption')}
                     </th>
                     <th scope="col" className="px-3 py-2 font-medium">
-                      Effect
+                      {tr('pages.developers.effect')}
                     </th>
                   </tr>
                 </thead>
@@ -1068,6 +1517,7 @@ export default function Developers() {
                     ['zoom=width|page|125', 'Initial zoom (fit width by default)'],
                     ['theme=auto|light|dark', 'Color theme'],
                     ['q=invoice', 'Search on load'],
+                    ['annotations=1', 'Comment tool: readers click the page to add notes; they are sent to your page (annotationsChanged), never stored by Folio'],
                     ['origin=https://your.site', 'Only post events to (and accept commands from) that origin; embed.js sets it'],
                   ].map(([k, v]) => (
                     <tr key={k}>
@@ -1078,12 +1528,49 @@ export default function Developers() {
                 </tbody>
               </table>
             </div>
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full min-w-[30rem] text-left text-sm">
+                <caption className="sr-only">{tr('pages.developers.postmessageProtocol')}</caption>
+                <thead className="bg-surface-2 text-xs text-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      {tr('common.message')}
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      {tr('pages.developers.directionAndMeaning')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {[
+                    ["{type:'goto', page}", 'Host → viewer: go to a page'],
+                    ["{type:'search', q}", 'Host → viewer: search and highlight'],
+                    ["{type:'zoom', zoom}", "Host → viewer: 'width', 'page' or a percentage"],
+                    ["{type:'loadAnnotations', annotations}", 'Host → viewer: show saved notes (an array or its JSON) when annotations=1'],
+                    ['ready {pageCount, page}', 'Viewer → host: the document is displayed'],
+                    ['open {kind, name, pageCount}', "Viewer → host: which document opened ('file', 'share' or 'library')"],
+                    ['page {page, pageCount}', 'Viewer → host: the current page changed'],
+                    ['pageview {page, ms}', 'Viewer → host: time spent on a page, sent when the reader moves on or leaves'],
+                    ['selection {text, page}', 'Viewer → host: selected text'],
+                    ['search {q, count}', 'Viewer → host: a search finished (also sent as searchresults)'],
+                    ['download · print', 'Viewer → host: the reader downloaded or printed (only when allowed)'],
+                    ['annotationsChanged {annotations, json}', 'Viewer → host: notes were added, edited or deleted'],
+                    ['error {message}', 'Viewer → host: the document could not be shown'],
+                  ].map(([k, v]) => (
+                    <tr key={k}>
+                      <td className="px-3 py-2 font-mono text-[12.5px]">{k}</td>
+                      <td className="px-3 py-2 text-muted">{v}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <p className="text-sm text-muted">
-              postMessage API: send <code className="font-mono">{"{type:'goto', page}"}</code>, <code className="font-mono">{"{type:'search', q}"}</code> or <code className="font-mono">{"{type:'zoom', zoom}"}</code> to the iframe; it emits <code className="font-mono">ready</code>, <code className="font-mono">page</code>, <code className="font-mono">selection</code>, <code className="font-mono">searchresults</code> and <code className="font-mono">error</code> events tagged <code className="font-mono">source: 'folio-embed'</code>. Embedded files follow the same {ttlHours}-hour retention as uploads.
+              {tr('pages.developers.everyEventIsTagged')} <code className="font-mono">source: 'folio-embed'</code>{tr('pages.developers.withEmbedJsUse')} <code className="font-mono">viewer.on(type, fn)</code> {tr('pages.developers.orThe')} <code className="font-mono">onEvent</code> {tr('pages.developers.optionAShareLinksOwn', { ttlHours })}
             </p>
           </Section>
 
-          <Section id="limits" title="Rate limits" icon={<ShieldCheck size={16} />} lead={billing ? 'Limits follow the plan of the account that owns the API key. A task is one tool run; reading files, rendering pages and polling jobs are free.' : 'This server runs without plans: there is no daily quota and the only limit is the upload size set by the administrator.'}>
+          <Section id="limits" title={tr('pages.developers.rateLimits')} icon={<ShieldCheck size={16} />} lead={billing ? tr('pages.developers.limitsFollowThePlanOf') : tr('pages.developers.thisServerRunsWithoutPlans')}>
             {billing ? (
               plansLive || plans.tiers.length ? (
                 <div className="overflow-x-auto rounded-xl border border-border">
@@ -1101,11 +1588,11 @@ export default function Developers() {
                       {plans.tiers.map((t) => (
                         <tr key={t.id}>
                           <td className="px-3 py-2 font-semibold">{t.name}</td>
-                          <td className="px-3 py-2 text-muted">{t.limits.daily_tasks ?? 'Unlimited'}</td>
+                          <td className="px-3 py-2 text-muted">{t.limits.daily_tasks ?? tr('pages.developers.unlimited')}</td>
                           <td className="px-3 py-2 text-muted">{formatMb(t.limits.max_file_mb)}</td>
-                          <td className="px-3 py-2 text-muted">{t.limits.max_files_per_task ?? 'Unlimited'}</td>
-                          <td className="px-3 py-2 text-muted">{t.limits.batch ? 'Yes' : '—'}</td>
-                          <td className="px-3 py-2 text-muted">{t.limits.api_access ? 'Yes' : '—'}</td>
+                          <td className="px-3 py-2 text-muted">{t.limits.max_files_per_task ?? tr('pages.developers.unlimited')}</td>
+                          <td className="px-3 py-2 text-muted">{t.limits.batch ? tr('common.yes') : '—'}</td>
+                          <td className="px-3 py-2 text-muted">{t.limits.api_access ? tr('common.yes') : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1115,7 +1602,7 @@ export default function Developers() {
                 <Skeleton className="h-40 rounded-xl" />
               )
             ) : null}
-            <p className="text-xs text-muted">Live from GET /api/plans. When a limit is hit the API answers 402 or 429 with a machine-readable detail.code.</p>
+            <p className="text-xs text-muted">{tr('pages.developers.liveFromGetApiPlans')}</p>
           </Section>
         </div>
       </div>

@@ -717,3 +717,77 @@ def test_raster_renders_are_pixel_capped(client, monkeypatch):
     assert img[2] * img[3] <= 250_000
     res = _prepare(client, f["file_id"], print_as_image_dpi=300)
     assert any("too large to rasterise" in w for w in res["warnings"])
+
+
+# ---- viewer print dialog: custom percent, pages per sheet, layers as shown -----------------------------
+
+
+def test_prepare_custom_percent(client):
+    f = upload(client, _labelled(1), "one.pdf")
+    res = _prepare(client, f["file_id"], paper="A4", scaling="custom", percent=50)
+    assert res["data"]["percent"] == 50 and res["data"]["placements"][0]["scale_percent"] == 50.0
+    out = _open(download(client, res["outputs"][0]))
+    words = [w for w in out[0].get_text("words") if w[4].startswith("Label")]
+    # the 18 pt label is half size, and the page is centred on the sheet
+    assert words and abs((words[0][3] - words[0][1]) - 0.5 * 18 * 1.16) < 3
+    res = _prepare(client, f["file_id"], scaling="fit")
+    assert res["data"]["percent"] is None
+
+
+def test_prepare_pages_per_sheet_orders_and_borders(client):
+    f = upload(client, _labelled(5), "five.pdf")
+    res = _prepare(client, f["file_id"], paper="A4", pages_per_sheet=4, nup_borders=True)
+    data = res["data"]
+    assert data["pages_per_sheet"] == 4 and data["output_pages"] == 2
+    assert data["placements"][0]["source_pages"] == [1, 2, 3, 4] and data["placements"][1]["source_pages"] == [5]
+    out = _open(download(client, res["outputs"][0]))
+    assert out.page_count == 2
+    page = out[0]
+    assert abs(page.rect.width - A4[0]) < 1 and abs(page.rect.height - A4[1]) < 1
+    pos = {w[4]: (w[0], w[1]) for w in page.get_text("words") if w[4].startswith("Label")}
+    assert set(pos) == {"Label01", "Label02", "Label03", "Label04"}
+    # horizontal: 1 2 / 3 4
+    assert pos["Label01"][0] < pos["Label02"][0] and abs(pos["Label01"][1] - pos["Label02"][1]) < 1
+    assert pos["Label03"][1] > pos["Label01"][1] and pos["Label03"][0] < pos["Label04"][0]
+    assert len([d for d in page.get_drawings() if d.get("items")]) >= 4  # one border per page
+
+    def layout(order: str) -> dict[str, tuple[float, float]]:
+        r = _prepare(client, f["file_id"], pages_per_sheet=4, nup_order=order)
+        pg = _open(download(client, r["outputs"][0]))[0]
+        return {w[4]: (w[0], w[1]) for w in pg.get_text("words") if w[4].startswith("Label")}
+
+    v = layout("vertical")  # 1 3 / 2 4
+    assert abs(v["Label01"][0] - v["Label02"][0]) < 1 and v["Label02"][1] > v["Label01"][1]
+    assert v["Label03"][0] > v["Label01"][0]
+    hr = layout("horizontal-reversed")  # 2 1 / 4 3
+    assert hr["Label01"][0] > hr["Label02"][0] and abs(hr["Label01"][1] - hr["Label02"][1]) < 1
+    vr = layout("vertical-reversed")  # 3 1 / 4 2
+    assert vr["Label01"][0] > vr["Label03"][0] and vr["Label02"][1] > vr["Label01"][1]
+
+
+def test_prepare_two_up_landscape_sheet_and_duplex_copies(client):
+    f = upload(client, _labelled(3), "three.pdf")
+    res = _prepare(client, f["file_id"], paper="A4", pages_per_sheet=2, duplex="long-edge", copies_collated=2)
+    data = res["data"]
+    # 3 pages, 2-up -> 2 faces per copy (already even), 2 copies -> 4 faces
+    assert data["output_pages"] == 4
+    out = _open(download(client, res["outputs"][0]))
+    assert out[0].rect.width > out[0].rect.height  # two portrait pages side by side on landscape paper
+    assert _labels(out) == ["Label01", "Label03", "Label01", "Label03"]
+    for n in (6, 9, 16):
+        r = _prepare(client, f["file_id"], pages_per_sheet=n)
+        assert r["data"]["output_pages"] == 1
+    assert client.post("/api/printing/prepare", json={"file_id": f["file_id"], "pages_per_sheet": 3}).status_code == 422
+
+
+def test_prepare_layers_as_shown(client):
+    data = _layered_pdf()
+    f = upload(client, data, "layers.pdf")
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        xrefs = {str(o.Name): o.objgen[0] for o in pdf.Root.OCProperties.OCGs}
+    states = {str(xrefs["Hidden"]): True, str(xrefs["ScreenOnly"]): False}
+    res = _prepare(client, f["file_id"], layers="current", layer_states=states)
+    text = _open(download(client, res["outputs"][0]))[0].get_text()
+    assert "HiddenText" in text and "ScreenText" not in text
+    res = _prepare(client, f["file_id"], layers="current")
+    assert "HiddenText" not in _open(download(client, res["outputs"][0]))[0].get_text()

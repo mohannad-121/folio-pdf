@@ -41,10 +41,11 @@ router = APIRouter(prefix="/api/scripting", tags=["scripting"])
 
 # ---- plan gating (merged into app.plans at import time) ----------------------------------------
 
-TOOL_TIERS: dict[str, str] = {"javascript-manager": "pro", "javascript-lint": "pro"}
+TOOL_TIERS: dict[str, str] = {"javascript-manager": "pro", "javascript-lint": "pro", "javascript-editor": "pro"}
 TOOL_LABELS: dict[str, str] = {
     "javascript-manager": "PDF JavaScript and actions manager",
     "javascript-lint": "PDF JavaScript linter",
+    "javascript-editor": "PDF JavaScript editor",
 }
 ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("GET", "/api/scripting/{file_id}"): "javascript-manager",
@@ -58,6 +59,9 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/scripting/field-actions"): "javascript-manager",
     ("POST", "/api/scripting/field-actions/remove"): "javascript-manager",
     ("POST", "/api/scripting/remove-all"): "javascript-manager",
+    ("POST", "/api/scripting/document-actions"): "javascript-manager",
+    ("POST", "/api/scripting/document-actions/remove"): "javascript-manager",
+    ("POST", "/api/scripting/calc-order"): "javascript-manager",
     ("POST", "/api/scripting/lint"): "javascript-lint",
 }
 MULTI_INPUT_TOOLS: set[str] = set()
@@ -75,6 +79,8 @@ _MAX_ANNOT_ROWS = 500
 # ---- event vocabularies -------------------------------------------------------------------------
 
 DOC_EVENTS = {"/WC": "will-close", "/WS": "will-save", "/DS": "did-save", "/WP": "will-print", "/DP": "did-print"}
+DOC_EVENT_KEYS = {v: k for k, v in DOC_EVENTS.items()}
+DocEvent = Literal["will-close", "will-save", "did-save", "will-print", "did-print"]
 PAGE_EVENTS = {"open": "/O", "close": "/C"}
 PAGE_EVENT_LABELS = {v: k for k, v in PAGE_EVENTS.items()}
 FIELD_EVENTS = {"keystroke": "/K", "format": "/F", "validate": "/V", "calculate": "/C"}
@@ -170,6 +176,22 @@ class FieldActionRemoveRequest(_Base):
     event: str | None = Field(default=None, description="Event; omit for every event")
 
 
+class DocumentActionRequest(_Base):
+    event: DocEvent
+    js: str
+    mode: Literal["replace", "append"] = "replace"
+
+
+class DocumentActionRemoveRequest(_Base):
+    event: DocEvent | Literal["all"] = "all"
+
+
+class CalcOrderRequest(_Base):
+    order: list[str] = Field(
+        min_length=1, max_length=5000, description="Fully qualified field names in calculation order"
+    )
+
+
 class RemoveAllRequest(_Base):
     strip_launch: bool = False
     strip_xfa: bool = False
@@ -192,6 +214,9 @@ RunAction = Literal[
     "remove-page-actions",
     "add-field-action",
     "remove-field-actions",
+    "add-document-action",
+    "remove-document-action",
+    "set-calc-order",
     "remove-all",
 ]
 
@@ -210,6 +235,10 @@ class RunRequest(_Base):
     )
     field: str | None = None
     field_event: str | None = Field(default=None, description="default/empty: keystroke when adding, all when removing")
+    doc_event: DocEvent | Literal["all"] | None = Field(
+        default=None, description="Document actions: will-close, will-save, did-save, will-print, did-print"
+    )
+    order: str | None = Field(default=None, description="Calculation order: field names, comma or newline separated")
     mode: Literal["replace", "append"] = "replace"
     strip_launch: bool = False
     strip_xfa: bool = False
@@ -965,6 +994,7 @@ def inventory(pdf: pikepdf.Pdf, include_code: bool = True) -> dict[str, Any]:
         "annotation_actions": annot_actions,
         "bookmark_actions": bookmark_actions,
         "other_actions": other_actions,
+        "calc_order": calc_order,
         "risks": risks,
     }
 
@@ -1206,6 +1236,68 @@ def remove_field_actions(pdf: pikepdf.Pdf, field: str | None, event: str | None)
         if ev in (None, "calculate"):
             _calc_order(pdf, node, add=False)
     return removed
+
+
+def set_document_action(pdf: pikepdf.Pdf, event: str, js: str, mode: str) -> None:
+    """Install a document event script (``/Root /AA /WC`` ... ``/DP``)."""
+    _check_code(js)
+    root = pdf.Root
+    if not _is_dict(root.get("/AA")):
+        root.AA = Dictionary()
+    _set_or_append(pdf, root.AA, DOC_EVENT_KEYS[event], js, mode)
+
+
+def remove_document_actions(pdf: pikepdf.Pdf, event: str) -> int:
+    root = pdf.Root
+    aa = root.get("/AA")
+    if not _is_dict(aa):
+        return 0
+    keys = list(DOC_EVENT_KEYS.values()) if event == "all" else [DOC_EVENT_KEYS[event]]
+    removed = 0
+    for k in keys:
+        if k in aa:
+            removed += max(1, sum(1 for _ in _chain(aa[k])))
+            del aa[k]
+    if not aa.keys():
+        del root["/AA"]
+    return removed
+
+
+def set_calc_order(pdf: pikepdf.Pdf, order: list[str]) -> dict[str, Any]:
+    """Rewrite ``/AcroForm /CO``: the listed fields first, in order, then any other calculated field."""
+    fields = list(_iter_fields(pdf))
+    if not fields:
+        raise HTTPException(status_code=404, detail="This PDF has no form fields")
+    by_name = {name: node for name, node, _ in fields}
+    seen: set[str] = set()
+    names: list[str] = []
+    for raw in order:
+        n = (raw or "").strip()
+        if not n or n in seen:
+            continue
+        if n not in by_name:
+            raise HTTPException(status_code=400, detail=f"No field named '{n}'")
+        seen.add(n)
+        names.append(n)
+    if not names:
+        raise HTTPException(status_code=400, detail="Give at least one field name")
+
+    def has_calc(node: Dictionary) -> bool:
+        aa = node.get("/AA")
+        return _is_dict(aa) and "/C" in aa
+
+    warnings = [
+        f"'{n}' has no calculate script; it is listed but does nothing" for n in names if not has_calc(by_name[n])
+    ]
+    appended = [n for n, node, _ in fields if n not in seen and has_calc(node)]
+    nodes = []
+    for n in names + appended:
+        node = by_name[n]
+        if not node.is_indirect:
+            node = pdf.make_indirect(node)
+        nodes.append(node)
+    pdf.Root.AcroForm.CO = Array(nodes)
+    return {"calc_order": names + appended, "appended": appended, "warnings": warnings}
 
 
 class _Stripper:
@@ -2041,6 +2133,44 @@ def strip_all(req: RemoveAllRequest):
     return res
 
 
+@router.post("/document-actions", response_model=ToolResult)
+def document_action(req: DocumentActionRequest):
+    """Set a document event script: will-close, will-save, did-save, will-print or did-print."""
+    pdf, sf = _open(req.file_id, req.password)
+    with pdf:
+        set_document_action(pdf, req.event, req.js, req.mode)
+        res = _save(pdf, sf, "-doc-actions")
+    res.data = {"event": req.event, "mode": req.mode}
+    res.warnings = _lint_warnings(req.js, f"Document {req.event}")
+    return res
+
+
+@router.post("/document-actions/remove", response_model=ToolResult)
+def remove_document_action(req: DocumentActionRemoveRequest):
+    pdf, sf = _open(req.file_id, req.password)
+    with pdf:
+        n = remove_document_actions(pdf, req.event)
+        if not n:
+            raise HTTPException(status_code=404, detail="No matching document actions to remove")
+        res = _save(pdf, sf, "-doc-actions")
+    res.data = {"removed": {"document_actions": n}, "event": req.event}
+    return res
+
+
+@router.post("/calc-order", response_model=ToolResult)
+def calc_order(req: CalcOrderRequest):
+    """Set the form calculation order (``/AcroForm /CO``)."""
+    pdf, sf = _open(req.file_id, req.password)
+    with pdf:
+        info = set_calc_order(pdf, req.order)
+        res = _save(pdf, sf, "-calc-order")
+    res.data = {"calc_order": info["calc_order"], "appended": info["appended"]}
+    res.warnings = list(info["warnings"])
+    if info["appended"]:
+        res.warnings.append("Calculated fields not in your list were kept at the end: " + ", ".join(info["appended"]))
+    return res
+
+
 @router.post("/run", response_model=ToolResult)
 def run(req: RunRequest):
     """Single entry point for the generic tool form."""
@@ -2114,6 +2244,27 @@ def run(req: RunRequest):
         return remove_field_action(
             FieldActionRemoveRequest(file_id=req.file_id, password=req.password, field=req.field or None, event=fev)
         )
+    if a == "add-document-action":
+        if req.doc_event in (None, "all"):
+            raise HTTPException(status_code=400, detail="Choose the document event (will-close, will-save...)")
+        return document_action(
+            DocumentActionRequest(
+                file_id=req.file_id,
+                password=req.password,
+                event=req.doc_event,
+                js=_check_code(req.code, "code"),
+                mode=req.mode,
+            )
+        )
+    if a == "remove-document-action":
+        return remove_document_action(
+            DocumentActionRemoveRequest(file_id=req.file_id, password=req.password, event=req.doc_event or "all")
+        )
+    if a == "set-calc-order":
+        names = [n.strip() for n in re.split(r"[,\n]", req.order or "") if n.strip()]
+        if not names:
+            raise HTTPException(status_code=400, detail="List the calculated fields in order")
+        return calc_order(CalcOrderRequest(file_id=req.file_id, password=req.password, order=names))
     return strip_all(
         RemoveAllRequest(
             file_id=req.file_id, password=req.password, strip_launch=req.strip_launch, strip_xfa=req.strip_xfa

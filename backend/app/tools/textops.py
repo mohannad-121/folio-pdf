@@ -11,7 +11,10 @@ How a replacement works (there is no reflow in PDF, so this is glyph surgery):
    ``PDF_REDACT_LINE_ART_NONE`` deletes only those glyphs from the content stream; images, vector
    art and the rest of the text stay in place. Redaction annotations the user had already placed on
    the page are parked under a private subtype while this happens, so they are *not* applied.
-3. The replacement is written at the original baseline origin and direction with a base-14 font
+3. The replacement is written at the original baseline origin and direction in the original font
+   when the document embeds a reusable program for it that has every glyph (subset fonts get a
+   Unicode cmap rebuilt from the text they already show), else an installed copy of the same family
+   (see :mod:`app.fontmatch`), else a base-14 font
    picked from the original span's flags (serif / sans / mono, bold, italic), in the original size,
    colour and visibility (invisible OCR text stays invisible). When it is wider than the hole it
    shrinks (``shrink_to_fit``). Characters outside Latin-1 embed the base-14 face's full program
@@ -34,6 +37,7 @@ import pymupdf
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from .. import fontmatch
 from ..pdfutil import file_out, open_pdf, save_doc, with_suffix
 from ..schemas import ToolResult, parse_page_spec
 from ..storage import StoredFile, store
@@ -431,20 +435,46 @@ class _FontChoice:
 
 def _base14(span: _Span) -> str:
     """Closest base-14 font to the span: family from flags/name, plus bold and italic variants."""
-    name = span.font.lower()
-    bold = bool(span.flags & 16) or any(k in name for k in ("bold", "black", "heavy", "semibold"))
-    italic = bool(span.flags & 2) or "italic" in name or "oblique" in name
-    mono = bool(span.flags & 8) or any(k in name for k in ("mono", "courier", "consol", "menlo"))
-    serif = bool(span.flags & 4) or any(k in name for k in ("times", "georgia", "garamond", "cambria", "book"))
-    if "sans" in name:
-        serif = False
-    if mono:
-        family = ("cour", "cobo", "coit", "cobi")
-    elif serif:
-        family = ("tiro", "tibo", "tiit", "tibi")
-    else:
-        family = ("helv", "hebo", "heit", "hebi")
-    return family[(1 if bold else 0) + (2 if italic else 0)]
+    return fontmatch.base14_for(span.font, span.flags)
+
+
+_BASE14_NAMES = re.compile(r"(?i)^(helvetica|arial|times|courier|symbol|zapfdingbats)")
+
+
+class _PageFonts:
+    """The original fonts of a page's spans, for reuse by replacements (see :mod:`app.fontmatch`)."""
+
+    def __init__(self, page: pymupdf.Page, fonts: fontmatch.EmbeddedFonts) -> None:
+        self.table = fontmatch.page_font_table(page)
+        self.fonts = fonts
+
+    def preload(self, spans: list[_Span]) -> None:
+        """Read the embedded programs before redactions remove the glyphs they are rebuilt from."""
+        for sp in spans:
+            entry = fontmatch.lookup_font(self.table, sp.font)
+            if entry and entry[1] in fontmatch.REUSABLE_FONT_EXTS:
+                self.fonts.load(entry[0])
+
+    def choose(self, text: str, span: _Span) -> _FontChoice | None:
+        """The span's own embedded font, or an installed copy of its family, when it draws ``text``."""
+        visible = "".join(c for c in text if not c.isspace())
+        if not visible:
+            return None
+        entry = fontmatch.lookup_font(self.table, span.font)
+        if entry is None:
+            return None
+        xref, ext, _ftype = entry
+        if ext in fontmatch.REUSABLE_FONT_EXTS:
+            lf = self.fonts.load(xref)
+            if lf is not None and not fontmatch.missing_glyphs(lf.font, visible):
+                return _FontChoice({"fontname": f"FolioE{xref}"}, lf.font, embed=lf.buffer)
+        elif _BASE14_NAMES.match(fontmatch.strip_subset(span.font)):
+            return None  # a standard font that is not embedded: the base-14 face is the right match
+        sub = self.fonts.substitute(xref, visible, span.flags)
+        if sub is None:
+            return None
+        tag = re.sub(r"[^A-Za-z0-9]", "", sub.label)[:18] + ("B" if sub.bold else "") + ("I" if sub.italic else "")
+        return _FontChoice({"fontname": f"FolioM{tag}"}, sub.font, embed=sub.font.buffer)
 
 
 @lru_cache(maxsize=32)
@@ -598,10 +628,27 @@ def _add_redactions(page: pymupdf.Page, rects: list[pymupdf.Rect]) -> None:
 
 
 def _apply_edits(
-    page: pymupdf.Page, blocks: list[_Block], edits: list[_Edit], style: _Style, pno: int
+    page: pymupdf.Page,
+    blocks: list[_Block],
+    edits: list[_Edit],
+    style: _Style,
+    pno: int,
+    fonts: fontmatch.EmbeddedFonts | None = None,
 ) -> tuple[int, list[dict[str, Any]], list[str]]:
-    """Redact the edited runs, then write their replacements. Returns (applied, unresolved, warnings)."""
+    """Redact the edited runs, then write their replacements. Returns (applied, unresolved, warnings).
+
+    ``fonts`` (one per document) lets replacements reuse the original embedded fonts."""
     warnings: list[str] = []
+    pf = _PageFonts(page, fonts) if fonts is not None else None
+
+    def choose(text: str, span: _Span) -> _FontChoice | str:
+        if any(_is_rtl(c) for c in text if not c.isspace()):
+            return "right-to-left text cannot be shaped in place"
+        own = pf.choose(text, span) if pf is not None else None
+        return own if own is not None else _choose_font(text, _base14(span))
+
+    if pf is not None:
+        pf.preload([ch.span for e in edits for ch in _edit_chars(blocks[e.block], e)])
     unresolved: list[dict[str, Any]] = []
     precise: list[tuple[_Line, int, int, str, _FontChoice | None]] = []
     # block, first line, last line, new text, count, font
@@ -634,7 +681,7 @@ def _apply_edits(
             if any(g[0] <= l0 <= g[1] for g in merged):
                 continue  # handled by the fallback re-typeset below
             line = blk.lines[l0]
-            fc: _FontChoice | str | None = _choose_font(e.text, _base14(line.chars[c0].span)) if e.text else None
+            fc: _FontChoice | str | None = choose(e.text, line.chars[c0].span) if e.text else None
             if isinstance(fc, str):
                 unresolved.append({"page": pno + 1, "text": line.text[c0 : c1 + 1], "reason": fc})
                 continue
@@ -650,7 +697,7 @@ def _apply_edits(
             out.append(blk.text[pos:b])
             new_text = " ".join("".join(out).split("\n"))
             original = blk.text[a:b].replace("\n", " ")
-            fc = _choose_font(new_text, _base14(blk.lines[g0].chars[0].span))
+            fc = choose(new_text, blk.lines[g0].chars[0].span)
             if isinstance(fc, str):
                 for e in inside:
                     unresolved.append({"page": pno + 1, "text": _short(blk.text[e.start : e.end], 80), "reason": fc})
@@ -736,6 +783,15 @@ def _apply_edits(
     return applied, unresolved, warnings
 
 
+def _edit_chars(blk: _Block, e: _Edit) -> list[_Char]:
+    """The characters an edit replaces (first one of each line it touches)."""
+    l0, c0 = blk.locate(e.start)
+    l1, _ = blk.locate(max(e.start, e.end - 1))
+    out = [blk.lines[l0].chars[min(c0, len(blk.lines[l0].chars) - 1)]]
+    out += [blk.lines[li].chars[0] for li in range(l0 + 1, l1 + 1) if blk.lines[li].chars]
+    return out
+
+
 def _style_of(req: ReplaceRequest | FixRequest) -> _Style:
     try:
         color = hex_to_rgb(req.color) if req.color else None
@@ -776,6 +832,7 @@ def replace(req: ReplaceRequest):
     style = _style_of(req)
     fid = req.fid()
     doc = open_pdf(fid, req.password)
+    fonts = fontmatch.EmbeddedFonts(doc)
     total = 0
     touched: list[int] = []
     unresolved: list[dict[str, Any]] = []
@@ -804,7 +861,7 @@ def replace(req: ReplaceRequest):
                     edits.append(_Edit(bi, m.start(), m.end(), new))
             if not edits:
                 continue
-            n, unres, warns = _apply_edits(page, blocks, edits, style, pno)
+            n, unres, warns = _apply_edits(page, blocks, edits, style, pno, fonts)
             total += n
             if budget is not None:
                 budget -= len(edits)
@@ -1006,6 +1063,7 @@ def spellcheck_fix(req: FixRequest):
     style = _style_of(req)
     fid = req.fid()
     doc = open_pdf(fid, req.password)
+    fonts = fontmatch.EmbeddedFonts(doc)
     total = 0
     touched: list[int] = []
     unresolved: list[dict[str, Any]] = []
@@ -1059,7 +1117,7 @@ def spellcheck_fix(req: FixRequest):
                             edits.append(_Edit(bi, m.start(), m.end(), fixed(m.group(0), c)))
             if not edits:
                 continue
-            n, unres, warns = _apply_edits(page, blocks, edits, style, pno)
+            n, unres, warns = _apply_edits(page, blocks, edits, style, pno, fonts)
             total += n
             unresolved.extend(unres)
             warnings.extend(warns)

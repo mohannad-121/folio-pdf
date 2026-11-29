@@ -46,59 +46,89 @@ def _f(h: str) -> tuple[float, float, float]:
     return r / 255, g / 255, b / 255
 
 
-def normalize_outline(outline: dict[str, Any], slide_count: int) -> tuple[dict[str, Any], list[str]]:
-    """Clamp the outline so title + content slides == ``slide_count`` when possible."""
+SLIDE_KINDS = ("section", "bullets", "chart", "quote", "closing")
+MAX_SLIDES = 60
+
+
+def normalize_slide(s: dict[str, Any]) -> dict[str, Any]:
+    """Clamp one slide: known kind, bounded text, a chart only when it has matching numeric series."""
+    chart = s.get("chart") if isinstance(s.get("chart"), dict) else None
+    if chart:
+        cats = [str(c)[:40] for c in chart.get("categories") or []][:24]
+        series = []
+        for se in chart.get("series") or []:
+            if not isinstance(se, dict):
+                continue
+            vals = []
+            for v in (se.get("values") or [])[: len(cats)]:
+                try:
+                    vals.append(float(v))
+                except (TypeError, ValueError):
+                    vals.append(0.0)
+            if vals and len(vals) == len(cats):
+                series.append({"name": str(se.get("name") or "Series")[:40], "values": vals})
+        chart = {
+            "type": chart.get("type") if chart.get("type") in ("bar", "column", "line", "pie") else "column",
+            "title": str(chart.get("title") or "")[:80],
+            "categories": cats,
+            "series": series[:6],
+        }
+        if not cats or not chart["series"]:
+            chart = None
+    kind = s.get("kind") if s.get("kind") in SLIDE_KINDS else "bullets"
+    if kind == "chart" and chart is None:
+        kind = "bullets"
+    return {
+        "kind": kind,
+        "title": str(s.get("title") or "")[:120],
+        "bullets": [str(b)[:300] for b in (s.get("bullets") or []) if str(b).strip()][:8],
+        "notes": str(s.get("notes") or "")[:3000],
+        "chart": chart,
+        "pages": [int(p) for p in (s.get("pages") or []) if isinstance(p, (int, float)) and not isinstance(p, bool)][
+            :10
+        ],
+    }
+
+
+def normalize_outline(outline: dict[str, Any], slide_count: int | None) -> tuple[dict[str, Any], list[str]]:
+    """Clamp the outline so title + content slides == ``slide_count`` when possible (None: keep all)."""
     warnings: list[str] = []
     slides = [s for s in (outline.get("slides") or []) if isinstance(s, dict)]
-    want = max(0, slide_count - 1)
-    if len(slides) > want:
-        slides = slides[:want]
-    elif len(slides) < want:
-        warnings.append(f"The outline has {len(slides) + 1} slides instead of {slide_count}.")
-    clean = []
-    for s in slides:
-        chart = s.get("chart") if isinstance(s.get("chart"), dict) else None
-        if chart:
-            cats = [str(c)[:40] for c in chart.get("categories") or []][:24]
-            series = []
-            for se in chart.get("series") or []:
-                if not isinstance(se, dict):
-                    continue
-                vals = []
-                for v in (se.get("values") or [])[: len(cats)]:
-                    try:
-                        vals.append(float(v))
-                    except (TypeError, ValueError):
-                        vals.append(0.0)
-                if vals and len(vals) == len(cats):
-                    series.append({"name": str(se.get("name") or "Series")[:40], "values": vals})
-            chart = {
-                "type": chart.get("type") if chart.get("type") in ("bar", "column", "line", "pie") else "column",
-                "title": str(chart.get("title") or "")[:80],
-                "categories": cats,
-                "series": series[:6],
-            }
-            if not cats or not chart["series"]:
-                chart = None
-        kind = s.get("kind") if s.get("kind") in ("section", "bullets", "chart", "quote", "closing") else "bullets"
-        if kind == "chart" and chart is None:
-            kind = "bullets"
-        clean.append(
-            {
-                "kind": kind,
-                "title": str(s.get("title") or "")[:120],
-                "bullets": [str(b)[:300] for b in (s.get("bullets") or []) if str(b).strip()][:8],
-                "notes": str(s.get("notes") or "")[:3000],
-                "chart": chart,
-                "pages": [int(p) for p in (s.get("pages") or []) if isinstance(p, (int, float))][:10],
-            }
-        )
+    if slide_count is None:
+        slides = slides[:MAX_SLIDES]
+    else:
+        want = max(0, slide_count - 1)
+        if len(slides) > want:
+            slides = slides[:want]
+        elif len(slides) < want:
+            warnings.append(f"The outline has {len(slides) + 1} slides instead of {slide_count}.")
     return {
         "title": str(outline.get("title") or "Presentation")[:150],
         "subtitle": str(outline.get("subtitle") or "")[:200],
         "title_notes": str(outline.get("title_notes") or "")[:3000],
-        "slides": clean,
+        "slides": [normalize_slide(s) for s in slides],
     }, warnings
+
+
+def render_deck(
+    outline: dict[str, Any], style: str, brand: Brand, notes: bool, stem: str, store: Any
+) -> tuple[int, list[Any]]:
+    """Build the .pptx and the PDF rendition of ``outline`` into the upload store (no model call).
+
+    Returns ``(slide_count, [pptx FileOut, pdf FileOut])``.
+    """
+    from ..pdfutil import file_out  # noqa: PLC0415
+
+    stem = re.sub(r"[^\w\-]+", "-", stem).strip("-")[:60] or "presentation"
+    pid, ppath = store.output_path(f"{stem}-slides.pptx")
+    n = build_pptx(outline, style, brand, notes, ppath)
+    pptx_out = file_out(
+        store.register_output(pid, ppath, "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    )
+    did, dpath = store.output_path(f"{stem}-slides.pdf")
+    build_pdf(outline, style, brand, dpath)
+    pdf_out = file_out(store.register_output(did, dpath, "application/pdf"))
+    return n, [pptx_out, pdf_out]
 
 
 # ---- PPTX -------------------------------------------------------------------------------------
