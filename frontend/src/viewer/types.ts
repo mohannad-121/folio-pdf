@@ -20,6 +20,64 @@ export type Align = 'left' | 'center' | 'right'
 export type MarkupType = 'highlight' | 'underline' | 'strikeout' | 'squiggly'
 export type ShapeType = 'rect' | 'ellipse' | 'line' | 'arrow'
 export type FieldType = 'text' | 'checkbox' | 'radio' | 'combobox' | 'listbox' | 'signature' | 'date'
+/** Field kinds of the Prepare Form palette. */
+export type DesignKind = 'text' | 'multiline' | 'checkbox' | 'radio' | 'combobox' | 'listbox' | 'date' | 'signature' | 'initials' | 'button' | 'image' | 'barcode'
+export type FieldVisibility = 'visible' | 'hidden' | 'noprint' | 'noview'
+export type FieldFontName = 'helv' | 'hebo' | 'tiro' | 'tibo' | 'cour' | 'cobo'
+export type BorderStyle = 'solid' | 'dashed' | 'beveled' | 'inset' | 'underline'
+
+/** Push-button action (same vocabulary as /api/forms-pro/add-fields). */
+export interface FieldAction {
+  type: 'submit' | 'reset' | 'javascript' | 'goto' | 'uri' | 'import-image' | 'none'
+  url?: string
+  format?: 'html' | 'fdf' | 'xfdf' | 'pdf'
+  fields?: string[]
+  script?: string
+  page?: number
+}
+
+/** Barcode field settings (forms-pro BarcodeConfig). */
+export interface BarcodeSpec {
+  symbology: 'qr' | 'pdf417' | 'datamatrix'
+  format: 'tab-delimited' | 'xml' | 'json'
+  encode_fields: string[] | 'all'
+  include_field_names: boolean
+}
+
+/** Properties the designer can change on a field (the `update_field` payload). */
+export interface FieldPatch {
+  rect?: RectT
+  name?: string
+  tooltip?: string
+  required?: boolean
+  readonly?: boolean
+  visibility?: FieldVisibility
+  border_color?: string
+  fill_color?: string
+  text_color?: string
+  border_width?: number
+  border_style?: BorderStyle
+  font?: FieldFontName
+  font_size?: number
+  align?: Align
+  multiline?: boolean
+  max_len?: number
+  /** Labels, or [export value, label] pairs. */
+  options?: (string | [string, string])[]
+  caption?: string
+  action?: FieldAction
+}
+
+/** Everything a new designer field carries until it is saved. */
+export interface NewFieldSpec extends Omit<FieldPatch, 'rect' | 'name'> {
+  kind: DesignKind
+  name: string
+  /** Checkbox / radio on-state (export value). */
+  export_value?: string
+  date_format?: string
+  default?: string
+  barcode?: BarcodeSpec
+}
 
 interface PageOp {
   page: number // 1-based
@@ -59,10 +117,24 @@ export type EditOp =
   | (PageOp & { type: 'insert_blank_page'; after_page: number })
   | (PageOp & { type: 'move_page'; to: number })
   | (PageOp & { type: 'form_value'; field_name: string; value: string | boolean })
+  /**
+   * Form designer: change an existing field. The widget is the `widget`-th (0-based, document
+   * order) of the field as named in the saved file; renames and deletions apply after every other op.
+   */
+  | (PageOp & FieldPatch & { type: 'update_field'; field_name: string; widget: number })
+  /** Remove a field's widget (or the whole field when `widget` is omitted). */
+  | (PageOp & { type: 'delete_field'; field_name: string; widget?: number })
+  /**
+   * A new form field from the form designer (client side until Save, which creates it through
+   * /api/forms/add-fields or, for buttons / image buttons / barcodes, /api/forms-pro/add-fields).
+   */
+  | (PageOp & NewFieldSpec & { type: 'add_field'; rect: RectT })
   /** Rubber stamp baked into the page. `rotate` is the tilt in degrees, clockwise (-45..45). */
   | (PageOp & { type: 'stamp'; rect: RectT; text: string; subtext?: string; color: string; opacity: number; rotate: number })
   | (PageOp & { type: 'signature'; rect: RectT; image_file_id: string })
   | (PageOp & { type: 'crop_page'; rect: RectT })
+  /** Measurement comment: Line (distance), PolyLine (perimeter) or Polygon (area) with a /Measure dictionary. */
+  | (PageOp & { type: 'measure'; kind: MeasureKind; points: PointT[]; scale: MeasureScale; stroke: string; fill?: string | null; width: number; opacity: number; label?: string; author?: string })
   | { type: 'set_metadata'; title: string; author: string; subject: string; keywords: string }
   /** New page order as original 1-based page numbers (at most one per edit session). */
   | { type: 'reorder_pages'; order: number[] }
@@ -188,8 +260,14 @@ export type Mode =
   | 'stamp'
   | 'forms'
   | 'organize'
+  | 'comment'
+  | 'measure'
+  /** Prepare Form: the form designer. */
+  | 'prepare'
+  /** Sign with a certificate (Digital ID). */
+  | 'certify'
 
-export type SidebarTab = 'thumbnails' | 'outline' | 'bookmarks' | 'annotations' | 'search' | 'spelling' | 'forms'
+export type SidebarTab = 'thumbnails' | 'outline' | 'bookmarks' | 'annotations' | 'search' | 'spelling' | 'forms' | 'layers' | 'attachments' | 'destinations' | 'measurements' | 'signatures'
 export type LayoutMode = 'continuous' | 'single' | 'spread'
 export type ViewRotation = 0 | 90 | 180 | 270
 
@@ -226,3 +304,62 @@ export interface Guide {
 }
 
 export type Unit = 'pt' | 'mm' | 'cm' | 'in'
+
+export type MeasureKind = 'distance' | 'perimeter' | 'area'
+export type MeasureDocUnit = 'pt' | 'in' | 'mm' | 'cm'
+export type MeasureRealUnit = 'pt' | 'in' | 'ft' | 'yd' | 'mi' | 'mm' | 'cm' | 'm' | 'km'
+
+/** Measure calibration: `doc_value doc_unit` on the page is `real_value real_unit` in the world. */
+export interface MeasureScale {
+  doc_value: number
+  doc_unit: MeasureDocUnit
+  real_value: number
+  real_unit: MeasureRealUnit
+  precision: number
+}
+
+/** A finished measurement (browser side until it is added as a comment). */
+export interface Measurement {
+  id: string
+  page: number
+  kind: MeasureKind
+  points: PointT[]
+  value: number
+  created: number
+  /** Pending `measure` op created by "Add as comment". */
+  opId?: string
+  /** That op was written by a successful Save. */
+  saved?: boolean
+}
+
+/** Comment tools (Acrobat's Comment toolbar) that go through POST /api/comments/add. */
+export type CommentTool = 'callout' | 'cloud' | 'cloud-polygon' | 'insert' | 'replace' | 'file' | 'sound'
+
+export type ReviewState = 'None' | 'Accepted' | 'Rejected' | 'Cancelled' | 'Completed'
+
+/** One comment (or reply) from GET /api/comments/{file_id}. */
+export interface CommentItem {
+  xref: number
+  name: string | null
+  page: number
+  type: string
+  subtype: string
+  author: string
+  subject: string
+  contents: string
+  created: string | null
+  modified: string | null
+  rect: RectT | null
+  color: string | null
+  opacity: number
+  state: { review: ReviewState; marked: boolean }
+  unread: boolean
+  in_reply_to: number | null
+  group: number | null
+  group_members?: number[]
+  quoted_text?: string
+  replies: CommentItem[]
+  file?: { name?: string | null; size?: number | null; description?: string | null }
+  /** Client only: an optimistic change that is still being saved. */
+  pending?: boolean
+}

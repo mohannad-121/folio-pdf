@@ -6,6 +6,8 @@ import { opLabel, opSummary } from '../ops'
 import { INK_COLORS, MARKUP_COLORS, useViewer } from '../store'
 import type { Align, EditOp, RectT } from '../types'
 import { ImageEditControls } from './ImageEditor'
+import FieldPropertiesPanel from './FieldPropertiesPanel'
+import { useT } from '../../lib/i18n'
 import type { TextStylePatch } from '../fonts'
 import TextStyleControls from './TextStyleControls'
 import { ColorSwatches, Field, Toggle, btnCls, btnDangerCls, inputCls } from './ui'
@@ -17,10 +19,15 @@ export default function PropertiesPanel() {
   const links = useViewer((s) => s.links)
   const images = useViewer((s) => s.images)
   const fields = useViewer((s) => s.fields)
+  const mode = useViewer((s) => s.mode)
+  const t = useT()
 
   let body: React.ReactNode
   let title = 'Properties'
-  if (selection?.kind === 'op') {
+  if (mode === 'prepare') {
+    title = t('fd.properties')
+    body = <FieldPropertiesPanel />
+  } else if (selection?.kind === 'op') {
     const po = ops.find((p) => p.id === selection.id)
     if (po) {
       title = opLabel(po.op)

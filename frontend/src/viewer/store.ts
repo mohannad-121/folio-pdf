@@ -15,10 +15,15 @@ import { loadPref, savePref } from './prefs'
 import type { PDFDocumentProxy } from './pdfjs'
 import { isIdentityImageEdit, newId, newImageEdit, sameRect, type EditImageOp } from './ops'
 import { fitReplaceBox } from './textedit'
+import { DEFAULT_SCALE, isDefaultScale, loadScale, saveScale, type Segment } from './measure'
+import type { CertTarget, FieldDetailsState, FieldProposal, SignatureCheckState, StampPick } from './designTypes'
 import type {
   Align,
   Annotation,
   Bookmark,
+  CommentItem,
+  CommentTool,
+  DesignKind,
   EditOp,
   FieldType,
   FontName,
@@ -26,6 +31,9 @@ import type {
   Guide,
   LayoutMode,
   MarkupType,
+  MeasureKind,
+  MeasureScale,
+  Measurement,
   Mode,
   NewFormField,
   PageImage,
@@ -91,6 +99,8 @@ export interface SpellingState {
 export interface ScrollRequest {
   page: number
   rect?: RectT
+  /** 'start': put the rect's top-left corner at the top-left of the view (Acrobat zoom=Z,left,top). */
+  anchor?: 'center' | 'start'
   nonce: number
 }
 
@@ -124,23 +134,12 @@ export interface StampSettings {
   /** Tilt in degrees, clockwise. */
   rotate: number
   opacity: number
+  /** Width in points of a stamp from the stamp library. */
+  libWidth: number
 }
 
-export const STAMP_PRESETS: { text: string; color: string }[] = [
-  { text: 'APPROVED', color: '#16a34a' },
-  { text: 'REJECTED', color: '#dc2626' },
-  { text: 'PAID', color: '#2563eb' },
-  { text: 'RECEIVED', color: '#7c3aed' },
-  { text: 'REVIEWED', color: '#0891b2' },
-  { text: 'CONFIDENTIAL', color: '#dc2626' },
-  { text: 'DRAFT', color: '#525252' },
-  { text: 'FINAL', color: '#16a34a' },
-  { text: 'VOID', color: '#dc2626' },
-  { text: 'COPY', color: '#525252' },
-]
-
 const STAMP_KEY = 'folio.viewer.stamp'
-const DEFAULT_STAMP: StampSettings = { text: 'APPROVED', color: '#16a34a', date: true, name: '', rotate: -6, opacity: 0.9 }
+const DEFAULT_STAMP: StampSettings = { text: 'APPROVED', color: '#16a34a', date: true, name: '', rotate: -6, opacity: 0.9, libWidth: 150 }
 
 function loadStamp(): StampSettings {
   try {
@@ -158,7 +157,67 @@ export function stampSubtext(st: Pick<StampSettings, 'date' | 'name'>, now = new
   if (st.name.trim()) parts.push(st.name.trim())
   return parts.length ? parts.join(' · ') : undefined
 }
-export type DialogKind = 'signature' | 'info' | 'readaloud' | 'redact-search' | 'password' | 'open-url' | 'bookmark' | 'print' | 'shortcuts' | 'customize-toolbar' | 'whats-new' | 'embed' | null
+export type DialogKind = 'signature' | 'info' | 'readaloud' | 'redact-search' | 'password' | 'open-url' | 'bookmark' | 'print' | 'shortcuts' | 'customize-toolbar' | 'whats-new' | 'embed' | 'calibrate' | 'cert-sign' | 'form-data' | 'share' | 'cloud-open' | 'cloud-save' | null
+
+/** Comments panel data (GET /api/comments/{file_id}); `fileId` is the version the list belongs to. */
+export interface CommentsState {
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  fileId: string | null
+  items: CommentItem[]
+  error: string | null
+  /** Version a request is in flight for (status 'loading'). */
+  requested?: string | null
+}
+
+/** Live readout of the measurement in progress (toolbar row). */
+export interface MeasureLive {
+  kind: MeasureKind
+  value: number
+  /** Length of the segment being drawn, real units. */
+  segment: number
+  angle: number
+  points: number
+}
+
+/** A short pulse over rects on a page (comment focus, deep-link highlight). */
+export interface FlashRequest {
+  page: number
+  rects: RectT[]
+  nonce: number
+}
+
+const MEASURE_SNAP_KEY = 'folio.viewer.measureSnap'
+const STAMP_PICK_KEY = 'folio.viewer.stampPick'
+
+/** Form designer, fill-in and signing state (per document unless noted). */
+export interface DesignState {
+  fieldDetails: FieldDetailsState
+  /** Selected designer fields (see formDesign.ts `fieldKey`). */
+  fieldSel: string[]
+  /** Palette item to place with the next click / drag (Prepare Form). */
+  prepareTool: DesignKind | null
+  /** Prepare Form shows the fields or the tab order. */
+  prepareView: 'design' | 'taborder'
+  /** Tab order being clicked in, per page: field keys in their new order. */
+  tabDraft: Record<number, string[]>
+  /** Auto-detected fields waiting to be accepted or rejected. */
+  proposals: FieldProposal[]
+  /** Ask the fill layer to focus a field once its page is rendered. */
+  focusField: { key: string; nonce: number } | null
+  /** Outline required fields that are still empty (browser preference). */
+  highlightRequired: boolean
+  /** A signature field was clicked while filling: the next chosen signature goes there. */
+  signTarget: { page: number; rect: [number, number, number, number] } | null
+  certTarget: CertTarget | null
+  /** Stamp library choice (browser preference). */
+  stampPick: StampPick | null
+  signatureCheck: SignatureCheckState
+}
+
+function loadStampPick(): StampPick | null {
+  const v = loadPref<StampPick | null>(STAMP_PICK_KEY, null)
+  return v && typeof v.id === 'string' ? v : null
+}
 
 interface DocState {
   fileId: string | null
@@ -188,7 +247,7 @@ export interface OpenDocumentParams {
   guides?: Guide[]
 }
 
-export interface ViewerState extends DocState {
+export interface ViewerState extends DocState, DesignState {
   // view
   zoom: number
   fitMode: 'width' | 'page' | null
@@ -235,6 +294,24 @@ export interface ViewerState extends DocState {
   /** The /PageMode FullScreen prompt was already offered for this document (or its saved versions). */
   fullScreenAsked: boolean
 
+  // comments, layers, measure
+  commentTool: CommentTool
+  comments: CommentsState
+  flash: FlashRequest | null
+  /** Client-side optional-content overrides: pdf.js group id ("12R") -> visible. */
+  layerVisibility: Record<string, boolean>
+  measureKind: MeasureKind
+  measureScale: MeasureScale
+  measureSnap: boolean
+  measurements: Measurement[]
+  measureLive: MeasureLive | null
+  /** Simplified vector segments per page (GET /api/edit/drawings) for measurement snapping. */
+  drawings: Record<number, Segment[] | undefined>
+  /** A server-side change (comment, layer, attachment...) is being applied: its label. */
+  serverBusy: string | null
+  /** Where the document was opened from (deep link `library=`). */
+  origin: { library?: string } | null
+
   // search
   search: { query: string; matchCase: boolean; wholeWord: boolean; regex: boolean; hits: SearchHit[]; index: number; running: boolean }
   /** The Find panel shows its Replace row (Ctrl+H). */
@@ -254,7 +331,7 @@ export interface ViewerState extends DocState {
   setViewRotation: (r: ViewRotation) => void
   setLayout: (l: LayoutMode) => void
   setCurrentPage: (p: number) => void
-  scrollToPage: (page: number, rect?: RectT) => void
+  scrollToPage: (page: number, rect?: RectT, anchor?: 'center' | 'start') => void
   setSidebar: (open: boolean, tab?: SidebarTab) => void
   setPropsOpen: (open: boolean) => void
   setDialog: (d: DialogKind) => void
@@ -319,6 +396,30 @@ export interface ViewerState extends DocState {
   setSpelling: (patch: Partial<SpellingState>) => void
   setRedactMatches: (m: { page: number; rect: RectT }[]) => void
 
+  setCommentTool: (t: CommentTool) => void
+  setComments: (patch: Partial<CommentsState>) => void
+  /** Pulse-highlight rects on a page. */
+  flashRects: (page: number, rects: RectT[]) => void
+  /** Scroll to a rect and pulse it. */
+  focusRect: (page: number, rect: RectT) => void
+  setLayerVisibility: (id: string, visible: boolean | null) => void
+  resetLayerVisibility: () => void
+  setMeasureKind: (k: MeasureKind) => void
+  /** Calibration, remembered per document. */
+  setMeasureScale: (s: MeasureScale) => void
+  setMeasureSnap: (b: boolean) => void
+  addMeasurement: (m: Measurement) => void
+  updateMeasurement: (id: string, patch: Partial<Measurement>) => void
+  removeMeasurement: (id: string) => void
+  clearMeasurements: () => void
+  setMeasureLive: (m: MeasureLive | null) => void
+  setDrawings: (page: number, segs: Segment[]) => void
+  setServerBusy: (label: string | null) => void
+  setOrigin: (o: { library?: string } | null) => void
+  /** Patch the form designer / signing state. */
+  setDesign: (patch: Partial<DesignState>) => void
+  setStampPick: (p: StampPick | null) => void
+
   notify: (kind: Toast['kind'], text: string, action?: Toast['action']) => void
   dismissToast: (id: number) => void
 }
@@ -358,7 +459,10 @@ const defaultSpelling = (): SpellingState => ({ status: 'idle', language: loadPr
 let toastSeq = 1
 
 const docDefaults = (): DocState &
-  Pick<ViewerState, 'ops' | 'past' | 'future' | 'newFields' | 'selection' | 'editingOpId' | 'annotations' | 'links' | 'fields' | 'textSpans' | 'images' | 'search' | 'redactMatches' | 'pendingImage' | 'currentPage' | 'bookmarks' | 'spelling'> => ({
+  Pick<
+    ViewerState,
+    'ops' | 'past' | 'future' | 'newFields' | 'selection' | 'editingOpId' | 'annotations' | 'links' | 'fields' | 'textSpans' | 'images' | 'search' | 'redactMatches' | 'pendingImage' | 'currentPage' | 'bookmarks' | 'spelling' | 'comments' | 'flash' | 'layerVisibility' | 'measureLive' | 'drawings' | 'serverBusy' | 'origin' | 'fieldDetails' | 'fieldSel' | 'tabDraft' | 'proposals' | 'focusField' | 'signTarget' | 'certTarget' | 'signatureCheck'
+  > => ({
   fileId: null,
   info: null,
   doc: null,
@@ -385,13 +489,28 @@ const docDefaults = (): DocState &
   pendingImage: null,
   currentPage: 1,
   bookmarks: [],
+  comments: { status: 'idle', fileId: null, items: [], error: null },
+  flash: null,
+  layerVisibility: {},
+  measureLive: null,
+  drawings: {},
+  serverBusy: null,
+  origin: null,
+  fieldDetails: { status: 'idle', fileId: null, fields: [], tabs: {}, calcOrder: [], error: null },
+  fieldSel: [],
+  tabDraft: {},
+  proposals: [],
+  focusField: null,
+  signTarget: null,
+  certTarget: null,
+  signatureCheck: { status: 'idle', fileId: null, data: null, error: null },
 })
 
 /** UI preferences a new tab inherits from the active one so switching documents feels continuous. */
 // The tool (`mode`) is deliberately not inherited: a new document opens with the selection tool
 // rather than, say, redact or sign. A saved document (re-keyed tab) keeps it, see rekeyDocStore.
-const UI_SEED_KEYS = ['zoom', 'fitMode', 'viewRotation', 'layout', 'sidebarOpen', 'sidebarTab', 'propsOpen', 'markupType', 'shapeType', 'style', 'textBaked', 'signPlacement', 'activeSignature', 'flattenOnSave', 'textEditUnit', 'replaceOpen'] as const
-type SeedExtra = 'currentPage' | 'guides' | 'bookmarks' | 'mode' | 'fullScreenAsked'
+const UI_SEED_KEYS = ['zoom', 'fitMode', 'viewRotation', 'layout', 'sidebarOpen', 'sidebarTab', 'propsOpen', 'markupType', 'shapeType', 'style', 'textBaked', 'signPlacement', 'activeSignature', 'flattenOnSave', 'textEditUnit', 'replaceOpen', 'commentTool', 'measureKind', 'highlightRequired', 'prepareView'] as const
+type SeedExtra = 'currentPage' | 'guides' | 'bookmarks' | 'mode' | 'fullScreenAsked' | 'measureScale' | 'measurements'
 export type UiSeed = Partial<Pick<ViewerState, (typeof UI_SEED_KEYS)[number] | SeedExtra>>
 
 export function uiSeedOf(s: ViewerState, extra: SeedExtra[] = []): UiSeed {
@@ -439,6 +558,15 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       guides: [],
       fullScreenAsked: false,
       toasts: [],
+      commentTool: 'callout',
+      measureKind: 'distance',
+      measureScale: DEFAULT_SCALE,
+      measureSnap: loadPref<boolean>(MEASURE_SNAP_KEY, true) !== false,
+      measurements: [],
+      prepareTool: null,
+      prepareView: 'design',
+      highlightRequired: loadPref<boolean>('folio.viewer.highlightRequired', true) !== false,
+      stampPick: loadStampPick(),
       ...seed,
 
       setLoading: (loading, error = null) => set({ loading, loadError: error }),
@@ -446,7 +574,12 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
         const prev = get().doc
         if (prev && prev !== doc) void prev.loadingTask.destroy().catch(() => undefined)
         const currentPage = Math.min(Math.max(1, info.page_count), Math.max(1, get().currentPage))
-        set({ ...docDefaults(), fileId, info, doc, password, loading: false, pageLabels, pageMode, fingerprint, bookmarks, currentPage, ...(guides ? { guides } : {}) })
+        // Calibration: the one stored for this file, else the one carried over from before saving.
+        let measureScale = get().measureScale
+        const stored = fingerprint ? loadScale(fingerprint) : null
+        if (stored) measureScale = stored
+        else if (fingerprint && !isDefaultScale(measureScale)) saveScale(fingerprint, measureScale)
+        set({ ...docDefaults(), fileId, info, doc, password, loading: false, pageLabels, pageMode, fingerprint, bookmarks, currentPage, measureScale, ...(guides ? { guides } : {}) })
       },
       closeDocument: () => {
         const prev = get().doc
@@ -461,7 +594,7 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       setCurrentPage: (currentPage) => {
         if (get().currentPage !== currentPage) set({ currentPage })
       },
-      scrollToPage: (page, rect) => set({ scrollRequest: { page, rect, nonce: Date.now() + Math.random() }, currentPage: page }),
+      scrollToPage: (page, rect, anchor) => set({ scrollRequest: { page, rect, anchor, nonce: Date.now() + Math.random() }, currentPage: page }),
       setSidebar: (sidebarOpen, tab) => set((s) => ({ sidebarOpen, sidebarTab: tab ?? s.sidebarTab })),
       setPropsOpen: (propsOpen) => set({ propsOpen }),
       setDialog: (dialog) => set({ dialog }),
@@ -469,6 +602,9 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       setMode: (mode) => {
         const patch: Partial<ViewerState> = { mode, selection: null, editingOpId: null }
         if (mode !== 'forms') patch.fieldTool = null
+        if (mode !== 'measure') patch.measureLive = null
+        if (mode !== 'prepare') Object.assign(patch, { prepareTool: null, fieldSel: [], tabDraft: {}, prepareView: 'design' })
+        if (mode !== 'certify') patch.certTarget = null
         if (mode === 'markup') patch.style = { ...get().style, color: markupDefaultColor(get().markupType, get().style.color) }
         set(patch)
       },
@@ -646,6 +782,55 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       },
       setRedactMatches: (redactMatches) => set({ redactMatches }),
 
+      setCommentTool: (commentTool) => set({ commentTool }),
+      setComments: (patch) => set((s) => ({ comments: { ...s.comments, ...patch } })),
+      flashRects: (page, rects) => {
+        const nonce = Date.now() + Math.random()
+        set({ flash: { page, rects, nonce } })
+        // Gone once the pulse has played, so scrolling back to the page does not replay it.
+        setTimeout(() => {
+          if (get().flash?.nonce === nonce) set({ flash: null })
+        }, 2600)
+      },
+      focusRect: (page, rect) => {
+        get().scrollToPage(page, rect)
+        get().flashRects(page, [rect])
+      },
+      setLayerVisibility: (id, visible) =>
+        set((s) => {
+          const next = { ...s.layerVisibility }
+          if (visible === null) delete next[id]
+          else next[id] = visible
+          return { layerVisibility: next }
+        }),
+      resetLayerVisibility: () => set({ layerVisibility: {} }),
+      setMeasureKind: (measureKind) => set({ measureKind, measureLive: null }),
+      setMeasureScale: (measureScale) => {
+        set({ measureScale })
+        const fp = get().fingerprint
+        if (fp) saveScale(fp, measureScale)
+      },
+      setMeasureSnap: (measureSnap) => {
+        set({ measureSnap })
+        savePref(MEASURE_SNAP_KEY, measureSnap)
+      },
+      addMeasurement: (m) => set((s) => ({ measurements: [...s.measurements, m] })),
+      updateMeasurement: (id, patch) => set((s) => ({ measurements: s.measurements.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+      removeMeasurement: (id) => set((s) => ({ measurements: s.measurements.filter((m) => m.id !== id) })),
+      clearMeasurements: () => set({ measurements: [] }),
+      setMeasureLive: (measureLive) => set({ measureLive }),
+      setDrawings: (page, segs) => set((s) => ({ drawings: { ...s.drawings, [page]: segs } })),
+      setServerBusy: (serverBusy) => set({ serverBusy }),
+      setOrigin: (origin) => set({ origin }),
+      setDesign: (patch) => {
+        set(patch)
+        if ('highlightRequired' in patch) savePref('folio.viewer.highlightRequired', patch.highlightRequired)
+      },
+      setStampPick: (stampPick) => {
+        set({ stampPick })
+        savePref(STAMP_PICK_KEY, stampPick)
+      },
+
       notify: (kind, text, action) => {
         const id = toastSeq++
         set((s) => ({ toasts: [...s.toasts, { id, kind, text, action }] }))
@@ -712,7 +897,7 @@ export function destroyDocStore(fileId: string): void {
  */
 export function rekeyDocStore(oldId: string, newId: string, mapPage?: (page: number) => number | null): DocStore {
   const old = registry.get(oldId)
-  const seed = old ? uiSeedOf(old.getState(), ['currentPage', 'guides', 'bookmarks', 'mode', 'fullScreenAsked']) : undefined
+  const seed = old ? uiSeedOf(old.getState(), ['currentPage', 'guides', 'bookmarks', 'mode', 'fullScreenAsked', 'measureScale', 'measurements']) : undefined
   if (seed && mapPage) {
     seed.bookmarks = remapBookmarks(seed.bookmarks ?? [], mapPage)
     seed.currentPage = mapPage(seed.currentPage ?? 1) ?? 1
@@ -728,6 +913,21 @@ export function rekeyDocStore(oldId: string, newId: string, mapPage?: (page: num
     }
   }
   return next
+}
+
+/**
+ * A server-side change (comments, layers, attachments...) produced a new file id for an open
+ * document: keep the *same* store (view, panels, history) and only re-key it. The caller then
+ * reloads the pdf.js document in place (see docSwap.ts).
+ */
+export function renameDocStore(oldId: string, newId: string): DocStore | undefined {
+  const s = registry.get(oldId)
+  if (!s || oldId === newId) return s
+  registry.delete(oldId)
+  registry.set(newId, s)
+  s.setState({ fileId: newId })
+  if (active === s) useActiveDoc.setState({ id: newId })
+  return s
 }
 
 type Selector<T> = (s: ViewerState) => T

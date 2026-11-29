@@ -1,7 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import { Check, FileText, PenLine, ScanText, ShieldCheck } from 'lucide-react'
+import { Building2, Check, FileText, PenLine, ScanText, ShieldCheck } from 'lucide-react'
 import clsx from 'clsx'
 import { AuthFlow, type AuthMode } from '../components/AuthDialog'
 import { EmptyState } from '../components/ui'
@@ -9,6 +9,11 @@ import { useAccountsEnabled, useAuth } from '../lib/auth'
 import { isTier, type BillingInterval, type PaidTier } from '../lib/plans'
 import { announceAuth, resumeCheckout, type CheckoutIntent } from '../lib/paddle'
 import { staggerContainer, staggerItem } from '../lib/motion'
+import { PLUGIN_ROUTES } from '../lib/plugins'
+import { useT } from '../lib/i18n'
+
+/** The teams plugin provides /sso (enterprise single sign-on). */
+const HAS_SSO = PLUGIN_ROUTES.some((r) => r.path === 'sso')
 
 type PageMode = Exclude<AuthMode, 'mfa'>
 const PATHS: Record<PageMode, string> = { signin: '/login', signup: '/signup', forgot: '/forgot' }
@@ -18,6 +23,7 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const reduce = useReducedMotion()
+  const t = useT()
   const user = useAuth((s) => s.me?.user)
   const accounts = useAccountsEnabled()
   const configKnown = useAuth((s) => s.accountsEnabled !== null)
@@ -70,6 +76,16 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
                 } else navigate(next, { replace: true })
               }}
             />
+            {HAS_SSO && mode !== 'forgot' && (
+              <div className="mt-5 border-t border-border pt-5">
+                <Link
+                  to={{ pathname: '/sso', search: params.get('next') ? `?next=${encodeURIComponent(next)}` : '' }}
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface text-sm font-medium text-fg transition hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                >
+                  <Building2 size={16} aria-hidden="true" /> {t('auth.sso')}
+                </Link>
+              </div>
+            )}
           </div>
           <p className="mt-5 text-center text-xs text-muted">
             By continuing you agree to the terms of service. <Link to="/pricing" className="font-medium text-fg underline-offset-2 hover:underline">See plans and pricing</Link>

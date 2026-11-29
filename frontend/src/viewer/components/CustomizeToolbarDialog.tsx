@@ -8,11 +8,19 @@ import { CSS } from '@dnd-kit/utilities'
 import clsx from 'clsx'
 import { useCallback, useRef } from 'react'
 import {
+  Bot,
+  Cloud,
+  LibraryBig,
+  Share2,
+  FileKey2,
+  SquarePen,
   ArrowDown,
   ArrowUp,
   BookmarkPlus,
   Download,
   Eraser,
+  MessageSquarePlus,
+  Ruler,
   Eye,
   FileSignature,
   FormInput,
@@ -61,12 +69,16 @@ const ICONS: Record<ToolbarItemId, LucideIcon> = {
   text: Type,
   'edit-text': TextCursorInput,
   note: StickyNote,
+  comment: MessageSquarePlus,
+  measure: Ruler,
   image: ImageIcon,
   link: Link2,
   redact: Scissors,
   sign: FileSignature,
   stamp: Stamp,
   forms: FormInput,
+  prepare: SquarePen,
+  certify: FileKey2,
   organize: LayoutGrid,
   spacer: MoveHorizontal,
   present: Presentation,
@@ -82,6 +94,10 @@ const ICONS: Record<ToolbarItemId, LucideIcon> = {
   print: Printer,
   download: Download,
   props: PanelRight,
+  ai: Bot,
+  share: Share2,
+  library: LibraryBig,
+  cloud: Cloud,
 }
 
 export default function CustomizeToolbarDialog({ onClose }: { onClose: () => void }) {

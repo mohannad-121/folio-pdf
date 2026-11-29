@@ -9,7 +9,7 @@ export function newId(): string {
 
 /** Ops that are positioned by a single rect and can be moved/resized. */
 export function isRectOp(op: EditOp): op is Extract<EditOp, { rect: RectT }> {
-  return 'rect' in op && Array.isArray(op.rect) && op.type !== 'update_annot' && op.type !== 'crop_page'
+  return 'rect' in op && Array.isArray(op.rect) && op.type !== 'update_annot' && op.type !== 'crop_page' && op.type !== 'update_field'
 }
 
 /** Ops that render on a page (as opposed to page/metadata/form ops). */
@@ -20,6 +20,9 @@ export function isVisualOp(op: EditOp): boolean {
     case 'insert_blank_page':
     case 'move_page':
     case 'form_value':
+    case 'update_field':
+    case 'delete_field':
+    case 'add_field': // drawn by the form designer layer
     case 'set_metadata':
     case 'delete_annot':
     case 'update_annot':
@@ -60,7 +63,10 @@ export function opBounds(op: EditOp): RectT | null {
       ])
     case 'note':
       return [op.point[0], op.point[1], op.point[0] + 20, op.point[1] + 20]
+    case 'measure':
+      return op.points.length ? unionRects(op.points.map((p) => [p[0], p[1], p[0], p[1]] as RectT)) : null
     case 'update_annot':
+    case 'update_field':
       return op.rect ?? null
     case 'edit_image':
       return editedImageRect(op)
@@ -88,6 +94,8 @@ export function translateOp(op: EditOp, dx: number, dy: number): EditOp {
       return { ...op, from: [op.from[0] + dx, op.from[1] + dy], to: [op.to[0] + dx, op.to[1] + dy] }
     case 'note':
       return { ...op, point: [op.point[0] + dx, op.point[1] + dy] }
+    case 'measure':
+      return { ...op, points: op.points.map(([x, y]) => [x + dx, y + dy] as [number, number]) }
     default:
       if (isRectOp(op)) return { ...op, rect: r(op.rect) }
       return op
@@ -138,10 +146,14 @@ export function opLabel(op: EditOp): string {
     insert_blank_page: 'Insert blank page',
     move_page: 'Move page',
     form_value: 'Form value',
+    update_field: 'Edit form field',
+    delete_field: 'Delete form field',
+    add_field: 'New form field',
     signature: 'Signature',
     stamp: 'Stamp',
     reorder_pages: 'Page order',
     crop_page: 'Crop page',
+    measure: 'Measurement',
     set_metadata: 'Document info',
   }
   return names[op.type]
@@ -159,12 +171,20 @@ export function opSummary(op: EditOp): string {
       return op.uri ?? (op.target_page ? `Go to page ${op.target_page}` : '(no target)')
     case 'form_value':
       return `${op.field_name} = ${String(op.value)}`
+    case 'update_field':
+      return op.name && op.name !== op.field_name ? `${op.field_name} → ${op.name}` : op.field_name
+    case 'delete_field':
+      return op.field_name
+    case 'add_field':
+      return `${op.kind}: ${op.name}`
     case 'rotate_page':
       return `${op.angle}°`
     case 'set_metadata':
       return op.title
     case 'stamp':
       return op.subtext ? `${op.text} · ${op.subtext}` : op.text
+    case 'measure':
+      return op.label ?? ''
     case 'edit_image':
       return imageEditSummary(op)
     case 'reorder_pages': {
@@ -187,9 +207,10 @@ export function opColor(op: EditOp): string | null {
 /** Serialise for the API (strip client ids). */
 export function serializeOps(ops: PendingOp[]): EditOp[] {
   // A stamp whose text was cleared would fail validation for the whole request; drop it instead.
+  // New form fields are created by the forms endpoints before /api/edit/apply (see ViewerPage save).
   return ops
     .map((p) => p.op)
-    .filter((op) => (op.type !== 'stamp' || op.text.trim() !== '') && (op.type !== 'edit_image' || !isIdentityImageEdit(op)))
+    .filter((op) => op.type !== 'add_field' && (op.type !== 'stamp' || op.text.trim() !== '') && (op.type !== 'edit_image' || !isIdentityImageEdit(op)))
   // edit_image keeps `bbox`: the server uses it to pick the placement when an image is shown more than once
 }
 

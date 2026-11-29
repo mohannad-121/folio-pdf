@@ -21,6 +21,7 @@ from __future__ import annotations
 import datetime as _dt
 import html
 import io
+import json
 import os
 import re
 import statistics
@@ -32,11 +33,22 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 
+from .. import plans
 from ..pdfutil import file_out, open_pdf, save_doc, with_suffix
 from ..schemas import ToolResult, parse_page_spec
 from ..storage import store
 
 router = APIRouter(prefix="/api/edit", tags=["edit"])
+
+# Ops added here after app.plans was written: measurement comments are annotations like the other
+# markup ops (free). Without this they fall back to DEFAULT_OP_TIER and a Save that mixes them
+# with free edits would be refused as a whole.
+plans.OP_TIERS.setdefault("measure", "free")
+plans.OP_LABELS.setdefault("measure", "Measurement comments")
+# Form designer ops (Prepare Form in the viewer): same tier as creating form fields.
+for _op in ("update_field", "delete_field"):
+    plans.OP_TIERS.setdefault(_op, plans.TOOL_TIERS.get("create-form", "plus"))
+    plans.OP_LABELS.setdefault(_op, "Editing form fields")
 
 Rect4 = tuple[float, float, float, float]
 Point2 = tuple[float, float]
@@ -830,6 +842,351 @@ def list_links(file_id: str, password: str | None = None):
     return out
 
 
+MAX_DRAWING_SEGMENTS = 20_000
+
+
+def _drawing_segments(page: pymupdf.Page, limit: int = MAX_DRAWING_SEGMENTS) -> tuple[list[list[float]], bool]:
+    """Vector paths of a page as straight segments in displayed space (for snapping).
+
+    Lines stay as they are, rectangles and quads become their four edges and Bezier curves are
+    flattened into four chords, so endpoints, midpoints and intersections can be found client side.
+    Zero-length and duplicate segments are dropped; ``truncated`` tells when ``limit`` was hit."""
+    out: list[list[float]] = []
+    seen: set[tuple[float, ...]] = set()
+
+    def add(a, b) -> bool:
+        pa = from_page_space(page, pymupdf.Point(a))
+        pb = from_page_space(page, pymupdf.Point(b))
+        seg = (round(pa.x, 2), round(pa.y, 2), round(pb.x, 2), round(pb.y, 2))
+        if seg[:2] == seg[2:]:
+            return True
+        key = seg if seg[:2] <= seg[2:] else (seg[2], seg[3], seg[0], seg[1])
+        if key in seen:
+            return True
+        seen.add(key)
+        out.append(list(seg))
+        return len(out) < limit
+
+    def bezier(p0, c1, c2, p3, t: float) -> pymupdf.Point:
+        u = 1 - t
+        return p0 * (u**3) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + p3 * (t**3)
+
+    for path in page.get_drawings():
+        for item in path.get("items", []):
+            kind = item[0]
+            ok = True
+            if kind == "l":
+                ok = add(item[1], item[2])
+            elif kind == "c":
+                p0, c1, c2, p3 = (pymupdf.Point(x) for x in item[1:5])
+                pts = [bezier(p0, c1, c2, p3, t / 4) for t in range(5)]
+                for a, b in zip(pts, pts[1:], strict=False):
+                    ok = add(a, b) and ok
+            elif kind == "re":
+                r = pymupdf.Rect(item[1])
+                ok = add(r.tl, r.tr) and add(r.tr, r.br) and add(r.br, r.bl) and add(r.bl, r.tl)
+            elif kind == "qu":
+                q = item[1]
+                ok = add(q.ul, q.ur) and add(q.ur, q.lr) and add(q.lr, q.ll) and add(q.ll, q.ul)
+            if not ok:
+                return out, True
+    return out, False
+
+
+@router.get("/drawings/{file_id}/{page}")
+def page_drawings(file_id: str, page: int, password: str | None = None):
+    """Simplified vector geometry of a page (segments in displayed points) for measurement snapping."""
+    doc = open_pdf(file_id, password)
+    try:
+        pg = get_page(doc, page)
+        segments, truncated = _drawing_segments(pg)
+        return {"width": pg.rect.width, "height": pg.rect.height, "segments": segments, "truncated": truncated}
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    finally:
+        doc.close()
+
+
+# ---- form designer: everything the Prepare Form properties show ------------------------------
+
+_JS_STR = r'"((?:[^"\\]|\\.)*)"'
+_AF_NUMBER = re.compile(
+    r"AFNumber_Format\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*" + _JS_STR + r"\s*,\s*(true|false)\s*\)"
+)
+_AF_PERCENT = re.compile(r"AFPercent_Format\(\s*(\d+)\s*,\s*(\d+)")
+_AF_DATE = re.compile(r"AFDate_FormatEx\(\s*" + _JS_STR + r"\s*\)")
+_AF_DATE_OLD = re.compile(r"AFDate_Format\(\s*(\d+)\s*\)")
+_AF_TIME = re.compile(r"AFTime_FormatEx\(\s*" + _JS_STR + r"\s*\)")
+_AF_TIME_OLD = re.compile(r"AFTime_Format\(\s*(\d+)\s*\)")
+_AF_SPECIAL = re.compile(r"AFSpecial_Format\(\s*(\d)\s*\)")
+_AF_MASK = re.compile(r"AFSpecial_KeystrokeEx\(\s*" + _JS_STR + r"\s*\)")
+_AF_CALC = re.compile(r'AFSimple_Calculate\(\s*"(\w+)"\s*,\s*new\s+Array\((.*)\)\s*\)', re.S)
+_AF_RANGE = re.compile(r"AFRange_Validate\(\s*(true|false)\s*,\s*([-\d.eE]+)\s*,\s*(true|false)\s*,\s*([-\d.eE]+)\s*\)")
+# legacy AFDate_Format / AFTime_Format indexes (Acrobat's built-in lists)
+_AF_DATE_FORMATS = [
+    "m/d", "m/d/yy", "mm/dd/yy", "mm/yy", "d-mmm", "d-mmm-yy", "dd-mmm-yy", "yy-mm-dd", "mmm-yy", "mmmm-yy",
+    "mmm d, yyyy", "mmmm d, yyyy", "m/d/yy h:MM tt", "m/d/yy HH:MM",
+]
+_AF_TIME_FORMATS = ["HH:MM", "h:MM tt", "HH:MM:ss", "h:MM:ss tt"]
+_SPECIAL = {0: "zip", 1: "zip4", 2: "phone", 3: "ssn"}
+_CALC_OPS = {"SUM": "sum", "PRD": "product", "AVG": "average", "MIN": "min", "MAX": "max"}
+
+
+def _js_unescape(s: str) -> str:
+    return re.sub(r"\\(.)", r"\1", s)
+
+
+def _script_of(doc: pymupdf.Document, xref: int, path: str) -> str | None:
+    """JavaScript of an action (``A`` or ``AA/F`` ...) on ``xref``; the /JS may be a string or a stream."""
+    t, v = doc.xref_get_key(xref, f"{path}/JS")
+    if t == "string":
+        return v
+    if t == "xref":
+        try:
+            return doc.xref_stream(int(v.split()[0])).decode("latin-1")
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def _aa_script(doc: pymupdf.Document, widget_xref: int, field_xref: int, trigger: str) -> str | None:
+    for x in (widget_xref, field_xref):
+        s = _script_of(doc, x, f"AA/{trigger}")
+        if s:
+            return s
+    return None
+
+
+def parse_format(script: str | None, keystroke: str | None) -> dict[str, Any] | None:
+    """The Acrobat ``AF*`` format behind a field's format script (``kind: custom`` otherwise)."""
+    if not script and not keystroke:
+        return None
+    s = script or ""
+    if m := _AF_NUMBER.search(s):
+        return {
+            "kind": "number", "decimals": int(m[1]), "separator_style": int(m[2]), "negative_style": int(m[3]),
+            "currency_symbol": _js_unescape(m[5]), "currency_prepend": m[6] == "true",
+        }
+    if m := _AF_PERCENT.search(s):
+        return {"kind": "percent", "decimals": int(m[1]), "separator_style": int(m[2])}
+    if m := _AF_DATE.search(s):
+        return {"kind": "date", "date_format": _js_unescape(m[1])}
+    if (m := _AF_DATE_OLD.search(s)) and int(m[1]) < len(_AF_DATE_FORMATS):
+        return {"kind": "date", "date_format": _AF_DATE_FORMATS[int(m[1])]}
+    if m := _AF_TIME.search(s):
+        return {"kind": "time", "time_format": _js_unescape(m[1])}
+    if (m := _AF_TIME_OLD.search(s)) and int(m[1]) < len(_AF_TIME_FORMATS):
+        return {"kind": "time", "time_format": _AF_TIME_FORMATS[int(m[1])]}
+    if (m := _AF_SPECIAL.search(s)) and int(m[1]) in _SPECIAL:
+        return {"kind": _SPECIAL[int(m[1])]}
+    if m := _AF_MASK.search(s or keystroke or ""):
+        return {"kind": "mask", "mask": _js_unescape(m[1])}
+    return {"kind": "custom", "format_script": script, "keystroke_script": keystroke}
+
+
+_SFN_SCRIPT = re.compile(r"^\s*event\.value\s*=\s*(.*?);?\s*$", re.S)
+_SFN_FIELD = re.compile(r"\(\+this\.getField\(" + _JS_STR + r"\)\.value \|\| 0\)")
+_SFN_IDENT = re.compile(r"[A-Za-z_]\w*")
+# What may remain of a simplified-notation script once its field references are taken out.
+_SFN_REST = re.compile(r"^(?:\s|\d|\.|[-+*/()%,eE]|Math\.(?:min|max|abs|round|floor|ceil|sqrt|pow)\b|@@\d+@@)*$")
+
+
+def _parse_sfn(script: str) -> str | None:
+    """The simplified field notation a ``forms-pro`` sfn calculation was generated from."""
+    m = _SFN_SCRIPT.match(script)
+    if not m or "getField" not in m[1]:
+        return None
+    names: list[str] = []
+
+    def take(fm: re.Match) -> str:
+        names.append(_js_unescape(fm[1]))
+        return f"@@{len(names) - 1}@@"
+
+    body = _SFN_FIELD.sub(take, m[1])
+    if not names or not _SFN_REST.match(body):
+        return None
+
+    def name_of(i: int) -> str:
+        n = names[i]
+        if _SFN_IDENT.fullmatch(n) and n not in ("min", "max", "abs", "round", "floor", "ceil", "sqrt", "pow", "Math"):
+            return n
+        return '"' + n.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    body = re.sub(r"Math\.(\w+)", r"\1", body)
+    return re.sub(r"@@(\d+)@@", lambda x: name_of(int(x[1])), body).strip()
+
+
+def parse_calculation(script: str | None) -> dict[str, Any] | None:
+    if not script:
+        return None
+    if m := _AF_CALC.search(script):
+        names = [_js_unescape(x) for x in re.findall(_JS_STR, m[2])]
+        return {"kind": "predefined", "op": _CALC_OPS.get(m[1].upper(), "sum"), "fields": names, "script": script}
+    if (expr := _parse_sfn(script)) is not None:
+        return {"kind": "sfn", "expression": expr, "script": script}
+    return {"kind": "custom", "script": script}
+
+
+def parse_validation(script: str | None) -> dict[str, Any] | None:
+    if not script:
+        return None
+    if m := _AF_RANGE.search(script):
+        return {
+            "kind": "range",
+            "min": float(m[2]) if m[1] == "true" else None,
+            "max": float(m[4]) if m[3] == "true" else None,
+            "script": script,
+        }
+    return {"kind": "custom", "script": script}
+
+
+def _button_action(doc: pymupdf.Document, xref: int, page_of: dict[int, int]) -> dict[str, Any] | None:
+    t, s = doc.xref_get_key(xref, "A/S")
+    if t != "name":
+        return None
+    kind = s.lstrip("/")
+    if kind == "SubmitForm":
+        url = doc.xref_get_key(xref, "A/F/F")
+        if url[0] != "string":
+            url = doc.xref_get_key(xref, "A/F")
+        flags_t, flags_v = doc.xref_get_key(xref, "A/Flags")
+        flags = int(flags_v) if flags_t == "int" else 0
+        fmt = "html" if flags & 4 else "xfdf" if flags & 32 else "pdf" if flags & 256 else "fdf"
+        return {"type": "submit", "url": url[1] if url[0] == "string" else None, "format": fmt}
+    if kind == "ResetForm":
+        return {"type": "reset"}
+    if kind == "JavaScript":
+        js = _script_of(doc, xref, "A") or ""
+        if "buttonImportIcon" in js:
+            return {"type": "import-image"}
+        return {"type": "javascript", "script": js}
+    if kind == "URI":
+        v = doc.xref_get_key(xref, "A/URI")
+        return {"type": "uri", "url": v[1] if v[0] == "string" else None}
+    if kind == "GoTo":
+        v = doc.xref_get_key(xref, "A/D")[1]
+        m = re.match(r"\[\s*(\d+)\s+0\s+R", v or "")
+        return {"type": "goto", "page": page_of.get(int(m[1])) if m else None}
+    return {"type": "other", "action": kind}
+
+
+def _hex(c) -> str | None:
+    if not c:
+        return None
+    try:
+        return rgb_to_hex(c)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+@router.get("/field-details/{file_id}")
+def field_details(file_id: str, password: str | None = None):
+    """Every widget with the properties the viewer's form designer edits (appearance, flags,
+    options with export values, visibility, format / validate / calculate scripts parsed into
+    their ``AF*`` settings, button actions) plus each page's tab order and the calculation order."""
+    from . import forms_advanced as fa
+
+    doc = open_pdf(file_id, password)
+    try:
+        page_of = {doc.page_xref(i): i + 1 for i in range(doc.page_count)}
+        counts: dict[str, int] = {}
+        fields: list[dict[str, Any]] = []
+        tabs: dict[str, str | None] = {}
+        for pno, page in enumerate(doc, start=1):
+            order = fa._page_annot_xrefs(doc, page)
+            t, v = doc.xref_get_key(page.xref, "Tabs")
+            tabs[str(pno)] = {"/R": "rows", "/C": "columns", "/S": "structure"}.get(v) if t == "name" else None
+            widgets = list(page.widgets())
+            pos = {x: i for i, x in enumerate(x for x in order if x in {w.xref for w in widgets})}
+            for w in widgets:
+                name = w.field_name or ""
+                idx = counts.get(name, 0)
+                counts[name] = idx + 1
+                fx = fa._field_xref(doc, w.xref)
+                ff = int(w.field_flags or 0)
+                ft, fv = doc.xref_get_key(w.xref, "F")
+                aflags = int(fv) if ft == "int" else 0
+                q = fa._inherited(doc, w.xref, "Q")[1]
+                kind = _FIELD_KINDS.get(w.field_type, "unknown")
+                if kind == "button" and not ff & fa.FF_PUSHBUTTON:
+                    kind = "unknown"
+                info: dict[str, Any] = {
+                    "name": name,
+                    "widget": idx,
+                    "xref": w.xref,
+                    "type": kind,
+                    "page": pno,
+                    "rect": disp_list(page, w.rect),
+                    "value": w.field_value if not isinstance(w.field_value, bytes) else None,
+                    "tooltip": w.field_label or "",
+                    "required": bool(ff & FIELD_REQUIRED),
+                    "readonly": bool(ff & FIELD_READONLY),
+                    "multiline": bool(ff & FIELD_MULTILINE),
+                    "max_len": w.text_maxlen or None,
+                    "visibility": "hidden" if aflags & ANNOT_HIDDEN else "noview" if aflags & ANNOT_NOVIEW
+                    else "visible" if aflags & ANNOT_PRINT else "noprint",
+                    "font": FIELD_FONT_KEYS.get(w.text_font or "", "helv"),
+                    "font_size": float(w.text_fontsize or 0),
+                    "text_color": _hex(w.text_color) or "#000000",
+                    "border_color": _hex(w.border_color),
+                    "fill_color": _hex(w.fill_color),
+                    "border_width": float(w.border_width or 0),
+                    "border_style": {"S": "solid", "D": "dashed", "B": "beveled", "I": "inset", "U": "underline"}.get(
+                        (w.border_style or "S")[:1].upper(), "solid"),
+                    "align": {"1": "center", "2": "right"}.get(q, "left"),
+                    "tab_index": pos.get(w.xref),
+                }
+                if w.field_type in (pymupdf.PDF_WIDGET_TYPE_COMBOBOX, pymupdf.PDF_WIDGET_TYPE_LISTBOX):
+                    opts = []
+                    for o in w.choice_values or []:
+                        if isinstance(o, (list, tuple)) and len(o) >= 2:
+                            opts.append({"value": str(o[0]), "label": str(o[1])})
+                        else:
+                            opts.append({"value": str(o), "label": str(o)})
+                    info["options"] = opts
+                if w.field_type in (pymupdf.PDF_WIDGET_TYPE_CHECKBOX, pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON):
+                    try:
+                        info["export_value"] = str(w.on_state())
+                    except Exception:  # noqa: BLE001
+                        info["export_value"] = "Yes"
+                if w.field_type == pymupdf.PDF_WIDGET_TYPE_SIGNATURE:
+                    info["signed"] = doc.xref_get_key(fx, "V")[0] != "null"
+                if kind == "button":
+                    info["caption"] = w.button_caption or ""
+                    info["action"] = _button_action(doc, w.xref, page_of)
+                    bt, bv = doc.xref_get_key(w.xref, fa.BARCODE_KEY)
+                    if bt == "string":
+                        info["type"] = "barcode"
+                        try:
+                            info["barcode"] = json.loads(bv)
+                        except ValueError:
+                            info["barcode"] = None
+                    elif doc.xref_get_key(w.xref, "MK/TP")[1] == "1":
+                        info["type"] = "image"
+                fmt = _aa_script(doc, w.xref, fx, "F")
+                key = _aa_script(doc, w.xref, fx, "K")
+                info["format"] = parse_format(fmt, key)
+                info["validate"] = parse_validation(_aa_script(doc, w.xref, fx, "V"))
+                info["calculate"] = parse_calculation(_aa_script(doc, w.xref, fx, "C"))
+                fields.append(info)
+        by_field_xref = {fa._field_xref(doc, f["xref"]): f["name"] for f in fields}
+        calc_order = [by_field_xref[x] for x in fa._current_calc_order(doc) if x in by_field_xref]
+        return {"fields": fields, "tabs": tabs, "calc_order": calc_order, "count": len(fields)}
+    finally:
+        doc.close()
+
+
+_FIELD_KINDS = {
+    pymupdf.PDF_WIDGET_TYPE_TEXT: "text",
+    pymupdf.PDF_WIDGET_TYPE_CHECKBOX: "checkbox",
+    pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON: "radio",
+    pymupdf.PDF_WIDGET_TYPE_COMBOBOX: "combobox",
+    pymupdf.PDF_WIDGET_TYPE_LISTBOX: "listbox",
+    pymupdf.PDF_WIDGET_TYPE_SIGNATURE: "signature",
+    pymupdf.PDF_WIDGET_TYPE_BUTTON: "button",
+}
+
+
 # ---- /apply -------------------------------------------------------------------------------
 
 
@@ -1091,6 +1448,114 @@ class CropPageOp(_PageOp):
     rect: Rect4
 
 
+FieldFont = Literal["helv", "hebo", "tiro", "tibo", "cour", "cobo"]
+FIELD_FONTS = {"helv": "Helv", "hebo": "HeBo", "tiro": "TiRo", "tibo": "TiBo", "cour": "Cour", "cobo": "CoBo"}
+FIELD_FONT_KEYS = {v: k for k, v in FIELD_FONTS.items()}
+
+
+class FieldAction(BaseModel):
+    """Push-button action (same vocabulary as ``/api/forms-pro/add-fields``)."""
+
+    type: Literal["submit", "reset", "javascript", "goto", "uri", "import-image", "none"] = "none"
+    url: str | None = Field(default=None, max_length=2000)
+    format: Literal["html", "fdf", "xfdf", "pdf"] = "fdf"
+    fields: list[str] | None = None
+    script: str | None = Field(default=None, max_length=20000)
+    page: int | None = Field(default=None, ge=1)
+
+
+class UpdateFieldOp(BaseModel):
+    """Change an existing form field (Acrobat's Prepare Form properties).
+
+    The widget is addressed as the ``widget``-th widget (0-based, document order) of the field
+    *as named in the file being edited*: renames and deletions in the same request are applied
+    after every other op, so all ops keep using the original names. Field-level properties
+    (name, tooltip, flags, options, max length) apply to the whole field; geometry, colours,
+    font, visibility, caption and action apply to the addressed widget."""
+
+    type: Literal["update_field"]
+    page: int | None = Field(default=None, ge=1)
+    field_name: str = Field(min_length=1)
+    widget: int = Field(default=0, ge=0)
+    rect: Rect4 | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    tooltip: str | None = Field(default=None, max_length=2000)
+    required: bool | None = None
+    readonly: bool | None = None
+    visibility: Literal["visible", "hidden", "noprint", "noview"] | None = None
+    border_color: str | None = None  # "#rrggbb" or "none"
+    fill_color: str | None = None
+    text_color: str | None = None
+    border_width: float | None = Field(default=None, ge=0, le=12)
+    border_style: Literal["solid", "dashed", "beveled", "inset", "underline"] | None = None
+    font: FieldFont | None = None
+    font_size: float | None = Field(default=None, ge=0, le=144)  # 0 = auto
+    align: Literal["left", "center", "right"] | None = None
+    multiline: bool | None = None
+    max_len: int | None = Field(default=None, ge=0, le=100000)  # 0 removes the limit
+    # choice fields: labels, or [export value, label] pairs
+    options: list[str | tuple[str, str]] | None = Field(default=None, max_length=500)
+    caption: str | None = Field(default=None, max_length=200)
+    action: FieldAction | None = None
+
+
+class DeleteFieldOp(BaseModel):
+    """Remove a form field's widget (``widget`` index) or the whole field (``widget`` omitted)."""
+
+    type: Literal["delete_field"]
+    page: int | None = Field(default=None, ge=1)
+    field_name: str = Field(min_length=1)
+    widget: int | None = Field(default=None, ge=0)
+
+
+MEASURE_PT_PER_UNIT = {"pt": 1.0, "in": 72.0, "mm": 72 / 25.4, "cm": 72 / 2.54}
+
+
+def _fmt_num(v: float, digits: int = 6) -> str:
+    return f"{v:.{digits}f}".rstrip("0").rstrip(".") or "0"
+
+
+class MeasureScale(BaseModel):
+    """Calibration ``doc_value doc_unit = real_value real_unit`` (e.g. 1 in = 10 ft)."""
+
+    doc_value: float = Field(default=1.0, gt=0, le=1_000_000)
+    doc_unit: Literal["pt", "in", "mm", "cm"] = "in"
+    real_value: float = Field(default=1.0, gt=0, le=1_000_000_000)
+    real_unit: Literal["pt", "in", "ft", "yd", "mi", "mm", "cm", "m", "km"] = "in"
+    precision: int = Field(default=2, ge=0, le=6)
+
+    def factor(self) -> float:
+        """Real units per PDF point."""
+        return self.real_value / (self.doc_value * MEASURE_PT_PER_UNIT[self.doc_unit])
+
+    def ratio(self) -> str:
+        return f"{_fmt_num(self.doc_value)} {self.doc_unit} = {_fmt_num(self.real_value)} {self.real_unit}"
+
+
+class MeasureOp(_PageOp):
+    """A measurement comment (Acrobat's Measure tool): a Line (distance), PolyLine (perimeter) or
+    Polygon (area) annotation with a ``/Measure`` dictionary and the measured value as its text."""
+
+    type: Literal["measure"]
+    kind: Literal["distance", "perimeter", "area"]
+    points: list[Point2] = Field(min_length=2, max_length=500)
+    scale: MeasureScale = Field(default_factory=MeasureScale)
+    stroke: str = "#e11d48"
+    fill: str | None = None
+    width: float = Field(default=1.0, ge=0.1, le=20)
+    opacity: float = Field(default=1.0, ge=0, le=1)
+    label: str | None = Field(default=None, max_length=500)
+    author: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def _enough_points(self):
+        if self.kind == "distance" and len(self.points) != 2:
+            raise ValueError("a distance measurement needs exactly 2 points")
+        if self.kind != "distance" and len(self.points) < 3:
+            raise ValueError(f"a {self.kind} measurement needs at least 3 points")
+        return self
+
+
 class SetMetadataOp(BaseModel):
     type: Literal["set_metadata"]
     title: str | None = None
@@ -1126,7 +1591,10 @@ EditOp = Annotated[
     | MovePageOp
     | ReorderPagesOp
     | FormValueOp
+    | UpdateFieldOp
+    | DeleteFieldOp
     | CropPageOp
+    | MeasureOp
     | SetMetadataOp,
     Field(discriminator="type"),
 ]
@@ -1155,6 +1623,10 @@ class _Ctx:
         # embedded fonts reused for replaced text: xref -> (name, buffer, Font) or False when unusable
         self.embedded_fonts: dict[int, Any] = {}
         self.page_fonts: set[tuple[int, int]] = set()  # (page index, font xref) already inserted
+        # form designer: applied after every other op so all ops address fields by their original names
+        self.field_renames: list[tuple[int, str, str]] = []  # (field dict xref, old full name, new full name)
+        self.field_deletes: list[tuple[int, int]] = []  # (page index, widget xref)
+        self.fields_changed = False
 
     def page(self, no: int) -> pymupdf.Page:
         return get_page(self.doc, no)
@@ -1832,6 +2304,227 @@ def _op_form_value(ctx: _Ctx, op: FormValueOp):
     set_widget_value(ws, op.value)
 
 
+# annotation /F bits and field /Ff bits used by the form designer
+ANNOT_HIDDEN, ANNOT_PRINT, ANNOT_NOVIEW = 2, 4, 32
+FIELD_READONLY, FIELD_REQUIRED, FIELD_MULTILINE = 1, 2, 1 << 12
+_VISIBILITY_BITS = {
+    "visible": (ANNOT_PRINT, ANNOT_HIDDEN | ANNOT_NOVIEW),
+    "hidden": (ANNOT_HIDDEN, ANNOT_NOVIEW),
+    "noprint": (0, ANNOT_PRINT | ANNOT_HIDDEN | ANNOT_NOVIEW),
+    "noview": (ANNOT_NOVIEW | ANNOT_PRINT, ANNOT_HIDDEN),
+}
+_BORDER_STYLES = {"solid": "S", "dashed": "D", "beveled": "B", "inset": "I", "underline": "U"}
+
+
+def _field_widget(ctx: _Ctx, name: str, index: int) -> pymupdf.Widget:
+    ws = find_widget(ctx.doc, name)
+    if not ws:
+        raise ValueError(f"form field {name!r} not found")
+    if index >= len(ws):
+        raise ValueError(f"form field {name!r} has {len(ws)} widget(s), not {index + 1}")
+    return ws[index]
+
+
+def _color_or_none(v: str) -> tuple[float, float, float] | None:
+    if v.strip().lower() in ("", "none", "transparent"):
+        return None
+    rgb = hex_to_rgb(v)
+    if rgb is None:
+        raise ValueError(f"invalid colour {v!r}")
+    return rgb
+
+
+def _op_update_field(ctx: _Ctx, op: UpdateFieldOp):
+    from . import forms_advanced as fa
+
+    doc = ctx.doc
+    w = _field_widget(ctx, op.field_name, op.widget)
+    fx = fa._field_xref(doc, w.xref)
+    is_text = w.field_type == pymupdf.PDF_WIDGET_TYPE_TEXT
+    is_choice = w.field_type in (pymupdf.PDF_WIDGET_TYPE_COMBOBOX, pymupdf.PDF_WIDGET_TYPE_LISTBOX)
+    is_button = w.field_type == pymupdf.PDF_WIDGET_TYPE_BUTTON
+    ctx.fields_changed = True
+
+    # /DA (font, size, colour) first: update() regenerates the appearance from it but does not rewrite it.
+    if op.font is not None or op.font_size is not None or op.text_color is not None:
+        da = fa._inherited(doc, w.xref, "DA")[1]
+        rgb = None
+        if op.text_color is not None:
+            rgb = _color_or_none(op.text_color) or (0.0, 0.0, 0.0)
+        new_da = fa.rewrite_da(None if da == "null" else da, op.font_size, rgb)
+        if op.font is not None:
+            new_da = re.sub(r"/[^\s/]+(\s+-?[\d.]+\s+Tf)", "/" + FIELD_FONTS[op.font] + r"\1", new_da)
+        targets = {fx, w.xref}
+        for x in targets:
+            if x == fx or doc.xref_get_key(x, "DA")[0] != "null":
+                doc.xref_set_key(x, "DA", fa._pdf_string(new_da))
+        w = _field_widget(ctx, op.field_name, op.widget)
+
+    if op.align is not None:
+        doc.xref_set_key(fx, "Q", str({"left": 0, "center": 1, "right": 2}[op.align]))
+        if fx != w.xref and doc.xref_get_key(w.xref, "Q")[0] != "null":
+            doc.xref_set_key(w.xref, "Q", str({"left": 0, "center": 1, "right": 2}[op.align]))
+
+    # field flags
+    set_bits = clear_bits = 0
+    for flag, bit in ((op.required, FIELD_REQUIRED), (op.readonly, FIELD_READONLY)):
+        if flag is True:
+            set_bits |= bit
+        elif flag is False:
+            clear_bits |= bit
+    if op.multiline is not None:
+        if not is_text:
+            raise ValueError("multiline applies to text fields")
+        if op.multiline:
+            set_bits |= FIELD_MULTILINE
+        else:
+            clear_bits |= FIELD_MULTILINE
+    if set_bits or clear_bits:
+        fa._set_flags(doc, w.xref, set_bits, clear_bits)
+        w = _field_widget(ctx, op.field_name, op.widget)
+
+    if op.max_len is not None:
+        if not is_text:
+            raise ValueError("max_len applies to text fields")
+        doc.xref_set_key(fx, "MaxLen", str(op.max_len) if op.max_len > 0 else "null")
+        w = _field_widget(ctx, op.field_name, op.widget)
+
+    redraw = False
+    if op.font is not None:
+        w.text_font = FIELD_FONTS[op.font]
+        redraw = True
+    if op.font_size is not None:
+        w.text_fontsize = op.font_size
+        redraw = True
+    if op.text_color is not None:
+        w.text_color = _color_or_none(op.text_color) or (0.0, 0.0, 0.0)
+        redraw = True
+    if op.border_color is not None:
+        c = _color_or_none(op.border_color)
+        w.border_color = c
+        if c is None:
+            w.border_width = 0
+        elif not w.border_width:
+            w.border_width = 1
+        redraw = True
+    if op.border_width is not None:
+        w.border_width = op.border_width
+        redraw = True
+    if op.border_style is not None:
+        w.border_style = _BORDER_STYLES[op.border_style]
+        redraw = True
+    if op.fill_color is not None:
+        w.fill_color = _color_or_none(op.fill_color)
+        redraw = True
+    if op.options is not None:
+        if not is_choice:
+            raise ValueError("options apply to dropdown and list box fields")
+        w.choice_values = [o if isinstance(o, str) else (o[0], o[1]) for o in op.options]
+        redraw = True
+    if op.caption is not None:
+        if not is_button:
+            raise ValueError("caption applies to push buttons")
+        w.button_caption = op.caption
+        redraw = True
+    if op.align is not None or set_bits or clear_bits or op.max_len is not None:
+        redraw = True
+    if redraw:
+        w.update()
+    if op.options is not None:
+        # PyMuPDF does not always rewrite /Opt on update(): write it on the field dict
+        items = " ".join(
+            _pdf_text(o) if isinstance(o, str) else f"[{_pdf_text(o[0])} {_pdf_text(o[1])}]" for o in op.options
+        )
+        doc.xref_set_key(fx, "Opt", f"[{items}]")
+        if fx != w.xref and doc.xref_get_key(w.xref, "Opt")[0] != "null":
+            doc.xref_set_key(w.xref, "Opt", "null")
+    # PyMuPDF keeps /MK colour entries it was told to drop; remove them explicitly.
+    if op.border_color is not None and _color_or_none(op.border_color) is None:
+        doc.xref_set_key(w.xref, "MK/BC", "null")
+    if op.fill_color is not None and _color_or_none(op.fill_color) is None:
+        doc.xref_set_key(w.xref, "MK/BG", "null")
+
+    if op.rect is not None:
+        rect = R(op.rect)
+        if rect.is_empty or rect.width < 2 or rect.height < 2:
+            raise ValueError("field rect is too small")
+        w = _field_widget(ctx, op.field_name, op.widget)
+        fa._set_disp_rect(w, rect)
+
+    if op.tooltip is not None:
+        doc.xref_set_key(fx, "TU", fa._pdf_string(op.tooltip) if op.tooltip else "null")
+
+    if op.visibility is not None:
+        t, v = doc.xref_get_key(w.xref, "F")
+        flags = int(v) if t == "int" else 0
+        on, off = _VISIBILITY_BITS[op.visibility]
+        doc.xref_set_key(w.xref, "F", str((flags | on) & ~off))
+
+    if op.action is not None:
+        if not is_button or w.field_flags & fa.FF_PUSHBUTTON == 0:
+            raise ValueError("actions apply to push buttons")
+        try:
+            body = fa._action_dict(doc, fa.ButtonAction.model_validate(op.action.model_dump()))
+        except HTTPException as e:
+            raise ValueError(str(e.detail)) from e
+        doc.xref_set_key(w.xref, "A", body or "null")
+
+    if op.name is not None and op.name != op.field_name:
+        ctx.field_renames.append((fx, op.field_name, op.name))
+
+
+def _op_delete_field(ctx: _Ctx, op: DeleteFieldOp):
+    ws = find_widget(ctx.doc, op.field_name)
+    if not ws:
+        raise ValueError(f"form field {op.field_name!r} not found")
+    if op.widget is not None:
+        if op.widget >= len(ws):
+            raise ValueError(f"form field {op.field_name!r} has {len(ws)} widget(s), not {op.widget + 1}")
+        ws = [ws[op.widget]]
+    ctx.fields_changed = True
+    for w in ws:
+        ctx.field_deletes.append((w._folio_page.number, w.xref))
+
+
+def _finish_fields(ctx: _Ctx) -> None:
+    """Deletions, then renames, queued by the form-designer ops."""
+    doc = ctx.doc
+    for pno, xref in ctx.field_deletes:
+        page = doc[pno]
+        for w in page.widgets():
+            if w.xref == xref:
+                page.delete_widget(w)
+                break
+    names = {w.field_name for p in doc for w in p.widgets()}
+    for fx, old, new in ctx.field_renames:
+        prefix, _, _leaf = old.rpartition(".")
+        if prefix and not new.startswith(prefix + "."):
+            ctx.warnings.append(f"rename {old!r}: the new name must keep the parent {prefix!r}")
+            continue
+        leaf = new[len(prefix) + 1 :] if prefix else new
+        if "." in leaf:
+            ctx.warnings.append(f"rename {old!r}: field names cannot add '.' levels")
+            continue
+        if new in names:
+            ctx.warnings.append(f"rename {old!r}: a field named {new!r} already exists")
+            continue
+        try:
+            doc.xref_set_key(fx, "T", _pdf_text(leaf))
+        except Exception as e:  # noqa: BLE001
+            ctx.warnings.append(f"rename {old!r}: {e}")
+            continue
+        names.discard(old)
+        names.add(new)
+
+
+def _pdf_text(s: str) -> str:
+    try:
+        s.encode("latin-1")
+    except UnicodeEncodeError:
+        return "<FEFF" + s.encode("utf-16-be").hex().upper() + ">"
+    return "(" + s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ")"
+
+
 def set_cropbox_unrotated(page: pymupdf.Page, unrot: pymupdf.Rect) -> None:
     """Set the crop box from a rect in unrotated page coordinates (``set_cropbox`` wants mediabox-relative)."""
     offset = page.cropbox.tl
@@ -1857,6 +2550,61 @@ def _op_set_metadata(ctx: _Ctx, op: SetMetadataOp):
         if v is not None:
             md[k] = v
     ctx.doc.set_metadata(md)
+
+
+def measure_value(op: MeasureOp) -> float:
+    """Measured distance / perimeter (real units) or area (square real units) of a measure op."""
+    pts = op.points
+    f = op.scale.factor()
+    if op.kind == "area":
+        acc = 0.0
+        for i in range(len(pts)):
+            x0, y0 = pts[i]
+            x1, y1 = pts[(i + 1) % len(pts)]
+            acc += x0 * y1 - x1 * y0
+        return abs(acc) / 2 * f * f
+    return sum(((pts[i + 1][0] - pts[i][0]) ** 2 + (pts[i + 1][1] - pts[i][1]) ** 2) ** 0.5
+               for i in range(len(pts) - 1)) * f
+
+
+_MEASURE_INTENTS = {"distance": "LineDimension", "perimeter": "PolyLineDimension", "area": "PolygonDimension"}
+_MEASURE_SUBJECTS = {"distance": "Distance Measurement", "perimeter": "Perimeter Measurement",
+                     "area": "Area Measurement"}
+
+
+def _op_measure(ctx: _Ctx, op: MeasureOp):
+    page = ctx.page(op.page)
+    pts = [_pt(page, p) for p in op.points]
+    if op.kind == "distance":
+        a = page.add_line_annot(pts[0], pts[1])
+        a.set_line_ends(pymupdf.PDF_ANNOT_LE_BUTT, pymupdf.PDF_ANNOT_LE_BUTT)
+    elif op.kind == "perimeter":
+        a = page.add_polyline_annot(pts)
+    else:
+        a = page.add_polygon_annot(pts)
+    sc = op.scale
+    unit = sc.real_unit if op.kind != "area" else f"sq {sc.real_unit}"
+    text = op.label or f"{measure_value(op):.{sc.precision}f} {unit}"
+    fill = hex_to_rgb(op.fill) if op.kind == "area" and op.fill else None
+    _finish_annot(a, stroke=hex_to_rgb(op.stroke), fill=fill or (), opacity=op.opacity, author=op.author,
+                  contents=text, width=op.width)
+    a.set_info(subject=_MEASURE_SUBJECTS[op.kind])
+    doc = ctx.doc
+    xref = a.xref
+    denom = 10**sc.precision
+    ru = pymupdf.get_pdf_str(sc.real_unit)
+    au = pymupdf.get_pdf_str(f"sq {sc.real_unit}")
+    measure = (
+        f"<</Type/Measure/Subtype/RL/R {pymupdf.get_pdf_str(sc.ratio())}"
+        f"/X[<</Type/NumberFormat/U {ru}/C {_fmt_num(sc.factor(), 10)}/D {denom}/F/D/SS()>>]"
+        f"/D[<</Type/NumberFormat/U {ru}/C 1/D {denom}/F/D>>]"
+        f"/A[<</Type/NumberFormat/U {au}/C 1/D {denom}/F/D>>]>>"
+    )
+    doc.xref_set_key(xref, "Measure", measure)
+    doc.xref_set_key(xref, "IT", "/" + _MEASURE_INTENTS[op.kind])
+    if op.kind == "distance":
+        doc.xref_set_key(xref, "Cap", "true")
+        doc.xref_set_key(xref, "CP", "/Top")
 
 
 _HANDLERS = {
@@ -1893,7 +2641,10 @@ _HANDLERS = {
     "move_page": _op_move_page,
     "reorder_pages": _op_reorder_pages,
     "form_value": _op_form_value,
+    "update_field": _op_update_field,
+    "delete_field": _op_delete_field,
     "crop_page": _op_crop_page,
+    "measure": _op_measure,
     "set_metadata": _op_set_metadata,
 }
 
@@ -1926,6 +2677,8 @@ def apply(req: ApplyRequest):
             ctx.flush_all()
         except Exception as e:  # noqa: BLE001
             ctx.warnings.append(f"redaction failed: {e}")
+        if ctx.field_deletes or ctx.field_renames:
+            _finish_fields(ctx)
         deleted: set[int] = set()
         if ctx.deleted_pages:
             if len(ctx.deleted_pages) >= doc.page_count:
@@ -1940,9 +2693,20 @@ def apply(req: ApplyRequest):
         name = req.output_name or with_suffix(sf.name, "-edited")
         if not name.lower().endswith(".pdf"):
             name += ".pdf"
+        barcode_values = None
+        if ctx.fields_changed and not req.flatten:
+            from . import forms_advanced as fa
+
+            # widget updates regenerate /AP, which would blank barcode images: re-render them
+            barcode_values = fa.collect_values_pro(doc) if fa._has_barcodes(doc) else None
         out = save_doc(doc, name)
     finally:
         doc.close()
+    if barcode_values is not None:
+        from . import forms_advanced as fa
+
+        fa.render_barcode_widgets(out.fs_path, barcode_values)
+        out = store.register_output(out.file_id, out.fs_path, "application/pdf")
     data = {"applied": applied, "failed": failed, "signatures": ctx.signatures}
     return ToolResult(outputs=[file_out(out)], data=data, warnings=ctx.warnings)
 

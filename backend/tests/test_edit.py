@@ -916,3 +916,215 @@ def test_edit_image_resize_moves_the_image_into_rect(client):
     assert (w, h) == (60, 20) and smask > 0  # same pixels (and transparency), smaller footprint
     bbox = out[0].get_image_rects(new_xref)[0]
     assert [round(v) for v in bbox] == [100, 100, 250, 150]
+
+
+# ---- measurements + vector drawings ------------------------------------------------------------
+
+
+def test_measure_op_writes_measure_dictionary(client):
+    pdf = upload(client, make_pdf(1))
+    scale = {"doc_value": 1, "doc_unit": "in", "real_value": 10, "real_unit": "ft", "precision": 1}
+    ops = [
+        {"type": "measure", "page": 1, "kind": "distance", "points": [[72, 200], [216, 200]], "scale": scale},
+        {"type": "measure", "page": 1, "kind": "perimeter", "points": [[72, 300], [144, 300], [144, 372]],
+         "scale": scale},
+        {"type": "measure", "page": 1, "kind": "area", "points": [[300, 300], [372, 300], [372, 372], [300, 372]],
+         "scale": scale, "fill": "#fde68a", "author": "Ada"},
+    ]
+    r = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops})
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["data"]["applied"] == 3, res["warnings"]
+    out = open_out(client, res)
+    annots = {a.type[1]: a for a in out[0].annots()}
+    assert set(annots) == {"Line", "PolyLine", "Polygon"}
+    line, poly, area = annots["Line"], annots["PolyLine"], annots["Polygon"]
+    # 144 pt = 2 in = 20 ft; perimeter 2 in = 20 ft; area 1 sq in = 100 sq ft
+    assert line.info["content"] == "20.0 ft"
+    assert poly.info["content"] == "20.0 ft"
+    assert area.info["content"] == "100.0 sq ft" and area.info["title"] == "Ada"
+    assert area.info["subject"] == "Area Measurement"
+    for a, intent in ((line, "LineDimension"), (poly, "PolyLineDimension"), (area, "PolygonDimension")):
+        assert out.xref_get_key(a.xref, "IT") == ("name", "/" + intent)
+        assert out.xref_get_key(a.xref, "Measure/Subtype") == ("name", "/RL")
+        assert out.xref_get_key(a.xref, "Measure/R")[1] == "1 in = 10 ft"
+        x_fmt = out.xref_get_key(a.xref, "Measure/X")[1]
+        assert "/U(ft)" in x_fmt.replace(" ", "") and "/C.138888" in x_fmt.replace(" ", "")
+    assert "/U(sq ft)" in out.xref_get_key(area.xref, "Measure/A")[1].replace("/U (", "/U(")
+    assert out.xref_get_key(line.xref, "Cap") == ("bool", "true")
+
+
+def test_measure_op_is_a_free_annotation_op(client):
+    """Measurement comments are gated like the other markup ops, and the client sees the tier."""
+    from app import plans
+
+    assert plans.op_tier("measure") == "free"
+    assert plans.op_tier("measure") == plans.op_tier("polygon")
+    data = client.get("/api/plans").json()
+    assert data["op_tiers"]["measure"] == "free"
+
+
+def test_measure_op_validation(client):
+    pdf = upload(client, make_pdf(1))
+    bad = [{"type": "measure", "page": 1, "kind": "area", "points": [[0, 0], [10, 10]]}]
+    r = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": bad})
+    assert r.status_code == 422
+    bad = [{"type": "measure", "page": 1, "kind": "distance", "points": [[0, 0], [10, 10], [20, 0]]}]
+    assert client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": bad}).status_code == 422
+
+
+def test_page_drawings_returns_segments_in_displayed_space(client):
+    doc = pymupdf.open()
+    page = doc.new_page(width=400, height=300)
+    page.draw_line((50, 50), (150, 50))
+    page.draw_rect(pymupdf.Rect(200, 100, 300, 200))
+    page.draw_bezier((10, 250), (40, 200), (80, 200), (110, 250))
+    page.set_rotation(90)
+    pdf = upload(client, doc.tobytes())
+    r = client.get(f"/api/edit/drawings/{pdf['file_id']}/1")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["width"] == 300 and data["height"] == 400 and data["truncated"] is False
+    segs = data["segments"]
+    # 1 line + 4 rect edges + 4 curve chords
+    assert len(segs) == 9
+    # rotated 90 degrees: unrotated (x, y) -> displayed (300 - y, x)
+    assert [250.0, 50.0, 250.0, 150.0] in segs or [250.0, 150.0, 250.0, 50.0] in segs
+    assert client.get(f"/api/edit/drawings/{pdf['file_id']}/5").status_code == 404
+
+
+# ---- form designer: update_field / delete_field / field-details ---------------------------------
+
+
+def _designer_pdf() -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for name, kind, rect in (
+        ("name", pymupdf.PDF_WIDGET_TYPE_TEXT, (72, 72, 300, 100)),
+        ("agree", pymupdf.PDF_WIDGET_TYPE_CHECKBOX, (72, 120, 92, 140)),
+        ("color", pymupdf.PDF_WIDGET_TYPE_COMBOBOX, (72, 160, 220, 180)),
+    ):
+        w = pymupdf.Widget()
+        w.field_name = name
+        w.field_type = kind
+        w.rect = pymupdf.Rect(rect)
+        if kind == pymupdf.PDF_WIDGET_TYPE_COMBOBOX:
+            w.choice_values = ["Red", "Blue"]
+        page.add_widget(w)
+    w = pymupdf.Widget()
+    w.field_name = "total"
+    w.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+    w.rect = pymupdf.Rect(72, 200, 200, 220)
+    a = page.add_widget(w)
+    doc.xref_set_key(
+        a.xref,
+        "AA",
+        r'<< /F << /S /JavaScript /JS (AFNumber_Format\(2, 0, 0, 0, "$", true\);) >> '
+        r'/C << /S /JavaScript /JS (AFSimple_Calculate\("SUM", new Array\("a", "b"\)\);) >> '
+        r"/V << /S /JavaScript /JS (AFRange_Validate\(true, 0, true, 100\);) >> >>",
+    )
+    return doc.tobytes()
+
+
+def test_field_details_reports_designer_properties(client):
+    pdf = upload(client, _designer_pdf())
+    r = client.get(f"/api/edit/field-details/{pdf['file_id']}")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    by = {f["name"]: f for f in data["fields"]}
+    assert set(by) == {"name", "agree", "color", "total"}
+    assert by["name"]["type"] == "text" and by["name"]["widget"] == 0 and by["name"]["tab_index"] == 0
+    assert by["agree"]["export_value"] and by["agree"]["type"] == "checkbox"
+    assert [o["label"] for o in by["color"]["options"]] == ["Red", "Blue"]
+    fmt = by["total"]["format"]
+    assert fmt["kind"] == "number" and fmt["decimals"] == 2 and fmt["currency_symbol"] == "$"
+    assert by["total"]["calculate"]["op"] == "sum" and by["total"]["calculate"]["fields"] == ["a", "b"]
+    val = by["total"]["validate"]
+    assert val["kind"] == "range" and val["min"] == 0.0 and val["max"] == 100.0
+    assert data["tabs"]["1"] is None
+
+
+def test_update_field_moves_restyles_and_renames(client):
+    pdf = upload(client, _designer_pdf())
+    ops = [
+        {"type": "update_field", "page": 1, "field_name": "name", "rect": [100, 300, 320, 330], "tooltip": "Your name",
+         "required": True, "align": "center", "font": "cour", "font_size": 14, "fill_color": "#ffff00",
+         "visibility": "noprint", "name": "full_name"},
+        {"type": "update_field", "field_name": "color", "options": [["r", "Red"], ["g", "Green"]]},
+        {"type": "form_value", "field_name": "name", "value": "Ada"},
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    fid = res["outputs"][0]["file_id"]
+    by = {f["name"]: f for f in client.get(f"/api/edit/field-details/{fid}").json()["fields"]}
+    f = by["full_name"]
+    assert "name" not in by
+    assert [round(v) for v in f["rect"]] == [100, 300, 320, 330]
+    assert f["tooltip"] == "Your name" and f["required"] is True and f["align"] == "center"
+    assert f["font"] == "cour" and f["font_size"] == 14 and f["fill_color"] == "#ffff00"
+    assert f["visibility"] == "noprint" and f["value"] == "Ada"
+    assert by["color"]["options"] == [{"value": "r", "label": "Red"}, {"value": "g", "label": "Green"}]
+
+
+def test_update_field_validation_and_delete(client):
+    pdf = upload(client, _designer_pdf())
+    bad = [{"type": "update_field", "field_name": "agree", "options": ["x"]}]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": bad}).json()
+    assert res["data"]["failed"] == 1 and "options apply" in res["warnings"][0]
+    clash = [{"type": "update_field", "field_name": "agree", "name": "color"}]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": clash}).json()
+    assert any("already exists" in w for w in res["warnings"])
+    ops = [
+        {"type": "delete_field", "page": 1, "field_name": "agree"},
+        {"type": "update_field", "field_name": "color", "readonly": True},
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    out = open_out(client, res)
+    names = {w.field_name: w for w in out[0].widgets()}
+    assert "agree" not in names and names["color"].field_flags & 1
+    missing = [{"type": "update_field", "field_name": "nope", "required": True}]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": missing, "strict": True})
+    assert res.status_code == 422
+
+
+def test_update_field_button_action(client):
+    pdf = upload(client, _designer_pdf())
+    added = client.post(
+        "/api/forms-pro/add-fields",
+        json={"file_id": pdf["file_id"], "fields": [{"type": "button", "name": "go", "rect": [72, 400, 160, 420]}]},
+    )
+    assert added.status_code == 200, added.text
+    fid = added.json()["outputs"][0]["file_id"]
+    ops = [{"type": "update_field", "field_name": "go", "caption": "Visit", "action": {"type": "uri", "url": "https://example.com"}}]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    by = {f["name"]: f for f in client.get(f"/api/edit/field-details/{res['outputs'][0]['file_id']}").json()["fields"]}
+    assert by["go"]["type"] == "button" and by["go"]["caption"] == "Visit"
+    assert by["go"]["action"] == {"type": "uri", "url": "https://example.com"}
+    bad = [{"type": "update_field", "field_name": "name", "action": {"type": "reset"}}]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": bad}).json()
+    assert res["data"]["failed"] == 1
+
+
+def test_designer_ops_share_the_create_form_tier(client):
+    from app import plans
+
+    assert plans.op_tier("update_field") == plans.tool_tier("create-form")
+    assert plans.op_tier("delete_field") == plans.tool_tier("create-form")
+
+
+def test_field_details_recovers_simplified_notation():
+    """A forms-pro simplified-notation calculation is reported back as its expression."""
+    from app.tools.edit import parse_calculation
+    from app.tools.forms_advanced import sfn_to_js
+
+    for expr in ("(Price * Qty) - Discount", "max(a, b) / 2", '"Unit price" * 1.5e2'):
+        got = parse_calculation(sfn_to_js(expr, set()))
+        assert got["kind"] == "sfn" and got["expression"] == expr
+        # and it round-trips to the same script
+        assert sfn_to_js(got["expression"], set()) == got["script"]
+    # anything else stays a custom script
+    assert parse_calculation("event.value = foo();")["kind"] == "custom"
+    mixed = 'event.value = (+this.getField("a").value || 0) + alert(1);'
+    assert parse_calculation(mixed)["kind"] == "custom"

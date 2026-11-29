@@ -5,8 +5,11 @@ import { useT } from '../lib/i18n'
 import type { ToolDef } from '../lib/tools'
 import { fade } from '../lib/motion'
 import UploadDropzone from '../components/UploadDropzone'
+import SourceButtons from '../components/services/SourceButtons'
+import type { FileOut } from '../lib/api'
+import type { LibraryDoc } from '../lib/libraryClient'
 import FileList from './FileList'
-import { acceptFor, acceptLabel, allowsMultiple } from './accept'
+import { acceptFor, acceptLabel, allowsMultiple, fileMatches } from './accept'
 import type { InputFile } from './types'
 
 interface Props {
@@ -16,6 +19,8 @@ interface Props {
   onAdd: (files: File[], slot?: number) => void
   onRemove: (localId: string) => void
   onReorder: (files: InputFile[]) => void
+  /** Files picked from the library or a cloud drive (already stored, no upload). */
+  onAddStored?: (files: FileOut[], slot?: number, docs?: LibraryDoc[]) => void
 }
 
 const PAIR_LABELS = [
@@ -24,12 +29,16 @@ const PAIR_LABELS = [
 ] as const
 
 /** Step 1: pick files. Renders the right dropzone layout for the tool's input kind. */
-export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: Props) {
+export default function UploadStep({ tool, files, onAdd, onRemove, onReorder, onAddStored }: Props) {
   const accept = acceptFor(tool.input)
   const multiple = allowsMultiple(tool.input)
   const reduce = useReducedMotion()
   const t = useT()
   const what = acceptLabel(tool.input)
+  const pdfOnly = tool.input.kind === 'pdf' || tool.input.kind === 'pdf-pair'
+  const accepts = (contentType: string, name: string) => fileMatches(tool.input, contentType, name)
+  const sources = (many: boolean, className?: string) =>
+    onAddStored ? <SourceButtons onPicked={(fs, docs) => onAddStored(fs, undefined, docs)} multiple={many} pdfOnly={pdfOnly} accepts={accepts} className={className} /> : null
 
   if (tool.input.kind === 'pdf-pair') {
     return (
@@ -66,12 +75,14 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
             </section>
           )
         })}
+        {files.length < 2 && sources(files.length === 0, 'sm:col-span-2')}
       </div>
     )
   }
 
   if (files.length === 0) {
     return (
+      <div className="space-y-3">
       <UploadDropzone
         accept={accept}
         multiple={multiple}
@@ -83,6 +94,8 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
         }
         label={t('up.uploadWhat', { what })}
       />
+      {sources(multiple)}
+      </div>
     )
   }
 
@@ -106,6 +119,7 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
       ) : (
         <UploadDropzone size="sm" accept={accept} multiple={false} onFiles={onAdd} title={t('up.replaceTitle')} label={t('up.replace')} />
       )}
+      {sources(multiple)}
     </div>
   )
 }

@@ -166,9 +166,15 @@ def effective_tier(user: User | None) -> str:
         return "max"
     if user is None:
         return "free"
-    if user.plan_status in ACTIVE_STATUSES and user.plan in plans.TIERS:
-        return user.plan
-    return "free"
+    own = user.plan if user.plan_status in ACTIVE_STATUSES and user.plan in plans.TIERS else "free"
+    if own == "max":
+        return own
+    # Team seats: a member holding a seat gets the org owner's tier (see app.tools.teams).
+    try:
+        from .tools import teams
+    except ImportError:
+        return own
+    return plans.max_tier(own, teams.effective_tier_for(user))
 
 
 @dataclass

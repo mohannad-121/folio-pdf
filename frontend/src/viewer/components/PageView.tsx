@@ -4,8 +4,13 @@ import { cssSize, type PageGeom } from '../coords'
 import { AnnotationMode, getPage, pdfjsLib, renderPage, type RenderTask } from '../pdfjs'
 import { useShell } from '../shell'
 import { useViewer } from '../store'
+import { CertSignLayer } from './CertSign'
+import CommentToolLayer from './CommentToolLayer'
+import FlashLayer from './FlashLayer'
 import FormsLayer from './FormsLayer'
+import MeasureLayer, { MeasurementsGhost } from './MeasureLayer'
 import OverlayLayer from './OverlayLayer'
+import PrepareFormLayer from './PrepareFormLayer'
 import { GridLayer, GuidesLayer, ImageUninvertLayer } from './PageGuides'
 import TextEditLayer from './TextEditLayer'
 
@@ -35,8 +40,11 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
   const textRef = useRef<HTMLDivElement>(null)
   const { w, h } = cssSize(geom)
   const formsMode = mode === 'forms' && hasFields
+  // The designer draws its own field boxes: keep pdf.js from painting the widgets underneath.
+  const hideWidgets = formsMode || mode === 'prepare'
   const uninvert = useShell((s) => s.comfort.tint === 'night' && s.comfort.keepImages)
   const bookmarked = useViewer((s) => s.bookmarks.some((b) => b.page === page))
+  const layerVisibility = useViewer((s) => s.layerVisibility)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -50,7 +58,7 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
         if (cancelled) return
         const rotation = (pdfPage.rotate + geom.rotation) % 360
         const off = document.createElement('canvas')
-        const r = renderPage(pdfPage, off, geom.scale, rotation, formsMode ? AnnotationMode.ENABLE_FORMS : AnnotationMode.ENABLE)
+        const r = renderPage(pdfPage, off, geom.scale, rotation, hideWidgets ? AnnotationMode.ENABLE_FORMS : AnnotationMode.ENABLE, layerVisibility)
         task = r.task
         const ok = await r.done
         if (!ok || cancelled) return
@@ -76,7 +84,7 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
       clearTimeout(timer)
       task?.cancel()
     }
-  }, [doc, page, geom.scale, geom.rotation, visible, formsMode])
+  }, [doc, page, geom.scale, geom.rotation, visible, hideWidgets, layerVisibility])
 
   const style: CSSProperties = { left, top, width: w, height: h }
 
@@ -89,6 +97,12 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
       {visible && mode === 'edit-text' && <TextEditLayer page={page} geom={geom} />}
       {visible && formsMode && <FormsLayer page={page} geom={geom} />}
       {visible && <OverlayLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && mode === 'prepare' && <PrepareFormLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && mode === 'certify' && <CertSignLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && mode === 'comment' && <CommentToolLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && mode === 'measure' && <MeasureLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && mode !== 'measure' && <MeasurementsGhost page={page} geom={geom} />}
+      {visible && <FlashLayer page={page} geom={geom} />}
       {visible && <GuidesLayer w={w} h={h} scale={geom.scale} />}
       {bookmarked && <span className="v-page-bookmark" aria-label="Bookmarked page" title="In My bookmarks" />}
       {pageOpsInfo && (

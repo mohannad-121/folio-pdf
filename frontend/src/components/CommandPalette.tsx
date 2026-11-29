@@ -112,6 +112,7 @@ function PaletteBody({ close }: { close: () => void }) {
           placeholder="Search 50+ tools… try “word”, “compress”, “sign”"
           className="h-14 w-full bg-transparent text-base outline-none placeholder:text-muted-2"
           role="combobox"
+          aria-label="Search tools"
           aria-expanded="true"
           aria-controls="palette-list"
           aria-activedescendant={flat[clampedActive] ? `palette-${flat[clampedActive].id}` : undefined}

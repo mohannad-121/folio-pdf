@@ -6,7 +6,11 @@ import {
   CalendarClock,
   Check,
   Copy,
+  Bot,
+  Cloud,
   CreditCard,
+  HardDrive,
+  Users,
   ExternalLink,
   KeyRound,
   Lock,
@@ -34,8 +38,13 @@ import SecurityTab from '../components/auth/SecurityTab'
 import { Avatar } from '../components/UserMenu'
 import TierBadge, { TierIcon } from '../components/TierBadge'
 import { Badge, Button, Dialog, EmptyState, ProgressBar, Skeleton, toast } from '../components/ui'
+import { AiUsageTab, ConnectedTab, StorageTab, TeamTab } from '../components/account/ServiceTabs'
+import { PLUGIN_ROUTES } from '../lib/plugins'
+import { useT } from '../lib/i18n'
 
-type Tab = 'profile' | 'security' | 'billing' | 'api'
+type Tab = 'profile' | 'security' | 'billing' | 'api' | 'team' | 'storage' | 'ai' | 'connected'
+
+const hasRoute = (path: string) => PLUGIN_ROUTES.some((r) => r.path === path)
 
 const fmtDate = (iso: string | null | undefined) => {
   if (!iso) return '—'
@@ -48,6 +57,7 @@ export default function Account() {
   const loading = useAuth((s) => s.loading)
   const [params, setParams] = useSearchParams()
   const billing = !!me?.billing_enabled
+  const tr = useT()
   const tabs = useMemo(() => {
     const t: { id: Tab; label: string; Icon: typeof UserIcon }[] = [
       { id: 'profile', label: 'Profile', Icon: UserIcon },
@@ -55,8 +65,12 @@ export default function Account() {
     ]
     if (billing) t.push({ id: 'billing', label: 'Plan & billing', Icon: CreditCard })
     t.push({ id: 'api', label: 'API keys', Icon: KeyRound })
+    if (hasRoute('teams')) t.push({ id: 'team', label: tr('acct.team'), Icon: Users })
+    if (hasRoute('library')) t.push({ id: 'storage', label: tr('acct.storageTab'), Icon: HardDrive })
+    if (hasRoute('assistant')) t.push({ id: 'ai', label: tr('acct.aiTab'), Icon: Bot })
+    if (hasRoute('connectors')) t.push({ id: 'connected', label: tr('acct.connected'), Icon: Cloud })
     return t
-  }, [billing])
+  }, [billing, tr])
   const requested = params.get('tab') as Tab | null
   const checkoutSuccess = params.get('checkout') === 'success'
   const tab: Tab = requested && tabs.some((t) => t.id === requested) ? requested : checkoutSuccess && billing ? 'billing' : 'profile'
@@ -98,6 +112,10 @@ export default function Account() {
           {tab === 'security' && <SecurityTab />}
           {tab === 'billing' && <BillingTab me={me} />}
           {tab === 'api' && <ApiKeysTab me={me} />}
+          {tab === 'team' && <TeamTab />}
+          {tab === 'storage' && <StorageTab />}
+          {tab === 'ai' && <AiUsageTab />}
+          {tab === 'connected' && <ConnectedTab />}
         </motion.div>
       </AnimatePresence>
     </div>

@@ -37,7 +37,10 @@ export function getPage(doc: PDFDocumentProxy, pageNumber: number): Promise<PDFP
   }
   let p = m.get(pageNumber)
   if (!p) {
-    p = doc.getPage(pageNumber)
+    p = doc.getPage(pageNumber).then((pg) => {
+      docOfPage.set(pg, doc)
+      return pg
+    })
     m.set(pageNumber, p)
   }
   return p
@@ -78,6 +81,8 @@ export function renderPage(
   scale: number,
   rotation: number,
   annotationMode: number,
+  /** View-only layer visibility (pdf.js group id "12R" -> visible), applied on top of the PDF's default. */
+  layerVisibility?: Record<string, boolean>,
 ): { task: RenderTask; done: Promise<boolean> } {
   let dpr = Math.min(window.devicePixelRatio || 1, 3)
   let vp = page.getViewport({ scale: scale * dpr, rotation })
@@ -91,10 +96,32 @@ export function renderPage(
   }
   canvas.width = Math.floor(vp.width)
   canvas.height = Math.floor(vp.height)
-  const task = page.render({ canvas, viewport: vp, annotationMode })
+  const overrides = layerVisibility && Object.keys(layerVisibility).length ? layerVisibility : null
+  const optionalContentConfigPromise = overrides ? optionalContentFor(page, overrides) : undefined
+  const task = page.render({ canvas, viewport: vp, annotationMode, ...(optionalContentConfigPromise ? { optionalContentConfigPromise } : {}) })
   const done = task.promise.then(
     () => true,
     () => false,
   )
   return { task, done }
 }
+
+type OptionalContentConfig = Awaited<ReturnType<PDFDocumentProxy['getOptionalContentConfig']>>
+
+/** The document's optional content configuration with the given groups switched on / off. */
+async function optionalContentFor(page: PDFPageProxy, overrides: Record<string, boolean>): Promise<OptionalContentConfig> {
+  // Pages loaded through getPage() remember their document (PDFPageProxy has no public link back).
+  const doc = docOfPage.get(page)
+  if (!doc) throw new Error('document unknown')
+  const cfg = await doc.getOptionalContentConfig()
+  for (const [id, on] of Object.entries(overrides)) {
+    try {
+      cfg.setVisibility(id, on)
+    } catch {
+      // a group of another version of the document: ignore
+    }
+  }
+  return cfg
+}
+
+const docOfPage = new WeakMap<PDFPageProxy, PDFDocumentProxy>()

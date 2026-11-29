@@ -524,6 +524,18 @@ function viewerHasDocument() {
   }
 }
 
+/**
+ * File > Open from Library… / Save to Library: handled by the page (preload `onLibrary`). Open
+ * goes to the library page; Save adds the open document (or a new version of it) to the library,
+ * and the page explains what to do when no document is open.
+ */
+function sendLibraryCommand(action) {
+  if (!ready || !mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  mainWindow.webContents.send('folio:library', { action });
+}
+
 /** Zoom the app's UI (not a document): `delta` 1 / -1 steps, 0 resets. */
 function zoomUi(delta) {
   if (!mainWindow) return;
@@ -858,8 +870,11 @@ function buildMenu() {
       submenu: [
         { label: isMac ? 'Open PDF…' : '&Open PDF…', accelerator: 'CmdOrCtrl+O', click: () => showOpenDialog() },
         { label: isMac ? 'Open from URL…' : 'Open from &URL…', accelerator: 'CmdOrCtrl+Shift+O', click: () => openUrlInViewer(null) },
+        { label: isMac ? 'Open from Library…' : 'Open from &Library…', accelerator: 'CmdOrCtrl+Shift+L', click: () => sendLibraryCommand('open') },
         { label: isMac ? 'Recent Files' : '&Recent files', submenu: recentSubmenu() },
         { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: () => mainWindow?.loadURL(`${baseUrl}/`) },
+        { type: 'separator' },
+        { label: isMac ? 'Save to Library' : 'Save to Li&brary', accelerator: 'CmdOrCtrl+Shift+B', click: () => sendLibraryCommand('save') },
         { type: 'separator' },
         { label: isMac ? 'Print…' : '&Print…', accelerator: 'CmdOrCtrl+P', click: () => printFromMenu() },
         { type: 'separator' },

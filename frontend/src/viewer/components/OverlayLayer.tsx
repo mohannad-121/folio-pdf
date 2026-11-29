@@ -16,6 +16,8 @@ import { ExistingImageFrame, ImageEditPreview } from './ImageEditor'
 import { NO_SNAP, type Snapper } from '../snap'
 import type { EditOp, FieldType, PendingOp, PointT, RectT } from '../types'
 import { usePageSnapper } from '../hooks/usePageSnapper'
+import { MeasureShape } from './MeasureLayer'
+import { placeLibraryStamp } from '../stampActions'
 
 const CAPTURE_MODES = new Set(['draw', 'eraser', 'shape', 'text', 'note', 'image', 'link', 'redact', 'sign', 'stamp'])
 /** Placement modes: existing pending ops remain clickable/movable while the tool is active. */
@@ -249,6 +251,10 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
 
   const placeStamp = (pdfP: PointT) => {
     const s = useViewer.getState()
+    if (s.stampPick) {
+      placeLibraryStamp(page, pdfP, geom)
+      return
+    }
     const st = s.stamp
     const text = st.text.trim().toUpperCase()
     if (!text) {
@@ -456,7 +462,7 @@ function OpView({ po, geom, selected, interactive, snap = NO_SNAP }: { po: Pendi
   if (!bounds) return null
   const movable = interactive && canMove(po.op)
   const resizable = interactive && canResize(po.op) && selected
-  const pad = op.type === 'ink' || op.type === 'line' || op.type === 'arrow' ? ('width' in op ? op.width * geom.scale : 2) + 2 : 0
+  const pad = op.type === 'measure' ? 14 : op.type === 'ink' || op.type === 'line' || op.type === 'arrow' ? ('width' in op ? op.width * geom.scale : 2) + 2 : 0
   const css = pdfRectToCss(geom, bounds)
   const box: CssRect = { left: css.left - pad, top: css.top - pad, width: css.width + pad * 2, height: css.height + pad * 2 }
 
@@ -682,6 +688,14 @@ function OpBody({ op, geom, box, pad, id, selected }: { op: EditOp; geom: PageGe
             </defs>
           )}
           <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={op.stroke} strokeWidth={sw} strokeLinecap="round" markerEnd={op.type === 'arrow' ? `url(#${mid})` : undefined} />
+        </svg>
+      )
+    }
+    case 'measure': {
+      const pts = op.points.map(rel)
+      return (
+        <svg>
+          <MeasureShape kind={op.kind} pts={pts} label={op.label ?? null} />
         </svg>
       )
     }
@@ -979,12 +993,13 @@ function LinkBody({ op, id, selected }: { op: Extract<EditOp, { type: 'link' }>;
               if (e.key === 'Enter') commit()
               e.stopPropagation()
             }}
+            aria-label="Link URL"
             placeholder="https://example.com"
             className="mb-1.5 w-full rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs outline-none focus:border-brand-500 dark:border-neutral-600 dark:bg-neutral-800"
           />
           <label className="block text-[11px] font-medium text-neutral-600 dark:text-neutral-400">or go to page</label>
           <div className="flex items-center gap-1">
-            <input type="number" min={1} max={pageCount} value={target} onChange={(e) => setTarget(e.target.value)} onKeyDown={(e) => e.stopPropagation()} className="w-20 rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs outline-none focus:border-brand-500 dark:border-neutral-600 dark:bg-neutral-800" />
+            <input type="number" aria-label="Go to page" min={1} max={pageCount} value={target} onChange={(e) => setTarget(e.target.value)} onKeyDown={(e) => e.stopPropagation()} className="w-20 rounded border border-neutral-300 bg-white px-1.5 py-1 text-xs outline-none focus:border-brand-500 dark:border-neutral-600 dark:bg-neutral-800" />
             <span className="text-neutral-500">of {pageCount}</span>
             <span className="flex-1" />
             <button type="button" aria-label="Delete link" className="rounded p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" onClick={() => useViewer.getState().removeOp(id)}>

@@ -1,9 +1,10 @@
 import clsx from 'clsx'
-import { AlertTriangle, CheckCircle2, FileUp, Globe, Info, Lock, X, XCircle } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { AlertTriangle, CheckCircle2, CloudDownload, FileUp, Globe, Info, Library, Lock, X, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { downloadUrl, getPdfInfo, uploadFiles, ApiError } from '../lib/api'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { downloadUrl, getPdfInfo, runTool, uploadFiles, ApiError } from '../lib/api'
+import { useT } from '../lib/i18n'
 import { handleGatingError } from '../lib/upgrade'
 import { addFormFields, applyEdits, fetchPdfBytes, getAnnotations, getFormFields, getLinks, getImages, normaliseUrlInput } from './api'
 import { documentFingerprint, fullScreenAsked, loadBookmarks, loadGuides, normaliseBookmarks, pageMapAfterSave, rememberFullScreenAsked, saveBookmarks, saveGuides } from './bookmarks'
@@ -12,6 +13,7 @@ import CustomizeToolbarDialog from './components/CustomizeToolbarDialog'
 import DocumentView from './components/DocumentView'
 import EmbedDialog from './components/EmbedDialog'
 import InfoDialog from './components/InfoDialog'
+import { CalibrateDialog } from './components/MeasurementsPanel'
 import OpenUrlDialog from './components/OpenUrlDialog'
 import OrganizeGrid from './components/OrganizeGrid'
 import PrintDialog from './components/PrintDialog'
@@ -23,16 +25,21 @@ import ReflowView from './components/ReflowView'
 import Sidebar from './components/Sidebar'
 import ShortcutsDialog from './components/ShortcutsDialog'
 import SignatureDialog from './components/SignatureDialog'
+import { CertSignDialog } from './components/CertSign'
+import { loadFieldDetails, newFieldsForSave, validAction } from './formDesign'
 import StatusBar from './components/StatusBar'
 import TabStrip from './components/TabStrip'
 import Toolbar from './components/Toolbar'
 import WhatsNewDialog from './components/WhatsNewDialog'
 import { btnCls, btnPrimaryCls, inputCls, Spinner } from './components/ui'
+import { applyDeepLink, deepLinkVersion, parseDeepLink, queueDeepLink, stripDeepLink, subscribeDeepLinks, takeDeepLink } from './deepLink'
 import { desktopBridge } from './desktop'
+import { setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
 import { useClipboard } from './hooks/useClipboard'
 import { runCommand, useKeyboardShortcuts, useTabShortcuts } from './hooks/useKeyboardShortcuts'
 import { useOpenDocuments } from './hooks/useOpenDocuments'
 import { useTabActions } from './hooks/useTabActions'
+import { markSavedMeasurements } from './measureActions'
 import { serializeOps } from './ops'
 import { loadDocument, PasswordRequiredError } from './pdfjs'
 import { enterPresentation } from './presentation'
@@ -41,6 +48,8 @@ import { docStore, useDirtyCount, useViewer } from './store'
 import type { CommandId } from './shortcuts'
 import type { Mode } from './types'
 import { acquireWakeLock } from './wakeLock'
+import { AssistantDock, LibraryOpenDialog, ViewerServicesHost } from './services'
+import { requestSignatures, saveDocumentToLibrary, saveLibraryVersion } from './serviceActions'
 import './viewer.css'
 
 /** Desktop menu commands that map onto viewer commands (see desktop/src/main.js). */
@@ -59,6 +68,7 @@ const TOOL_MODES: Record<string, Mode> = {
   redact: 'redact',
   organize: 'organize',
   'fill-form': 'forms',
+  'create-form': 'prepare',
 }
 
 /** URL text dragged in from a browser address bar or link (not arbitrary selected text). */
@@ -94,6 +104,7 @@ function restoreTabsOnce() {
 export default function ViewerPage() {
   const { fileId } = useParams()
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
   const navigate = useNavigate()
   const tool = params.get('tool')
   const urlParam = params.get('url')
@@ -131,6 +142,26 @@ export default function ViewerPage() {
     const a = useShell.getState().activeId
     if (a) navigate(`/view/${a}`, { replace: true })
   }, [fileId, tool, navigate])
+
+  // Deep links (?page=&highlight=&library= and Acrobat's #page=&zoom=&search=&view=&pagemode=):
+  // remembered for the document, then taken out of the URL so a reload does not jump again.
+  useLayoutEffect(() => {
+    if (!fileId) return
+    const link = parseDeepLink(params, location.hash)
+    if (!link) return
+    queueDeepLink(fileId, link)
+    // Opened from the library: Save adds a version to that document from now on.
+    if (link.library) useShell.getState().setTabLibrary(fileId, link.library, true)
+    const rest = stripDeepLink(params) ?? params
+    const qs = rest.toString()
+    navigate(`/view/${fileId}${qs ? `?${qs}` : ''}`, { replace: true })
+  }, [fileId, params, location.hash, navigate])
+
+  // Server-side changes (comments, layers…) move the tab to a new file id: follow it in the URL.
+  useEffect(() => {
+    setDocNavigator((id) => navigate(`/view/${id}${window.location.search}`, { replace: true }))
+    return () => setDocNavigator(null)
+  }, [navigate])
 
   // ?url=… (and folio:// links forwarded by the desktop app): confirm, then open.
   useEffect(() => {
@@ -222,6 +253,11 @@ export default function ViewerPage() {
       className="relative flex h-full flex-col"
       onDragOver={(e) => {
         if (!carriesDocument(e.dataTransfer)) return
+        // Panels with their own drop target (Attachments) take the files themselves.
+        if ((e.target as HTMLElement | null)?.closest?.('[data-own-drop]')) {
+          if (dragOver) setDragOver(false)
+          return
+        }
         e.preventDefault()
         e.dataTransfer.dropEffect = 'copy'
         if (!dragOver) setDragOver(true)
@@ -232,7 +268,7 @@ export default function ViewerPage() {
       onDrop={onDrop}
     >
       {tabs.length > 0 && <TabStrip />}
-      <div className="min-h-0 flex-1">{showViewer ? <Viewer key={fileId} fileId={fileId} tool={activeTab.tool} /> : !fileId && !activeId ? <OpenDropzone /> : null}</div>
+      <div className="min-h-0 flex-1">{showViewer ? <Viewer key={viewKeyOf(fileId)} fileId={fileId} tool={activeTab.tool} /> : !fileId && !activeId ? <OpenDropzone /> : null}</div>
       <OpenUrlDialog />
       <Toasts />
       {dragOver && (
@@ -248,7 +284,9 @@ export default function ViewerPage() {
 
 function OpenDropzone() {
   const { openFiles, busy, progress } = useOpenDocuments()
+  const t = useT()
   const [error, setError] = useState<string | null>(null)
+  const [pick, setPick] = useState<'library' | null>(null)
   const onDrop = useCallback(
     async (files: File[]) => {
       if (!files.length) return
@@ -283,10 +321,18 @@ function OpenDropzone() {
             <button type="button" onClick={() => useShell.getState().setUrlDialog({ initial: '' })} className={btnCls}>
               <Globe size={15} /> Open from URL…
             </button>
+            <button type="button" onClick={() => setPick('library')} className={btnCls}>
+              <Library size={15} /> {t('svc.openFromLibrary')}
+            </button>
+            <button type="button" onClick={() => useViewer.getState().setDialog('cloud-open')} className={btnCls}>
+              <CloudDownload size={15} /> {t('svc.openFromCloud')}
+            </button>
           </div>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
+      <LibraryOpenDialog open={pick === 'library'} onClose={() => setPick(null)} />
+      <ViewerServicesHost onOpenFromLibrary={() => setPick('library')} />
     </div>
   )
 }
@@ -302,7 +348,9 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   const dialog = useViewer((s) => s.dialog)
   const presenting = useShell((s) => s.presenting)
   const reflow = useShell((s) => s.reflow)
+  const assistantOpen = useShell((s) => s.assistant.open)
   const dirty = useDirtyCount()
+  const [libraryPick, setLibraryPick] = useState(false)
   const tabActions = useTabActions()
   const [needPassword, setNeedPassword] = useState<{ wrong: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
@@ -406,6 +454,17 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     return () => clearTimeout(t)
   }, [load, fileId])
 
+  // A deep link waiting for this document: apply it once the pages are there. `linkVersion` bumps
+  // whenever a link is queued, so a link into a tab that is already open and loaded applies too.
+  const linkVersion = useSyncExternalStore(subscribeDeepLinks, deepLinkVersion)
+  useEffect(() => {
+    if (!ready) return
+    const store = docStore(fileId)
+    if (!store) return
+    const link = takeDeepLink(fileId)
+    if (link) void applyDeepLink(store, link)
+  }, [ready, fileId, linkVersion])
+
   // Images for visible pages when needed (edit-text / image mode).
   const currentPage = useViewer((s) => s.currentPage)
   useEffect(() => {
@@ -423,6 +482,15 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     }
   }, [ready, mode, currentPage, fileId])
 
+  // Form field details (formats, tab order, export values...) for filling, designing and signing.
+  const hasForms = useViewer((s) => s.info?.has_forms ?? false)
+  const loadedFor = useViewer((s) => s.fileId)
+  useEffect(() => {
+    if (!ready || (!hasForms && mode !== 'prepare' && mode !== 'certify')) return
+    const store = docStore(fileId)
+    if (store && store.getState().fileId === loadedFor) void loadFieldDetails(store)
+  }, [ready, hasForms, mode, fileId, loadedFor])
+
   // The tab shows a dot while this document has unsaved changes.
   useEffect(() => {
     useShell.getState().setTabDirty(fileId, dirty > 0)
@@ -434,15 +502,15 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   }, [mode])
 
   // ---- actions -----------------------------------------------------------------
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<string | null> => {
     const s = useViewer.getState()
-    if (saving || !s.fileId) return
+    if (saving || !s.fileId) return null
     if (!s.ops.length && !s.newFields.length) {
       s.notify('info', 'Nothing to save')
-      return
+      return null
     }
     const hasRedact = s.ops.some((p) => p.op.type === 'redact')
-    if (hasRedact && !window.confirm('Redactions permanently remove the underlying content and cannot be undone after saving. Apply them now?')) return
+    if (hasRedact && !window.confirm('Redactions permanently remove the underlying content and cannot be undone after saving. Apply them now?')) return null
     setSaving(true)
     try {
       let fid = s.fileId
@@ -453,8 +521,26 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         fid = r.outputs[0].file_id
         warnings = warnings.concat(r.warnings ?? [])
       }
-      if (s.ops.length) {
-        const r = await applyEdits(fid, serializeOps(s.ops), s.flattenOnSave)
+      // New fields from the form designer: created by the forms endpoints, then the other edits.
+      const { standard, pro, followUps } = newFieldsForSave(s.ops)
+      if (standard.length) {
+        const r = await runTool('/api/forms/add-fields', { file_id: fid, password: s.password ?? null, fields: standard })
+        if (!r.outputs[0]) throw new Error('add-fields returned no output')
+        fid = r.outputs[0].file_id
+        warnings = warnings.concat(r.warnings ?? [])
+      }
+      if (pro.length) {
+        const r = await runTool('/api/forms-pro/add-fields', { file_id: fid, password: s.password ?? null, fields: pro })
+        if (!r.outputs[0]) throw new Error('add-fields returned no output')
+        fid = r.outputs[0].file_id
+        warnings = warnings.concat(r.warnings ?? [])
+      }
+      const editOps = [
+        ...serializeOps(s.ops).map((op) => (op.type === 'update_field' && op.action ? { ...op, action: validAction(op.action) } : op)),
+        ...followUps,
+      ]
+      if (editOps.length || (s.flattenOnSave && (standard.length || pro.length))) {
+        const r = await applyEdits(fid, editOps, s.flattenOnSave)
         if (!r.outputs[0]) throw new Error('apply returned no output')
         fid = r.outputs[0].file_id
         warnings = warnings.concat(r.warnings ?? [])
@@ -464,17 +550,23 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       const oldId = s.fileId
       // Bookmarks and the current page follow their pages when the save deleted or moved some.
       const mapPage = pageMapAfterSave(serializeOps(s.ops), s.info?.page_count ?? 0)
+      markSavedMeasurements(docStore(s.fileId), s.ops.map((p) => p.id))
       s.clearEdits()
       // The tab now shows the saved file (same position, same view, same bookmarks).
       useShell.getState().replaceTab(oldId, fid, mapPage)
       const next = docStore(fid)?.getState()
       for (const w of warnings) next?.notify('warning', w)
-      next?.notify('success', 'Saved')
       // Only follow the saved file in the URL if the user is still on this tab.
       if (useShell.getState().activeId === fid) navigate(`/view/${fid}${window.location.search}`, { replace: true })
+      // A document from the library gets a new version ("Saved to Library vN"), else "Saved".
+      const inLibrary = !!useShell.getState().tabs.find((tb) => tb.fileId === fid)?.library
+      if (!inLibrary) next?.notify('success', 'Saved')
+      else if (!(await saveLibraryVersion(fid))) next?.notify('success', 'Saved')
+      return fid
     } catch (e) {
       if (handleGatingError(e)) s.notify('info', 'Saving these edits needs a higher plan')
       else s.notify('error', `Save failed: ${(e as Error).message}`)
+      return null
     } finally {
       setSaving(false)
     }
@@ -490,16 +582,29 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   // Ctrl+P, the toolbar and the desktop File > Print… menu all open the Print dialog.
   const print = useCallback(() => useViewer.getState().setDialog('print'), [])
 
+  const saveToLib = useCallback(() => void saveDocumentToLibrary(save), [save])
   const actions = useMemo(
     () => ({
       save: () => void save(),
       download,
       print,
       saving,
+      saveToLibrary: saveToLib,
+      share: () => useViewer.getState().setDialog('share'),
+      requestSignatures: () => void requestSignatures(navigate),
+      toggleAssistant: () => useShell.getState().setAssistant({ open: !useShell.getState().assistant.open }),
+      openFromCloud: () => useViewer.getState().setDialog('cloud-open'),
+      saveToCloud: () => useViewer.getState().setDialog('cloud-save'),
+      openFromLibrary: () => setLibraryPick(true),
     }),
-    [save, download, print, saving],
+    [save, download, print, saving, saveToLib, navigate],
   )
   useKeyboardShortcuts(ready && !presenting, actions)
+  // Panels that save a new version offer "Save" when there are pending edits.
+  useEffect(() => {
+    setSaveHandler(() => void save())
+    return () => setSaveHandler(null)
+  }, [save])
   useClipboard(ready && !presenting && !reflow)
 
   // Image insertion upload (hidden input shared by toolbar + overlay).
@@ -560,12 +665,29 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         {/* Pages keep left-to-right geometry even when the interface is right-to-left. */}
         <div className="relative min-w-0 flex-1" dir="ltr">
           {center}
+          <OriginChip />
         </div>
         {propsOpen && sideOk && <PropertiesPanel />}
+        {assistantOpen && !presenting && <AssistantDock />}
       </div>
       <StatusBar />
       <input id="v-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => void onImagePicked(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-      {dialog === 'signature' && <SignatureDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'signature' && (
+        <SignatureDialog
+          onClose={() => {
+            useViewer.getState().setDialog(null)
+            useViewer.getState().setDesign({ signTarget: null })
+          }}
+        />
+      )}
+      {dialog === 'cert-sign' && (
+        <CertSignDialog
+          onClose={() => {
+            useViewer.getState().setDialog(null)
+            useViewer.getState().setDesign({ certTarget: null })
+          }}
+        />
+      )}
       {dialog === 'info' && <InfoDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {dialog === 'redact-search' && <RedactSearchDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {dialog === 'bookmark' && <BookmarkDialog onClose={() => useViewer.getState().setDialog(null)} />}
@@ -587,7 +709,29 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       {dialog === 'customize-toolbar' && <CustomizeToolbarDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {dialog === 'whats-new' && <WhatsNewDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {dialog === 'embed' && <EmbedDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'calibrate' && <CalibrateDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {presenting && <Presentation />}
+      <ViewerServicesHost onSaveToLibrary={saveToLib} onOpenFromLibrary={() => setLibraryPick(true)} />
+      <LibraryOpenDialog open={libraryPick} onClose={() => setLibraryPick(false)} />
+    </div>
+  )
+}
+
+/** "Opened from your library" (deep link `library=`), with the way back. */
+function OriginChip() {
+  const t = useT()
+  const origin = useViewer((s) => s.origin)
+  if (!origin?.library) return null
+  return (
+    <div className="v-fade-in absolute end-4 top-3 z-20 flex items-center gap-1 rounded-full border border-neutral-200 bg-white/95 py-0.5 pe-1 ps-2.5 text-xs shadow-md backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95" dir="auto">
+      <Library size={13} className="text-brand-600 dark:text-brand-300" />
+      <span className="text-neutral-600 dark:text-neutral-300">{t('dl.fromLibrary')}</span>
+      <Link to="/library" className="rounded-full px-2 py-0.5 font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-900/40">
+        {t('dl.backToLibrary')}
+      </Link>
+      <button type="button" aria-label={t('common.dismiss')} onClick={() => useViewer.getState().setOrigin(null)} className="grid size-5 place-items-center rounded-full text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-white">
+        <X size={12} />
+      </button>
     </div>
   )
 }
@@ -629,7 +773,7 @@ function PasswordPrompt({ wrong, onSubmit }: { wrong: boolean; onSubmit: (pw: st
         <div className="flex items-center gap-2 font-semibold">
           <Lock size={18} className="text-brand-600" /> This PDF is password protected
         </div>
-        <input type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" className={inputCls} />
+        <input type="password" autoFocus aria-label="Password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" className={inputCls} />
         {wrong && <p className="text-xs text-red-600">Incorrect password. Try again.</p>}
         <button type="submit" className={btnPrimaryCls} disabled={!pw}>
           Open

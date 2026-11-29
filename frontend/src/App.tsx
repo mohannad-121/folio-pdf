@@ -3,6 +3,8 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import NotFound from './pages/NotFound'
+import { PLUGIN_ROUTES } from './lib/plugins'
+import { useLang } from './lib/i18n'
 
 // Account / billing pages are split out of the main bundle.
 const Pricing = lazy(() => import('./pages/Pricing'))
@@ -12,26 +14,31 @@ const Developers = lazy(() => import('./pages/Developers'))
 // The embeddable viewer (/embed/:fileId) is a bare page meant for <iframe>s.
 const EmbedPage = lazy(() => import('./viewer/embed/EmbedPage'))
 
+// The viewer/editor (pdf.js, dnd-kit, the edit engine) and the generic tool page are the two
+// heaviest routes, so they load on demand instead of riding in the entry chunk.
+const ViewerPage = lazy(() => import('./viewer/ViewerPage'))
+const ToolPage = lazy(() => import('./tools/ToolPage'))
+
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>{children}</Suspense>
 }
-import { ViewerPage } from './viewer'
-import { ToolPage } from './tools'
-import { PLUGIN_ROUTES } from './lib/plugins'
 
 /**
  * Routes. Page transitions (fade + slide, keyed on pathname) live in Layout so the
  * header, nav underline and theme toggle persist across navigations.
  */
 export default function App() {
+  // Non-English dictionaries are separate chunks; hold the first paint until the active one is in.
+  const ready = useLang((s) => s.ready)
+  if (!ready) return null
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         {/* /view/:fileId opens the full viewer/editor for an uploaded file */}
-        <Route path="view/:fileId?" element={<ViewerPage />} />
+        <Route path="view/:fileId?" element={<Lazy><ViewerPage /></Lazy>} />
         {/* /tools/:toolId renders a tool page driven by the catalog in lib/tools.ts */}
-        <Route path="tools/:toolId" element={<ToolPage />} />
+        <Route path="tools/:toolId" element={<Lazy><ToolPage /></Lazy>} />
         <Route path="pricing" element={<Lazy><Pricing /></Lazy>} />
         <Route path="account" element={<Lazy><Account /></Lazy>} />
         <Route path="login" element={<Lazy><AuthPage mode="signin" /></Lazy>} />

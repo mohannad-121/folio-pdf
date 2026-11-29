@@ -345,6 +345,34 @@ def search(file_id: str, q: str, password: str | None = None):
     return {"query": q, "count": len(hits), "hits": hits}
 
 
+class SignerCertRequest(BaseModel):
+    field_name: str = Field(min_length=1)
+    password: str | None = None  # of an encrypted signed PDF
+
+
+@router.post("/files/{file_id}/signer-certificate", response_model=FileOut)
+def signer_certificate(file_id: str, req: SignerCertRequest):
+    """The signer certificate of one named signature, saved as a .pem file.
+
+    Lets the viewer trust exactly the signer the user picked (``/api/certs/trust`` with
+    ``cert_file_id``) instead of every signer embedded in the document.
+    """
+    from ..tools.certificates import _from_asn1, _pem, _reader_for
+
+    sf = store.get(file_id)
+    reader = _reader_for(sf.fs_path.read_bytes(), req.password)
+    sig = next((s for s in reader.embedded_signatures if s.field_name == req.field_name), None)
+    if sig is None:
+        raise HTTPException(status_code=404, detail=f"No signature named {req.field_name!r} in this PDF")
+    try:
+        cert = _from_asn1(sig.signer_cert)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="The signature carries no readable signer certificate") from e
+    safe = re.sub(r"[^\w.-]+", "_", req.field_name).strip("_") or "signer"
+    out = store.save_bytes(_pem(cert).encode("ascii"), f"{safe}.pem", "application/x-pem-file")
+    return file_out(out)
+
+
 # ---- jobs -------------------------------------------------------------------
 
 @router.get("/jobs/{job_id}", response_model=JobOut)

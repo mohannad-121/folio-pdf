@@ -247,3 +247,92 @@
 @media (max-width: 640px) {
   .v-sidebar { position: absolute; z-index: 30; left: 0; top: 0; bottom: 0; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4); }
 }
+
+/* ---- comment tools, measure, focus pulse ---------------------------------------------- */
+.v-comment-layer, .v-measure-layer { position: absolute; inset: 0; z-index: 4; touch-action: none; }
+.v-comment-layer { cursor: crosshair; }
+.v-measure-layer { cursor: crosshair; }
+.v-page.mode-comment .textLayer, .v-page.mode-measure .textLayer { pointer-events: none; }
+.v-tool-hint {
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%); z-index: 5; pointer-events: none;
+  border-radius: 9999px; background: rgba(23, 23, 23, 0.85); color: #fff; font-size: 11px; padding: 3px 10px; white-space: nowrap;
+}
+.v-snap-label {
+  position: absolute; z-index: 5; pointer-events: none; border-radius: 4px; padding: 1px 5px;
+  background: #0ea5e9; color: #fff; font-size: 10px; font-weight: 600; white-space: nowrap;
+}
+.v-saving { animation: v-saving 1.1s ease-in-out infinite; }
+@keyframes v-saving { 50% { opacity: 0.45; } }
+.v-measure-new { animation: v-pop 0.5s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes v-pop { from { opacity: 0.2; } to { opacity: 1; } }
+.v-flash {
+  position: absolute; border-radius: 4px; border: 2px solid #f97316; background: rgba(251, 146, 60, 0.28);
+  animation: v-flash 2.2s ease-out forwards;
+}
+@keyframes v-flash {
+  0% { opacity: 0; box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.55); }
+  10% { opacity: 1; }
+  30% { box-shadow: 0 0 0 10px rgba(249, 115, 22, 0); }
+  45% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.45); }
+  65% { box-shadow: 0 0 0 10px rgba(249, 115, 22, 0); opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v-saving, .v-measure-new { animation: none; }
+  /* No pulse: the outline simply shows, then fades out. */
+  .v-flash { animation: v-flash-static 2.4s steps(1, end) forwards; }
+}
+@keyframes v-flash-static { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- form designer (Prepare Form), fill-in and certificate signing ------------------------- */
+.v-prepare { z-index: 4 !important; touch-action: none; }
+.v-design-field {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #355cff;
+  background: rgba(221, 232, 255, 0.55);
+  color: #1e3a8a;
+  cursor: move;
+  border-radius: 1px;
+  outline: none;
+}
+.v-design-field.radio { border-radius: 50%; }
+.v-design-field.new { border-style: dashed; border-color: #059669; background: rgba(209, 250, 229, 0.55); color: #065f46; }
+.v-design-field.hidden-field { opacity: 0.45; background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(0, 0, 0, 0.06) 4px 8px); }
+.v-design-field:hover { box-shadow: 0 0 0 1px rgba(53, 92, 255, 0.6); }
+.v-design-field:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #355cff; }
+.v-design-field.selected { box-shadow: 0 0 0 2px #355cff; z-index: 2; }
+.v-design-label { position: absolute; inset: 0; display: flex; align-items: center; gap: 3px; padding: 0 3px; font-size: 10px; line-height: 1; font-weight: 500; overflow: hidden; pointer-events: none; white-space: nowrap; }
+.v-design-label.compact { justify-content: center; padding: 0; }
+.v-design-req { position: absolute; top: -2px; right: 1px; color: #dc2626; font-weight: 700; font-size: 11px; pointer-events: none; }
+.v-tab-badge {
+  position: absolute; left: -9px; top: -9px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  display: grid; place-items: center; font-size: 10px; font-weight: 700; background: #64748b; color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); pointer-events: none; font-variant-numeric: tabular-nums;
+}
+.v-tab-badge.set { background: #355cff; }
+.v-design-ghost {
+  position: absolute; box-sizing: border-box; border: 1.5px dashed #d97706; background: rgba(254, 243, 199, 0.5); color: #92400e;
+  animation: v-ghost 1.6s ease-in-out infinite alternate;
+}
+@keyframes v-ghost { from { background-color: rgba(254, 243, 199, 0.35); } to { background-color: rgba(254, 243, 199, 0.7); } }
+.v-ghost-actions { position: absolute; right: -6px; top: -10px; display: flex; gap: 2px; }
+.v-ghost-actions button { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 999px; color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.v-ghost-actions button:focus-visible { outline: 2px solid #355cff; outline-offset: 1px; }
+.v-design-draft { position: absolute; border: 2px dashed #059669; background: rgba(16, 185, 129, 0.12); pointer-events: none; }
+.v-marquee { position: absolute; border: 1px solid #355cff; background: rgba(53, 92, 255, 0.08); pointer-events: none; }
+.v-smart-guide { position: absolute; pointer-events: none; z-index: 6; }
+.v-smart-guide.v { top: 0; bottom: 0; width: 0; border-left: 1px dashed #e11d48; }
+.v-smart-guide.h { left: 0; right: 0; height: 0; border-top: 1px dashed #e11d48; }
+.v-forms-input.v-forms-missing { border-color: #dc2626; box-shadow: 0 0 0 1px rgba(220, 38, 38, 0.6); background: rgba(254, 226, 226, 0.85); }
+.v-forms-input.v-forms-calc { background: rgba(229, 231, 235, 0.85); }
+.v-forms-input.v-forms-sign { display: flex; align-items: center; justify-content: center; font-size: 10px; color: #3b4a7a; cursor: pointer; background: rgba(255, 247, 214, 0.85); border-style: dashed; }
+.v-forms-input.v-forms-sign:disabled { cursor: default; color: #047857; background: rgba(209, 250, 229, 0.7); border-style: solid; }
+.v-cert-field {
+  position: absolute; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 10px; font-weight: 500;
+  border: 1.5px dashed #355cff; background: rgba(53, 92, 255, 0.1); color: #1e3a8a; border-radius: 2px; overflow: hidden; padding: 0 4px;
+}
+.v-cert-field:hover, .v-cert-field:focus-visible { background: rgba(53, 92, 255, 0.2); outline: none; box-shadow: 0 0 0 2px #355cff; }
+@media (prefers-reduced-motion: reduce) {
+  .v-design-ghost { animation: none; }
+}

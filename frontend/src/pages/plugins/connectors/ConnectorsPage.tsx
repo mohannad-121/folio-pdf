@@ -1,0 +1,613 @@
+/**
+ * Cloud storage: connect Google Drive, Dropbox, OneDrive/SharePoint and Box, browse them, import
+ * files into Folio (open in the viewer or send to a tool) and save Folio files back.
+ * Also serves the tool cards /tools/cloud-import and /tools/cloud-export.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Check, CloudDownload, CloudUpload, Copy, ExternalLink, Eye, Info, Plug, Send, Unplug, Upload } from 'lucide-react'
+import clsx from 'clsx'
+import { Badge, Button, Card, Dialog, EmptyState, Skeleton, toast } from '../../../components/ui'
+import { downloadUrl, uploadFiles, type FileOut } from '../../../lib/api'
+import { TOOLS } from '../../../lib/tools'
+import { useRecentFiles } from '../../../tools/store'
+import { isDesktop } from '../../../viewer/desktop'
+import CloudPicker from './CloudPicker'
+import {
+  callbackErrorMessage,
+  conversionToolFor,
+  disconnect,
+  errorMessage,
+  formatBytes,
+  importItems,
+  opensInViewer,
+  type CloudItem,
+  type CloudProvider,
+  type ProviderId,
+} from './connectorsClient'
+import { FileBrowser } from './FileBrowser'
+import { ProviderLogo } from './ProviderLogo'
+import { rememberedProvider, rememberProvider, startConnect, useProviders } from './useProviders'
+
+type Focus = 'browse' | 'save'
+
+export default function ConnectorsPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const { providers, loginRequired, error, reload } = useProviders()
+  const initialFocus: Focus = location.pathname.endsWith('/cloud-export') ? 'save' : 'browse'
+  const [focus, setFocus] = useState<Focus>(initialFocus)
+  const [active, setActive] = useState<ProviderId | null>(null)
+  const [connecting, setConnecting] = useState<ProviderId | null>(null)
+  const [confirmDisconnect, setConfirmDisconnect] = useState<CloudProvider | null>(null)
+  const browserRef = useRef<HTMLDivElement>(null)
+
+  // Report the OAuth callback result (?connected=google / ?error=access_denied&provider=box).
+  useEffect(() => {
+    const ok = params.get('connected')
+    const err = params.get('error')
+    if (!ok && !err) return
+    const name = (id: string | null) => providers?.find((p) => p.id === id)?.name ?? 'The account'
+    if (ok && providers) {
+      toast.success(`${name(ok)} connected`)
+      rememberProvider(ok as ProviderId)
+    } else if (err) {
+      toast.error(`Could not connect ${name(params.get('provider')).replace('The account', 'the account')}`, callbackErrorMessage(err))
+    }
+    if (ok && !providers) return // wait for the provider list to name it
+    const next = new URLSearchParams(params)
+    ;['connected', 'error', 'provider'].forEach((k) => next.delete(k))
+    setParams(next, { replace: true })
+  }, [params, providers, setParams])
+
+  const connected = useMemo(() => (providers ?? []).filter((p) => p.connected), [providers])
+  const pref = active && connected.some((p) => p.id === active) ? active : rememberedProvider()
+  const activeId: ProviderId | null = connected.find((p) => p.id === pref)?.id ?? connected[0]?.id ?? null
+
+  // Desktop: the consent screen opens in the system browser and we wait for it (cancellable).
+  const connectAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => connectAbort.current?.abort(), [])
+  const connect = async (id: ProviderId) => {
+    connectAbort.current?.abort()
+    const ctrl = new AbortController()
+    connectAbort.current = ctrl
+    setConnecting(id)
+    try {
+      const outcome = await startConnect(id, location.pathname, ctrl.signal)
+      if (outcome === 'connected') {
+        toast.success(`${providers?.find((p) => p.id === id)?.name ?? 'The account'} connected`)
+        rememberProvider(id)
+        setActive(id)
+        await reload()
+        setConnecting(null)
+      }
+    } catch {
+      if (connectAbort.current === ctrl) setConnecting(null)
+    }
+  }
+  const cancelConnect = () => {
+    connectAbort.current?.abort()
+    connectAbort.current = null
+    setConnecting(null)
+  }
+
+  const doDisconnect = async (p: CloudProvider) => {
+    try {
+      const res = await disconnect(p.id)
+      toast.success(`${p.name} disconnected`, res.revoked ? 'Folio’s access was revoked at the provider.' : 'Remove Folio from your account’s connected apps to revoke access there too.')
+      if (active === p.id) setActive(null)
+      await reload()
+    } catch (e) {
+      toast.error('Could not disconnect', errorMessage(e))
+    } finally {
+      setConfirmDisconnect(null)
+    }
+  }
+
+  const browse = (id: ProviderId) => {
+    setActive(id)
+    rememberProvider(id)
+    setFocus('browse')
+    window.setTimeout(() => browserRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:py-10">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="text-eyebrow mb-1 text-brand-600 dark:text-brand-300">Connectors</div>
+          <h1 className="text-title text-2xl sm:text-3xl">Cloud storage</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">
+            Open files from Google Drive, Dropbox, OneDrive, SharePoint and Box, and save your results back. Your sign-in stays on this server, encrypted; the browser never sees it.
+          </p>
+        </div>
+        {connected.length > 0 && (
+          <div className="flex gap-2">
+            <Button variant={focus === 'browse' ? 'primary' : 'secondary'} leftIcon={<CloudDownload />} onClick={() => setFocus('browse')}>
+              Import files
+            </Button>
+            <Button variant={focus === 'save' ? 'primary' : 'secondary'} leftIcon={<CloudUpload />} onClick={() => setFocus('save')}>
+              Save to cloud
+            </Button>
+          </div>
+        )}
+      </header>
+
+      {loginRequired ? (
+        <Card>
+          <EmptyState
+            icon={<Plug />}
+            title="Sign in to connect cloud storage"
+            description="Connections belong to your Folio account, so only you can use them."
+            action={
+              <Link to={`/login?next=${encodeURIComponent(location.pathname)}`} className="inline-flex h-10 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-500">
+                Sign in
+              </Link>
+            }
+          />
+        </Card>
+      ) : (
+        <>
+          <section aria-label="Providers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {providers === null
+              ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)
+              : providers.map((p) => (
+                  <ProviderCard
+                    key={p.id}
+                    p={p}
+                    active={p.id === activeId}
+                    connecting={connecting === p.id}
+                    onConnect={() => void connect(p.id)}
+                    onCancelConnect={cancelConnect}
+                    onDisconnect={() => setConfirmDisconnect(p)}
+                    onBrowse={() => browse(p.id)}
+                  />
+                ))}
+          </section>
+          {error && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+          <div ref={browserRef} className="mt-8 scroll-mt-20">
+            {providers !== null && connected.length === 0 ? (
+              <Card tone="wash">
+                <EmptyState
+                  compact
+                  icon={<CloudDownload />}
+                  title="Connect an account to browse it here"
+                  description={providers.some((p) => p.configured) ? 'Choose a provider above. You will be sent to its sign-in page and brought back here.' : 'No provider is configured on this server yet. Each card above lists what to set up.'}
+                />
+              </Card>
+            ) : focus === 'save' ? (
+              <SavePanel />
+            ) : (
+              activeId && (
+                <BrowsePanel key={activeId} provider={connected.find((p) => p.id === activeId)} connected={connected} onSwitch={browse} onReconnect={() => void connect(activeId)} navigate={navigate} />
+              )
+            )}
+          </div>
+        </>
+      )}
+
+      <Dialog open={confirmDisconnect !== null} onClose={() => setConfirmDisconnect(null)} size="sm" title={`Disconnect ${confirmDisconnect?.name ?? ''}?`} description="Folio deletes its stored access to this account. Files you already imported stay in Folio.">
+        <div className="flex justify-end gap-2 px-5 py-4">
+          <Button variant="ghost" onClick={() => setConfirmDisconnect(null)}>
+            Cancel
+          </Button>
+          <Button variant="danger" leftIcon={<Unplug />} onClick={() => confirmDisconnect && void doDisconnect(confirmDisconnect)}>
+            Disconnect
+          </Button>
+        </div>
+      </Dialog>
+    </div>
+  )
+}
+
+// ---- provider card ---------------------------------------------------------------------------------
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button
+      type="button"
+      className="shrink-0 rounded-md p-1 text-muted hover:bg-surface-3 hover:text-fg"
+      aria-label={label}
+      title={label}
+      onClick={() => {
+        void navigator.clipboard?.writeText(value).then(
+          () => {
+            setDone(true)
+            window.setTimeout(() => setDone(false), 1500)
+          },
+          () => toast.error('Could not copy'),
+        )
+      }}
+    >
+      {done ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+    </button>
+  )
+}
+
+function ProviderCard({ p, active, connecting, onConnect, onCancelConnect, onDisconnect, onBrowse }: { p: CloudProvider; active: boolean; connecting: boolean; onConnect: () => void; onCancelConnect: () => void; onDisconnect: () => void; onBrowse: () => void }) {
+  const [setupOpen, setSetupOpen] = useState(false)
+  const status = !p.configured ? (
+    <Badge tone="neutral">Not configured</Badge>
+  ) : p.needs_reconnect ? (
+    <Badge tone="warning" dot>
+      Reconnect needed
+    </Badge>
+  ) : p.connected ? (
+    <Badge tone="success" dot>
+      Connected
+    </Badge>
+  ) : (
+    <Badge tone="neutral">Not connected</Badge>
+  )
+  return (
+    <Card padding="none" className={clsx('flex flex-col transition-shadow', active && 'ring-2 ring-brand-500/50')}>
+      <div className="flex items-start gap-3 p-4">
+        <ProviderLogo provider={p.id} size="lg" />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-semibold tracking-tight">{p.name}</h2>
+          <div className="mt-1">{status}</div>
+        </div>
+      </div>
+      <div className="min-h-10 px-4 text-xs text-muted">
+        {p.connected ? (
+          <p className="truncate" title={p.account_email ?? undefined}>
+            {p.account_name && p.account_email && p.account_name !== p.account_email ? `${p.account_name} · ` : ''}
+            {p.account_email ?? p.account_name ?? 'Connected account'}
+          </p>
+        ) : p.configured ? (
+          <p>Sign in with {p.name.split(' ')[0]} to browse and import files.</p>
+        ) : (
+          <p>The server administrator has to register a {p.name.split(' ')[0]} app first.</p>
+        )}
+      </div>
+      <div className="mt-auto flex flex-wrap gap-2 border-t border-border p-3">
+        {!p.configured ? (
+          <Button size="sm" variant="secondary" leftIcon={<Info />} onClick={() => setSetupOpen(true)} aria-haspopup="dialog">
+            Setup instructions
+          </Button>
+        ) : p.connected && !p.needs_reconnect ? (
+          <>
+            <Button size="sm" onClick={onBrowse} leftIcon={<Eye />}>
+              Browse
+            </Button>
+            <Button size="sm" variant="ghost" onClick={onDisconnect} leftIcon={<Unplug />}>
+              Disconnect
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="sm" onClick={onConnect} loading={connecting} leftIcon={<Plug />}>
+              {p.needs_reconnect ? 'Reconnect' : 'Connect'}
+            </Button>
+            {connecting && isDesktop() && (
+              <Button size="sm" variant="ghost" onClick={onCancelConnect}>
+                Cancel
+              </Button>
+            )}
+            {p.connected && !connecting && (
+              <Button size="sm" variant="ghost" onClick={onDisconnect} leftIcon={<Unplug />}>
+                Disconnect
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+      <Dialog open={setupOpen} onClose={() => setSetupOpen(false)} title={`Set up ${p.name}`} description="Register an OAuth app with the provider, then restart Folio with these settings.">
+        <div className="space-y-4 px-5 py-4 text-sm">
+          <ol className="list-decimal space-y-3 pl-5">
+            <li>
+              Create an OAuth app in the{' '}
+              <a href={p.console_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 font-medium text-brand-600 hover:underline dark:text-brand-300">
+                {p.name.split(' ')[0]} developer console <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+              .
+            </li>
+            <li>
+              Add this redirect URI to the app:
+              <div className="mt-1.5 flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5">
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">{p.redirect_uri}</code>
+                <CopyButton value={p.redirect_uri} label="Copy redirect URI" />
+              </div>
+            </li>
+            <li>
+              Set these environment variables (in <code className="font-mono text-xs">backend/.env</code> or your container settings):
+              <ul className="mt-1.5 space-y-1">
+                {p.env_vars.map((v) => (
+                  <li key={v} className="flex items-center gap-1 rounded-lg border border-border bg-surface-2 px-2.5 py-1.5">
+                    <code className="min-w-0 flex-1 truncate font-mono text-xs">{v}=…</code>
+                    <CopyButton value={`${v}=`} label={`Copy ${v}`} />
+                  </li>
+                ))}
+              </ul>
+            </li>
+          </ol>
+          <p className="text-xs text-muted">
+            Behind a proxy, set <code className="font-mono">FOLIO_PUBLIC_API_URL</code> so the redirect URI uses your public address. Set <code className="font-mono">FOLIO_CONNECTOR_KEY</code> to keep stored connections readable across servers.
+          </p>
+        </div>
+      </Dialog>
+    </Card>
+  )
+}
+
+// ---- browse / import ----------------------------------------------------------------------------------
+
+const CHAIN_TOOLS = TOOLS.filter((t) => t.input.kind === 'pdf' || t.input.kind === 'any' || t.input.kind === 'office' || t.input.kind === 'images')
+
+function BrowsePanel({
+  provider,
+  connected,
+  onSwitch,
+  onReconnect,
+  navigate,
+}: {
+  provider: CloudProvider | undefined
+  connected: CloudProvider[]
+  onSwitch: (id: ProviderId) => void
+  onReconnect: () => void
+  navigate: ReturnType<typeof useNavigate>
+}) {
+  const [selected, setSelected] = useState<CloudItem[]>([])
+  const [busy, setBusy] = useState<'import' | 'view' | 'tool' | null>(null)
+  const [toLibrary, setToLibrary] = useState(false)
+  const [tool, setTool] = useState('')
+  const [imported, setImported] = useState<FileOut[]>([])
+  const addRecent = useRecentFiles((s) => s.add)
+
+  const run = useCallback(
+    async (items: CloudItem[], then: 'import' | 'view' | 'tool') => {
+      if (!provider || !items.length) return
+      setBusy(then)
+      try {
+        const res = await importItems(provider.id, items.map((i) => i.id), toLibrary)
+        res.files.forEach((f) => addRecent(f, 'upload'))
+        if (res.errors.length) toast.error(`${res.errors.length} file${res.errors.length > 1 ? 's' : ''} could not be imported`, res.errors[0].message)
+        if (res.library && !res.library.saved && res.library.reason) toast.info('Not added to the library', res.library.reason)
+        if (!res.files.length) return
+        setSelected([])
+        if (then === 'view') {
+          const f = res.files[0]
+          if (f.content_type === 'application/pdf' || /\.pdf$/i.test(f.name)) navigate(`/view/${f.file_id}`)
+          else {
+            // The viewer renders PDFs only: hand other files to the tool that converts them.
+            const conv = conversionToolFor(f.name)
+            if (conv) navigate(`/tools/${conv}`, { state: { files: [f] } })
+            else {
+              setImported((cur) => [f, ...cur].slice(0, 30))
+              toast.info('Imported', `${f.name} is not a PDF, so it cannot be opened in the viewer.`)
+            }
+          }
+        }
+        else if (then === 'tool' && tool) navigate(`/tools/${tool}`, { state: { files: res.files } })
+        else {
+          setImported((cur) => [...res.files, ...cur].slice(0, 30))
+          toast.success(`Imported ${res.files.length} file${res.files.length > 1 ? 's' : ''}`)
+        }
+      } catch (e) {
+        toast.error('Import failed', errorMessage(e))
+      } finally {
+        setBusy(null)
+      }
+    },
+    [provider, toLibrary, tool, navigate, addRecent],
+  )
+
+  if (!provider) return null
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <Card padding="none" className="overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+          {connected.length > 1 ? (
+            <div role="tablist" aria-label="Connected accounts" className="flex flex-wrap gap-1">
+              {connected.map((p) => (
+                <button
+                  key={p.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={p.id === provider.id}
+                  onClick={() => onSwitch(p.id)}
+                  className={clsx('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors', p.id === provider.id ? 'bg-surface-2 text-fg' : 'text-muted hover:text-fg')}
+                >
+                  <ProviderLogo provider={p.id} size="sm" />
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <ProviderLogo provider={provider.id} size="sm" />
+              {provider.name}
+            </div>
+          )}
+        </div>
+        <FileBrowser
+          key={provider.id}
+          provider={provider.id}
+          providerName={provider.name}
+          mode="open"
+          selected={selected}
+          onSelectionChange={setSelected}
+          onActivateFile={(item) => void run([item], 'view')}
+          onReconnect={onReconnect}
+          className="h-[min(34rem,65vh)]"
+        />
+      </Card>
+
+      <aside aria-label="Selection" className="space-y-4">
+        <Card>
+          <h2 className="text-sm font-semibold tracking-tight">{selected.length ? `${selected.length} selected` : 'Nothing selected'}</h2>
+          <p className="mt-1 text-xs text-muted">
+            {selected.length
+              ? `${formatBytes(selected.reduce((n, s) => n + (s.size ?? 0), 0)) || 'Size unknown'}${selected.some((s) => s.exportable) ? ' · Google files arrive as PDF' : ''}`
+              : 'Tick files on the left, or double-click one to open it (other formats go to their PDF converter).'}
+          </p>
+          <div className="mt-4 space-y-2">
+            {selected.length === 1 && !opensInViewer(selected[0]) && conversionToolFor(selected[0].name) ? (
+              <Button block leftIcon={<Eye />} loading={busy === 'view'} onClick={() => void run(selected, 'view')}>
+                Convert to PDF
+              </Button>
+            ) : (
+              <Button block leftIcon={<Eye />} disabled={selected.length !== 1 || !opensInViewer(selected[0])} loading={busy === 'view'} onClick={() => void run(selected, 'view')}>
+                Open in viewer
+              </Button>
+            )}
+            <Button block variant="secondary" leftIcon={<CloudDownload />} disabled={!selected.length} loading={busy === 'import'} onClick={() => void run(selected, 'import')}>
+              Import to Folio
+            </Button>
+            <div className="flex gap-2">
+              <label className="sr-only" htmlFor="cx-tool">
+                Tool
+              </label>
+              <select id="cx-tool" value={tool} onChange={(e) => setTool(e.target.value)} className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-2 text-sm outline-none focus:border-brand-500">
+                <option value="">Send to a tool…</option>
+                {CHAIN_TOOLS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <Button variant="secondary" aria-label="Send to tool" title="Send to tool" disabled={!selected.length || !tool} loading={busy === 'tool'} onClick={() => void run(selected, 'tool')}>
+                <Send />
+              </Button>
+            </div>
+            <label className="flex items-center gap-2 pt-1 text-xs text-muted">
+              <input type="checkbox" className="size-4 accent-brand-600" checked={toLibrary} onChange={(e) => setToLibrary(e.target.checked)} />
+              Also keep a copy in my document library
+            </label>
+          </div>
+        </Card>
+
+        {imported.length > 0 && (
+          <Card>
+            <h2 className="text-sm font-semibold tracking-tight">Imported</h2>
+            <ul className="mt-2 divide-y divide-border">
+              {imported.map((f) => (
+                <li key={f.file_id} className="flex items-center gap-2 py-2 text-sm">
+                  <span className="min-w-0 flex-1 truncate" title={f.name}>
+                    {f.name}
+                  </span>
+                  <Link to={`/view/${f.file_id}`} className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-300">
+                    Open
+                  </Link>
+                  <a href={downloadUrl(f)} className="text-xs font-medium text-muted hover:text-fg" download>
+                    Download
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </aside>
+    </div>
+  )
+}
+
+// ---- save to cloud --------------------------------------------------------------------------------------
+
+function SavePanel() {
+  const location = useLocation()
+  const recent = useRecentFiles((s) => s.files)
+  const stateFiles = (location.state as { files?: FileOut[] } | null)?.files
+  const [file, setFile] = useState<FileOut | null>(stateFiles?.[0] ?? null)
+  const [uploading, setUploading] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [saved, setSaved] = useState<{ name: string; url: string | null; provider: string }[]>([])
+  const input = useRef<HTMLInputElement>(null)
+
+  const onUpload = async (list: FileList | null) => {
+    if (!list?.length) return
+    setUploading(true)
+    try {
+      const [f] = await uploadFiles([list[0]])
+      setFile(f)
+      setPickerOpen(true)
+    } catch (e) {
+      toast.error('Upload failed', errorMessage(e))
+    } finally {
+      setUploading(false)
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <Card>
+        <h2 className="text-base font-semibold tracking-tight">Save a file to cloud storage</h2>
+        <p className="mt-1 text-sm text-muted">Pick a Folio file (a recent result or a new upload), then choose the folder.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <input ref={input} type="file" className="sr-only" tabIndex={-1} onChange={(e) => void onUpload(e.target.files)} aria-hidden="true" />
+          <Button variant="secondary" leftIcon={<Upload />} loading={uploading} onClick={() => input.current?.click()}>
+            Upload a file
+          </Button>
+          {file && (
+            <Button leftIcon={<CloudUpload />} onClick={() => setPickerOpen(true)}>
+              Choose folder for “{file.name.length > 28 ? `${file.name.slice(0, 28)}…` : file.name}”
+            </Button>
+          )}
+        </div>
+        <h3 className="mt-6 text-xs font-semibold tracking-wide text-muted uppercase">Recent files</h3>
+        {recent.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No recent files in this browser.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-border rounded-xl border border-border" aria-label="Recent files">
+            {recent.slice(0, 12).map((r) => {
+              const isSel = file?.file_id === r.file_id
+              return (
+                <li key={r.file_id}>
+                  <button
+                    type="button"
+                    aria-pressed={isSel}
+                    onClick={() => {
+                      setFile({ file_id: r.file_id, name: r.name, size: r.size, content_type: r.content_type, download_url: `/api/files/${r.file_id}/download`, page_count: r.page_count ?? null })
+                      setPickerOpen(true)
+                    }}
+                    className={clsx('flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors', isSel ? 'bg-brand-50 dark:bg-brand-500/10' : 'hover:bg-surface-2')}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                    <span className="shrink-0 text-xs text-muted tabular-nums">{formatBytes(r.size)}</span>
+                    <CloudUpload className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Card>
+      <aside aria-label="Saved files">
+        <Card>
+          <h2 className="text-sm font-semibold tracking-tight">Saved this session</h2>
+          {saved.length === 0 ? (
+            <p className="mt-1 text-xs text-muted">Files you save appear here with a link to open them in the cloud.</p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {saved.map((s, i) => (
+                <li key={i} className="flex items-center gap-2 text-sm">
+                  <Check className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate" title={s.name}>
+                    {s.name} <span className="text-xs text-muted">· {s.provider}</span>
+                  </span>
+                  {s.url && (
+                    <a href={s.url} target="_blank" rel="noreferrer noopener" className="text-muted hover:text-fg" aria-label={`Open ${s.name} in ${s.provider}`}>
+                      <ExternalLink className="size-4" />
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </aside>
+      <CloudPicker
+        mode="save"
+        open={pickerOpen && !!file}
+        onClose={() => setPickerOpen(false)}
+        fileId={file?.file_id}
+        defaultName={file?.name}
+        onSaved={(res) => setSaved((cur) => [{ name: res.item.name, url: res.item.web_url, provider: res.provider }, ...cur])}
+      />
+    </div>
+  )
+}

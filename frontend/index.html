@@ -8,7 +8,32 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0f" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Folio" />
     <title>Folio PDF</title>
+    <!-- PWA: register the service worker (public/sw.js) in production builds only. Skipped in the Vite
+         dev server and inside the Electron desktop app; dev unregisters any stale worker. -->
+    <script>
+      (function () {
+        if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+        if (/Electron/i.test(navigator.userAgent) || location.protocol === 'file:') return;
+        window.addEventListener('load', function () {
+          var dev = location.port === '5173' || !!document.querySelector('script[src^="/@vite/client"]');
+          if (dev) {
+            navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+            return;
+          }
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function (reg) {
+            window.__folioSW = reg;
+            window.dispatchEvent(new CustomEvent('folio:sw-registered', { detail: reg }));
+          }).catch(function () {});
+        });
+      })();
+    </script>
     <!-- Resolve the persisted theme before first paint so there is no flash. Mirrors src/lib/theme.ts. -->
     <script>
       (function () {

@@ -9,8 +9,17 @@ import {
   Circle,
   Download,
   Ellipsis,
+  Bot,
+  CloudDownload,
+  CloudUpload,
+  Cloud,
+  Code2,
+  Library,
+  LibraryBig,
+  Send,
   Eraser,
   Eye,
+  FileKey2,
   FileSignature,
   FormInput,
   Globe,
@@ -22,6 +31,7 @@ import {
   Keyboard,
   LayoutGrid,
   Link2,
+  MessageSquarePlus,
   Minus,
   MousePointer2,
   PanelLeft,
@@ -29,12 +39,14 @@ import {
   Pen,
   Printer,
   Redo2,
+  Ruler,
   Save,
   Scissors,
   Search,
   Settings2,
   Share2,
   Sparkles,
+  SquarePen,
   Square,
   Stamp,
   StickyNote,
@@ -50,21 +62,34 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { useT, type TFunction } from '../../lib/i18n'
 import { useShell } from '../shell'
 import { useShortcuts, useShortcutLabel, formatCombo, effectiveKeys, type CommandId, type Bindings } from '../shortcuts'
-import { INK_COLORS, MARKUP_COLORS, STAMP_PRESETS, stampSubtext, useDirtyCount, useViewer } from '../store'
+import { INK_COLORS, MARKUP_COLORS, stampSubtext, useDirtyCount, useViewer } from '../store'
 import { TOOLBAR_META, useToolbarConfig, type ToolbarItemId } from '../toolbarConfig'
-import type { FieldType, MarkupType, Mode, ShapeType } from '../types'
+import type { MarkupType, Mode, ShapeType } from '../types'
 import { openFindReplace, openSpelling } from '../editing'
 import TextStyleControls from './TextStyleControls'
 import { enterPresentation } from '../presentation'
 import { PopoverButton } from './Popover'
 import { ColorSwatches, Divider, IconButton, Toggle, inputCls } from './ui'
 import ViewMenu, { ViewMenuContent } from './ViewMenu'
+import { CommentToolOptions, MeasureToolOptions } from './ToolOptions'
+import PrepareFormBar from './PrepareFormBar'
+import { CertifyBar } from './CertSign'
+import StampLibraryRow from './StampLibrary'
+import FillFormBar from './FillFormBar'
 
 export interface ToolbarActions {
   save: () => void
   download: () => void
   print: () => void
   saving: boolean
+  // Workspace services (see viewer/services.tsx); a missing one leaves its control disabled.
+  saveToLibrary?: () => void
+  openFromLibrary?: () => void
+  share?: () => void
+  requestSignatures?: () => void
+  toggleAssistant?: () => void
+  openFromCloud?: () => void
+  saveToCloud?: () => void
 }
 
 const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
@@ -101,6 +126,8 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   const hasForms = useViewer((s) => s.info?.has_forms ?? false)
   const readAloud = useViewer((s) => s.dialog === 'readaloud')
   const reflow = useShell((s) => s.reflow)
+  const assistantOpen = useShell((s) => s.assistant.open)
+  const inLibrary = useShell((s) => !!s.tabs.find((tb) => tb.fileId === s.activeId)?.library)
   const overrides = useShortcuts((s) => s.overrides)
   const key = (id: CommandId) => keyOf(id, overrides)
   const v = useViewer.getState
@@ -127,6 +154,31 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
     { t: 'arrow', label: t('v.arrow'), icon: <ArrowUpRight size={17} /> },
   ]
   const one = (e: Entry): ItemRender => ({ entries: [e] })
+  const noop = () => undefined
+  /** A toolbar button that opens a small menu of entries (each entry is also a "More" row). */
+  const menu = (key: string, label: string, icon: ReactNode, entries: Entry[]): ItemRender => ({
+    entries,
+    node: (
+      <PopoverButton key={key} label={label} icon={icon} align="right" panelClassName="w-60 p-1.5">
+        {(close) => (
+          <div role="menu" aria-label={label} onKeyDown={menuKeys} className="flex flex-col">
+            {entries.map((e) => (
+              <MenuRow
+                key={e.key}
+                icon={e.icon}
+                label={e.label}
+                disabled={e.disabled}
+                onClick={() => {
+                  close()
+                  e.onClick()
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </PopoverButton>
+    ),
+  })
 
   return {
     sidebar: one({ key: 'sidebar', label: t('v.sidebar'), icon: <PanelLeft size={17} />, active: sidebarOpen, shortcut: key('sidebar'), onClick: () => v().setSidebar(!sidebarOpen) }),
@@ -162,12 +214,16 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
     text: one(modeEntry('text', t('v.addText'), <Type size={17} />, 'tool-text')),
     'edit-text': one(modeEntry('edit-text', t('v.editText'), <TextCursorInput size={17} />, 'tool-edit-text')),
     note: one(modeEntry('note', t('v.note'), <StickyNote size={17} />, 'tool-note')),
+    comment: one(modeEntry('comment', t('v.commentTools'), <MessageSquarePlus size={17} />, 'tool-comment')),
+    measure: one(modeEntry('measure', t('v.measure'), <Ruler size={17} />, 'tool-measure')),
     image: one(modeEntry('image', t('v.image'), <ImageIcon size={17} />, 'tool-image')),
     link: one(modeEntry('link', t('v.link'), <Link2 size={17} />, 'tool-link')),
     redact: one(modeEntry('redact', t('v.redact'), <Scissors size={17} />, 'tool-redact')),
     sign: one(modeEntry('sign', t('v.sign'), <FileSignature size={17} />, 'tool-sign')),
     stamp: one(modeEntry('stamp', t('v.stamp'), <Stamp size={17} />, 'tool-stamp')),
     forms: one(modeEntry('forms', hasForms ? t('v.formsFill') : t('v.formsAdd'), <FormInput size={17} />, 'tool-forms')),
+    prepare: one(modeEntry('prepare', t('v.prepareForm'), <SquarePen size={17} />, 'tool-prepare')),
+    certify: one(modeEntry('certify', t('v.certify'), <FileKey2 size={17} />, 'tool-certify')),
     organize: one(modeEntry('organize', t('v.organize'), <LayoutGrid size={17} />, 'tool-organize')),
     spacer: { entries: [], node: <span className="min-w-2 flex-1" aria-hidden /> },
     present: one({ key: 'present', label: t('v.present'), icon: <PresentationIcon size={17} />, shortcut: key('present'), onClick: () => void enterPresentation() }),
@@ -187,6 +243,20 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
     print: one({ key: 'print', label: t('v.print'), icon: <Printer size={17} />, shortcut: key('print'), onClick: actions.print }),
     download: one({ key: 'download', label: t('v.download'), icon: <Download size={17} />, shortcut: key('download'), onClick: actions.download }),
     props: one({ key: 'props', label: t('v.props'), icon: <PanelRight size={17} />, active: propsOpen, onClick: () => v().setPropsOpen(!propsOpen) }),
+    ai: one({ key: 'ai', label: t('svc.assistant'), icon: <Bot size={17} />, active: assistantOpen, disabled: !actions.toggleAssistant, onClick: actions.toggleAssistant ?? noop }),
+    share: menu('share', t('svc.tbShare'), <Share2 size={17} />, [
+      { key: 'share-link', label: t('svc.shareLink'), icon: <Share2 size={17} />, disabled: !actions.share, onClick: actions.share ?? noop },
+      { key: 'esign', label: t('svc.requestSignatures'), icon: <Send size={17} />, disabled: !actions.requestSignatures, onClick: actions.requestSignatures ?? noop },
+      { key: 'embed', label: t('svc.embed'), icon: <Code2 size={17} />, onClick: () => v().setDialog('embed') },
+    ]),
+    library: menu('library', t('svc.tbLibrary'), <LibraryBig size={17} />, [
+      { key: 'lib-save', label: inLibrary ? t('svc.saveVersion') : t('svc.saveToLibrary'), icon: <Library size={17} />, disabled: !actions.saveToLibrary, onClick: actions.saveToLibrary ?? noop },
+      { key: 'lib-open', label: t('svc.openFromLibrary'), icon: <LibraryBig size={17} />, disabled: !actions.openFromLibrary, onClick: actions.openFromLibrary ?? noop },
+    ]),
+    cloud: menu('cloud', t('svc.tbCloud'), <Cloud size={17} />, [
+      { key: 'cloud-open', label: t('svc.openFromCloud'), icon: <CloudDownload size={17} />, disabled: !actions.openFromCloud, onClick: actions.openFromCloud ?? noop },
+      { key: 'cloud-save', label: t('svc.saveToCloud'), icon: <CloudUpload size={17} />, disabled: !actions.saveToCloud, onClick: actions.saveToCloud ?? noop },
+    ]),
   }
 }
 
@@ -224,9 +294,6 @@ export default function Toolbar({ actions }: { actions: ToolbarActions }) {
         })}
         {!visible.includes('spacer') && <span className="min-w-2 flex-1" aria-hidden />}
         {overflow.length > 0 && <MoreMenu ids={overflow} items={items} t={t} />}
-        <IconButton label="Share & embed" onClick={() => useViewer.getState().setDialog('embed')}>
-          <Share2 size={17} />
-        </IconButton>
         <IconButton label={t('v.customize')} onClick={() => useViewer.getState().setDialog('customize-toolbar')}>
           <Settings2 size={17} />
         </IconButton>
@@ -383,9 +450,6 @@ function ModeOptions() {
   const textBaked = useViewer((s) => s.textBaked)
   const signPlacement = useViewer((s) => s.signPlacement)
   const activeSignature = useViewer((s) => s.activeSignature)
-  const fieldTool = useViewer((s) => s.fieldTool)
-  const flatten = useViewer((s) => s.flattenOnSave)
-  const hasForms = useViewer((s) => s.info?.has_forms ?? false)
   const pendingImage = useViewer((s) => s.pendingImage)
   const redactCount = useViewer((s) => s.ops.filter((p) => p.op.type === 'redact').length)
 
@@ -438,6 +502,10 @@ function ModeOptions() {
       return <EditTextOptions row={row} hint={hint} />
     case 'note':
       return <div className={row}>{hint('Click on the page to add a sticky note')}</div>
+    case 'comment':
+      return <CommentToolOptions row={row} />
+    case 'measure':
+      return <MeasureToolOptions row={row} />
     case 'image':
       return (
         <div className={row}>
@@ -483,34 +551,15 @@ function ModeOptions() {
     case 'stamp':
       return (
         <div className={row}>
-          <StampControls />
+          <StampLibraryRow textControls={<StampControls />} />
         </div>
       )
-    case 'forms': {
-      const types: { t: FieldType; label: string }[] = [
-        { t: 'text', label: 'Text' },
-        { t: 'checkbox', label: 'Checkbox' },
-        { t: 'radio', label: 'Radio' },
-        { t: 'combobox', label: 'Dropdown' },
-        { t: 'listbox', label: 'List' },
-        { t: 'date', label: 'Date' },
-        { t: 'signature', label: 'Signature' },
-      ]
-      return (
-        <div className={row}>
-          <span className="font-medium">Add field</span>
-          <div className="flex items-center gap-0.5 rounded-md border border-neutral-200 p-0.5 dark:border-neutral-700">
-            {types.map(({ t, label }) => (
-              <button key={t} type="button" onClick={() => useViewer.getState().setFieldTool(fieldTool === t ? null : t)} className={clsx('rounded px-2 py-0.5', fieldTool === t ? 'bg-emerald-100 font-medium text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-200' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800')}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <Toggle checked={flatten} onChange={(b) => useViewer.getState().setFlattenOnSave(b)} label="Flatten on save" />
-          {hint(fieldTool ? 'Drag on the page to place the field' : hasForms ? 'Fill the fields directly on the page' : 'This document has no form fields yet — add some')}
-        </div>
-      )
-    }
+    case 'prepare':
+      return <PrepareFormBar row={row} />
+    case 'certify':
+      return <CertifyBar row={row} />
+    case 'forms':
+      return <FillFormBar row={row} />
     default:
       return null
   }
@@ -521,26 +570,9 @@ const STAMP_COLORS = ['#16a34a', '#dc2626', '#2563eb', '#7c3aed', '#0891b2', '#5
 function StampControls() {
   const st = useViewer((s) => s.stamp)
   const set = useViewer((s) => s.setStamp)
-  const isPreset = STAMP_PRESETS.some((p) => p.text === st.text)
   const sub = stampSubtext(st)
   return (
     <>
-      <select
-        aria-label="Stamp preset"
-        value={isPreset ? st.text : ''}
-        onChange={(e) => {
-          const p = STAMP_PRESETS.find((x) => x.text === e.target.value)
-          set(p ? { text: p.text, color: p.color } : { text: '' })
-        }}
-        className={clsx(inputCls, 'h-7 w-36 max-w-36 shrink-0 py-0 text-xs')}
-      >
-        {STAMP_PRESETS.map((p) => (
-          <option key={p.text} value={p.text}>
-            {p.text}
-          </option>
-        ))}
-        <option value="">Custom…</option>
-      </select>
       <input
         aria-label="Stamp text"
         value={st.text}

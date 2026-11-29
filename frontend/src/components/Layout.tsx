@@ -3,9 +3,8 @@ import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
 import { Code2 as Github, LogIn, Menu, Search, Sparkles, User as UserIcon, X } from 'lucide-react'
 import clsx from 'clsx'
-import { PLUGIN_NAV } from '../lib/plugins'
 import { useThemeEffect } from '../lib/theme'
-import { LanguageProvider, useT, type MessageKey } from '../lib/i18n'
+import { LanguageProvider, useT } from '../lib/i18n'
 import LanguageSwitcher from './LanguageSwitcher'
 import { useAccountsEnabled, useAuth, useAuthBootstrap } from '../lib/auth'
 import { registerNavigate, useCheckout } from '../lib/paddle'
@@ -19,22 +18,18 @@ import AuthDialog from './AuthDialog'
 import UpgradeDialog from './UpgradeDialog'
 import ChangePlanDialog from './ChangePlanDialog'
 import MfaChallengeDialog from './auth/MfaChallengeDialog'
+import NavMore from './NavMore'
+import { buildNav } from './nav'
+import ServiceBoundary from './services/ServiceBoundary'
+import { LazyNotificationsBell, LazyUpdateToast } from './services/lazy'
+import { DesktopLibraryBridge, InstallAppButton, InstallAppMenuItem } from './services/HeaderServices'
+import { useLibraryAccess } from './services/access'
 
 export { BrandMark }
 
 const GITHUB_URL = 'https://github.com/mohannad-121/folio-pdf'
 const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? '0.1.0'
 
-const BASE_NAV: { to: string; label: MessageKey }[] = [
-  { to: '/', label: 'nav.allTools' },
-  { to: '/tools/merge', label: 'nav.merge' },
-  { to: '/tools/compress', label: 'nav.compress' },
-  { to: '/tools/pdf-to-word', label: 'nav.convert' },
-  { to: '/tools/edit', label: 'nav.edit' },
-  { to: '/tools/sign', label: 'nav.sign' },
-]
-const PRICING_NAV = { to: '/pricing', label: 'nav.pricing' as MessageKey }
-const pluginNav = (signedIn: boolean) => PLUGIN_NAV.filter((n) => !n.requiresAuth || signedIn).map((n) => ({ to: n.to, label: n.label }))
 
 export default function Layout() {
   useThemeEffect()
@@ -46,8 +41,10 @@ export default function Layout() {
   const accounts = useAccountsEnabled()
   const openAuth = useCheckout((s) => s.openAuth)
   const t = useT()
-  // Plugin nav labels come from their modules (English, like tool names).
-  const NAV = [...BASE_NAV.map((n) => ({ to: n.to, label: t(n.label) })), ...pluginNav(!!user), ...(billing ? [{ to: PRICING_NAV.to, label: t(PRICING_NAV.label) }] : [])]
+  // Signed in, or a server without accounts (everyone is the local owner).
+  const access = useLibraryAccess()
+  const workspace = access === 'ok'
+  const { primary: NAV, more: MORE } = buildNav(t, { signedIn: !!user || (!accounts && workspace), billing })
   const { pathname } = useLocation()
   const outlet = useOutlet()
   const reduce = useReducedMotion()
@@ -88,6 +85,7 @@ export default function Layout() {
               {NAV.map((n) => (
                 <NavItem key={n.to} to={n.to} label={n.label} reduce={!!reduce} />
               ))}
+              <NavMore items={MORE} />
             </nav>
           </LayoutGroup>
 
@@ -115,6 +113,12 @@ export default function Layout() {
             <span className="contents xl:hidden">
               <ThemeToggle compact />
             </span>
+            <InstallAppButton />
+            {workspace && (
+              <ServiceBoundary failed={null}>
+                <LazyNotificationsBell />
+              </ServiceBoundary>
+            )}
             <LanguageSwitcher />
             <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={clsx('hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg', billing ? 'xl:grid' : 'sm:grid')} aria-label={t('layout.githubRepo')}>
               <Github size={18} />
@@ -132,11 +136,24 @@ export default function Layout() {
               <ul className="mx-auto max-w-7xl space-y-0.5 px-3 py-3">
                 {NAV.map((n) => (
                   <li key={n.to}>
-                    <NavLink to={n.to} end={n.to === '/'} onClick={() => setMenu(false)} className={({ isActive }) => clsx('block rounded-lg px-3 py-2 text-sm font-medium transition', isActive ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200' : 'text-muted hover:bg-surface-2 hover:text-fg')}>
-                      {n.label}
-                    </NavLink>
+                    <MobileLink to={n.to} label={n.label} onClick={() => setMenu(false)} />
                   </li>
                 ))}
+                {MORE.length > 0 && (
+                  <li className="mt-2 border-t border-border pt-2">
+                    <div className="px-3 pb-1 text-[11px] font-semibold tracking-wide text-muted-2 uppercase" id="mobile-more-h">
+                      {t('nav.more')}
+                    </div>
+                    <ul aria-labelledby="mobile-more-h" className="grid grid-cols-2 gap-0.5">
+                      {MORE.map((n) => (
+                        <li key={n.to}>
+                          <MobileLink to={n.to} label={n.label} onClick={() => setMenu(false)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                )}
+                <InstallAppMenuItemRow onDone={() => setMenu(false)} />
                 {(accounts || user) && (
                   <li className="mt-2 border-t border-border pt-2">
                     {user ? (
@@ -222,7 +239,27 @@ export default function Layout() {
       <ChangePlanDialog />
       <MfaChallengeDialog />
       <Toaster />
+      <DesktopLibraryBridge />
+      <ServiceBoundary failed={null}>
+        <LazyUpdateToast />
+      </ServiceBoundary>
     </div>
+  )
+}
+
+function InstallAppMenuItemRow({ onDone }: { onDone: () => void }) {
+  return (
+    <li className="mt-2 border-t border-border pt-2 empty:hidden">
+      <InstallAppMenuItem onDone={onDone} />
+    </li>
+  )
+}
+
+function MobileLink({ to, label, onClick }: { to: string; label: string; onClick: () => void }) {
+  return (
+    <NavLink to={to} end={to === '/'} onClick={onClick} className={({ isActive }) => clsx('block rounded-lg px-3 py-2 text-sm font-medium transition', isActive ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200' : 'text-muted hover:bg-surface-2 hover:text-fg')}>
+      {label}
+    </NavLink>
   )
 }
 

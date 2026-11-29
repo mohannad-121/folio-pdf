@@ -17,6 +17,29 @@ Folio is an open-source, self-hosted PDF workstation: view, edit, annotate, conv
 | **Security** | AES-256 password protection, permissions, unlock, redaction (terms, regex, PII patterns, regions), sanitize hidden data |
 | **Forms & Sign** | Fill forms, create fields, export/import data, draw/type/upload signatures, PKCS#12 digital signatures, signature verification |
 | **Review** | Compare two PDFs (text + visual diff), accessibility audit, inspector, word count |
+| **Viewer panels** | Threaded comments (replies, review status, checkmarks, groups, filters, unread state, XFDF import/export, summaries), callout / cloud / insert / replace / file / sound comment tools, layers, attachments, named destinations, page labels and links, and an Acrobat-style Measure tool (distance, perimeter, area, calibrated scale, snapping, CSV export) |
+| **Forms designer & signing in the viewer** | *Prepare form* mode: drag text, multi-line, check box, radio, dropdown, list, date, signature, initials, button, image-button and barcode fields onto pages; move and resize with grid, guide and smart-guide snapping; multi-select with align / distribute / same size; duplicate across pages; click-to-set tab order; auto-detect fields as ghost proposals; properties for general, appearance, options, format, validation, calculation and button actions; FDF/XFDF/XML/CSV/JSON export and import. Filling honours AF number / percent / date / time / special formats and simple calculations, with Tab order, *Next required field* and *Clear form*. *Sign with certificate* (Digital ID or .p12, appearance, certify with DocMDP, timestamp, LTV), a Signatures panel (validity, timestamp, changes since signing, signed version, certificate details, trust signer) and a stamp library with dynamic and custom stamps |
+| **Workspace services** | A Document Library with versions (*Save to library*; a document opened from the library saves as a new version, "Saved to Library vN"), share links with shared review, e-sign requests started from the open file, an AI Assistant side panel whose citations jump to the quoted text and whose actions replace the document in its tab, cloud storage (Google Drive, Dropbox, OneDrive, Box) for opening and saving, notifications, teams with SSO, and an installable app. Every tool page can take its input *From library* or *From cloud*, and every result can be saved to the library or the cloud, or shared |
+| **Viewer reading & editing** | Document tabs, presentation mode, open from URL / library / cloud, personal bookmarks, rulers, grids and snapping guides, night and sepia modes, reflowed reading view, page labels, zoom menu; bold / italic text editing that keeps the document's font, whole-paragraph editing, a find-and-replace panel, in-place image crop / rotate / flip / brightness, paste images and text; customizable toolbar, editable keyboard shortcuts, print dialog |
+| **Print production** | Page boxes (trim / bleed / art), Output Preview with separations and ink coverage, object inspector, ink manager, spot-to-process conversion, trap presets, preflight with fixups and custom profiles, hairline fixes, colour conversion, PDF/X, output intents, print preparation (marks, bleed), poster tiling, print with comments, Bates numbering |
+| **Standards & accessibility** | PDF/A, PDF/X, PDF/UA and PDF/E checks (veraPDF when installed), auto-tagging, tag editor, reading order, alt text, table headers and spans, artifacts, accessibility properties and report |
+| **Share & collaborate** | Share links with passwords, expiry, invitees and shared review comments; a *Shared with me* inbox; comment import / export / migration; PDF Portfolios |
+| **E-sign** | Signature requests with signing order, roles, OTP / SMS verification, reminders, audit trail and a sealed completion certificate; reusable templates, bulk send and public signing web forms |
+| **Library** | Personal document library with folders, tags, versions, trash, storage quotas, search across the library and embedded search indexes (catalog), and notifications |
+| **Teams** | Organisations with members, roles, invitations, verified domains and SSO; shared policies (security policies, redaction code sets) |
+| **Cloud connectors** | Google Drive, Dropbox, OneDrive / SharePoint and Box: browse, open, import and save back, with encrypted tokens |
+| **Automate** | Action Wizard (multi-step actions, watched folders), JavaScript and document actions, structure / table / figure extraction, job webhooks with signed notifications, an embeddable viewer and a developers page with code samples |
+| **AI** | AI Assistant with cited answers, summaries, writing help, AI translation, "ask Folio to do it" tool runs, AI redaction finder, audio overviews, PDF to slides and PDF Spaces (multi-document Q&A). Works with Anthropic's API or a local Ollama model, or can be switched off |
+| **Mobile capture** | Installable app (PWA) with camera scanning (edge detection, perspective fix, enhance), business-card capture, share-target and file-handler support, plus scan enhancement, OCR text correction and OCR quality reports |
+| **Languages** | Interface in English, Arabic (right-to-left), Spanish, French, German and Portuguese |
+
+### What is not included
+
+Folio covers the PDF work of Acrobat Pro, but some Adobe products are out of scope: native iOS /
+Android apps (the installable web app covers phone capture), Adobe Express design tools, 3D PDF
+(U3D / PRC) authoring, geospatial (GIS) PDF tools, scanner (TWAIN / WIA) drivers, Acrobat
+Distiller, Microsoft Purview sensitivity labels, Office add-ins, AI image generation, and
+knowledge-based authentication (KBA) identity checks for e-signatures.
 
 ## Download
 
@@ -78,6 +101,134 @@ Optional system tools for local dev (the Docker image includes them):
 
 Set `FOLIO_SOFFICE_BIN` / `FOLIO_TESSERACT_BIN` in `backend/.env` if they are not on your PATH. `/api/health` reports what was detected.
 
+## Configuration
+
+Settings are environment variables (or lines in `backend/.env`). Every one is optional: with none
+set, Folio runs as a self-hosted single-user server with every tool unlocked, SQLite in
+`FOLIO_DATA_DIR`, and the online services (email, AI, cloud storage) switched off.
+
+**Core**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_DATA_DIR` | Where uploaded and generated files, keys and the SQLite database live (default `data`) |
+| `FOLIO_DATABASE_URL` | SQLAlchemy URL; empty = SQLite in the data folder. Supabase `postgres://` URIs are accepted |
+| `FOLIO_DATABASE_SSL_ROOT_CERT` | CA certificate for verified Postgres TLS |
+| `FOLIO_MAX_UPLOAD_BYTES` | Largest accepted upload (default 500 MB) |
+| `FOLIO_FILE_TTL_SECONDS` | Age after which working files are deleted (default 24 h) |
+| `FOLIO_JOB_WORKERS` | Background job threads (default 4) |
+| `FOLIO_CORS_ORIGINS` | Allowed browser origins (JSON list) |
+| `FOLIO_STATIC_DIR` | Built frontend to serve (default `frontend/dist`) |
+| `FOLIO_PUBLIC_URL` | Public URL of the frontend, used in emails, share and signing links |
+| `FOLIO_PUBLIC_API_URL` | Public URL of the backend (OAuth redirect base); empty = taken from the request |
+| `FOLIO_TRUST_PROXY` | Trust the first `X-Forwarded-For` hop (only behind your own reverse proxy) |
+| `FOLIO_WEBHOOK_SECRET` | Default HMAC key for signing job webhook notifications |
+| `FOLIO_SQLALCHEMY_PURE` | `1` forces the pure-Python database drivers |
+
+**Accounts and billing**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_SUPABASE_URL`, `FOLIO_SUPABASE_PUBLISHABLE_KEY`, `FOLIO_SUPABASE_SECRET_KEY`, `FOLIO_SUPABASE_JWT_AUDIENCE` | Supabase Auth; accounts are on whenever the URL is set |
+| `FOLIO_REQUIRE_MFA_FOR_SENSITIVE` | Require a second factor for billing, API keys and account deletion when the user has one |
+| `FOLIO_BILLING_ENABLED` | Turn on plans and limits (off = open-source edition, everything unlocked) |
+| `FOLIO_PADDLE_ENVIRONMENT`, `FOLIO_PADDLE_CLIENT_TOKEN`, `FOLIO_PADDLE_API_KEY`, `FOLIO_PADDLE_WEBHOOK_SECRET` | Paddle Billing credentials |
+| `FOLIO_PADDLE_PRICE_{PLUS,PRO,MAX}_{MONTHLY,YEARLY}` | Paddle price ids per plan and interval |
+| `FOLIO_TRIAL_DAYS` | Trial length shown on the pricing page |
+
+**External programs** (empty = look on `PATH`)
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_SOFFICE_BIN` | LibreOffice, for Office ⇄ PDF |
+| `FOLIO_TESSERACT_BIN`, `FOLIO_OCR_LANGUAGES` | Tesseract OCR and its default languages (`eng`; join several with `+`, e.g. `eng+deu`) |
+| `FOLIO_GS_BIN`, `FOLIO_GXPS_BIN` | Ghostscript (PDF/A, PDF/X, PostScript, separations) and GhostXPS (XPS to PDF) |
+| `FOLIO_VERAPDF_BIN`, `FOLIO_VERAPDF_TIMEOUT` | veraPDF for PDF/A and PDF/UA validation |
+| `FOLIO_FFMPEG_BIN` | ffmpeg, for media poster frames |
+| `FOLIO_ICC_DIR`, `FOLIO_ICC_FOGRA39` | Folder of ICC profiles, and a FOGRA39 profile for CMYK output intents and colour conversion |
+
+**Email and SMS**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_SMTP_HOST`, `FOLIO_SMTP_PORT`, `FOLIO_SMTP_USER`, `FOLIO_SMTP_PASSWORD` | SMTP server for invitations, share, e-sign and notification emails (no host = each email is saved as an `.eml` file in an outbox folder under the data folder) |
+| `FOLIO_SMTP_SECURITY`, `FOLIO_SMTP_SENDER`, `FOLIO_SMTP_TIMEOUT` | `starttls`, `ssl` or `none`; the From address; the timeout in seconds |
+| `FOLIO_NOTIFY_EMAIL`, `FOLIO_NOTIFY_MAX_PER_OWNER` | Also email in-app notifications; how many notifications each user keeps |
+| `FOLIO_SMS_WEBHOOK_URL`, `FOLIO_SMS_WEBHOOK_SECRET` | Gateway that receives `{to, text}` for SMS one-time codes, optionally HMAC-signed |
+
+**AI**
+
+| Variable | Description |
+| --- | --- |
+| `ANTHROPIC_API_KEY` or `FOLIO_ANTHROPIC_API_KEY`, `FOLIO_ANTHROPIC_BASE_URL` | Anthropic API key (and an optional gateway URL) |
+| `FOLIO_AI_PROVIDER` | `anthropic`, `ollama` or `off`; empty = Anthropic when a key is set |
+| `FOLIO_AI_MODEL`, `FOLIO_AI_FAST_MODEL` | Models for answers and for quick tasks |
+| `FOLIO_AI_FALLBACKS`, `FOLIO_AI_PDF_MODE`, `FOLIO_AI_CONTEXT_TOKENS`, `FOLIO_AI_MAX_OUTPUT_TOKENS`, `FOLIO_AI_TIMEOUT`, `FOLIO_AI_MAX_RETRIES` | Fallback behaviour, how PDFs are sent (`text` or native), context budget before page retrieval kicks in, output cap, timeout and retries |
+| `FOLIO_AI_MONTHLY_TOKENS_{FREE,PLUS,PRO,MAX}` | Monthly token allowance per plan (`-1` = unlimited) |
+| `FOLIO_OLLAMA_URL`, `FOLIO_OLLAMA_MODEL`, `FOLIO_OLLAMA_NUM_CTX` | Local Ollama server, model and context size |
+| `FOLIO_TTS_URL`, `FOLIO_TTS_API_KEY`, `FOLIO_TTS_MODEL`, `FOLIO_TTS_VOICE_A`, `FOLIO_TTS_VOICE_B` | OpenAI-compatible text-to-speech endpoint for audio overviews (empty = browser speech) |
+
+**Signatures and certificates**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_CERT_STORE_KEY` | Secret the Digital ID store encryption key is derived from (else a key file) |
+| `FOLIO_TSA_URL` | Default RFC 3161 timestamp authority |
+| `FOLIO_CERT_ALLOW_PRIVATE_URLS` | Allow TSA / OCSP / CRL requests to private network addresses |
+| `FOLIO_SIGNATURE_FONT` | Font for signature appearances (default: bundled Noto) |
+| `FOLIO_STAMPS_DIR`, `FOLIO_MAX_CUSTOM_STAMPS`, `FOLIO_MAX_STAMP_CATEGORIES` | Custom stamp storage and limits |
+
+**E-sign** (`FOLIO_ESIGN_*`)
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_ESIGN_SECRET` | HMAC key for recipient links (else a key file) |
+| `FOLIO_ESIGN_SENDER_NAME`, `FOLIO_ESIGN_SENDER_EMAIL` | Sender shown, and who gets completion emails, when accounts are off |
+| `FOLIO_ESIGN_CONSENT_TEXT` | Replaces the default electronic-records disclosure |
+| `FOLIO_ESIGN_SEAL_ID`, `FOLIO_ESIGN_SEAL_PASSWORD` | Stored Digital ID used to seal completed agreements |
+| `FOLIO_ESIGN_PLUS_MONTHLY_LIMIT`, `FOLIO_ESIGN_BULK_CAP_PRO`, `FOLIO_ESIGN_BULK_CAP_MAX` | Plan limits for requests and bulk sends |
+| `FOLIO_ESIGN_SESSION_MINUTES`, `FOLIO_ESIGN_OTP_MINUTES`, `FOLIO_ESIGN_OTP_ATTEMPTS`, `FOLIO_ESIGN_OTP_RESEND_SECONDS`, `FOLIO_ESIGN_MAX_AUTH_FAILURES` | Signer session length and one-time-code rules |
+| `FOLIO_ESIGN_MAX_PARTICIPANTS`, `FOLIO_ESIGN_MAX_FIELDS`, `FOLIO_ESIGN_MAX_DOCUMENT_MB`, `FOLIO_ESIGN_ATTACHMENT_MAX_MB`, `FOLIO_ESIGN_EMAIL_ATTACHMENT_MAX_MB` | Size limits per agreement |
+| `FOLIO_ESIGN_SWEEP_SECONDS`, `FOLIO_ESIGN_LINK_DAYS_AFTER_END` | Reminder / expiry sweep interval, and how long signer links work after completion |
+
+**Library, sharing and teams**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_LIBRARY_QUOTA_{FREE,PLUS,PRO,MAX}_MB` | Library storage per plan |
+| `FOLIO_LIBRARY_TRASH_DAYS`, `FOLIO_LIBRARY_SWEEP_SECONDS`, `FOLIO_LIBRARY_MAX_FOLDER_DEPTH`, `FOLIO_LIBRARY_MAX_TAGS` | Trash retention, sweep interval and structure limits |
+| `FOLIO_SHARE_SECRET` | HMAC key for share-link unlock sessions (else a key file) |
+| `FOLIO_SHARE_SESSION_MINUTES`, `FOLIO_SHARE_PASSWORD_ATTEMPTS`, `FOLIO_SHARE_LOCKOUT_MINUTES` | Unlock session length and password lockout |
+| `FOLIO_SHARE_RATE_*`, `FOLIO_SHARE_COMMENT_*`, `FOLIO_SHARE_UNLOCK_*` | Rate limits for public share links (burst and per-second) |
+| `FOLIO_SHARE_MAX_INVITEES`, `FOLIO_SHARE_MAX_COMMENTS_PER_LINK`, `FOLIO_SHARE_REMIND_COOLDOWN_MINUTES`, `FOLIO_SHARE_COMMENT_NOTIFY_MINUTES` | Invite and comment limits, reminder and notification batching |
+| `FOLIO_TEAMS_INVITE_TTL_DAYS`, `FOLIO_TEAMS_MAX_ORGS_PER_OWNER`, `FOLIO_TEAMS_MAX_MEMBERS`, `FOLIO_TEAMS_MAX_INVITES_PER_REQUEST`, `FOLIO_TEAMS_MAX_PENDING_INVITATIONS` | Team and invitation limits |
+| `FOLIO_TEAMS_PUBLIC_RATE_PER_MINUTE`, `FOLIO_TEAMS_ACCEPT_RATE_PER_MINUTE`, `FOLIO_TEAMS_DNS_TIMEOUT` | Rate limits for invitation pages, and the DNS timeout for domain verification |
+| `FOLIO_CATALOG_DIR`, `FOLIO_CATALOG_MAX_DOCS`, `FOLIO_CATALOG_MAX_ROWS` | Where library search indexes live and their size limits |
+
+**Cloud connectors**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_GOOGLE_CLIENT_ID`, `FOLIO_GOOGLE_CLIENT_SECRET` | Google Drive OAuth app |
+| `FOLIO_DROPBOX_APP_KEY`, `FOLIO_DROPBOX_APP_SECRET` | Dropbox app |
+| `FOLIO_MS_CLIENT_ID`, `FOLIO_MS_CLIENT_SECRET`, `FOLIO_MS_TENANT` | Microsoft (OneDrive / SharePoint) app and tenant (default `common`) |
+| `FOLIO_BOX_CLIENT_ID`, `FOLIO_BOX_CLIENT_SECRET` | Box app |
+| `FOLIO_CONNECTOR_KEY` | Secret the token-encryption and OAuth state keys are derived from (else a key file) |
+| `FOLIO_CONNECTOR_BIND_BROWSER`, `FOLIO_CONNECTOR_EXTERNAL_FLOW` | Require the same browser to finish OAuth; allow the system-browser flow the desktop app uses |
+| `FOLIO_CONNECTOR_TIMEOUT`, `FOLIO_CONNECTOR_TRANSFER_TIMEOUT` | API and file-transfer timeouts (seconds) |
+
+**Automation, capture and creation**
+
+| Variable | Description |
+| --- | --- |
+| `FOLIO_WATCH_FOLDERS` | JSON list of watched folders for the Action Wizard; when set, the UI cannot change them |
+| `FOLIO_WATCH_ROOTS`, `FOLIO_WATCH_ENABLED` | Base folders the UI may watch (required on hosted servers); start the folder poller |
+| `FOLIO_ACTION_WORKERS`, `FOLIO_ACTION_STEP_TIMEOUT`, `FOLIO_ACTION_MAX_FILES` | Action run threads, per-step timeout and files per run |
+| `FOLIO_CAPTURE_MAX_PAGES`, `FOLIO_CAPTURE_MAX_INPUT_PIXELS`, `FOLIO_CAPTURE_MAX_LONG_SIDE`, `FOLIO_CAPTURE_JPEG_QUALITY` | Camera scan limits and output quality |
+| `FOLIO_TEMPLATES_DIR`, `FOLIO_MAX_TEMPLATE_BYTES`, `FOLIO_MAX_TEMPLATES` | Saved PDF templates |
+| `FOLIO_WEB_CAPTURE_ALLOW_LOCAL` | Let Web Capture fetch private / intranet hosts |
+| `FOLIO_WEB_CAPTURE_PAGE_BYTES`, `FOLIO_WEB_CAPTURE_ASSET_BYTES`, `FOLIO_WEB_CAPTURE_TOTAL_BYTES`, `FOLIO_WEB_CAPTURE_TIMEOUT`, `FOLIO_WEB_CAPTURE_BUDGET_SECONDS` | Web Capture size and time limits |
+
 ## Build the desktop app
 
 The desktop app (`desktop/`) is an Electron shell. On start it launches the backend, frozen
@@ -122,8 +273,35 @@ desktop/    Electron shell; runs the PyInstaller-frozen backend as a local sidec
 
 * Upload once → get a `file_id` → chain any number of tools → download.
 * Fast tools answer synchronously; slow ones (OCR, Office conversion) return a job you poll.
+* The entry chunk carries only the shell, the home page and the tool and plugin catalogs. The viewer,
+  tool pages, plugin pages and non-English dictionaries load on demand; React, motion, pdf.js and the
+  icons are long-cached vendor chunks (`frontend/vite.config.ts`). Icons that catalogs name as strings
+  (`icon: 'Combine'`) are collected at build time by the `virtual:tool-icons` plugin, so the whole
+  lucide set never ships.
 * Every tool is one Python module in `backend/app/tools/` with an `APIRouter`; routers are auto-discovered.
 * Every tool page is one entry in `frontend/src/lib/tools.ts`; the UI is generated from it.
+* Viewer side panels (comments, layers, attachments, destinations) call their feature routers
+  directly. A change there saves a new version of the file; the open tab switches to it in place
+  (`frontend/src/viewer/docSwap.ts`), so the view, panels and scroll position stay.
+
+### Viewer deep links
+
+`/view/<file_id>?page=N&highlight=<text>&library=<doc_id>` opens a document on page N (clamped to
+the document), finds `highlight` on that page (or elsewhere if it moved) and flashes it. Acrobat's
+open parameters work in the fragment too: `#page=3&zoom=150&search="word"&view=FitH&pagemode=thumbs`
+(`pagemode` also takes `bookmarks`, `attachments`, `layers` and `none`; `zoom=Z,left,top` also
+scrolls to that point of the page). The parameters are taken out of the address bar once applied,
+and a link into a document that is already open in a tab is applied to that tab. With `library=<doc_id>` the tab
+stays tied to that library document: *Save* also adds a new library version.
+
+### Services in the shell
+
+The header keeps All tools, Library, Sign requests and AI Assistant in the primary row and groups
+the other sections under *More* (the mobile menu mirrors both). Service components are mounted from
+their plugins (`frontend/src/pages/plugins/<module>/`) through lazy handles in
+`frontend/src/components/services/`, each behind an error boundary, so a missing or failing service
+leaves its control out instead of breaking the page. The viewer side lives in
+`frontend/src/viewer/services.tsx` (dialogs, AI dock) and `serviceActions.ts` (library, e-sign).
 
 ## Tests
 

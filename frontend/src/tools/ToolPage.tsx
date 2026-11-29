@@ -24,6 +24,7 @@ import { handleGatingError, openUpgrade } from '../lib/upgrade'
 import { useRecentFiles, type RecentFile } from './store'
 import { inputFromFileOut, isPdfType, nextLocalId, type InputFile, type OptionValues } from './types'
 import { useT } from '../lib/i18n'
+import type { LibraryDoc } from '../lib/libraryClient'
 
 const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
@@ -110,13 +111,17 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
     setFiles((fs) => fs.map((f) => (f.localId === localId ? { ...f, ...p } : f)))
   }, [])
 
-  const goToViewer = useCallback((fileId: string) => navigate(`/view/${fileId}?tool=${tool.id}`), [navigate, tool.id])
+  /** Open the editor; a document picked from the library keeps its link (Save adds a version). */
+  const goToViewer = useCallback(
+    (fileId: string, libraryDoc?: string) => navigate(`/view/${fileId}?tool=${tool.id}${libraryDoc ? `&library=${encodeURIComponent(libraryDoc)}` : ''}`),
+    [navigate, tool.id],
+  )
 
   /** Insert server-side files (from recent list / query / route state). */
   const addStored = useCallback(
-    (outs: FileOut[], slot?: number) => {
+    (outs: FileOut[], slot?: number, docs?: LibraryDoc[]) => {
       if (tool.opensViewer && outs[0]) {
-        goToViewer(outs[0].file_id)
+        goToViewer(outs[0].file_id, docs?.[0]?.id)
         return
       }
       setFiles((fs) => {
@@ -432,7 +437,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
                   <h2 id="step-upload" className="sr-only">
                     {t('tool.upload')}
                   </h2>
-                  <UploadStep tool={tool} files={files} onAdd={addLocal} onRemove={removeFile} onReorder={setFiles} />
+                  <UploadStep tool={tool} files={files} onAdd={addLocal} onRemove={removeFile} onReorder={setFiles} onAddStored={addStored} />
                 </section>
 
                 <AnimatePresence initial={false}>{error && <ErrorPanel key="error" error={error} reduce={!!reduce} />}</AnimatePresence>

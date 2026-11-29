@@ -29,6 +29,12 @@ export function imageUrl(fileId: string, page: number, xref: number, opts: { ori
   return `${API_BASE}/api/edit/image/${fileId}/${page}/${xref}${qs ? `?${qs}` : ''}`
 }
 
+/** Vector paths of a page as straight segments (displayed points), for measurement snapping. */
+export function getDrawings(fileId: string, page: number, password?: string) {
+  const q = password ? `?password=${encodeURIComponent(password)}` : ''
+  return getJson<{ width: number; height: number; segments: [number, number, number, number][]; truncated: boolean }>(`/api/edit/drawings/${fileId}/${page}${q}`)
+}
+
 export function getLinks(fileId: string) {
   return getJson<PdfLink[]>(`/api/edit/links/${fileId}`)
 }

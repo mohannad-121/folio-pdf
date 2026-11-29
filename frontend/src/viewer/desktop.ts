@@ -31,6 +31,8 @@ export interface FolioDesktopBridge {
   onPresent?: (cb: () => void) => () => void
   /** Viewer commands from the application menu (Close tab, Print…, Keyboard shortcuts…, tabs). */
   onCommand?: (cb: (payload: { cmd: DesktopCommand }) => void) => () => void
+  /** File > Open from Library… ('open') and File > Save to Library ('save'). */
+  onLibrary?: (cb: (payload: { action: 'open' | 'save' }) => void) => () => void
   /** Show the OS settings (or instructions) for making Folio the default PDF app. */
   setDefaultPdfApp?: () => Promise<{ ok: boolean; message?: string }>
   /** Remember an opened document in the File > Recent files menu. */

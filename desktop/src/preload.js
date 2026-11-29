@@ -39,6 +39,13 @@ contextBridge.exposeInMainWorld('folioDesktop', {
     ipcRenderer.on('folio:command', listener);
     return () => ipcRenderer.removeListener('folio:command', listener);
   },
+  /** File > Open from Library… (`{ action: 'open' }`) and File > Save to Library (`{ action: 'save' }`). */
+  onLibrary: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const listener = (_event, payload) => cb(payload);
+    ipcRenderer.on('folio:library', listener);
+    return () => ipcRenderer.removeListener('folio:library', listener);
+  },
   /** Open the OS default-apps settings (Windows), or show how to choose Folio for PDFs. */
   setDefaultPdfApp: () => ipcRenderer.invoke('folio:set-default-pdf-app'),
   /** Add a document opened in the page (upload / URL) to File > Recent files. */

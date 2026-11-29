@@ -68,3 +68,9 @@ numpy>=1.26
 
 # viewer (Unicode cmaps for reusing subset fonts in replace_text; also pulled in by fpdf2/weasyprint)
 fonttools>=4.40
+
+# teams (SSO domain verification via DNS TXT)
+dnspython>=2.6
+
+# ai
+anthropic>=1.17,<2

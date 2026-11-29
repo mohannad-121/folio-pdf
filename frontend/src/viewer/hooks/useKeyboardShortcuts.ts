@@ -93,12 +93,16 @@ const MODE_COMMANDS: Partial<Record<CommandId, Mode>> = {
   'tool-text': 'text',
   'tool-edit-text': 'edit-text',
   'tool-note': 'note',
+  'tool-comment': 'comment',
+  'tool-measure': 'measure',
   'tool-image': 'image',
   'tool-link': 'link',
   'tool-redact': 'redact',
   'tool-sign': 'sign',
   'tool-stamp': 'stamp',
   'tool-forms': 'forms',
+  'tool-prepare': 'prepare',
+  'tool-certify': 'certify',
   'tool-organize': 'organize',
 }
 

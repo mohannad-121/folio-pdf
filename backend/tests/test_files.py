@@ -515,3 +515,39 @@ def test_webhook_uses_owner_stored_secret(client, uploaded, monkeypatch):
         assert seen[0].headers["x-folio-signature"] == expected
     finally:
         client.delete("/api/developer/webhook-secret")
+
+
+def test_signer_certificate_trusts_only_the_picked_signer(client):
+    """Trusting one signature card must not also trust the document's other signers."""
+    pw = "correct-horse"
+
+    def gen(cn: str) -> dict:
+        r = client.post("/api/certs/ids/generate", json={"common_name": cn, "password": pw})
+        assert r.status_code == 200, r.text
+        return r.json()["data"]
+
+    alice, bob = gen("Alice Signer"), gen("Bob Signer")
+    pdf = upload(client, make_pdf(1))
+    r1 = client.post("/api/certs/sign", json={"file_id": pdf["file_id"], "id": alice["id"], "password": pw,
+                                              "visible": False})
+    assert r1.status_code == 200, r1.text
+    r2 = client.post("/api/certs/sign", json={"file_id": r1.json()["outputs"][0]["file_id"], "id": bob["id"],
+                                              "password": pw, "visible": False})
+    assert r2.status_code == 200, r2.text
+    signed = r2.json()["outputs"][0]["file_id"]
+    first = r1.json()["data"]["field_name"]
+
+    r = client.post(f"/api/files/{signed}/signer-certificate", json={"field_name": first})
+    assert r.status_code == 200, r.text
+    cert = r.json()
+    assert cert["name"].endswith(".pem") and b"BEGIN CERTIFICATE" in download(client, cert)
+    t = client.post("/api/certs/trust", json={"cert_file_id": cert["file_id"], "trust": {"signatures": True}})
+    assert t.status_code == 200, t.text
+    added = t.json()["data"]["added"]
+    assert [a["common_name"] for a in added] == ["Alice Signer"]
+    trusted = {s["field_name"]: s["trusted"] for s in
+               client.post("/api/certs/verify", json={"file_id": signed}).json()["data"]["signatures"]}
+    assert trusted[first] is True and trusted[r2.json()["data"]["field_name"]] is False
+
+    missing = client.post(f"/api/files/{signed}/signer-certificate", json={"field_name": "Nope"})
+    assert missing.status_code == 404

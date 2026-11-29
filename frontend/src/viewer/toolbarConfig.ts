@@ -17,12 +17,16 @@ export type ToolbarItemId =
   | 'text'
   | 'edit-text'
   | 'note'
+  | 'comment'
+  | 'measure'
   | 'image'
   | 'link'
   | 'redact'
   | 'sign'
   | 'stamp'
   | 'forms'
+  | 'prepare'
+  | 'certify'
   | 'organize'
   | 'spacer'
   | 'present'
@@ -38,9 +42,13 @@ export type ToolbarItemId =
   | 'print'
   | 'download'
   | 'props'
+  | 'ai'
+  | 'share'
+  | 'library'
+  | 'cloud'
 
 /** Adjacent visible items of different groups get a divider between them. */
-export type ToolbarGroup = 'panels' | 'navigate' | 'annotate' | 'protect' | 'layout' | 'view' | 'history' | 'document'
+export type ToolbarGroup = 'panels' | 'navigate' | 'annotate' | 'protect' | 'layout' | 'view' | 'history' | 'document' | 'services'
 
 export interface ToolbarItemMeta {
   id: ToolbarItemId
@@ -59,12 +67,16 @@ export const TOOLBAR_ITEMS: ToolbarItemMeta[] = [
   { id: 'text', label: 'v.addText', group: 'annotate' },
   { id: 'edit-text', label: 'v.editText', group: 'annotate' },
   { id: 'note', label: 'v.note', group: 'annotate' },
+  { id: 'comment', label: 'v.commentTools', group: 'annotate' },
+  { id: 'measure', label: 'v.measure', group: 'annotate' },
   { id: 'image', label: 'v.image', group: 'annotate' },
   { id: 'link', label: 'v.link', group: 'annotate' },
   { id: 'redact', label: 'v.redact', group: 'protect' },
   { id: 'sign', label: 'v.sign', group: 'protect' },
   { id: 'stamp', label: 'v.stamp', group: 'protect' },
   { id: 'forms', label: 'v.formsFill', group: 'protect' },
+  { id: 'prepare', label: 'v.prepareForm', group: 'protect' },
+  { id: 'certify', label: 'v.certify', group: 'protect' },
   { id: 'organize', label: 'v.organize', group: 'protect' },
   { id: 'spacer', label: 'v.spacer', group: 'layout' },
   { id: 'present', label: 'v.present', group: 'view' },
@@ -80,6 +92,10 @@ export const TOOLBAR_ITEMS: ToolbarItemMeta[] = [
   { id: 'print', label: 'v.print', group: 'document' },
   { id: 'download', label: 'v.download', group: 'document' },
   { id: 'props', label: 'v.props', group: 'document' },
+  { id: 'ai', label: 'svc.assistant', group: 'services' },
+  { id: 'share', label: 'svc.tbShare', group: 'services' },
+  { id: 'library', label: 'svc.tbLibrary', group: 'services' },
+  { id: 'cloud', label: 'svc.tbCloud', group: 'services' },
 ]
 
 export const TOOLBAR_META = Object.fromEntries(TOOLBAR_ITEMS.map((m) => [m.id, m])) as Record<ToolbarItemId, ToolbarItemMeta>
@@ -90,10 +106,10 @@ export type PresetId = 'default' | 'reading' | 'review' | 'edit' | 'forms' | 'mi
 /** Each preset lists what stays on the toolbar; everything else goes to "More". */
 export const PRESETS: { id: PresetId; label: MessageKey; visible: ToolbarItemId[] }[] = [
   { id: 'default', label: 'cust.preset.default', visible: DEFAULT_ORDER },
-  { id: 'reading', label: 'cust.preset.reading', visible: ['sidebar', 'select', 'hand', 'spacer', 'present', 'reflow', 'bookmark', 'view', 'search', 'readaloud', 'print', 'props'] },
-  { id: 'review', label: 'cust.preset.review', visible: ['sidebar', 'select', 'hand', 'markup', 'draw', 'shapes', 'text', 'note', 'stamp', 'spacer', 'bookmark', 'view', 'undo', 'redo', 'search', 'print', 'download', 'props'] },
-  { id: 'edit', label: 'cust.preset.edit', visible: ['sidebar', 'select', 'hand', 'text', 'edit-text', 'image', 'link', 'redact', 'organize', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'props'] },
-  { id: 'forms', label: 'cust.preset.forms', visible: ['sidebar', 'select', 'hand', 'text', 'sign', 'forms', 'spacer', 'view', 'undo', 'redo', 'print', 'download', 'props'] },
+  { id: 'reading', label: 'cust.preset.reading', visible: ['sidebar', 'select', 'hand', 'spacer', 'present', 'reflow', 'bookmark', 'view', 'search', 'readaloud', 'print', 'props', 'ai'] },
+  { id: 'review', label: 'cust.preset.review', visible: ['sidebar', 'select', 'hand', 'markup', 'draw', 'shapes', 'text', 'note', 'comment', 'measure', 'stamp', 'spacer', 'bookmark', 'view', 'undo', 'redo', 'search', 'print', 'download', 'props', 'ai', 'share'] },
+  { id: 'edit', label: 'cust.preset.edit', visible: ['sidebar', 'select', 'hand', 'text', 'edit-text', 'image', 'link', 'redact', 'organize', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'props', 'ai', 'library'] },
+  { id: 'forms', label: 'cust.preset.forms', visible: ['sidebar', 'select', 'hand', 'text', 'sign', 'stamp', 'forms', 'prepare', 'certify', 'spacer', 'view', 'undo', 'redo', 'print', 'download', 'props', 'share'] },
   { id: 'minimal', label: 'cust.preset.minimal', visible: ['select', 'hand', 'spacer', 'search', 'print'] },
 ]
 

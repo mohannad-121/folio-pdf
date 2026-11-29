@@ -128,7 +128,6 @@ FEATURES: dict[str, list[str]] = {
         "REST API access with personal API keys",
         "Files up to 1 GB",
         "Priority processing queue",
-        "Team workspace with 5 seats (coming soon)",
         "Priority email support",
     ],
 }

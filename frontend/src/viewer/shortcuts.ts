@@ -41,12 +41,16 @@ export type CommandId =
   | 'tool-text'
   | 'tool-edit-text'
   | 'tool-note'
+  | 'tool-comment'
+  | 'tool-measure'
   | 'tool-image'
   | 'tool-link'
   | 'tool-redact'
   | 'tool-sign'
   | 'tool-stamp'
   | 'tool-forms'
+  | 'tool-prepare'
+  | 'tool-certify'
   | 'tool-organize'
   | 'shortcuts'
   | 'customize-toolbar'
@@ -89,12 +93,16 @@ export const COMMANDS: CommandDef[] = [
   { id: 'tool-text', group: 'tools', label: 'v.addText', defaults: ['T'] },
   { id: 'tool-edit-text', group: 'tools', label: 'v.editText', defaults: ['E'] },
   { id: 'tool-note', group: 'tools', label: 'v.note', defaults: ['N'] },
+  { id: 'tool-comment', group: 'tools', label: 'v.commentTools', defaults: ['C'] },
+  { id: 'tool-measure', group: 'tools', label: 'v.measure', defaults: ['M'] },
   { id: 'tool-image', group: 'tools', label: 'v.image', defaults: ['I'] },
   { id: 'tool-link', group: 'tools', label: 'v.link', defaults: ['L'] },
   { id: 'tool-redact', group: 'tools', label: 'v.redact', defaults: ['R'] },
   { id: 'tool-sign', group: 'tools', label: 'v.sign', defaults: ['S'] },
   { id: 'tool-stamp', group: 'tools', label: 'v.stamp', defaults: ['P'] },
   { id: 'tool-forms', group: 'tools', label: 'v.formsFill', defaults: ['F'] },
+  { id: 'tool-prepare', group: 'tools', label: 'v.prepareForm', defaults: ['Shift+F'] },
+  { id: 'tool-certify', group: 'tools', label: 'v.certify', defaults: ['Shift+S'] },
   { id: 'tool-organize', group: 'tools', label: 'v.organize', defaults: ['O'] },
   { id: 'shortcuts', group: 'help', label: 'v.shortcuts', defaults: ['Shift+/'] },
   { id: 'customize-toolbar', group: 'help', label: 'v.customize', defaults: [] },

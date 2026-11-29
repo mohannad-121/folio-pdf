@@ -6,6 +6,7 @@ import { downloadUrl, uploadFiles } from '../../lib/api'
 import { createSignatureImage } from '../api'
 import { useLocalSignatures } from '../hooks/useLocalSignatures'
 import { newId } from '../ops'
+import { fitInRect } from '../fillForm'
 import { useViewer } from '../store'
 import type { SavedSignature } from '../types'
 import { btnCls, btnPrimaryCls, Dialog, inputCls, Spinner } from './ui'
@@ -62,7 +63,12 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
   const pick = (sig: SavedSignature) => {
     const s = useViewer.getState()
     s.setActiveSignature(sig)
-    if (s.mode !== 'sign') s.setMode('sign')
+    const target = s.signTarget
+    if (target) {
+      // A signature field was clicked while filling: sign it in place.
+      s.addOp({ type: 'signature', page: target.page, rect: fitInRect(target.rect, sig.aspect ?? 3), image_file_id: sig.file_id })
+      s.setDesign({ signTarget: null })
+    } else if (s.mode !== 'sign') s.setMode('sign')
     onClose()
   }
 
@@ -175,7 +181,7 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
 
       {tab === 'type' && (
         <div className="space-y-3">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Your name" className={clsx(inputCls, 'text-lg')} autoFocus />
+          <input value={text} onChange={(e) => setText(e.target.value)} aria-label="Your name" placeholder="Your name" className={clsx(inputCls, 'text-lg')} autoFocus />
           <div className="grid grid-cols-3 gap-2">
             {(['cursive', 'serif', 'sans'] as const).map((f) => (
               <button key={f} type="button" onClick={() => setFont(f)} className={clsx('rounded-lg border p-3 text-2xl', fontCss(f), font === f ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/30' : 'border-neutral-300 dark:border-neutral-600')} style={{ color }}>

@@ -210,7 +210,8 @@ export default function DocumentView() {
     handledNonce.current = scrollRequest.nonce
     if (scrollRequest.rect) {
       const css = pdfRectToCss(it.geom, scrollRequest.rect)
-      el.scrollTo({ top: it.top + css.top - el.clientHeight / 2 + css.height / 2, left: Math.max(0, it.left + css.left - el.clientWidth / 2), behavior: 'smooth' })
+      if (scrollRequest.anchor === 'start') el.scrollTo({ top: Math.max(0, it.top + css.top), left: Math.max(0, it.left + css.left), behavior: 'auto' })
+      else el.scrollTo({ top: it.top + css.top - el.clientHeight / 2 + css.height / 2, left: Math.max(0, it.left + css.left - el.clientWidth / 2), behavior: 'smooth' })
     } else if (layout === 'single') el.scrollTo({ top: 0 })
     else el.scrollTo({ top: it.top - GAP / 2, behavior: 'auto' })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -340,26 +341,27 @@ function SelectionPopover({ selection, onDone }: { selection: SelectionInfo; onD
   }
   const btn = 'grid h-7 w-7 place-items-center rounded hover:bg-neutral-700 v-tip'
   return (
-    <div data-selection-popover className="v-fade-in absolute z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-lg bg-neutral-900 p-1 text-white shadow-xl" style={{ left: x, top: y + 8 }} onPointerDown={(e) => e.stopPropagation()}>
-      <button type="button" className={btn} data-tip="Highlight" data-tip-side="bottom" onClick={() => act('highlight')}>
+    <div data-selection-popover role="toolbar" aria-label="Selected text" className="v-fade-in absolute z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-lg bg-neutral-900 p-1 text-white shadow-xl" style={{ left: x, top: y + 8 }} onPointerDown={(e) => e.stopPropagation()}>
+      <button type="button" className={btn} aria-label="Highlight" data-tip="Highlight" data-tip-side="bottom" onClick={() => act('highlight')}>
         <Highlighter size={15} style={{ color: style.color === '#ff0000' ? '#ffd400' : style.color }} />
       </button>
-      <button type="button" className={btn} data-tip="Underline" data-tip-side="bottom" onClick={() => act('underline')}>
+      <button type="button" className={btn} aria-label="Underline" data-tip="Underline" data-tip-side="bottom" onClick={() => act('underline')}>
         <Underline size={15} />
       </button>
-      <button type="button" className={btn} data-tip="Strikeout" data-tip-side="bottom" onClick={() => act('strikeout')}>
+      <button type="button" className={btn} aria-label="Strikeout" data-tip="Strikeout" data-tip-side="bottom" onClick={() => act('strikeout')}>
         <Strikethrough size={15} />
       </button>
-      <button type="button" className={btn} data-tip="Squiggly" data-tip-side="bottom" onClick={() => act('squiggly')}>
+      <button type="button" className={btn} aria-label="Squiggly" data-tip="Squiggly" data-tip-side="bottom" onClick={() => act('squiggly')}>
         <WrapText size={15} />
       </button>
-      <span className="mx-0.5 h-4 w-px bg-neutral-600" />
-      <button type="button" className={btn} data-tip="Redact" data-tip-side="bottom" onClick={redact}>
+      <span className="mx-0.5 h-4 w-px bg-neutral-600" aria-hidden="true" />
+      <button type="button" className={btn} aria-label="Redact" data-tip="Redact" data-tip-side="bottom" onClick={redact}>
         <Eraser size={15} className="text-red-400" />
       </button>
       <button
         type="button"
         className={btn}
+        aria-label="Copy"
         data-tip="Copy"
         data-tip-side="bottom"
         onClick={() => {

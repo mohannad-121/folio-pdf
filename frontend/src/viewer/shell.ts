@@ -8,7 +8,7 @@
 import { create } from 'zustand'
 import { loadPref, loadSession, savePref, saveSession } from './prefs'
 import { DEFAULT_REFLOW_PREFS, type ReflowPrefs } from './reflow'
-import { activateDoc, destroyDocStore, docStore, ensureDocStore, rekeyDocStore } from './store'
+import { activateDoc, destroyDocStore, docStore, ensureDocStore, rekeyDocStore, renameDocStore } from './store'
 import type { Unit } from './types'
 
 export interface TabInfo {
@@ -17,6 +17,10 @@ export interface TabInfo {
   tool: string | null
   dirty: boolean
   error: boolean
+  /** Library document this tab belongs to (opened with ?library=, or saved to the library). */
+  library?: string | null
+  /** The file id whose bytes are the library document's current version (nothing to save). */
+  librarySynced?: string | null
 }
 
 export interface ViewPrefs {
@@ -54,6 +58,7 @@ const VIEW_KEY = 'folio.viewer.view'
 const COMFORT_KEY = 'folio.viewer.comfort'
 const PRESENTATION_KEY = 'folio.viewer.presentation'
 const REFLOW_KEY = 'folio.viewer.reflow'
+const ASSISTANT_WIDTH_KEY = 'folio.viewer.assistant-width'
 
 export const DEFAULT_VIEW_PREFS: ViewPrefs = {
   rulers: false,
@@ -71,7 +76,7 @@ export const DEFAULT_COMFORT: ComfortPrefs = { tint: 'none', keepImages: true, w
 export const DEFAULT_PRESENTATION: PresentationPrefs = { autoAdvance: 0, loop: false, transition: 'fade' }
 
 interface SavedTabs {
-  tabs: { fileId: string; title: string; tool: string | null }[]
+  tabs: { fileId: string; title: string; tool: string | null; library?: string | null; librarySynced?: string | null }[]
   activeId: string | null
 }
 
@@ -98,9 +103,19 @@ export interface ShellState {
    * `mapPage` moves bookmarks and the current page when pages were deleted or reordered.
    */
   replaceTab: (oldId: string, newId: string, mapPage?: (page: number) => number | null) => void
+  /**
+   * A server-side change (comments, layers…) gave the document a new file id without moving pages:
+   * the tab keeps its store and state (see renameDocStore) and only follows the new id.
+   */
+  renameTab: (oldId: string, newId: string) => void
   setTabTitle: (fileId: string, title: string) => void
   setTabDirty: (fileId: string, dirty: boolean) => void
   setTabError: (fileId: string, error: boolean) => void
+  /** Tie a tab to a library document (Save creates a new library version from then on). */
+  setTabLibrary: (fileId: string, docId: string | null, synced?: boolean) => void
+  /** The AI Assistant side panel (shared by every tab). */
+  assistant: { open: boolean; width: number }
+  setAssistant: (patch: Partial<{ open: boolean; width: number }>) => void
   /** Rebuild tabs from sessionStorage (first mount after a reload). Returns the active id. */
   restoreTabs: () => string | null
   /** Neighbouring tab id in strip order (wraps). */
@@ -116,7 +131,7 @@ export interface ShellState {
 }
 
 function persistTabs(tabs: TabInfo[], activeId: string | null) {
-  const data: SavedTabs = { tabs: tabs.map((t) => ({ fileId: t.fileId, title: t.title, tool: t.tool })), activeId }
+  const data: SavedTabs = { tabs: tabs.map((t) => ({ fileId: t.fileId, title: t.title, tool: t.tool, library: t.library ?? null, librarySynced: t.librarySynced ?? null })), activeId }
   saveSession(TABS_KEY, data)
 }
 
@@ -130,6 +145,7 @@ export const useShell = create<ShellState>()((set, get) => ({
   presentation: loadPref(PRESENTATION_KEY, DEFAULT_PRESENTATION),
   reflowPrefs: loadPref(REFLOW_KEY, DEFAULT_REFLOW_PREFS),
   urlDialog: null,
+  assistant: { open: false, width: loadPref(ASSISTANT_WIDTH_KEY, 380) },
 
   openTab: (fileId, opts = {}) => {
     const { tabs } = get()
@@ -183,6 +199,14 @@ export const useShell = create<ShellState>()((set, get) => ({
     set({ tabs, activeId })
     persistTabs(tabs, activeId)
   },
+  renameTab: (oldId, newId) => {
+    if (oldId === newId || !get().tabs.some((t) => t.fileId === oldId)) return
+    renameDocStore(oldId, newId)
+    const tabs = get().tabs.map((t) => (t.fileId === oldId ? { ...t, fileId: newId, error: false } : t))
+    const activeId = get().activeId === oldId ? newId : get().activeId
+    set({ tabs, activeId })
+    persistTabs(tabs, activeId)
+  },
   setTabTitle: (fileId, title) => {
     const tabs = get().tabs.map((t) => (t.fileId === fileId && t.title !== title ? { ...t, title } : t))
     set({ tabs })
@@ -190,6 +214,19 @@ export const useShell = create<ShellState>()((set, get) => ({
   },
   setTabDirty: (fileId, dirty) => {
     if (get().tabs.some((t) => t.fileId === fileId && t.dirty !== dirty)) set({ tabs: get().tabs.map((t) => (t.fileId === fileId ? { ...t, dirty } : t)) })
+  },
+  setTabLibrary: (fileId, docId, synced = false) => {
+    const librarySynced = docId && synced ? fileId : null
+    if (!get().tabs.some((t) => t.fileId === fileId && ((t.library ?? null) !== docId || (t.librarySynced ?? null) !== librarySynced))) return
+    const tabs = get().tabs.map((t) => (t.fileId === fileId ? { ...t, library: docId, librarySynced } : t))
+    set({ tabs })
+    persistTabs(tabs, get().activeId)
+  },
+  setAssistant: (patch) => {
+    const assistant = { ...get().assistant, ...patch }
+    assistant.width = Math.round(Math.min(720, Math.max(300, assistant.width)))
+    set({ assistant })
+    if (patch.width !== undefined) savePref(ASSISTANT_WIDTH_KEY, assistant.width)
   },
   setTabError: (fileId, error) => {
     if (get().tabs.some((t) => t.fileId === fileId && t.error !== error)) set({ tabs: get().tabs.map((t) => (t.fileId === fileId ? { ...t, error } : t)) })
@@ -202,7 +239,7 @@ export const useShell = create<ShellState>()((set, get) => ({
     for (const t of saved.tabs) {
       if (!t || typeof t.fileId !== 'string' || !/^[0-9a-f]{32}$/.test(t.fileId) || tabs.some((x) => x.fileId === t.fileId)) continue
       ensureDocStore(t.fileId)
-      tabs.push({ fileId: t.fileId, title: typeof t.title === 'string' ? t.title : 'Document', tool: typeof t.tool === 'string' ? t.tool : null, dirty: false, error: false })
+      tabs.push({ fileId: t.fileId, title: typeof t.title === 'string' ? t.title : 'Document', tool: typeof t.tool === 'string' ? t.tool : null, dirty: false, error: false, library: typeof t.library === 'string' ? t.library : null, librarySynced: typeof t.librarySynced === 'string' ? t.librarySynced : null })
     }
     const activeId = tabs.some((t) => t.fileId === saved.activeId) ? saved.activeId : (tabs[0]?.fileId ?? null)
     set({ tabs, activeId })

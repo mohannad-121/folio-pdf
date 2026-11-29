@@ -21,6 +21,7 @@ import { toolTier, usePlans } from '../lib/plans'
 import { searchTools } from '../lib/search'
 import { hasMessage, useT, type TFunction } from '../lib/i18n'
 import HomeExtras from '../components/HomeExtras'
+import { ServiceTiles, WorkspaceStrip } from '../components/WorkspaceStrip'
 
 /** Category label in the current language (falls back to the catalog's English label). */
 function catLabel(t: TFunction, c: ToolCategory): string {
@@ -84,7 +85,9 @@ export default function Home() {
           </motion.section>
         ) : (
           <motion.div key="catalog" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={tween}>
+            <WorkspaceStrip />
             <HomeExtras />
+            <ServiceTiles />
             <FilterBar filter={filter} setFilter={setFilter} />
             <div className="mx-auto max-w-7xl px-4">
               <Catalog filter={filter} />
@@ -187,7 +190,7 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
         {/* Category tiles: the colour key for the whole page. */}
         <motion.div variants={item} className="mt-12">
           <div className="text-eyebrow mb-4 text-muted-2">{t('home.browse')}</div>
-          <motion.ul variants={reduce ? undefined : staggerContainer(0.05, 0.15)} className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          <motion.ul variants={reduce ? undefined : staggerContainer(0.05, 0.15)} className="flex flex-wrap justify-center gap-3">
             {CATEGORY_ORDER.map((c, i) => (
               <CategoryTile key={c} cat={c} index={i} onPick={() => onPick(c)} />
             ))}
@@ -205,7 +208,7 @@ function CategoryTile({ cat, index, onPick }: { cat: ToolCategory; index: number
   const count = toolsInCategory(cat).length
   const t = useT()
   return (
-    <motion.li variants={reduce ? undefined : staggerItem}>
+    <motion.li variants={reduce ? undefined : staggerItem} className="w-[calc(50%-0.375rem)] sm:w-[calc(25%-0.5625rem)] lg:w-[calc((100%-5*0.75rem)/6)] xl:w-[calc((100%-10*0.75rem)/11)]">
       <button
         type="button"
         onClick={onPick}

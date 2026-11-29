@@ -12,6 +12,7 @@ import ToolFileThumb from '../components/ToolFileThumb'
 import { fileIconFor } from '../components/ToolFileIcon'
 import { Badge, Button, buttonBase, buttonSizes, buttonVariants, toast } from '../components/ui'
 import DataView from './DataView'
+import FileServiceActions from '../components/services/FileServiceActions'
 import { useT } from '../lib/i18n'
 import { isImageType, isPdfType, type InputFile } from './types'
 
@@ -116,7 +117,7 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
       {others.length > 0 && (
         <motion.ul variants={reduce ? undefined : staggerContainer(0.05)} className="grid gap-3 sm:grid-cols-2">
           {others.map((o) => (
-            <OutputCard key={o.file_id} file={o} reduce={!!reduce} />
+            <OutputCard key={o.file_id} file={o} reduce={!!reduce} source={`tool:${tool.id}`} />
           ))}
         </motion.ul>
       )}
@@ -212,7 +213,7 @@ function typeKey(f: FileOut): keyof typeof TYPE_TONES {
   return 'other'
 }
 
-function OutputCard({ file, reduce }: { file: FileOut; reduce: boolean }) {
+function OutputCard({ file, reduce, source }: { file: FileOut; reduce: boolean; source: string }) {
   const tr = useT()
   const [preview, setPreview] = useState(false)
   const isPdf = isPdfType(file.content_type, file.name)
@@ -267,6 +268,9 @@ function OutputCard({ file, reduce }: { file: FileOut; reduce: boolean }) {
             <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copy download link" className="px-2">
               <Copy />
             </Button>
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-1 border-t border-border/70 pt-1.5">
+            <FileServiceActions file={file} source={source} size="xs" />
           </div>
         </div>
       </div>
