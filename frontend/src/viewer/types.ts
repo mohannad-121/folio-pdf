@@ -89,7 +89,7 @@ export type EditOp =
   | (PageOp & { type: 'rect' | 'ellipse'; rect: RectT; stroke: string; fill: string | null; width: number; opacity: number })
   | (PageOp & { type: 'line' | 'arrow'; from: PointT; to: PointT; stroke: string; width: number })
   | (PageOp & { type: 'note'; point: PointT; contents: string; author: string })
-  | (PageOp & TextDecoration & { type: 'freetext'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
+  | (PageOp & TextDecoration & { type: 'freetext'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align; /** a downloaded (`gf-<id>`) or bundled font, embedded in the box's appearance */ fontfile?: string })
   /** `font_xref` (a font embedded in this document) or `fontfile` (a bundled font id) picks a "Document font"; `font` is the base-14 fallback. */
   | (PageOp & TextDecoration & DocFontRef & { type: 'text'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
   /** `keep_proportion` (default true) letterboxes the picture in its rect; false stretches it. */

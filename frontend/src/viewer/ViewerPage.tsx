@@ -35,7 +35,6 @@ import StatusBar from './components/StatusBar'
 import TabStrip from './components/TabStrip'
 import Toolbar from './components/Toolbar'
 import TooltipHost from './components/TooltipHost'
-import QuickStrip from './workspace/QuickStrip'
 import RightRail from './workspace/RightRail'
 import ToolsPanel from './workspace/ToolsPanel'
 import WorkspaceHeader from './workspace/WorkspaceHeader'
@@ -768,13 +767,9 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       <SecurityBanners fileId={fileId} security={security} />
       {dirty > 0 && <UnsavedBanner count={dirty} onSave={() => void save()} saving={saving} />}
       <div className="relative flex min-h-0 flex-1">
-        {/* Left: the tools panel (open whenever a document is open) and the quick-tool strip. */}
+        {/* Left: the tools panel (open whenever a document is open). The quick-tool strip that used
+            to sit beside it duplicated the toolbar, so the page gets that width instead. */}
         {!presenting && <ToolsPanel />}
-        {sideOk && !presenting && (
-          <div className="hidden sm:flex">
-            <QuickStrip />
-          </div>
-        )}
         {/* Pages keep left-to-right geometry even when the interface is right-to-left. */}
         <div className="relative min-w-0 flex-1" dir="ltr">
           {center}

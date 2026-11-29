@@ -149,10 +149,12 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
           <div className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
             <span className="font-medium">{tr('common.font')}</span>
             <TextStyleControls
-              value={{ font: op.font ?? 'helv', underline: op.underline, strike: op.strike, ...(op.type !== 'freetext' ? { font_xref: op.font_xref, fontfile: op.fontfile } : {}) }}
+              value={{ font: op.font ?? 'helv', underline: op.underline, strike: op.strike, fontfile: op.fontfile, ...(op.type !== 'freetext' ? { font_xref: op.font_xref } : {}) }}
               page={op.page}
               onChange={(patch: TextStylePatch) => update(patch as Partial<EditOp>)}
-              onDocFont={op.type === 'freetext' ? undefined : (ref: DocFontRef | null) => update({ font_xref: ref?.font_xref, fontfile: ref?.fontfile } as Partial<EditOp>)}
+              // text boxes take standard and downloaded fonts; fonts embedded in this PDF only for page text
+              documentFonts={op.type !== 'freetext'}
+              onDocFont={(ref: DocFontRef | null) => update((op.type === 'freetext' ? { fontfile: ref?.fontfile } : { font_xref: ref?.font_xref, fontfile: ref?.fontfile }) as Partial<EditOp>)}
             />
           </div>
           {(op.type === 'replace_text' || op.type === 'text') && (op.font_xref != null || op.fontfile) && (

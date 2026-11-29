@@ -1,5 +1,8 @@
 import clsx from 'clsx'
 import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
   ArrowLeft,
   ArrowUpRight,
   BookmarkPlus,
@@ -70,7 +73,7 @@ import { GROUP_LABELS, GROUP_TOOLBAR, TOOLBAR_META, splitToolbar, useToolbarConf
 import { toolbarHint } from '../toolbarHints'
 import { useNarrow, useWorkspace } from '../workspace/store'
 import { useW } from '../workspace/text'
-import type { MarkupType, Mode, ShapeType } from '../types'
+import type { Align, MarkupType, Mode, ShapeType } from '../types'
 import { openFindReplace, openSpelling } from '../editing'
 import TextStyleControls from './TextStyleControls'
 import { enterPresentation } from '../presentation'
@@ -551,7 +554,9 @@ function ModeOptions() {
       return (
         <div className={row}>
           <FontControls />
-          <Toggle checked={textBaked} onChange={(b) => useViewer.getState().setTextBaked(b)} label={textBaked ? tr('viewer.toolbar.bakeIntoPage') : tr('viewer.toolbar.asAnnotation')} />
+          <span className="shrink-0 whitespace-nowrap">
+            <Toggle checked={textBaked} onChange={(b) => useViewer.getState().setTextBaked(b)} label={textBaked ? tr('viewer.toolbar.bakeIntoPage') : tr('viewer.toolbar.asAnnotation')} />
+          </span>
           {hint(tr('viewer.toolbar.clickOnThePageTo'))}
         </div>
       )
@@ -723,15 +728,27 @@ function FontControls() {
     setPrevSize(style.fontSize)
     setSize(String(style.fontSize))
   }
+  const commitSize = () => {
+    const n = Number(size)
+    if (n >= 4 && n <= 144) setStyle({ fontSize: n })
+    else setSize(String(style.fontSize))
+  }
+  const aligns: [Align, ReactNode, string][] = [
+    ['left', <AlignLeft size={14} key="l" />, tr('viewer.toolbar.alignLeft')],
+    ['center', <AlignCenter size={14} key="c" />, tr('viewer.toolbar.alignCenter')],
+    ['right', <AlignRight size={14} key="r" />, tr('viewer.toolbar.alignRight')],
+  ]
   return (
-    <>
+    <div className="flex shrink-0 items-center gap-2">
       <TextStyleControls
         size="sm"
-        value={{ font: style.font, underline: style.underline, strike: style.strike, font_xref: textBaked ? docFont?.font_xref : undefined, fontfile: textBaked ? docFont?.fontfile : undefined }}
+        // text boxes (annotations) take standard and downloaded fonts; fonts embedded in this PDF
+        // can only be reused by text written into the page ("bake")
+        value={{ font: style.font, underline: style.underline, strike: style.strike, font_xref: textBaked ? docFont?.font_xref : undefined, fontfile: docFont?.fontfile }}
         onChange={(p) => setStyle(p)}
         page={currentPage}
-        // document fonts are written into the page content: only for baked text
-        onDocFont={textBaked ? (ref, label) => useViewer.getState().setTextDocFont(ref ? { ...ref, label: label ?? tr('viewer.toolbar.documentFont') } : null) : undefined}
+        documentFonts={textBaked}
+        onDocFont={(ref, label) => useViewer.getState().setTextDocFont(ref ? { ...ref, label: label ?? tr('viewer.toolbar.documentFont') } : null)}
       />
       <input
         type="number"
@@ -739,16 +756,38 @@ function FontControls() {
         max={144}
         value={size}
         onChange={(e) => setSize(e.target.value)}
-        onBlur={() => {
-          const n = Number(size)
-          if (n >= 4 && n <= 144) setStyle({ fontSize: n })
-          else setSize(String(style.fontSize))
+        onBlur={commitSize}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter') commitSize()
         }}
-        className={clsx(inputCls, 'h-7 w-16 py-0 text-xs')}
+        className="h-7 w-14 shrink-0 rounded-md border border-neutral-300 bg-white px-1.5 py-0 text-xs text-neutral-900 tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100"
         aria-label={tr('common.fontSize')}
+        title={tr('common.fontSize')}
       />
       <ColorSwatches colors={['#000000', '#1f3df5', '#e11d48', '#16a34a', '#525252']} value={style.color} onChange={(c) => setStyle({ color: c })} size="sm" />
-    </>
+      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={tr('viewer.toolbar.textAlignment')}>
+        {aligns.map(([a, icon, label]) => {
+          const on = style.align === a
+          return (
+            <button
+              key={a}
+              type="button"
+              aria-label={label}
+              aria-pressed={on}
+              title={label}
+              onClick={() => setStyle({ align: a })}
+              className={clsx(
+                'grid h-7 w-7 shrink-0 place-items-center rounded-md border transition',
+                on ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200' : 'border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800',
+              )}
+            >
+              {icon}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

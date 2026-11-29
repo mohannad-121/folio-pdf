@@ -18,6 +18,7 @@ import { useShell, type TabInfo } from '../shell'
 import { restrictToHorizontalAxis } from './dndModifiers'
 import { Spinner } from './ui'
 import { useT } from '../../lib/i18n'
+import { useHeaderSlot } from '../workspace/headerSlot'
 import DraftsMenu from '../../components/drafts/DraftsMenu'
 import ThemeToggle from '../../components/ThemeToggle'
 import UserMenu from '../../components/UserMenu'
@@ -32,6 +33,7 @@ export default function TabStrip() {
   const { switchTab, closeTab } = useTabActions()
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const listRef = useRef<HTMLDivElement>(null)
+  const setHeaderSlot = useHeaderSlot((s) => s.setEl)
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-tab="${activeId}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -73,6 +75,8 @@ export default function TabStrip() {
         </DndContext>
       </div>
       <NewTabMenu />
+      {/* The workspace header (mode tabs, Find, Share) is portalled in here: one row, more page. */}
+      <div ref={setHeaderSlot} className="flex min-w-0 shrink items-center gap-1.5 self-center border-s border-neutral-200 ps-2 empty:hidden dark:border-neutral-800" />
       {/* The site header is hidden in the viewer, so its essentials live here (sized to the strip). */}
       <div className="flex shrink-0 items-center gap-0.5 self-center ps-1 [&_.h-8]:h-7 [&_.h-9]:h-7 [&_.size-9]:size-7">
         <DraftsMenu />

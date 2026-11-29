@@ -95,6 +95,28 @@ export function loadPreviewFont(font: LibraryFont): Promise<boolean> {
   return addFace(previewFamily(font.id), src, 'regular')
 }
 
+const libraryFaces = new Set<string>()
+/** Register the cached styles of a downloaded family by id (previews of text that uses it). */
+export function ensureLibraryFaces(id: string): void {
+  if (libraryFaces.has(id)) return
+  libraryFaces.add(id)
+  for (const style of ['regular', 'bold', 'italic', 'bolditalic'] as FontStyleKey[]) void addFace(previewFamily(id), fontFileUrl(id, style), style)
+}
+
+const details = new Map<string, Promise<LibraryFont | null>>()
+/** One catalog family by id (cached; null when unknown or on error). */
+export function getFontDetail(id: string): Promise<LibraryFont | null> {
+  let p = details.get(id)
+  if (!p) {
+    p = getJson<LibraryFont>(`/api/fonts/${encodeURIComponent(id)}`).catch(() => {
+      details.delete(id)
+      return null
+    })
+    details.set(id, p)
+  }
+  return p
+}
+
 /** Register every cached style of an installed family under its real name and the preview name,
  * so on-page previews of text using it look like the saved PDF. */
 export function registerInstalledFaces(font: LibraryFont): void {
@@ -113,6 +135,8 @@ interface MyFontsState {
   loading: boolean
   /** Family ids being downloaded right now. */
   busy: Record<string, boolean>
+  /** The server is adding the starter set in the background (the list grows; it reloads itself). */
+  seeding: boolean
   load: (force?: boolean) => Promise<void>
   install: (id: string) => Promise<LibraryFont>
   remove: (id: string) => Promise<void>
@@ -125,13 +149,16 @@ export const useMyFonts = create<MyFontsState>()((set, get) => ({
   error: null,
   loading: false,
   busy: {},
+  seeding: false,
   load: async (force = false) => {
     if (get().loading || (get().items && !force)) return
     set({ loading: true })
     try {
-      const r = await getJson<{ items: LibraryFont[] }>('/api/fonts/installed')
+      const r = await getJson<{ items: LibraryFont[]; seeding?: boolean }>('/api/fonts/installed')
       r.items.forEach(registerInstalledFaces)
-      set({ items: r.items, error: null })
+      set({ items: r.items, error: null, seeding: !!r.seeding })
+      // starter fonts arrive in the background: refresh until the server is done
+      if (r.seeding) window.setTimeout(() => void get().load(true), 4000)
     } catch (e) {
       set({ error: fontError(e), items: get().items ?? [] })
     } finally {

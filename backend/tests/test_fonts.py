@@ -565,3 +565,165 @@ def test_cache_cap_counts_downloads_in_flight(monkeypatch):
     fonts._reserve_cache("b", 1000)
     fonts._release_cache("b", refresh=True)
     assert fonts._cache_total is None and fonts._cache_inflight == {}
+
+
+# ---- text boxes (FreeText annotations) in a downloaded font ----------------------------------
+
+
+def _annot_fonts(doc) -> list[str]:
+    """BaseFont names of every embedded font in the file (annotation appearances included)."""
+    out = []
+    for x in range(1, doc.xref_length()):
+        kind, val = doc.xref_get_key(x, "BaseFont")
+        if kind == "name" and doc.xref_get_key(x, "Subtype")[1] in ("/Type0", "/TrueType"):
+            out.append(val)
+    return out
+
+
+def test_freetext_annotation_embeds_downloaded_font(client, net):
+    assert client.post("/api/fonts/test-sans/install").status_code == 200
+    op = {
+        "type": "freetext",
+        "page": 1,
+        "rect": [72, 300, 400, 340],
+        "text": "Annotated in Test Sans",
+        "font_size": 14,
+        "color": "#1f3df5",
+        "fontfile": "gf-test-sans",
+    }
+    doc, out = _apply(client, [op])
+    page = doc[0]
+    annots = list(page.annots())
+    assert len(annots) == 1 and annots[0].type[0] == pymupdf.PDF_ANNOT_FREE_TEXT
+    a = annots[0]
+    assert a.info["content"] == "Annotated in Test Sans"
+    # the appearance stream uses the embedded downloaded font, and the text is extractable
+    ap = doc.xref_get_key(a.xref, "AP/N")[1]
+    ap_xref = int(ap.split()[0])
+    res = doc.xref_object(ap_xref)
+    assert "/Resources" in res
+    assert any("TestSans" in n.replace(" ", "").replace("#20", "") for n in _annot_fonts(doc)), _annot_fonts(doc)
+    assert "Annotated in Test Sans" in page.get_text().replace("\xa0", " ")
+    # the page content itself is untouched: the text lives in the annotation
+    assert not any("Test Sans" in n for n in _font_names(doc))
+    assert not (out.get("warnings") or []), out
+
+
+def test_freetext_annotation_arabic_downloaded_font(client, net):
+    assert client.post("/api/fonts/test-arabic/install").status_code == 200
+    arabic = "مرحبا بالعالم"
+    op = {"type": "freetext", "page": 1, "rect": [72, 300, 400, 350], "text": arabic, "fontfile": "gf-test-arabic"}
+    doc, _ = _apply(client, [op])
+    assert len(list(doc[0].annots())) == 1
+    assert any("TestArabic" in n.replace(" ", "").replace("#20", "") for n in _annot_fonts(doc)), _annot_fonts(doc)
+    extracted = unicodedata.normalize("NFKC", doc[0].get_text()).replace("\xa0", " ")
+    assert arabic in extracted
+
+
+def test_freetext_font_survives_moving_the_annotation(client, net):
+    assert client.post("/api/fonts/test-sans/install").status_code == 200
+    op = {"type": "freetext", "page": 1, "rect": [72, 300, 400, 340], "text": "Move me", "fontfile": "gf-test-sans"}
+    doc, out = _apply(client, [op])
+    data = doc.tobytes()
+    page = doc[0]
+    xref = next(page.annots()).xref
+    f = upload(client, data)
+    move = {"type": "update_annot", "page": 1, "xref": xref, "rect": [100, 500, 428, 540], "contents": "Moved text"}
+    r = client.post("/api/edit/apply", json={"file_id": f["file_id"], "ops": [move]})
+    assert r.status_code == 200, r.text
+    moved = pymupdf.open("pdf", download(client, r.json()["outputs"][0]))
+    mpage = moved[0]
+    a = next(mpage.annots())
+    assert abs(a.rect.y0 - 500) < 1
+    assert any("TestSans" in n.replace(" ", "").replace("#20", "") for n in _annot_fonts(moved))
+    assert "Moved text" in mpage.get_text().replace("\xa0", " ")
+
+
+def test_freetext_on_rotated_page_is_baked_with_font(client, net):
+    assert client.post("/api/fonts/test-sans/install").status_code == 200
+    src = pymupdf.open("pdf", make_pdf(1))
+    src[0].set_rotation(90)
+    f = upload(client, src.tobytes())
+    op = {
+        "type": "freetext",
+        "page": 1,
+        "rect": [72, 100, 300, 140],
+        "text": "Rotated page",
+        "fontfile": "gf-test-sans",
+    }
+    r = client.post("/api/edit/apply", json={"file_id": f["file_id"], "ops": [op]})
+    assert r.status_code == 200, r.text
+    doc = pymupdf.open("pdf", download(client, r.json()["outputs"][0]))
+    assert not list(doc[0].annots())
+    assert any("Test Sans" in n for n in _font_names(doc))
+    assert "Rotated page" in doc[0].get_text().replace("\xa0", " ")
+    assert any("written into the page" in w for w in r.json()["warnings"])
+
+
+def test_freetext_font_not_downloaded_keeps_standard_annotation(client, net):
+    op = {"type": "freetext", "page": 1, "rect": [72, 300, 400, 340], "text": "Plain box", "fontfile": "gf-other"}
+    doc, out = _apply(client, [op])
+    annots = list(doc[0].annots())
+    assert len(annots) == 1
+    assert "Plain box" in doc[0].get_text().replace("\xa0", " ")
+    assert any("not downloaded" in w for w in out["warnings"]), out
+
+
+# ---- starter set -----------------------------------------------------------------------------
+
+
+def test_starter_set_covers_every_category_and_arabic():
+    ids = fonts.starter_ids()
+    assert 40 <= len(ids) <= 70
+    assert len(ids) == len(set(ids))
+    by_id = fonts.catalog()["by_id"]
+    cats = {by_id[i]["category"] for i in ids}
+    assert cats == set(fonts.CATEGORIES)
+    arabic = [i for i in ids if "arabic" in by_id[i].get("subsets", [])]
+    assert len(arabic) >= 8
+    assert set(fonts.pack_ids()) <= set(ids)
+
+
+def test_starter_set_installed_once_in_background(client, net, monkeypatch):
+    _clear_mine(client)
+    monkeypatch.setattr(fonts.font_settings, "font_starter", True)
+    monkeypatch.setattr(fonts, "starter_ids", lambda: ["test-sans", "test-arabic", "other", "evil-host"])
+    monkeypatch.setattr(fonts, "_starter_tried", {})
+    started = []
+    real = fonts.start_starter
+    monkeypatch.setattr(
+        fonts, "start_starter", lambda owner, wait=False: started.append(owner) or real(owner, wait=True)
+    )
+    body = client.get("/api/fonts/installed").json()
+    assert len(started) == 1  # "local" on a single-user install, the user id with accounts
+    mine = {i["id"] for i in client.get("/api/fonts/installed").json()["items"]}
+    assert mine == {"test-sans", "test-arabic", "other"}  # the bad host is skipped, the rest arrive
+    assert "seeding" in body
+    calls = len(net.calls)
+    # never again for this owner (even after removing fonts), and nothing is re-downloaded
+    _clear_mine(client)
+    monkeypatch.setattr(fonts, "_starter_tried", {})
+    assert client.get("/api/fonts/installed").json()["items"] == []
+    assert len(net.calls) == calls
+    # another owner gets the set straight from the shared cache
+    monkeypatch.setattr(fonts, "_starter_tried", {})
+    real("someone-else", wait=True)
+    assert len(net.calls) == calls
+
+
+def test_starter_set_offline_is_silent_and_retried(client, net, monkeypatch):
+    _clear_mine(client)
+    monkeypatch.setattr(fonts.font_settings, "font_starter", True)
+    monkeypatch.setattr(fonts, "starter_ids", lambda: ["test-sans", "other"])
+    monkeypatch.setattr(fonts, "_starter_tried", {})
+
+    def no_dns(host):
+        raise fonts.OfflineError("no network")
+
+    monkeypatch.setattr(fonts, "_resolve_host", no_dns)
+    fonts.start_starter("offline-owner", wait=True)
+    assert "offline-owner" not in fonts._starter_owners()  # not marked: tried again once online
+    monkeypatch.setattr(fonts, "_resolve_host", lambda host: ["185.199.108.133"])
+    monkeypatch.setattr(fonts, "_starter_tried", {})
+    fonts.start_starter("offline-owner", wait=True)
+    assert "offline-owner" in fonts._starter_owners()

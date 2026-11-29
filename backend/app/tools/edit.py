@@ -1265,6 +1265,9 @@ class NoteOp(_PageOp):
     icon: str = "Note"
 
 
+BundledFontId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
+
+
 class FreeTextOp(_PageOp):
     type: Literal["freetext"]
     rect: Rect4
@@ -1280,9 +1283,9 @@ class FreeTextOp(_PageOp):
     italic: bool | None = None
     underline: bool = False
     strike: bool = False
-
-
-BundledFontId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,63}$")]
+    # a downloaded (``gf-<id>``) or bundled font: the annotation's appearance embeds it, see
+    # _freetext_with_font; ``font`` stays the base-14 fallback other viewers use when they redraw it
+    fontfile: BundledFontId | None = None
 
 
 class TextOp(_PageOp):
@@ -1899,8 +1902,134 @@ def _freetext_rich(page: pymupdf.Page, rect: pymupdf.Rect, op: FreeTextOp, fontn
     return next(x for x in page.annots() if x.xref == a.xref)
 
 
+_FOLIO_FONT_KEY = "FolioFont"  # private annotation key: the font spec its appearance was drawn with
+
+
+def _font_spec(op: FreeTextOp) -> dict[str, Any]:
+    return op.model_dump(include={"text", "font_size", "color", "font", "align", "border_color", "fill_color",
+                                  "bold", "italic", "underline", "strike", "fontfile"})  # fmt: skip
+
+
+def _draw_font_appearance(ctx: _Ctx, annot: pymupdf.Annot, op: FreeTextOp) -> bool:
+    """Replace ``annot``'s normal appearance with ``op.text`` set in ``op.fontfile`` (embedded).
+
+    The text is laid out exactly like baked text (``_op_text``: fitting, bidi / Arabic shaping,
+    underline) on a scratch page the size of the annotation, whose content stream and resources (the
+    font) then become the appearance stream. Every viewer draws the stored appearance, so the font
+    shows in pdf.js, Acrobat and the saved file; the annotation stays movable and deletable. Returns
+    False (with ctx warnings) when the font cannot draw the text: the base-14 appearance stays."""
+    from pymupdf import mupdf
+
+    doc = annot.parent.parent
+    rect = annot.rect
+    w, h = rect.width, rect.height
+    if w < 1 or h < 1:
+        return False
+    tmp = pymupdf.open()
+    try:
+        tp = tmp.new_page(width=w, height=h)
+        tctx = _Ctx(tmp)
+        top = TextOp(
+            type="text",
+            page=1,
+            rect=(0, 0, w, h),
+            text=op.text,
+            font_size=op.font_size,
+            color=op.color,
+            font=op.font,
+            align=op.align,
+            bold=op.bold,
+            italic=op.italic,
+            underline=op.underline,
+            strike=op.strike,
+            fontfile=op.fontfile,
+        )
+        if _chosen_font_kwargs(tctx, tp, top) is None:
+            ctx.warnings.extend(tctx.warnings)
+            return False
+        fill, border = hex_to_rgb(op.fill_color), hex_to_rgb(op.border_color)
+        if fill or border:
+            tp.draw_rect(pymupdf.Rect(0.5, 0.5, w - 0.5, h - 0.5), color=border, fill=fill, width=1 if border else 0)
+        _op_text(tctx, top)
+        ctx.warnings.extend(x for x in tctx.warnings if "overflow" in x)
+        content = tp.read_contents()
+        tpdf = pymupdf._as_pdf_document(tmp)
+        res = mupdf.pdf_dict_get(mupdf.pdf_load_object(tpdf, tp.xref), mupdf.pdf_new_name("Resources"))
+        dpdf = pymupdf._as_pdf_document(doc)
+        grafted = mupdf.pdf_graft_mapped_object(mupdf.pdf_new_graft_map(dpdf), res)
+        res_xref = mupdf.pdf_to_num(mupdf.pdf_add_object(dpdf, grafted))
+    finally:
+        tmp.close()
+    ap = doc.xref_get_key(annot.xref, "AP/N")
+    if ap[0] != "xref":
+        return False
+    ap_xref = int(ap[1].split()[0])
+    doc.update_stream(ap_xref, content)
+    doc.xref_set_key(ap_xref, "Resources", f"{res_xref} 0 R")
+    doc.xref_set_key(ap_xref, "BBox", f"[0 0 {w:.4f} {h:.4f}]")
+    doc.xref_set_key(ap_xref, "Matrix", "[1 0 0 1 0 0]")
+    doc.xref_set_key(annot.xref, _FOLIO_FONT_KEY, pymupdf.get_pdf_str(json.dumps(_font_spec(op))))
+    return True
+
+
+def _freetext_with_font(ctx: _Ctx, page: pymupdf.Page, op: FreeTextOp) -> bool:
+    """A FreeText annotation drawn with a downloaded / bundled font (see _draw_font_appearance).
+
+    On a rotated page, or when the appearance cannot be built, the text is written into the page
+    content instead (baked text with the font embedded) and a warning says so. Returns False only
+    when the font is unavailable, so the caller adds a standard-font annotation."""
+    rot = page.rotation % 360
+    if rot == 0:
+        fam = font_style(styled_font(op.font, op.bold, op.italic))[0]
+        a = page.add_freetext_annot(
+            to_page_space(page, R(op.rect)),
+            op.text,
+            fontsize=op.font_size,
+            fontname=fam,
+            text_color=hex_to_rgb(op.color),
+            fill_color=hex_to_rgb(op.fill_color),
+            border_color=hex_to_rgb(op.border_color),
+            align=align_code(op.align),
+        )
+        if op.opacity < 1:
+            a.set_opacity(op.opacity)
+        a.update()
+        try:
+            if _draw_font_appearance(ctx, a, op):
+                return True
+        except Exception as e:  # noqa: BLE001 - fall back to baked text below
+            ctx.warnings.append(f"text box font appearance failed ({e}); wrote the text into the page instead")
+            page.delete_annot(a)
+        else:
+            page.delete_annot(a)
+            return False
+    top = TextOp(
+        type="text",
+        page=op.page,
+        rect=op.rect,
+        text=op.text,
+        font_size=op.font_size,
+        color=op.color,
+        font=op.font,
+        align=op.align,
+        bold=op.bold,
+        italic=op.italic,
+        underline=op.underline,
+        strike=op.strike,
+        fontfile=op.fontfile,
+    )
+    if _chosen_font_kwargs(ctx, page, top) is None:
+        return False
+    _op_text(ctx, top)
+    if rot:
+        ctx.warnings.append("text in a downloaded font on a rotated page was written into the page content")
+    return True
+
+
 def _op_freetext(ctx: _Ctx, op: FreeTextOp):
     page = ctx.page(op.page)
+    if op.fontfile and _freetext_with_font(ctx, page, op):
+        return
     fontname = styled_font(op.font, op.bold, op.italic)
     rect = to_page_space(page, R(op.rect))
     if op.underline or op.strike or fontname not in ("helv", "tiro", "cour"):
@@ -2641,6 +2770,31 @@ def _op_update_annot(ctx: _Ctx, op: UpdateAnnotOp):
     if info:
         a.set_info(**info)
     a.update()
+    spec = _stored_font_spec(page, a)
+    if spec is not None:
+        if op.contents is not None:
+            spec["text"] = op.contents
+        if op.opacity is not None:
+            a.set_opacity(op.opacity)
+        try:
+            ft = FreeTextOp(type="freetext", page=op.page, rect=(0, 0, 1, 1), **spec)
+            _draw_font_appearance(ctx, a, ft)
+        except Exception as e:  # noqa: BLE001 - the standard-font appearance stays
+            ctx.warnings.append(f"could not redraw the text box font ({e})")
+
+
+def _stored_font_spec(page: pymupdf.Page, a: pymupdf.Annot) -> dict[str, Any] | None:
+    """The font spec a FreeText annotation's appearance was drawn with (see _draw_font_appearance)."""
+    if a.type[0] != pymupdf.PDF_ANNOT_FREE_TEXT:
+        return None
+    kind, val = page.parent.xref_get_key(a.xref, _FOLIO_FONT_KEY)
+    if kind != "string":
+        return None
+    try:
+        spec = json.loads(val)
+    except ValueError:
+        return None
+    return spec if isinstance(spec, dict) and spec.get("fontfile") else None
 
 
 def _op_rotate_page(ctx: _Ctx, op: RotatePageOp):

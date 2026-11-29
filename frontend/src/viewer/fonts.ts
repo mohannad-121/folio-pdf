@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import type { BundledFont, DocFontRef, FontFamilyName, FontName, PageFont, TextSpan } from './types'
 import { translate } from '../lib/i18n'
+import { libraryFontId, previewFamily } from '../lib/fonts'
+import { ensureLibraryFaces } from '../lib/fontsClient'
 
 /** Base-14 variants per family: [regular, bold, italic, bold-italic] (PyMuPDF short names). */
 const VARIANTS: Record<FontFamilyName, [FontName, FontName, FontName, FontName]> = {
@@ -130,6 +132,15 @@ export function measureText(text: string, font: FontName | string | undefined, s
   const p = fontParts(font)
   measureCtx.font = `${p.italic ? 'italic ' : ''}${p.bold ? 700 : 400} ${size}px ${fontFamily(font)}`
   return measureCtx.measureText(text).width
+}
+
+/** `fontCss` for a text op, using its downloaded family (`fontfile: gf-<id>`) when it has one. */
+export function opFontCss(op: { font?: FontName | string; fontfile?: string; underline?: boolean; strike?: boolean }): CSSProperties {
+  const css = fontCss(op.font, op)
+  const lib = libraryFontId(op.fontfile)
+  if (!lib) return css
+  ensureLibraryFaces(lib)
+  return { ...css, fontFamily: `"${previewFamily(lib)}", ${css.fontFamily}` }
 }
 
 // ---- "Document fonts": fonts embedded in the PDF and bundled fonts ------------------------------

@@ -117,6 +117,12 @@ async def share_target(request: Request):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     task = asyncio.create_task(_sweeper())
+    try:  # single-user installs: a starter set of fonts, downloaded in the background when online
+        from .tools import fonts as _fonts
+
+        _fonts.start_local_starter()
+    except Exception:  # noqa: BLE001 - optional module; never blocks start-up
+        pass
     yield
     task.cancel()
 

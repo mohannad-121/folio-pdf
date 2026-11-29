@@ -5,7 +5,9 @@
 import clsx from 'clsx'
 import { BookOpen, FileSearch, Keyboard, Search, Settings2, Share2, Sparkles, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
+import { useHeaderSlot } from './headerSlot'
 import { useViewer } from '../store'
 import { catalogRows, EXTRA_TOOLS, GROUP_LABELS, GROUP_ORDER, searchRows, WORKSPACE_TOOLS, type WsGroup, type WsTool } from './catalog'
 import { runRow } from './actions'
@@ -33,8 +35,11 @@ export default function WorkspaceHeader({ onShare }: { onShare?: () => void }) {
     select(GROUP_ORDER[to])
     listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus()
   }
-  return (
-    <div className="flex h-10 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-2 dark:border-neutral-800 dark:bg-neutral-950">
+  // Inside the document tab strip when it exists (one row), otherwise its own bar.
+  const slot = useHeaderSlot((s) => s.el)
+  const inline = !!slot
+  const content = (
+    <>
       <div ref={listRef} role="tablist" aria-label={w('ws.modes', 'Workspace')} className="flex min-w-0 shrink items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
         {GROUP_ORDER.map((g, i) => (
           <button
@@ -46,24 +51,27 @@ export default function WorkspaceHeader({ onShare }: { onShare?: () => void }) {
             onClick={() => select(g)}
             onKeyDown={(e) => onKey(e, i)}
             className={clsx(
-              'relative h-8 shrink-0 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-              group === g ? 'font-semibold text-neutral-900 after:absolute after:inset-x-2 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-brand-600 dark:text-white dark:after:bg-brand-400' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-900 dark:hover:text-white',
+              'relative shrink-0 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+              inline ? 'h-7 px-2 text-[13px]' : 'h-8 px-2.5 text-sm',
+              group === g ? clsx('font-semibold text-neutral-900 after:absolute after:inset-x-2 after:h-0.5 after:rounded-full after:bg-brand-600 dark:text-white dark:after:bg-brand-400', inline ? 'after:-bottom-0.5' : 'after:-bottom-1') : 'text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white',
             )}
           >
             {w(`ws.group.${g}`, GROUP_LABELS[g])}
           </button>
         ))}
       </div>
-      <div className="min-w-0 flex-1" />
-      <FindBox />
+      {!inline && <div className="min-w-0 flex-1" />}
+      <FindBox compact={inline} />
       {onShare && (
-        <button type="button" onClick={onShare} data-tip={w('ws.share', 'Share')} data-tip-desc={w('ws.shareDesc', 'Share a link to this document or invite people to comment.')} className="v-tip relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-sm font-medium text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-950">
-          <Share2 size={15} />
+        <button type="button" onClick={onShare} data-tip={w('ws.share', 'Share')} data-tip-desc={w('ws.shareDesc', 'Share a link to this document or invite people to comment.')} className={clsx('v-tip relative inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 font-medium text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-950', inline ? 'h-7 px-2.5 text-[13px]' : 'h-8 px-3 text-sm')}>
+          <Share2 size={inline ? 14 : 15} />
           <span className="hidden sm:inline">{w('ws.share', 'Share')}</span>
         </button>
       )}
-    </div>
+    </>
   )
+  if (slot) return createPortal(content, slot)
+  return <div className="flex h-10 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-2 dark:border-neutral-800 dark:bg-neutral-950">{content}</div>
 }
 
 interface Option {
@@ -94,7 +102,7 @@ function findInDocument(q: string) {
   })
 }
 
-function FindBox() {
+function FindBox({ compact = false }: { compact?: boolean }) {
   const w = useW()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
@@ -141,11 +149,11 @@ function FindBox() {
   const active = Math.min(index, options.length - 1)
 
   return (
-    <div className={clsx('relative shrink-0', expanded ? 'w-[min(22rem,60vw)]' : 'w-9 md:w-64 lg:w-80')}>
-      <button type="button" aria-label={w('ws.findPh', 'Find text, tools, or help')} onClick={() => (setExpanded(true), requestAnimationFrame(() => inputRef.current?.focus()))} className={clsx('grid size-9 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-900 md:hidden', expanded && 'hidden')}>
+    <div className={clsx('relative shrink-0', expanded ? 'w-[min(22rem,60vw)]' : compact ? 'w-9 lg:w-44 xl:w-60' : 'w-9 md:w-64 lg:w-80')}>
+      <button type="button" aria-label={w('ws.findPh', 'Find text, tools, or help')} onClick={() => (setExpanded(true), requestAnimationFrame(() => inputRef.current?.focus()))} className={clsx('grid place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-900', compact ? 'size-7 lg:hidden' : 'size-9 md:hidden', expanded && 'hidden')}>
         <Search size={16} />
       </button>
-      <div className={clsx('relative', !expanded && 'hidden md:block')}>
+      <div className={clsx('relative', !expanded && (compact ? 'hidden lg:block' : 'hidden md:block'))}>
         <Search size={14} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-neutral-400" />
         <input
           ref={inputRef}
@@ -189,7 +197,7 @@ function FindBox() {
               e.currentTarget.blur()
             }
           }}
-          className="h-8 w-full rounded-lg border border-neutral-200 bg-neutral-50 ps-8 pe-7 text-xs text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:bg-neutral-950"
+          className={clsx(compact ? 'h-7' : 'h-8', 'w-full rounded-lg border border-neutral-200 bg-neutral-50 ps-8 pe-7 text-xs text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-500/30 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 dark:focus:bg-neutral-950')}
         />
         {q && (
           <button type="button" aria-label={w('ws.clear', 'Clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => setQ('')} className="absolute end-1.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-neutral-400 hover:text-neutral-700 dark:hover:text-white">

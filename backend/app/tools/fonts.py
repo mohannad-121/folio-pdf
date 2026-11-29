@@ -69,6 +69,7 @@ class FontLibrarySettings(BaseSettings):
     font_installs_per_hour: int = 120  # per owner, only installs that actually download
     font_offline: bool = False  # never try the network (cached families still work)
     font_pack_timeout: float = 120.0  # seconds one popular-pack request may start new downloads for
+    font_starter: bool = True  # give every owner a starter set of fonts on first use (background, online only)
 
 
 font_settings = FontLibrarySettings()
@@ -100,6 +101,23 @@ SCRIPT_GROUPS: dict[str, set[str]] = {"cjk": _CJK}
 POPULAR_PACK_EXTRA = ("cairo", "tajawal", "amiri", "noto-naskh-arabic", "noto-sans-arabic")
 POPULAR_PACK_SIZE = 25
 POPULAR_PACK_CHUNK = 4  # families per popular-pack request (= worker threads: one download round)
+# The starter set every owner gets on first use: the popular pack plus enough variety that each
+# category and the main Arabic styles are covered (~60 families, ~30 MB in the shared cache).
+STARTER_EXTRA = (
+    # serif
+    "lora", "libre-baskerville", "eb-garamond", "pt-serif", "crimson-pro",
+    # display
+    "bebas-neue", "lobster", "abril-fatface", "alfa-slab-one", "comfortaa", "righteous",
+    # handwriting
+    "dancing-script", "caveat", "pacifico", "great-vibes", "permanent-marker", "satisfy", "indie-flower",
+    # monospace
+    "jetbrains-mono", "source-code-pro", "inconsolata", "space-mono", "courier-prime",
+    # Arabic (kufi, naskh, ruqaa, display) and Hebrew
+    "almarai", "noto-kufi-arabic", "el-messiri", "changa", "reem-kufi", "aref-ruqaa", "markazi-text",
+    "readex-pro", "lalezar", "lemonada", "heebo",
+)  # fmt: skip
+STARTER_PER_CATEGORY = 6
+STARTER_RETRY_SECONDS = 600.0  # after an offline attempt, try again on use after this long
 _SFNT_MAGIC = (b"\x00\x01\x00\x00", b"OTTO", b"true")
 
 # Tests inject an ``httpx.MockTransport`` here.
@@ -837,11 +855,12 @@ def fonts_meta():
 
 @router.get("/installed")
 def installed_fonts(principal: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    """The caller's "My fonts", newest first."""
+    """The caller's "My fonts", newest first. The first call for an owner starts the starter set
+    download in the background (``seeding`` is true while it runs; poll to see fonts arrive)."""
+    owner = owner_of(principal)
+    seeding = start_starter(owner)
     rows = db.scalars(
-        select(InstalledFont)
-        .where(InstalledFont.owner == owner_of(principal))
-        .order_by(InstalledFont.installed_at.desc())
+        select(InstalledFont).where(InstalledFont.owner == owner).order_by(InstalledFont.installed_at.desc())
     ).all()
     out = []
     mine = {r.family_id for r in rows}
@@ -852,7 +871,7 @@ def installed_fonts(principal: Principal = Depends(get_principal), db: Session =
         item = public(fam, mine)
         item["installed_at"] = iso(r.installed_at)
         out.append(item)
-    return {"items": out}
+    return {"items": out, "seeding": seeding}
 
 
 @router.get("/suggest")
@@ -884,6 +903,176 @@ def pack_ids() -> list[str]:
         if f["id"] not in ids and f.get("source") == "google" and (f.get("size") or 0) < 6 * 1024 * 1024:
             ids.append(f["id"])
     return ids
+
+
+# ---- starter set: plenty of fonts out of the box ---------------------------------------------
+
+
+def starter_ids() -> list[str]:
+    """The starter set: the popular pack, ``STARTER_EXTRA`` and, per category, the most popular small
+    families until each category has ``STARTER_PER_CATEGORY``."""
+    cat = catalog()
+    by_id = cat["by_id"]
+    ids = list(pack_ids())
+    for fid in STARTER_EXTRA:
+        if fid in by_id and fid not in ids:
+            ids.append(fid)
+    for c in CATEGORIES:
+        have = sum(1 for fid in ids if by_id[fid].get("category") == c)
+        for f in cat["families"]:
+            if have >= STARTER_PER_CATEGORY:
+                break
+            if (
+                f.get("category") == c
+                and f["id"] not in ids
+                and f.get("source") == "google"
+                and (f.get("size") or 0) < 3 * 1024 * 1024
+            ):
+                ids.append(f["id"])
+                have += 1
+    return ids
+
+
+_starter_guard = threading.Lock()
+_starter_running: set[str] = set()
+_starter_tried: dict[str, float] = {}  # owner -> monotonic time of the last attempt in this process
+
+
+def _starter_marker() -> Path:
+    return fonts_root() / "starter-owners.json"
+
+
+def _starter_owners() -> dict[str, float]:
+    try:
+        data = json.loads(_starter_marker().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _mark_starter_done(owner: str) -> None:
+    with _starter_guard:
+        data = _starter_owners()
+        data[owner] = time.time()
+        _write_atomic(_starter_marker(), json.dumps(data).encode("utf-8"))
+
+
+def start_starter(owner: str, wait: bool = False) -> bool:
+    """Give ``owner`` the starter set once, in a background thread (``wait`` joins it, for tests).
+    Returns whether a starter download is running for ``owner`` now. Never blocks the caller and
+    never re-downloads cached families; offline it silently does nothing (retried later on use).
+    An owner gets the set only once: fonts they remove later are not added back."""
+    if not font_settings.font_starter or font_settings.font_offline:
+        return False
+    now = time.monotonic()
+    with _starter_guard:
+        if owner in _starter_running:
+            return True
+        last = _starter_tried.get(owner)
+        if last is not None and now - last < STARTER_RETRY_SECONDS:
+            return False
+        _starter_tried[owner] = now
+        if owner in _starter_owners():
+            return False
+        _starter_running.add(owner)
+    if wait:
+        _seed_starter(owner)
+        return False
+    t = threading.Thread(target=_run_starter, args=(owner,), name="folio-font-starter", daemon=True)
+    t.start()
+    return True
+
+
+def _run_starter(owner: str) -> None:
+    """Seed in a separate low-priority process: instancing variable fonts with fontTools is CPU-bound
+    pure Python and, in-process, would starve request threads of the GIL for seconds. Frozen
+    (desktop) builds cannot start a Python child, so they seed in this thread instead."""
+    import subprocess
+    import sys
+
+    if getattr(sys, "frozen", False):
+        _seed_starter(owner)
+        return
+    code = (
+        "import logging, sys; logging.basicConfig(level=logging.WARNING);"
+        "logging.getLogger('folio.fonts').setLevel(logging.INFO);"
+        "from app.tools.fonts import _seed_starter; _seed_starter(sys.argv[1])"
+    )
+    flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        proc = subprocess.Popen(  # noqa: S603 - fixed code, owner passed as a plain argument
+            [sys.executable, "-c", code, owner],
+            cwd=str(Path(__file__).resolve().parents[2]),
+            stdin=subprocess.DEVNULL,
+            creationflags=flags,
+        )
+        proc.wait()
+    except OSError as e:
+        log.warning("starter fonts: could not start the worker process (%s); seeding in-process", e)
+        _seed_starter(owner)
+    finally:
+        with _starter_guard:
+            _starter_running.discard(owner)
+
+
+def _seed_starter(owner: str) -> None:
+    from ..db import session_scope
+
+    try:
+        cat = catalog()
+        ids = [fid for fid in starter_ids() if fid in cat["by_id"]]
+
+        def one(fid: str) -> tuple[str, str]:
+            try:
+                ensure_cached(cat["by_id"][fid])
+                return fid, "ok"
+            except OfflineError:
+                return fid, "offline"
+            except Exception as e:  # noqa: BLE001 - one bad family must not stop the rest
+                log.info("starter font %s skipped: %s", fid, getattr(e, "detail", e))
+                return fid, "error"
+
+        def add(fid: str) -> None:
+            with session_scope() as db:
+                _add_to_list(db, owner, cat["by_id"][fid])
+
+        if not ids:
+            return
+        # probe with the first family: offline means stop right away (no 60 DNS failures)
+        first, status = one(ids[0])
+        if status == "offline":
+            log.info("starter fonts for %s skipped: offline", owner)
+            return
+        done = 0
+        if status == "ok":
+            add(first)
+            done += 1
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            failed = []
+            for fid, st in pool.map(one, ids[1:]):
+                if st == "ok":
+                    add(fid)
+                    done += 1
+                else:
+                    failed.append(fid)
+        for fid in failed:  # one more, unhurried try for transient network errors
+            if one(fid)[1] == "ok":
+                add(fid)
+                done += 1
+        if done:
+            _mark_starter_done(owner)
+        log.info("starter fonts for %s: %d of %d families", owner, done, len(ids))
+    except Exception as e:  # noqa: BLE001 - background work must never take the server down
+        log.warning("starter fonts for %s failed: %s", owner, e)
+    finally:
+        with _starter_guard:
+            _starter_running.discard(owner)
+
+
+def start_local_starter() -> None:
+    """At server start on a single-user install: seed the local owner's fonts in the background."""
+    if not settings.accounts_enabled:
+        start_starter("local")
 
 
 @router.get("/popular-pack")

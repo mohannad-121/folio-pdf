@@ -11,6 +11,8 @@ import pytest
 _tmp = tempfile.mkdtemp(prefix="folio-test-")
 os.environ["FOLIO_DATA_DIR"] = _tmp
 os.environ["FOLIO_DATABASE_URL"] = f"sqlite:///{os.path.join(_tmp, 'folio-test.db').replace(os.sep, '/')}"
+# no background starter-font downloads during tests (tests that need it switch it on)
+os.environ["FOLIO_FONT_STARTER"] = "false"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

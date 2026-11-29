@@ -12,7 +12,7 @@ import { clampRect, cssRectToPdf, cssToPdf, normRect, pdfRectToCss, pdfToCss, ro
 import { canMove, canResize, isVisualOp, linkSummary, opBounds, resizeOp, translateOp } from '../ops'
 import { stampSubtext, useViewer } from '../store'
 import { openExternal } from '../openExternal'
-import { fontCss } from '../fonts'
+import { opFontCss } from '../fonts'
 import { continueList } from '../textedit'
 import { ExistingImageFrame, ImageEditPreview } from './ImageEditor'
 import { NO_SNAP, type Snapper } from '../snap'
@@ -113,13 +113,19 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
         setDraft({ kind: 'rect', start: p, current: p })
         break
       case 'text': {
+        // The new box's textarea takes focus right away. Without this, the browser's own mousedown
+        // focus then moves to the focusable scroll container, the empty box blurs and is removed:
+        // clicking the page with Add text appeared to do nothing.
+        e.preventDefault()
         const w = Math.min(200, geom.width - pdfP[0])
         const h = s.style.fontSize * 1.5
         const rect = clampRect(geom, roundRect([pdfP[0], pdfP[1], pdfP[0] + Math.max(60, w), pdfP[1] + h]))
         const base = { page, rect, text: '', font_size: s.style.fontSize, color: s.style.color === '#ffd400' ? '#000000' : s.style.color, font: s.style.font, align: s.style.align, underline: s.style.underline || undefined, strike: s.style.strike || undefined }
         // a "Document font" (embedded in this PDF or bundled) is written into the page content: baked text only
         const docFont = s.textBaked && s.textDocFont ? { font_xref: s.textDocFont.font_xref, fontfile: s.textDocFont.fontfile } : {}
-        const id = s.addOp(s.textBaked ? { type: 'text', ...base, ...docFont } : { type: 'freetext', ...base })
+        // a text box (annotation) embeds a downloaded / bundled font in its appearance (not a font of this PDF)
+        const boxFont = !s.textBaked && s.textDocFont?.fontfile ? { fontfile: s.textDocFont.fontfile } : {}
+        const id = s.addOp(s.textBaked ? { type: 'text', ...base, ...docFont } : { type: 'freetext', ...base, ...boxFont })
         s.setEditingOpId(id)
         break
       }
@@ -868,7 +874,7 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
   }
   const common: CSSProperties = {
     fontSize: op.font_size * scale,
-    ...fontCss(op.font, op),
+    ...opFontCss(op),
     color: op.color,
     textAlign: op.align,
     lineHeight: 1.2,
@@ -928,7 +934,7 @@ function ReplaceTextBody({ op, id, scale, boxHeight, erase }: { op: Extract<Edit
   })
   const style: CSSProperties = {
     fontSize: (op.font_size ?? 11) * scale,
-    ...fontCss(op.font, op),
+    ...opFontCss(op),
     color: op.color ?? '#000',
     textAlign: op.align ?? 'left',
     lineHeight: multi ? (op.line_height ?? 1.2) : `${boxHeight}px`,

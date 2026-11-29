@@ -1,30 +1,28 @@
 /**
  * Font family + Bold / Italic / Underline / Strike-through toggles (toolbar and properties panel).
  *
- * With `onDocFont` the family picker also offers "Document fonts": the fonts embedded in the page's
- * PDF (reused for the new text; a subset that lacks a character is completed from an installed copy of
- * the same family on the server) and the bundled Noto families. Bold / italic then style the base-14
- * fallback used when a character cannot be drawn with the chosen font.
- *
- * "My fonts" lists the families the user downloaded from the font library (`gf-<id>`, embedded with
- * the matching bold / italic file when saved); "Get more fonts…" opens the library browser. When the
- * edited text uses a font the PDF does not embed, the closest library family is suggested.
+ * The family is chosen with the shared FontPicker: standard fonts, "My fonts" (downloaded
+ * families, `gf-<id>`, embedded with the matching bold / italic file when saved) and the whole font
+ * library (a family that is not downloaded yet is installed when picked). With `onDocFont` and
+ * `documentFonts` it also offers "Document fonts": the fonts embedded in the page's PDF (reused for
+ * the new text; a subset that lacks a character is completed from an installed copy of the same
+ * family on the server) and the bundled Noto families. Bold / italic then style the base-14
+ * fallback used when a character cannot be drawn with the chosen font. When the edited text uses a
+ * font the PDF does not embed, the closest library family is suggested.
  */
 import clsx from 'clsx'
 import { Bold, Italic, Sparkles, Strikethrough, Underline } from 'lucide-react'
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { libraryFontId, type FontSuggestion, type LibraryFont } from '../../lib/fonts'
-import { suggestFont, useMyFonts } from '../../lib/fontsClient'
+import { useEffect, useMemo, useState } from 'react'
+import FontPicker, { type PickerDocFont } from '../../components/FontPicker'
+import { toast } from '../../components/ui'
+import { fontRef, libraryFontId, type FontSuggestion, type LibraryFont } from '../../lib/fonts'
+import { fontError, suggestFont, useMyFonts } from '../../lib/fontsClient'
 import { getBundledFonts } from '../api'
 import { ensureSpans } from '../editing'
-import { FONT_OPTIONS, docFontKey, docFontOptions, fontParts, withFont, type DocFontOption, type TextStylePatch, type TextStyleValue } from '../fonts'
+import { docFontKey, docFontOptions, fontParts, withFont, type DocFontOption, type TextStylePatch, type TextStyleValue } from '../fonts'
 import { useViewer } from '../store'
 import type { BundledFont, DocFontRef, FontFamilyName } from '../types'
-import { inputCls } from './ui'
 import { useT } from '../../lib/i18n'
-
-const FontBrowserDialog = lazy(() => import('../../pages/plugins/fonts/FontBrowserDialog'))
-const MORE_FONTS = '__more_fonts__'
 
 /** Closest font-library family for a page font the PDF does not embed (null when none / embedded). */
 function useMissingFontSuggestion(page: number | undefined, xref: number | undefined, enabled: boolean): FontSuggestion | null {
@@ -76,6 +74,7 @@ export default function TextStyleControls({
   disabled,
   page,
   onDocFont,
+  documentFonts = true,
 }: {
   value: TextStyleValue
   onChange: (patch: TextStylePatch) => void
@@ -83,25 +82,25 @@ export default function TextStyleControls({
   disabled?: boolean
   /** Page whose embedded fonts are offered (with `onDocFont`). */
   page?: number
-  /** Called with a document font, or null when a standard font is picked. Enables "Document fonts". */
+  /** Called with a downloaded / document font, or null when a standard font is picked. Without it
+   * the picker offers only the standard fonts. */
   onDocFont?: (ref: DocFontRef | null, label?: string) => void
+  /** Offer "Document fonts" (fonts embedded in the page, bundled fonts). Off for text boxes, which
+   * can only use standard and downloaded fonts. */
+  documentFonts?: boolean
 }) {
   const t = useT()
   const parts = fontParts(value.font)
-  const docFonts = useDocumentFonts(page, !!onDocFont)
+  const withDocs = !!onDocFont && documentFonts
+  const docFonts = useDocumentFonts(page, withDocs)
   const docKey = docFontKey(value)
   const known = docKey ? docFonts.find((o) => o.key === docKey) : undefined
   const myFonts = useMyFonts((s) => s.items)
-  const loadMyFonts = useMyFonts((s) => s.load)
-  const withLibrary = !!onDocFont
-  useEffect(() => {
-    if (withLibrary) void loadMyFonts()
-  }, [withLibrary, loadMyFonts])
-  const [browser, setBrowser] = useState<{ query?: string } | null>(null)
+  const install = useMyFonts((s) => s.install)
+  const [installing, setInstalling] = useState(false)
   const libId = libraryFontId(value.fontfile)
   const library = myFonts ?? []
-  const libKnown = libId ? library.find((f) => f.id === libId) : undefined
-  const suggestion = useMissingFontSuggestion(page, value.font_xref ?? undefined, withLibrary && !value.fontfile)
+  const suggestion = useMissingFontSuggestion(page, value.font_xref ?? undefined, withDocs && !value.fontfile)
   const applyLibrary = (f: Pick<LibraryFont, 'id' | 'family' | 'font'>) => onDocFont?.({ fontfile: f.font }, f.family)
   const btn = (label: string, shortcut: string, on: boolean, icon: React.ReactNode, toggle: () => void, note?: string) => (
     <button
@@ -112,109 +111,65 @@ export default function TextStyleControls({
       title={`${label} (${shortcut})${note ? ` - ${note}` : ''}`}
       onClick={toggle}
       className={clsx(
-        'grid shrink-0 place-items-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40',
-        size === 'sm' ? 'h-7 w-7' : 'h-7 w-8',
+        'grid h-7 w-7 shrink-0 place-items-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-40',
         on ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200' : 'border-neutral-300 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-800',
       )}
     >
       {icon}
     </button>
   )
-  const pick = (v: string) => {
-    if (v === MORE_FONTS) {
-      setBrowser({})
+  const pick = (v: string, info: { library?: LibraryFont; doc?: PickerDocFont }) => {
+    if (info.library) {
+      applyLibrary(info.library)
       return
     }
-    const lib = v.startsWith('b:') ? libraryFontId(v.slice(2)) : null
-    if (lib) {
-      const f = library.find((x) => x.id === lib)
-      if (f) applyLibrary(f)
-      return
-    }
-    if (v.startsWith('x:') || v.startsWith('b:')) {
-      const opt = docFonts.find((o) => o.key === v)
+    if (info.doc) {
+      const opt = docFonts.find((o) => o.key === info.doc?.key)
       if (!opt || !onDocFont) return
       onDocFont(opt.ref, opt.label)
       // keep the fallback face close to the document font's style
       if (opt.bold !== parts.bold || opt.italic !== parts.italic) onChange({ font: withFont(value.font, { bold: opt.bold, italic: opt.italic }) })
       return
     }
-    if (docKey) onDocFont?.(null)
+    if (docKey || libId) onDocFont?.(null)
     onChange({ font: withFont(value.font, { family: v as FontFamilyName }) })
   }
-  const embedded = docFonts.filter((o) => o.key.startsWith('x:'))
-  const bundled = docFonts.filter((o) => o.key.startsWith('b:'))
+  const pickerValue = libId ? fontRef(libId) : (docKey ?? parts.family)
+  const styleNote = docKey && !libId ? t('viewer.textStyleControls.stylesTheFallbackFont') : undefined
   return (
-    <div className={clsx('flex items-center gap-1', size === 'md' && 'flex-wrap')}>
-      <select
-        aria-label={t('common.font')}
-        value={docKey ?? parts.family}
+    <div className={clsx('flex min-w-0 items-center gap-1', size === 'md' && 'flex-wrap')}>
+      <FontPicker
+        value={onDocFont ? pickerValue : parts.family}
+        onChange={pick}
+        docFonts={withDocs ? docFonts.map((o) => ({ ...o, note: o.note === 'subset' ? t('viewer.textStyleControls.subset') : undefined })) : undefined}
+        size={size}
         disabled={disabled}
-        onChange={(e) => pick(e.target.value)}
-        title={
-          known?.note === 'subset'
-            ? t('viewer.textStyleControls.subsetFontCharactersItLacks')
-            : libId
-              ? t('viewer.textStyleControls.downloadedFontEmbeddedInThe')
-              : undefined
-        }
-        className={clsx(inputCls, size === 'sm' ? 'h-7 w-32 max-w-32 shrink-0 py-0 text-xs' : 'w-auto min-w-0 flex-1')}
-      >
-        <optgroup label={t('viewer.textStyleControls.standardFonts')}>
-          {FONT_OPTIONS.map((f) => (
-            <option key={f.v} value={f.v}>
-              {f.label}
-            </option>
-          ))}
-        </optgroup>
-        {onDocFont && (library.length > 0 || libId) && (
-          <optgroup label={t('common.myFonts')}>
-            {library.map((f) => (
-              <option key={f.id} value={`b:${f.font}`}>
-                {f.family}
-              </option>
-            ))}
-            {libId && !libKnown && <option value={docKey ?? ''}>{value.fontfile}</option>}
-          </optgroup>
-        )}
-        {onDocFont && (
-          <optgroup label={t('viewer.textStyleControls.fontLibrary')}>
-            <option value={MORE_FONTS}>{t('viewer.textStyleControls.getMoreFonts')}</option>
-          </optgroup>
-        )}
-        {onDocFont && (embedded.length > 0 || bundled.length > 0 || (docKey && !known && !libId)) && (
-          <optgroup label={t('viewer.textStyleControls.documentFonts')}>
-            {embedded.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-                {o.note === 'subset' ? ' (subset)' : ''}
-              </option>
-            ))}
-            {bundled.map((o) => (
-              <option key={o.key} value={o.key}>
-                {o.label}
-              </option>
-            ))}
-            {docKey && !known && !libId && <option value={docKey}>{t('viewer.textStyleControls.documentFont')}</option>}
-          </optgroup>
-        )}
-      </select>
-      <div className="flex items-center gap-0.5" role="group" aria-label={t('viewer.textStyleControls.textStyle')}>
-        {btn(t('viewer.textStyleControls.bold'), 'Ctrl+B', parts.bold, <Bold size={14} />, () => onChange({ font: withFont(value.font, { bold: !parts.bold }) }), docKey && !libId ? 'styles the fallback font' : undefined)}
-        {btn(t('viewer.textStyleControls.italic'), 'Ctrl+I', parts.italic, <Italic size={14} />, () => onChange({ font: withFont(value.font, { italic: !parts.italic }) }), docKey && !libId ? 'styles the fallback font' : undefined)}
-        {btn(t('common.underline'), 'Ctrl+U', !!value.underline, <Underline size={14} />, () => onChange({ underline: !value.underline }), 'drawn as a line under the text when saved')}
-        {btn(t('viewer.textStyleControls.strikeThrough'), 'Ctrl+Shift+X', !!value.strike, <Strikethrough size={14} />, () => onChange({ strike: !value.strike }), 'drawn as a line through the text when saved')}
+        className={size === 'sm' ? 'w-40' : 'min-w-0 flex-1'}
+        title={known?.note === 'subset' ? t('viewer.textStyleControls.subsetFontCharactersItLacks') : libId ? t('viewer.textStyleControls.downloadedFontEmbeddedInThe') : undefined}
+      />
+      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label={t('viewer.textStyleControls.textStyle')}>
+        {btn(t('viewer.textStyleControls.bold'), 'Ctrl+B', parts.bold, <Bold size={14} />, () => onChange({ font: withFont(value.font, { bold: !parts.bold }) }), styleNote)}
+        {btn(t('viewer.textStyleControls.italic'), 'Ctrl+I', parts.italic, <Italic size={14} />, () => onChange({ font: withFont(value.font, { italic: !parts.italic }) }), styleNote)}
+        {btn(t('common.underline'), 'Ctrl+U', !!value.underline, <Underline size={14} />, () => onChange({ underline: !value.underline }), t('viewer.textStyleControls.drawnUnderTheText'))}
+        {btn(t('viewer.textStyleControls.strikeThrough'), 'Ctrl+Shift+X', !!value.strike, <Strikethrough size={14} />, () => onChange({ strike: !value.strike }), t('viewer.textStyleControls.drawnThroughTheText'))}
       </div>
       {suggestion?.match && (
         <button
           type="button"
-          disabled={disabled}
-          onClick={() => {
+          disabled={disabled || installing}
+          onClick={async () => {
             const m = suggestion.match
             if (!m) return
-            const mine = library.find((f) => f.id === m.id)
-            if (mine) applyLibrary(mine)
-            else setBrowser({ query: m.family })
+            const have = library.find((f) => f.id === m.id)
+            if (have) return applyLibrary(have)
+            setInstalling(true)
+            try {
+              applyLibrary(await install(m.id))
+            } catch (e) {
+              toast.error(t('cmp.fontPicker.couldNotDownload', { family: m.family }), fontError(e))
+            } finally {
+              setInstalling(false)
+            }
           }}
           title={t('viewer.textStyleControls.familyIsNotEmbeddedIn', { family: suggestion.family || suggestion.name, family2: suggestion.match.family, reason: suggestion.reason })}
           className={clsx(
@@ -225,16 +180,6 @@ export default function TextStyleControls({
           <Sparkles size={13} aria-hidden />
           <span className="truncate">{t('viewer.textStyleControls.useFamily', { family: suggestion.match.family })}</span>
         </button>
-      )}
-      {browser && (
-        <Suspense fallback={null}>
-          <FontBrowserDialog
-            open
-            initialQuery={browser.query}
-            onClose={() => setBrowser(null)}
-            onSelect={(f) => applyLibrary(f)}
-          />
-        </Suspense>
       )}
     </div>
   )
