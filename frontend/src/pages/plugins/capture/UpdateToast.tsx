@@ -8,6 +8,7 @@
  *   "Add to Home Screen" hint on iOS Safari, which has no install prompt).
  */
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { MonitorDown, RefreshCw, Smartphone, WifiOff, X } from 'lucide-react'
 import { Button } from '../../../components/ui'
 import { isElectron, isIos, isStandalone, promptInstall, useInstall } from './pwa'
@@ -135,7 +136,9 @@ export default function UpdateToast() {
     }
   }, [])
 
-  const showInstall = !waiting && !installDismissed && !isStandalone() && !isElectron() && (!!prompt || iosHint)
+  // Never while a document is open: the card would cover the viewer's tools panel.
+  const inViewer = useLocation().pathname.startsWith('/view')
+  const showInstall = !inViewer && !waiting && !installDismissed && !isStandalone() && !isElectron() && (!!prompt || iosHint)
   const closeInstall = () => {
     writeDismissed()
     setInstallDismissed(true)

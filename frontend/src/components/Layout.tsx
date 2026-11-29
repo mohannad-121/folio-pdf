@@ -73,6 +73,8 @@ export default function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[200] focus:rounded-md focus:bg-brand-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white">
         {t('layout.skip')}
       </a>
+      {/* The viewer is a full-screen workspace: its tab strip carries Home, drafts, theme and account. */}
+      {!isViewer && (
       <header className="glass sticky top-0 z-40 border-b border-border/80">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-6">
           <Link to="/" className="group flex items-center gap-2.5 rounded-md font-semibold tracking-tight">
@@ -194,6 +196,7 @@ export default function Layout() {
           )}
         </AnimatePresence>
       </header>
+      )}
 
       <main id="main" className={clsx('flex-1', isViewer ? 'flex min-h-0 flex-col overflow-hidden' : 'overflow-x-clip')}>
         {isViewer ? (

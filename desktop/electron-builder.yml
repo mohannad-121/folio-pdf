@@ -34,7 +34,7 @@ fileAssociations:
     description: PDF Document
     mimeType: application/pdf
     role: Editor
-    rank: Alternate
+    rank: Default
 
 # folio://open?url=... links (registered at runtime on Windows/Linux; macOS needs it in Info.plist).
 protocols:

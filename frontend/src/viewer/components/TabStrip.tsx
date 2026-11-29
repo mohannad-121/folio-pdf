@@ -18,6 +18,9 @@ import { useShell, type TabInfo } from '../shell'
 import { restrictToHorizontalAxis } from './dndModifiers'
 import { Spinner } from './ui'
 import { useT } from '../../lib/i18n'
+import DraftsMenu from '../../components/drafts/DraftsMenu'
+import ThemeToggle from '../../components/ThemeToggle'
+import UserMenu from '../../components/UserMenu'
 
 /** Browsers keep Ctrl+W for their own tabs; the desktop app hands it to the viewer. */
 const CLOSE_TAB_KEY = isDesktop() ? 'Ctrl+W' : 'Alt+W'
@@ -70,6 +73,12 @@ export default function TabStrip() {
         </DndContext>
       </div>
       <NewTabMenu />
+      {/* The site header is hidden in the viewer, so its essentials live here (sized to the strip). */}
+      <div className="flex shrink-0 items-center gap-0.5 self-center ps-1 [&_.h-8]:h-7 [&_.h-9]:h-7 [&_.size-9]:size-7">
+        <DraftsMenu />
+        <ThemeToggle compact />
+        <UserMenu />
+      </div>
     </div>
   )
 }
