@@ -1,5 +1,5 @@
 /** Viewer-specific API helpers (edit / forms / sign / organize / security). */
-import { ApiError, downloadUrl, getJson, postJson, runTool, type ToolResult } from '../lib/api'
+import { API_BASE, ApiError, downloadUrl, getJson, postJson, runTool, type FileOut, type ToolResult } from '../lib/api'
 import type { Annotation, EditOp, FormField, NewFormField, PageImage, PageTextSpans, PdfLink, RectT } from './types'
 
 export async function fetchPdfBytes(fileId: string): Promise<ArrayBuffer> {
@@ -18,6 +18,15 @@ export function getTextSpans(fileId: string, page: number) {
 
 export function getImages(fileId: string, page: number) {
   return getJson<PageImage[]>(`/api/edit/images/${fileId}/${page}`)
+}
+
+/** URL of a page image: as displayed (upright PNG with transparency) or the stored original file. */
+export function imageUrl(fileId: string, page: number, xref: number, opts: { original?: boolean; password?: string } = {}): string {
+  const q = new URLSearchParams()
+  if (opts.original) q.set('original', 'true')
+  if (opts.password) q.set('password', opts.password)
+  const qs = q.toString()
+  return `${API_BASE}/api/edit/image/${fileId}/${page}/${xref}${qs ? `?${qs}` : ''}`
 }
 
 export function getLinks(fileId: string) {
@@ -112,6 +121,33 @@ export function getPageText(fileId: string, pages: string, password?: string) {
   const q = new URLSearchParams({ pages })
   if (password) q.set('password', password)
   return getJson<{ page: number; text: string }[]>(`/api/files/${fileId}/text?${q}`)
+}
+
+/** Download a document from a public URL into the file store (server side, SSRF-checked). */
+export function openFromUrl(url: string): Promise<FileOut> {
+  return postJson<FileOut>('/api/files/from-url', { url })
+}
+
+/** Normalise what a user pasted ("example.com/a.pdf", "<https://…>") into an http(s) URL, or null. */
+export function normaliseUrlInput(raw: string): string | null {
+  let t = raw.trim().replace(/^<|>$/g, '')
+  if (!t) return null
+  if (t.startsWith('folio://')) {
+    try {
+      const inner = new URL(t).searchParams.get('url')
+      if (!inner) return null
+      t = inner
+    } catch {
+      return null
+    }
+  }
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = `https://${t}`
+  try {
+    const u = new URL(t)
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.toString() : null
+  } catch {
+    return null
+  }
 }
 
 export { postJson }

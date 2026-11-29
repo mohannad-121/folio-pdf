@@ -13,11 +13,13 @@ import {
   PartyPopper,
   Plus,
   RefreshCw,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Trash2,
   TriangleExclamationPoint,
   User as UserIcon,
+  Webhook,
   X,
 } from 'lucide-react'
 import clsx from 'clsx'
@@ -697,7 +699,14 @@ function ApiKeysManager() {
                     <div className="truncate text-sm font-medium">{k.name}</div>
                     <div className="text-xs text-muted">
                       {k.prefix && <span className="font-mono">{k.prefix}… · </span>}
-                      Created {fmtDate(k.created_at)} · {k.last_used_at ? `last used ${fmtDate(k.last_used_at)}` : 'never used'}
+                      Created {fmtDate(k.created_at)} ·{' '}
+                      {k.last_used_at ? (
+                        <time dateTime={k.last_used_at} title={new Date(k.last_used_at).toLocaleString()}>
+                          last used {fmtRelative(k.last_used_at) ?? fmtDate(k.last_used_at)}
+                        </time>
+                      ) : (
+                        'never used'
+                      )}
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" onClick={() => setRevoke(k)}>
@@ -708,7 +717,16 @@ function ApiKeysManager() {
             </ul>
           )}
         </div>
+        <p className="mt-4 text-xs text-muted">
+          New to the API?{' '}
+          <Link to="/developers" className="font-medium text-brand-700 hover:underline dark:text-brand-300">
+            Read the developer docs
+          </Link>{' '}
+          for examples in curl, Python and JavaScript.
+        </p>
       </Section>
+
+      <WebhookSecretSection />
 
       <ShowOnceDialog created={created} onClose={() => setCreated(null)} />
 
@@ -723,6 +741,212 @@ function ApiKeysManager() {
         </div>
       </Dialog>
     </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Webhook signing secret (backend: app/tools/developer.py)
+// ---------------------------------------------------------------------------
+
+interface WebhookSecretState {
+  configured: boolean
+  preview: string | null
+  updated_at: string | null
+  secret: string | null
+}
+
+interface WebhookAttempt {
+  ok: boolean
+  status_code: number | null
+  error: string | null
+  signed: boolean
+  duration_ms?: number
+}
+
+const fmtRelative = (iso: string | null | undefined) => {
+  if (!iso) return null
+  const t = new Date(iso).getTime()
+  if (Number.isNaN(t)) return null
+  const s = Math.round((Date.now() - t) / 1000)
+  if (s < 60) return 'just now'
+  const units: [number, Intl.RelativeTimeFormatUnit][] = [
+    [60, 'minute'],
+    [3600, 'hour'],
+    [86400, 'day'],
+    [2592000, 'month'],
+    [31536000, 'year'],
+  ]
+  let [div, unit] = units[0]
+  for (const u of units) if (s >= u[0]) [div, unit] = u
+  return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-Math.floor(s / div), unit)
+}
+
+function WebhookSecretSection() {
+  const id = useId()
+  const [state, setState] = useState<WebhookSecretState | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [revealed, setRevealed] = useState<string | null>(null)
+  const [custom, setCustom] = useState('')
+  const [busy, setBusy] = useState<'generate' | 'save' | 'remove' | 'test' | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [testUrl, setTestUrl] = useState('')
+  const [test, setTest] = useState<WebhookAttempt | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    getJson<WebhookSecretState>('/api/developer/webhook-secret')
+      .then((s) => alive && setState(s))
+      .catch((e: unknown) => alive && setLoadError(e instanceof Error ? e.message : 'Could not load the webhook secret'))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const put = async (body: { generate?: boolean; secret?: string }, kind: 'generate' | 'save') => {
+    setBusy(kind)
+    try {
+      const res = await sendJson<WebhookSecretState>('PUT', '/api/developer/webhook-secret', body)
+      setState({ ...res, secret: null })
+      setRevealed(res.secret)
+      setCustom('')
+      toast.success(kind === 'generate' ? 'New webhook secret generated' : 'Webhook secret saved', 'Copy it now: it is shown only once.')
+    } catch (err) {
+      toast.error('Could not save the secret', err instanceof Error ? err.message : undefined)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const remove = async () => {
+    setBusy('remove')
+    try {
+      await sendJson('DELETE', '/api/developer/webhook-secret')
+      setState({ configured: false, preview: null, updated_at: null, secret: null })
+      setRevealed(null)
+      toast.success('Webhook secret removed')
+    } catch (err) {
+      toast.error('Could not remove the secret', err instanceof Error ? err.message : undefined)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const copy = async () => {
+    if (!revealed) return
+    try {
+      await navigator.clipboard.writeText(revealed)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      toast.error('Could not copy. Select the secret and copy it manually.')
+    }
+  }
+
+  const sendTest = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!testUrl.trim()) return
+    setBusy('test')
+    setTest(null)
+    try {
+      setTest(await sendJson<WebhookAttempt>('POST', '/api/developer/webhook-test', { url: testUrl.trim() }))
+    } catch (err) {
+      setTest({ ok: false, status_code: null, error: err instanceof Error ? err.message : 'Request failed', signed: false })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <Section
+      title="Webhook signing secret"
+      icon={<Webhook size={18} className="mt-0.5 text-muted" aria-hidden="true" />}
+      description={
+        <>
+          Add <code className="font-mono text-xs">callback_url</code> to a tool request and Folio POSTs the finished job there, signed with this secret in <code className="font-mono text-xs">X-Folio-Signature</code>.{' '}
+          <Link to="/developers#webhooks" className="font-medium text-brand-700 hover:underline dark:text-brand-300">
+            How to verify
+          </Link>
+        </>
+      }
+    >
+      {state === null && !loadError ? (
+        <Skeleton className="h-12" />
+      ) : loadError ? (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          {loadError}
+        </p>
+      ) : (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-1">
+              {state?.configured ? (
+                <>
+                  <div className="font-mono text-sm">{state.preview}</div>
+                  <div className="text-xs text-muted">Updated {fmtRelative(state.updated_at) ?? fmtDate(state.updated_at)}</div>
+                </>
+              ) : (
+                <div className="text-sm text-muted">No secret yet. Webhooks are sent unsigned unless the request includes callback_secret.</div>
+              )}
+            </div>
+            <Button size="sm" variant={state?.configured ? 'secondary' : 'primary'} loading={busy === 'generate'} onClick={() => void put({ generate: true }, 'generate')} leftIcon={<RefreshCw />}>
+              {state?.configured ? 'Rotate' : 'Generate secret'}
+            </Button>
+            {state?.configured && (
+              <Button size="sm" variant="ghost" className="text-red-600 hover:bg-red-500/10 dark:text-red-400" loading={busy === 'remove'} onClick={() => void remove()}>
+                Remove
+              </Button>
+            )}
+          </div>
+
+          {revealed && (
+            <div className="space-y-2 rounded-xl border border-amber-300/70 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+              <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-1.5 pl-3">
+                <code className="min-w-0 flex-1 overflow-x-auto font-mono text-sm whitespace-nowrap select-all" tabIndex={0}>
+                  {revealed}
+                </code>
+                <Button size="sm" variant={copied ? 'secondary' : 'primary'} onClick={() => void copy()} leftIcon={copied ? <Check /> : <Copy />}>
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+              </div>
+              <p className="text-xs text-amber-900 dark:text-amber-200">Store it with your webhook receiver. It will not be shown again; rotate it if it leaks.</p>
+            </div>
+          )}
+
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (custom.trim().length >= 16) void put({ secret: custom.trim() }, 'save')
+            }}
+          >
+            <label htmlFor={`${id}-own`} className="sr-only">
+              Your own secret
+            </label>
+            <input id={`${id}-own`} type="password" autoComplete="off" className="field h-10 flex-1" placeholder="Or paste your own secret (16+ characters)" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={200} />
+            <Button type="submit" variant="secondary" loading={busy === 'save'} disabled={custom.trim().length < 16}>
+              Save secret
+            </Button>
+          </form>
+
+          <form onSubmit={sendTest} className="space-y-2 border-t border-border pt-5">
+            <label htmlFor={`${id}-test`} className="text-sm font-medium">
+              Send a test delivery
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input id={`${id}-test`} type="url" inputMode="url" className="field h-10 flex-1" placeholder="https://example.com/folio-webhook" value={testUrl} onChange={(e) => setTestUrl(e.target.value)} />
+              <Button type="submit" variant="secondary" loading={busy === 'test'} disabled={!testUrl.trim()} leftIcon={<Send />}>
+                Send test
+              </Button>
+            </div>
+            {test && (
+              <p role="status" className={clsx('text-sm', test.ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400')}>
+                {test.ok ? `Delivered: HTTP ${test.status_code}${test.duration_ms !== undefined ? ` in ${test.duration_ms} ms` : ''}${test.signed ? ', signed' : ', unsigned'}.` : `Not delivered: ${test.error ?? `HTTP ${test.status_code}`}`}
+              </p>
+            )}
+          </form>
+        </div>
+      )}
+    </Section>
   )
 }
 

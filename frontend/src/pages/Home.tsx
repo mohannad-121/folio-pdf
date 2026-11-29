@@ -19,6 +19,14 @@ import TierBadge from '../components/TierBadge'
 import { useAccountsEnabled, useLockedTier } from '../lib/auth'
 import { toolTier, usePlans } from '../lib/plans'
 import { searchTools } from '../lib/search'
+import { hasMessage, useT, type TFunction } from '../lib/i18n'
+import HomeExtras from '../components/HomeExtras'
+
+/** Category label in the current language (falls back to the catalog's English label). */
+function catLabel(t: TFunction, c: ToolCategory): string {
+  const key = `cat.${c}`
+  return hasMessage(key) ? t(key) : CATEGORY_LABELS[c]
+}
 
 type Filter = ToolCategory | 'all'
 
@@ -51,6 +59,7 @@ export default function Home() {
   const filter: Filter = CATEGORY_ORDER.includes(catParam as ToolCategory) ? (catParam as ToolCategory) : 'all'
   const catalogRef = useRef<HTMLDivElement>(null)
   const results = useMemo(() => searchTools(q), [q])
+  const t = useT()
 
   const setFilter = (f: Filter, scroll = false) => {
     setParams(f === 'all' ? {} : { cat: f }, { replace: true, preventScrollReset: true })
@@ -64,17 +73,18 @@ export default function Home() {
       <div ref={catalogRef} className="scroll-mt-16" />
       <AnimatePresence mode="wait" initial={false}>
         {q.trim() ? (
-          <motion.section key="results" aria-label="Search results" initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={tween} className="mx-auto max-w-7xl px-4 pt-12">
+          <motion.section key="results" aria-label={t('home.searchResults')} initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={tween} className="mx-auto max-w-7xl px-4 pt-12">
             <div className="mb-6 flex flex-wrap items-baseline gap-x-3">
-              <h2 className="text-title text-2xl">{results.length ? `${results.length} tool${results.length === 1 ? '' : 's'} for “${q.trim()}”` : `No tools match “${q.trim()}”`}</h2>
+              <h2 className="text-title text-2xl">{results.length ? (results.length === 1 ? t('home.resultsOne', { q: q.trim() }) : t('home.results', { count: results.length, q: q.trim() })) : t('home.noResults', { q: q.trim() })}</h2>
               <button type="button" onClick={() => setQ('')} className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-300">
-                Clear search
+                {t('home.clearSearch')}
               </button>
             </div>
-            {results.length ? <ToolGrid tools={results} animate={!reduce} /> : <p className="text-muted">Try “merge”, “word”, “compress” or “sign”.</p>}
+            {results.length ? <ToolGrid tools={results} animate={!reduce} /> : <p className="text-muted">{t('home.tryHint')}</p>}
           </motion.section>
         ) : (
           <motion.div key="catalog" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={tween}>
+            <HomeExtras />
             <FilterBar filter={filter} setFilter={setFilter} />
             <div className="mx-auto max-w-7xl px-4">
               <Catalog filter={filter} />
@@ -95,6 +105,7 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
   const openPalette = useCommandPalette((s) => s.setOpen)
   const hosted = useAccountsEnabled()
   const item = reduce ? undefined : staggerItem
+  const t = useT()
 
   return (
     <section className="relative isolate overflow-hidden border-b border-border/60">
@@ -110,38 +121,38 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
       <motion.div variants={reduce ? undefined : staggerContainer(0.07, 0.05)} initial="initial" animate="animate" className="mx-auto max-w-7xl px-4 pt-14 pb-12 text-center sm:pt-20 sm:pb-16">
         <motion.div variants={item} className="flex justify-center">
           <Badge tone="brand" size="md" dot className="shadow-soft">
-            {TOOLS.length} PDF tools · {hosted ? 'Free to start' : 'Self-hosted, no limits'}
+            {hosted ? t('home.badgeHosted', { count: TOOLS.length }) : t('home.badgeSelf', { count: TOOLS.length })}
           </Badge>
         </motion.div>
         <motion.h1 variants={item} className="text-display mx-auto mt-6 max-w-4xl text-[2.6rem] sm:text-6xl lg:text-7xl">
-          Every PDF tool.
-          <br className="hidden sm:block" /> One place. <span className="text-gradient">Yours.</span>
+          {t('home.title1')}
+          <br className="hidden sm:block" /> {t('home.title2')} <span className="text-gradient">{t('home.title3')}</span>
         </motion.h1>
         <motion.p variants={item} className="mx-auto mt-5 max-w-[46ch] text-base leading-relaxed text-muted text-pretty sm:text-lg">
-          Merge, convert, edit, sign, compress and protect PDFs in seconds. Pick a tool, drop your file, download the result.
+          {t('home.subtitle')}
         </motion.p>
 
         <motion.div variants={item} className="relative mx-auto mt-8 max-w-xl">
           <div className="group relative" style={{ '--accent': 'var(--color-brand-500)' } as CSSProperties}>
-            <Search className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted-2 transition-colors group-focus-within:text-brand-500" size={18} aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 start-4 -translate-y-1/2 text-muted-2 transition-colors group-focus-within:text-brand-500" size={18} aria-hidden="true" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setQ('')
               }}
-              placeholder={`Search ${TOOLS.length} tools, e.g. “compress”`}
-              aria-label="Search tools"
-              className="field h-14 rounded-2xl pl-11 pr-28 text-base shadow-lift"
+              placeholder={t('home.searchPlaceholder', { count: TOOLS.length })}
+              aria-label={t('layout.searchTools')}
+              className="field h-14 rounded-2xl ps-11 pe-28 text-base shadow-lift"
               autoFocus
             />
-            <div className="absolute top-1/2 right-2.5 flex -translate-y-1/2 items-center gap-1.5">
+            <div className="absolute top-1/2 end-2.5 flex -translate-y-1/2 items-center gap-1.5">
               {q && (
-                <button type="button" onClick={() => setQ('')} className="grid size-7 place-items-center rounded-md text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label="Clear search">
+                <button type="button" onClick={() => setQ('')} className="grid size-7 place-items-center rounded-md text-muted-2 transition hover:bg-surface-2 hover:text-fg" aria-label={t('home.clearSearch')}>
                   <X size={14} />
                 </button>
               )}
-              <button type="button" onClick={() => openPalette(true)} className="hidden items-center gap-0.5 rounded-md p-1 transition hover:bg-surface-2 sm:inline-flex" aria-label="Open command palette">
+              <button type="button" onClick={() => openPalette(true)} className="hidden items-center gap-0.5 rounded-md p-1 transition hover:bg-surface-2 sm:inline-flex" aria-label={t('home.openPalette')}>
                 <Kbd>{modKey()}</Kbd>
                 <Kbd>K</Kbd>
               </button>
@@ -150,7 +161,7 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
         </motion.div>
 
         <motion.div variants={item} className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm">
-          <span className="text-muted-2">Popular:</span>
+          <span className="text-muted-2">{t('home.popular')}</span>
           {POPULAR.map((id) => {
             const t = TOOLS_BY_ID[id]
             if (!t) return null
@@ -165,17 +176,17 @@ function Hero({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPic
         </motion.div>
 
         <motion.ul variants={item} className="mx-auto mt-5 flex max-w-xl flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13px] text-muted">
-          {[hosted ? 'Free plan, no card needed' : 'Free and open source', 'Files deleted after 24 hours', 'Nothing to install'].map((t) => (
-            <li key={t} className="inline-flex items-center gap-1.5">
+          {[hosted ? t('home.bulletFree') : t('home.bulletOss'), t('home.bulletDeleted'), t('home.bulletInstall')].map((b) => (
+            <li key={b} className="inline-flex items-center gap-1.5">
               <Check size={14} className="text-emerald-500" aria-hidden="true" />
-              {t}
+              {b}
             </li>
           ))}
         </motion.ul>
 
         {/* Category tiles: the colour key for the whole page. */}
         <motion.div variants={item} className="mt-12">
-          <div className="text-eyebrow mb-4 text-muted-2">Browse by category</div>
+          <div className="text-eyebrow mb-4 text-muted-2">{t('home.browse')}</div>
           <motion.ul variants={reduce ? undefined : staggerContainer(0.05, 0.15)} className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
             {CATEGORY_ORDER.map((c, i) => (
               <CategoryTile key={c} cat={c} index={i} onPick={() => onPick(c)} />
@@ -192,6 +203,7 @@ function CategoryTile({ cat, index, onPick }: { cat: ToolCategory; index: number
   const acc = categoryAccent(cat)
   const tilt = useTilt()
   const count = toolsInCategory(cat).length
+  const t = useT()
   return (
     <motion.li variants={reduce ? undefined : staggerItem}>
       <button
@@ -208,8 +220,8 @@ function CategoryTile({ cat, index, onPick }: { cat: ToolCategory; index: number
           <Icon3D icon={CATEGORY_META[cat].icon} palette={pal(cat)} size={56} />
         </span>
         <span className="min-w-0">
-          <span className="block text-[13px] leading-tight font-semibold text-fg">{CATEGORY_LABELS[cat]}</span>
-          <span className={clsx('mt-1 block text-[11px] font-medium', acc.text)}>{count} tools</span>
+          <span className="block text-[13px] leading-tight font-semibold text-fg">{catLabel(t, cat)}</span>
+          <span className={clsx('mt-1 block text-[11px] font-medium', acc.text)}>{t('home.toolsCount', { count })}</span>
         </span>
       </button>
     </motion.li>
@@ -220,13 +232,14 @@ function CategoryTile({ cat, index, onPick }: { cat: ToolCategory; index: number
 
 function FilterBar({ filter, setFilter }: { filter: Filter; setFilter: (f: Filter) => void }) {
   const reduce = useReducedMotion()
+  const t = useT()
   const items: { id: Filter; label: string; count: number; icon: string }[] = [
-    { id: 'all', label: 'All tools', count: TOOLS.length, icon: 'LayoutGrid' },
-    ...CATEGORY_ORDER.map((c) => ({ id: c as Filter, label: CATEGORY_LABELS[c], count: toolsInCategory(c).length, icon: CATEGORY_META[c].icon })),
+    { id: 'all', label: t('nav.allTools'), count: TOOLS.length, icon: 'LayoutGrid' },
+    ...CATEGORY_ORDER.map((c) => ({ id: c as Filter, label: catLabel(t, c), count: toolsInCategory(c).length, icon: CATEGORY_META[c].icon })),
   ]
   return (
-    <nav aria-label="Tool categories" className="glass sticky top-14 z-30 border-b border-border/60">
-      <div role="tablist" aria-label="Filter tools by category" className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2.5 [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-28px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav aria-label={t('home.categories')} className="glass sticky top-14 z-30 border-b border-border/60">
+      <div role="tablist" aria-label={t('home.filter')} className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 py-2.5 [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-28px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {items.map((it) => {
           const active = it.id === filter
           const acc = it.id === 'all' ? null : categoryAccent(it.id)
@@ -242,7 +255,7 @@ function FilterBar({ filter, setFilter }: { filter: Filter; setFilter: (f: Filte
                 e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' })
               }}
               style={(acc?.style ?? { '--accent': 'var(--color-brand-500)' }) as CSSProperties}
-              className={clsx('group relative inline-flex shrink-0 items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]', active ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg')}
+              className={clsx('group relative inline-flex shrink-0 items-center gap-2 rounded-full py-1.5 pe-3 ps-1.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]', active ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg')}
             >
               {active && <motion.span layoutId="cat-tab" transition={reduce ? instant : spring} className="absolute inset-0 rounded-full bg-[color-mix(in_oklab,var(--accent)_14%,var(--color-surface))] shadow-soft ring-1 ring-inset ring-[color-mix(in_oklab,var(--accent)_40%,transparent)]" aria-hidden="true" />}
               <Icon3D icon={it.icon} palette={palette} size={24} className="relative" />
@@ -277,6 +290,7 @@ function CategorySection({ cat }: { cat: ToolCategory }) {
   const acc = categoryAccent(cat)
   const meta = CATEGORY_META[cat]
   const tools = toolsInCategory(cat)
+  const t = useT()
   return (
     <section id={`cat-${cat}`} className="pt-8 first:pt-10" aria-labelledby={`cat-${cat}-h`} style={{ ...(acc.style as CSSProperties), ...paletteVars(pal(cat)) }}>
       <div className="section-wash rounded-[1.75rem] p-5 ring-1 ring-inset ring-[color-mix(in_oklab,var(--accent)_16%,transparent)] sm:p-7">
@@ -292,9 +306,9 @@ function CategorySection({ cat }: { cat: ToolCategory }) {
             <div className={clsx('text-eyebrow', acc.text)}>{meta.eyebrow}</div>
             <div className="flex flex-wrap items-baseline gap-x-3">
               <h2 id={`cat-${cat}-h`} className="text-title text-2xl sm:text-[1.75rem]">
-                {CATEGORY_LABELS[cat]}
+                {catLabel(t, cat)}
               </h2>
-              <span className="text-sm text-muted-2 tabular">{tools.length} tools</span>
+              <span className="text-sm text-muted-2 tabular">{t('home.toolsCount', { count: tools.length })}</span>
             </div>
             <p className="mt-1 hidden max-w-[70ch] text-[15px] text-muted text-pretty sm:block">{meta.blurb}</p>
           </div>

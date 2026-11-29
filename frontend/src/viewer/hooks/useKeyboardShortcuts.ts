@@ -1,11 +1,83 @@
 import { useEffect } from 'react'
+import { desktopBridge } from '../desktop'
+import { openFindReplace } from '../editing'
+import { styleShortcut } from '../fonts'
+import { enterPresentation } from '../presentation'
+import { useShell } from '../shell'
+import { bindingMap, comboFromEvent, COMMANDS_BY_ID, hasModifier, useShortcuts, type CommandId } from '../shortcuts'
 import { useViewer } from '../store'
-import type { Mode } from '../types'
+import type { Mode, ViewRotation } from '../types'
 
 export interface ShortcutActions {
   save: () => void
   download: () => void
   print: () => void
+}
+
+export interface TabShortcutActions {
+  /** Switch to the tab `delta` positions away (wraps). */
+  stepTab: (delta: number) => void
+  /** Close the active tab (asks first when it has unsaved changes). */
+  closeTab: () => void
+  /** Pick local files to open in new tabs. */
+  openFile: () => void
+  /** Show "Open from URL…". */
+  openUrl: () => void
+}
+
+/**
+ * Keys owned by the desktop app's menu (see desktop/src/main.js): there the menu item runs the
+ * command, so the page must not handle the key as well. In a browser the page handles them.
+ */
+function menuOwns(key: 'close-tab' | 'f11' | 'open'): boolean {
+  const bridge = desktopBridge()
+  if (!bridge) return false
+  if (key === 'f11') return bridge.platform !== 'darwin'
+  return true
+}
+
+/**
+ * Tab-strip shortcuts. Active whenever the viewer is mounted (also while a tab is loading or shows
+ * a load error), unlike the document shortcuts below.
+ *
+ * Browsers reserve Ctrl+Tab and Ctrl+W (and Chrome Ctrl+PageUp/PageDown) for their own tabs, so
+ * Alt+PageUp / Alt+PageDown and Alt+W work everywhere; the Ctrl forms work in the desktop app.
+ */
+export function useTabShortcuts(enabled: boolean, actions: TabShortcutActions) {
+  useEffect(() => {
+    if (!enabled) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || useShell.getState().presenting) return
+      if (useViewer.getState().dialog || modalOpen()) return
+      const mod = e.ctrlKey || e.metaKey
+      const key = e.key.toLowerCase()
+      const paging = e.key === 'PageDown' || e.key === 'PageUp'
+      if ((e.ctrlKey && !e.altKey && (e.key === 'Tab' || paging)) || (e.altKey && !mod && paging)) {
+        e.preventDefault()
+        actions.stepTab(e.key === 'PageUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1)
+        return
+      }
+      // Alt+W uses the physical key: on macOS Option+W types a character instead of "w".
+      const altW = e.altKey && !mod && !e.shiftKey && e.code === 'KeyW'
+      if (altW || (mod && !e.shiftKey && !e.altKey && (key === 'w' || e.key === 'F4') && !menuOwns('close-tab'))) {
+        e.preventDefault()
+        actions.closeTab()
+        return
+      }
+      if (mod && !e.altKey && key === 'o' && !menuOwns('open')) {
+        e.preventDefault()
+        if (e.shiftKey) actions.openUrl()
+        else actions.openFile()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enabled, actions])
+}
+
+/** A modal (ui.tsx Dialog or similar) is on screen: it owns the keyboard, including Escape. */
+function modalOpen(): boolean {
+  return !!document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]')
 }
 
 function isEditableTarget(t: EventTarget | null): boolean {
@@ -14,68 +86,174 @@ function isEditableTarget(t: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable
 }
 
-const MODE_KEYS: Record<string, Mode> = {
-  v: 'select',
-  h: 'hand',
-  d: 'draw',
-  t: 'text',
-  e: 'edit-text',
-  n: 'note',
-  i: 'image',
-  l: 'link',
-  r: 'redact',
-  s: 'sign',
-  p: 'stamp',
-  f: 'forms',
-  o: 'organize',
+const MODE_COMMANDS: Partial<Record<CommandId, Mode>> = {
+  'tool-select': 'select',
+  'tool-hand': 'hand',
+  'tool-draw': 'draw',
+  'tool-text': 'text',
+  'tool-edit-text': 'edit-text',
+  'tool-note': 'note',
+  'tool-image': 'image',
+  'tool-link': 'link',
+  'tool-redact': 'redact',
+  'tool-sign': 'sign',
+  'tool-stamp': 'stamp',
+  'tool-forms': 'forms',
+  'tool-organize': 'organize',
+}
+
+/** Focus the page-number box in the status bar (Go to page). */
+export function focusPageInput() {
+  const el = document.querySelector<HTMLInputElement>('[data-page-input]')
+  el?.focus()
+  el?.select()
+}
+
+/** Browser full screen for the whole viewer (toolbars stay; F5 is the one-page presentation). */
+export function toggleFullScreen() {
+  try {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void document.documentElement.requestFullscreen?.()
+  } catch {
+    // not allowed here (e.g. an iframe without allowfullscreen)
+  }
+}
+
+/** Run a viewer command (keyboard, toolbar overflow, desktop menu). */
+export function runCommand(id: CommandId, actions: ShortcutActions): void {
+  const s = useViewer.getState()
+  const sh = useShell.getState()
+  const mode = MODE_COMMANDS[id]
+  if (mode) {
+    s.setMode(mode)
+    return
+  }
+  switch (id) {
+    case 'save':
+      return actions.save()
+    case 'print':
+      return actions.print()
+    case 'download':
+      return actions.download()
+    case 'find':
+      s.setReplaceOpen(false)
+      s.setSidebar(true, 'search')
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-search-input]')?.focus())
+      return
+    case 'find-replace':
+      return openFindReplace()
+    case 'go-to-page':
+      return focusPageInput()
+    case 'first-page':
+      return s.stepPage(-Infinity)
+    case 'last-page':
+      return s.stepPage(Infinity)
+    case 'bookmark':
+      return s.setDialog('bookmark')
+    case 'present':
+      return void enterPresentation()
+    case 'full-screen':
+      return toggleFullScreen()
+    case 'rotate-cw':
+    case 'rotate-ccw': {
+      const d = id === 'rotate-cw' ? 90 : -90
+      return s.setViewRotation(((s.viewRotation + d + 360) % 360) as ViewRotation)
+    }
+    case 'zoom-in':
+      return s.setZoom(s.zoom * 1.2)
+    case 'zoom-out':
+      return s.setZoom(s.zoom / 1.2)
+    case 'zoom-reset':
+      return s.setZoom(1, 'width')
+    case 'rulers':
+      return sh.setView({ rulers: !sh.view.rulers })
+    case 'grid':
+      return sh.setView({ grid: !sh.view.grid })
+    case 'sidebar':
+      return s.setSidebar(!s.sidebarOpen)
+    case 'undo':
+      return s.undo()
+    case 'redo':
+      return s.redo()
+    case 'tool-highlight':
+      s.setMarkupType('highlight')
+      return s.setMode('markup')
+    case 'shortcuts':
+      return s.setDialog('shortcuts')
+    case 'customize-toolbar':
+      return s.setDialog('customize-toolbar')
+  }
 }
 
 export function useKeyboardShortcuts(enabled: boolean, actions: ShortcutActions) {
+  const overrides = useShortcuts((st) => st.overrides)
   useEffect(() => {
     if (!enabled) return
+    const map = bindingMap(overrides)
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
       const s = useViewer.getState()
       const mod = e.ctrlKey || e.metaKey
-      const key = e.key.toLowerCase()
-
-      if (mod && key === 's') {
-        e.preventDefault()
-        actions.save()
-        return
-      }
-      if (mod && key === 'f') {
-        e.preventDefault()
-        s.setSidebar(true, 'search')
-        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-search-input]')?.focus())
-        return
-      }
-      if (mod && key === 'p') {
-        e.preventDefault()
-        actions.print()
-        return
-      }
-      if (mod && (key === 'z' || key === 'y')) {
-        if (isEditableTarget(e.target)) return
-        e.preventDefault()
-        if (key === 'y' || (key === 'z' && e.shiftKey)) s.redo()
-        else s.undo()
-        return
-      }
-      if (mod && (key === '=' || key === '+' || key === '-' || key === '0')) {
-        e.preventDefault()
-        if (key === '0') s.setZoom(1, 'width')
-        else s.setZoom(s.zoom * (key === '-' ? 1 / 1.2 : 1.2))
+      // Alt+PageUp / Alt+PageDown switch tabs (useTabShortcuts), not pages.
+      if (e.altKey && (e.key === 'PageUp' || e.key === 'PageDown')) return
+      const editable = isEditableTarget(e.target)
+      // While a dialog is open no viewer command runs (Ctrl+P typed in a dialog's field must not
+      // swap dialogs, Ctrl+Z must not undo behind it). Dialogs close themselves on Escape; a
+      // dialog without its own modal markup is closed here.
+      if (s.dialog || modalOpen()) {
+        if (e.key === 'Escape' && s.dialog && !modalOpen()) s.setDialog(null)
         return
       }
 
-      if (isEditableTarget(e.target)) return
-      if (s.dialog) {
-        if (e.key === 'Escape') s.setDialog(null)
+      // F11 presents (on Windows/Linux desktop it comes through the application menu instead).
+      if (e.key === 'F11' && !menuOwns('f11')) {
+        e.preventDefault()
+        void enterPresentation()
         return
       }
+
+      // Ctrl+B / Ctrl+I / Ctrl+U / Ctrl+Shift+X: style of the selected text object, or of the text tool.
+      if (mod && !editable) {
+        const sel = s.selection?.kind === 'op' ? s.ops.find((p) => p.id === (s.selection as { id: string }).id) : undefined
+        const op = sel?.op
+        if (op && (op.type === 'text' || op.type === 'freetext' || op.type === 'replace_text')) {
+          const patch = styleShortcut(e, { font: op.font ?? 'helv', underline: op.underline, strike: op.strike })
+          if (patch) {
+            e.preventDefault()
+            const next = { ...patch } as Record<string, unknown>
+            if (op.type === 'replace_text' && patch.font) next.font_xref = undefined
+            s.updateOp(sel.id, next)
+            return
+          }
+        } else if (s.mode === 'text') {
+          const patch = styleShortcut(e, s.style)
+          if (patch) {
+            e.preventDefault()
+            s.setStyle(patch)
+            return
+          }
+        }
+      }
+
+      // Rebindable commands (see shortcuts.ts and the Keyboard shortcuts dialog).
+      const combo = comboFromEvent(e)
+      const id = combo ? map.get(combo) : undefined
+      if (combo && id) {
+        const def = COMMANDS_BY_ID[id]
+        const withMod = hasModifier(combo)
+        const allowed = editable ? !!def.inInputs && withMod : true
+        if (allowed) {
+          e.preventDefault()
+          runCommand(id, actions)
+          return
+        }
+      }
+
+      if (editable) return
 
       if (e.key === 'Escape') {
         if (s.selection || s.editingOpId) s.select(null)
+        else if (useShell.getState().reflow) useShell.getState().setReflow(false)
         else s.setMode('select')
         s.setEditingOpId(null)
         return
@@ -85,7 +263,7 @@ export function useKeyboardShortcuts(enabled: boolean, actions: ShortcutActions)
         s.removeOp(s.selection.id)
         return
       }
-      if (mod) return
+      if (mod || e.altKey) return
 
       switch (e.key) {
         case 'ArrowDown':
@@ -104,33 +282,9 @@ export function useKeyboardShortcuts(enabled: boolean, actions: ShortcutActions)
             s.stepPage(-1)
           }
           return
-        case 'Home':
-          e.preventDefault()
-          s.stepPage(-Infinity)
-          return
-        case 'End':
-          e.preventDefault()
-          s.stepPage(Infinity)
-          return
-        case '+':
-        case '=':
-          s.setZoom(s.zoom * 1.2)
-          return
-        case '-':
-          s.setZoom(s.zoom / 1.2)
-          return
       }
-
-      if (e.shiftKey && key === 'h') {
-        s.setMarkupType('highlight')
-        s.setMode('markup')
-        return
-      }
-      if (e.shiftKey || e.altKey) return
-      const mode = MODE_KEYS[key]
-      if (mode) s.setMode(mode)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [enabled, actions])
+  }, [enabled, actions, overrides])
 }

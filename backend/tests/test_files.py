@@ -1,3 +1,5 @@
+import pytest
+
 from .conftest import download, make_pdf, upload
 
 
@@ -56,3 +58,460 @@ def test_page_spec():
     assert parse_page_spec("odd", 5) == [0, 2, 4]
     assert parse_page_spec("last", 5) == [4]
     assert make_pdf(1)[:4] == b"%PDF"
+
+
+# ---- open from URL ----------------------------------------------------------------------------
+
+
+def _mock_from_url(monkeypatch, handler, resolve_to="93.184.216.34"):
+    import httpx
+
+    from app.routers import files as files_router
+
+    monkeypatch.setattr(files_router, "_transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(files_router, "_resolve_host", lambda host: [resolve_to])
+
+
+def test_from_url_downloads_pdf_pinned_to_resolved_ip(client, monkeypatch):
+    import httpx
+
+    pdf = make_pdf(3)
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/go":
+            return httpx.Response(302, headers={"location": "/docs/report.pdf?v=2"})
+        if request.url.path == "/docs/report.pdf":
+            return httpx.Response(200, content=pdf, headers={"content-type": "application/octet-stream"})
+        return httpx.Response(404)
+
+    _mock_from_url(monkeypatch, handler)
+    r = client.post("/api/files/from-url", json={"url": "https://files.example.test/go"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["name"] == "report.pdf"
+    assert out["content_type"] == "application/pdf"
+    assert out["page_count"] == 3
+    assert download(client, out) == pdf
+    # Both hops connected to the vetted IP, with the real host carried in the Host header.
+    assert [str(req.url.host) for req in seen] == ["93.184.216.34", "93.184.216.34"]
+    assert all(req.headers["host"] == "files.example.test" for req in seen)
+    assert seen[0].extensions.get("sni_hostname") == "files.example.test"
+
+
+def test_from_url_sniffs_pdf_without_extension(client, monkeypatch):
+    import httpx
+
+    pdf = make_pdf(1)
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(200, content=pdf, headers={"content-type": "text/html"}))
+    out = client.post("/api/files/from-url", json={"url": "http://cdn.example.test/view?id=42"}).json()
+    assert out["name"] == "view.pdf"
+    assert out["content_type"] == "application/pdf"
+    out = client.post("/api/files/from-url", json={"url": "http://cdn.example.test/x", "name": "Quarterly"}).json()
+    assert out["name"] == "Quarterly.pdf"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1/secret.pdf",
+        "http://10.0.0.8/x.pdf",
+        "http://169.254.169.254/latest/meta-data",
+        "http://[::1]/x.pdf",
+        "http://localhost:8000/api/health",
+        "http://192.168.1.1/",
+        "ftp://files.example.test/a.pdf",
+        "file:///etc/passwd",
+        "http://user:pw@files.example.test/a.pdf",
+    ],
+)
+def test_from_url_blocks_private_and_odd_urls(client, monkeypatch, url):
+    import httpx
+
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, content=b"%PDF-1.4 nope")
+
+    _mock_from_url(monkeypatch, handler)
+    r = client.post("/api/files/from-url", json={"url": url})
+    assert r.status_code == 400, r.text
+    assert calls == []
+
+
+def test_from_url_blocks_hosts_resolving_to_private_and_private_redirects(client, monkeypatch):
+    import httpx
+
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(200, content=b"%PDF-1.4"), resolve_to="10.1.2.3")
+    r = client.post("/api/files/from-url", json={"url": "https://evil.example.test/a.pdf"})
+    assert r.status_code == 400
+    assert "private" in r.json()["detail"]
+
+    def redirecting(req):
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data"})
+
+    _mock_from_url(monkeypatch, redirecting)
+    r = client.post("/api/files/from-url", json={"url": "https://ok.example.test/a.pdf"})
+    assert r.status_code == 400
+
+
+def test_from_url_limits_redirects_size_and_errors(client, monkeypatch):
+    import httpx
+
+    from app.config import settings
+
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(302, headers={"location": "/again"}))
+    r = client.post("/api/files/from-url", json={"url": "https://loop.example.test/a"})
+    assert r.status_code == 400 and "redirect" in r.json()["detail"].lower()
+
+    monkeypatch.setattr(settings, "max_upload_bytes", 2048)
+    big = make_pdf(1) + b"\0" * 4096
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(200, content=big))
+    assert client.post("/api/files/from-url", json={"url": "https://big.example.test/a.pdf"}).status_code == 413
+
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(200, content=big, headers={"content-length": str(len(big))}))
+    assert client.post("/api/files/from-url", json={"url": "https://big.example.test/a.pdf"}).status_code == 413
+
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(404))
+    r = client.post("/api/files/from-url", json={"url": "https://missing.example.test/a.pdf"})
+    assert r.status_code == 400 and "404" in r.json()["detail"]
+
+
+def test_is_public_address():
+    from app.routers.files import is_public_address
+
+    assert is_public_address("93.184.216.34")
+    assert is_public_address("2606:4700::1111")
+    private = ["127.0.0.1", "10.0.0.1", "172.16.5.5", "192.168.0.1", "169.254.1.1", "0.0.0.0"]
+    private += ["::1", "fe80::1", "fd00::1", "::ffff:127.0.0.1", "224.0.0.1"]
+    for ip in private:
+        assert not is_public_address(ip), ip
+
+
+def test_is_public_address_blocks_carrier_nat_and_special_ranges():
+    from app.routers.files import is_public_address
+
+    for ip in ["100.64.0.1", "100.127.255.254", "198.18.0.1", "192.0.2.10", "::ffff:100.64.0.1", "2002:0a00:0001::1"]:
+        assert not is_public_address(ip), ip
+
+
+def test_from_url_blocks_carrier_nat_literal_and_dns(client, monkeypatch):
+    import httpx
+
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, content=make_pdf(1))
+
+    _mock_from_url(monkeypatch, handler)
+    assert client.post("/api/files/from-url", json={"url": "http://100.64.0.1/a.pdf"}).status_code == 400
+    _mock_from_url(monkeypatch, handler, resolve_to="100.100.1.1")
+    assert client.post("/api/files/from-url", json={"url": "https://cgnat.example.test/a.pdf"}).status_code == 400
+    assert calls == []
+
+
+def test_from_url_redirect_without_location_is_an_error(client, monkeypatch):
+    import httpx
+
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(302, content=b"%PDF-1.4 not a document"))
+    r = client.post("/api/files/from-url", json={"url": "https://odd.example.test/noloc"})
+    assert r.status_code == 400 and "redirect" in r.json()["detail"].lower()
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(304))
+    assert client.post("/api/files/from-url", json={"url": "https://odd.example.test/cached"}).status_code == 400
+
+
+def test_sniff_only_treats_riff_webp_as_webp():
+    from app.routers.files import sniff_content_type
+
+    webp = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\0" * 20
+    wav = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\0" * 20
+    assert sniff_content_type(webp, "", "pic") == ("image/webp", "pic.webp")
+    ctype, name = sniff_content_type(wav, "audio/wav", "sound")
+    assert ctype == "audio/wav" and not name.endswith(".webp")
+    assert sniff_content_type(wav, "", "sound.wav")[0] != "image/webp"
+
+
+def test_from_url_total_timeout_covers_slow_bodies(client, monkeypatch):
+    import time
+
+    import httpx
+
+    from app.routers import files as files_router
+
+    monkeypatch.setattr(files_router, "FROM_URL_TIMEOUT", 0.3)
+
+    def drip():
+        yield b"%PDF-1.4\n"
+        for _ in range(20):
+            time.sleep(0.05)
+            yield b"x" * 10
+
+    _mock_from_url(monkeypatch, lambda req: httpx.Response(200, content=drip()))
+    started = time.monotonic()
+    r = client.post("/api/files/from-url", json={"url": "https://slow.example.test/a.pdf"})
+    assert r.status_code == 504, r.text
+    assert time.monotonic() - started < 0.9
+
+
+def test_print_module_probe_contract(client):
+    """The viewer's Print dialog probes POST /api/printing/prepare with an empty body: a missing
+    module answers 404 or 405 (browser printing), an installed one 422 (validation), never 5xx."""
+    r = client.post("/api/printing/prepare", json={})
+    assert r.status_code in (404, 405, 422)
+    if r.status_code in (404, 405):
+        assert r.json().get("detail") in ("Not Found", "Method Not Allowed")
+
+
+def test_unknown_api_post_is_404_or_405(client):
+    """PrintDialog's routeMissing() treats these two answers as "module not installed"."""
+    r = client.post("/api/no-such-module/prepare", json={})
+    assert r.status_code in (404, 405)
+    assert r.json().get("detail") in ("Not Found", "Method Not Allowed")
+
+
+def test_print_dialog_booklet_and_outline_contract(client):
+    """The Print dialog's "Print as booklet" posts {file_id, password: null} to the booklet
+    route, and its "Bookmarked pages" range reads the outline pages from pdf-info."""
+    import pymupdf
+
+    doc = pymupdf.open(stream=make_pdf(5), filetype="pdf")
+    doc.set_toc([[1, "Intro", 1], [2, "Detail", 4]])
+    data = doc.tobytes()
+    doc.close()
+    f = upload(client, data, "outlined.pdf")
+    info = client.get(f"/api/files/{f['file_id']}/pdf-info").json()
+    assert [o["page"] for o in info["outline"]] == [1, 4]
+    r = client.post("/api/organize/booklet", json={"file_id": f["file_id"], "password": None})
+    assert r.status_code == 200, r.text
+    out = r.json()["outputs"][0]
+    # 5 pages pad to 8 -> 4 sides of 2-up sheets.
+    assert out["page_count"] == 4
+
+
+# ---- job webhooks -----------------------------------------------------------------------------
+
+
+def _mock_webhooks(monkeypatch, handler, resolve_to="93.184.216.34"):
+    import httpx
+
+    from app import jobs as jobs_mod
+
+    monkeypatch.setattr(jobs_mod, "_transport", httpx.MockTransport(handler))
+    monkeypatch.setattr(jobs_mod, "_resolve_host", lambda host: [resolve_to])
+    monkeypatch.setattr(jobs_mod, "WEBHOOK_BACKOFF", (0.0, 0.0, 0.0))
+
+
+def _wait_deliveries(client, job_id, timeout=20.0):
+    import time
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        d = client.get(f"/api/jobs/{job_id}/deliveries").json()
+        if d["status"] != "pending":
+            return d
+        time.sleep(0.05)
+    raise AssertionError("webhook delivery did not finish")
+
+
+def _repair(client, file_id, **extra):
+    r = client.post("/api/optimize/repair", json={"file_id": file_id, **extra})
+    assert r.status_code == 200, r.text
+    return r.json()["job_id"]
+
+
+def test_webhook_delivered_signed_via_request_body(client, uploaded, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+
+    import httpx
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    _mock_webhooks(monkeypatch, handler)
+    job_id = _repair(
+        client,
+        uploaded["file_id"],
+        callback_url="https://hooks.example.test/folio?x=1",
+        callback_secret="s3cret-for-tests",
+    )
+    d = _wait_deliveries(client, job_id)
+    assert d["status"] == "delivered"
+    assert d["callback_url"] == "https://hooks.example.test/folio?x=1"
+    assert len(d["attempts"]) == 1
+    assert d["attempts"][0]["status_code"] == 200 and d["attempts"][0]["signed"]
+
+    req = seen[0]
+    # Pinned to the vetted IP; the real host travels in Host / SNI.
+    assert req.url.host == "93.184.216.34" and req.url.path == "/folio" and req.url.params["x"] == "1"
+    assert req.headers["host"] == "hooks.example.test"
+    assert req.extensions.get("sni_hostname") == "hooks.example.test"
+    payload = json.loads(req.content)
+    assert payload["job_id"] == job_id and payload["state"] == "done" and payload["result"]["outputs"]
+    assert req.headers["x-folio-event"] == "job.done"
+    assert req.headers["x-folio-job-id"] == job_id
+    expected = "sha256=" + hmac.new(b"s3cret-for-tests", req.content, hashlib.sha256).hexdigest()
+    assert req.headers["x-folio-signature"] == expected
+
+
+def test_webhook_retries_with_backoff_then_succeeds(client, uploaded, monkeypatch):
+    import httpx
+
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(calls) == 1:
+            raise httpx.ConnectError("refused")
+        if len(calls) == 2:
+            return httpx.Response(503)
+        return httpx.Response(204)
+
+    _mock_webhooks(monkeypatch, handler)
+    monkeypatch.setenv("FOLIO_WEBHOOK_SECRET", "server-wide-secret")
+    d = _wait_deliveries(client, _repair(client, uploaded["file_id"], callback_url="https://h.example.test/"))
+    assert d["status"] == "delivered"
+    assert [a["attempt"] for a in d["attempts"]] == [1, 2, 3]
+    assert d["attempts"][0]["error"].startswith("ConnectError")
+    assert d["attempts"][1]["status_code"] == 503
+    assert all(a["signed"] for a in d["attempts"])  # FOLIO_WEBHOOK_SECRET fallback
+    assert "x-folio-signature" in calls[-1].headers
+
+
+def test_webhook_gives_up_after_three_retries_and_on_4xx(client, uploaded, monkeypatch):
+    import httpx
+
+    _mock_webhooks(monkeypatch, lambda req: httpx.Response(500))
+    monkeypatch.delenv("FOLIO_WEBHOOK_SECRET", raising=False)
+    d = _wait_deliveries(client, _repair(client, uploaded["file_id"], callback_url="https://h.example.test/"))
+    assert d["status"] == "failed" and len(d["attempts"]) == 4  # 1 try + 3 retries
+    assert not d["attempts"][0]["signed"]
+
+    _mock_webhooks(monkeypatch, lambda req: httpx.Response(410))
+    d = _wait_deliveries(client, _repair(client, uploaded["file_id"], callback_url="https://h.example.test/"))
+    assert d["status"] == "failed" and len(d["attempts"]) == 1  # a 4xx is not retried
+
+
+def test_webhook_on_job_error_and_explicit_submit_args(client, monkeypatch):
+    import json
+
+    import httpx
+
+    from app.jobs import jobs
+
+    got = []
+
+    def handler(req):
+        got.append(json.loads(req.content))
+        return httpx.Response(200)
+
+    _mock_webhooks(monkeypatch, handler)
+
+    def boom(progress):
+        raise RuntimeError("kaput")
+
+    job = jobs.submit(boom, callback_url="https://h.example.test/hook")
+    d = _wait_deliveries(client, job.job_id)
+    assert d["status"] == "delivered"
+    assert got[0]["state"] == "error" and "kaput" in got[0]["error"]
+
+
+@pytest.mark.parametrize(
+    "url,resolve_to",
+    [
+        ("http://127.0.0.1/hook", "127.0.0.1"),
+        ("http://169.254.169.254/latest", "169.254.169.254"),
+        ("https://intranet.example.test/hook", "10.1.2.3"),  # public-looking name, private DNS answer
+        ("https://cgnat.example.test/hook", "100.64.0.9"),
+        ("http://localhost:8000/hook", "93.184.216.34"),
+        ("http://[::ffff:127.0.0.1]/hook", "127.0.0.1"),
+    ],
+)
+def test_webhook_ssrf_blocked(client, uploaded, monkeypatch, url, resolve_to):
+    import httpx
+
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200)
+
+    _mock_webhooks(monkeypatch, handler, resolve_to=resolve_to)
+    d = _wait_deliveries(client, _repair(client, uploaded["file_id"], callback_url=url))
+    assert d["status"] == "failed" and len(d["attempts"]) == 1  # blocked attempts are not retried
+    assert d["attempts"][0]["error"].startswith("Blocked")
+    assert calls == []
+
+
+def test_webhook_rejects_bad_callback_url_up_front(client, uploaded):
+    for bad in ["ftp://example.com/x", "not a url", "https://user:pw@example.com/"]:
+        r = client.post("/api/optimize/repair", json={"file_id": uploaded["file_id"], "callback_url": bad})
+        assert r.status_code == 400, bad
+        assert "callback_url" in r.json()["detail"]
+
+
+def test_webhook_redirect_not_followed(client, uploaded, monkeypatch):
+    import httpx
+
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(302, headers={"location": "http://10.0.0.1/"})
+
+    _mock_webhooks(monkeypatch, handler)
+    d = _wait_deliveries(client, _repair(client, uploaded["file_id"], callback_url="https://h.example.test/"))
+    assert d["status"] == "failed" and len(calls) == 1
+    assert "Redirects" in d["attempts"][0]["error"]
+
+
+def test_job_without_callback_has_no_deliveries(client, uploaded):
+    job_id = _repair(client, uploaded["file_id"])
+    d = client.get(f"/api/jobs/{job_id}/deliveries").json()
+    assert d == {"job_id": job_id, "callback_url": None, "status": "none", "attempts": []}
+    assert client.get("/api/jobs/nope/deliveries").status_code == 404
+
+
+def test_callback_does_not_leak_between_requests(client, uploaded, monkeypatch):
+    import httpx
+
+    _mock_webhooks(monkeypatch, lambda req: httpx.Response(200))
+    first = _repair(client, uploaded["file_id"], callback_url="https://h.example.test/")
+    second = _repair(client, uploaded["file_id"])
+    _wait_deliveries(client, first)
+    assert client.get(f"/api/jobs/{second}/deliveries").json()["status"] == "none"
+
+
+def test_webhook_uses_owner_stored_secret(client, uploaded, monkeypatch):
+    import hashlib
+    import hmac
+
+    import httpx
+
+    seen = []
+
+    def handler(req):
+        seen.append(req)
+        return httpx.Response(200)
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "supabase_url", "")  # self-hosted: the secret is keyed by the caller
+    _mock_webhooks(monkeypatch, handler)
+    monkeypatch.delenv("FOLIO_WEBHOOK_SECRET", raising=False)
+    r = client.put("/api/developer/webhook-secret", json={"secret": "owner-secret-0123456789"})
+    assert r.status_code == 200, r.text
+    try:
+        d = _wait_deliveries(client, _repair(client, uploaded["file_id"], callback_url="https://h.example.test/"))
+        assert d["status"] == "delivered"
+        expected = "sha256=" + hmac.new(b"owner-secret-0123456789", seen[0].content, hashlib.sha256).hexdigest()
+        assert seen[0].headers["x-folio-signature"] == expected
+    finally:
+        client.delete("/api/developer/webhook-secret")

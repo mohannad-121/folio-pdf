@@ -5,7 +5,9 @@ exposes a module-level ``router`` (an ``APIRouter``) is auto-registered, so
 adding a tool means adding one file — nothing else to wire up.
 
 Tool routers are included with the :func:`app.entitlements.enforce_tool` dependency, so plan
-gating applies to every tool (including new ones) without touching the tool modules.
+gating applies to every tool (including new ones) without touching the tool modules. The
+:func:`app.jobs.capture_callback` dependency likewise lets every job-returning endpoint accept an
+optional ``callback_url`` (job webhooks).
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from fastapi import APIRouter, Depends, FastAPI
 
 from .. import auth, billing, plans
 from ..entitlements import enforce_tool
+from ..jobs import capture_callback
 from . import files
 
 log = logging.getLogger("folio")
@@ -43,7 +46,11 @@ def register_all(app: FastAPI) -> list[str]:
         _merge_plan_metadata(mod)
         router = getattr(mod, "router", None)
         if isinstance(router, APIRouter):
-            app.include_router(router, dependencies=[Depends(enforce_tool)])
+            # Unmapped POSTs under any tool area fall back to the paid default tier, not free.
+            parts = router.prefix.strip("/").split("/")
+            if len(parts) >= 2 and parts[0] == "api" and parts[1] not in plans.GATED_AREAS:
+                plans.GATED_AREAS = (*plans.GATED_AREAS, parts[1])
+            app.include_router(router, dependencies=[Depends(enforce_tool), Depends(capture_callback)])
             registered.append(mod_info.name)
     return registered
 

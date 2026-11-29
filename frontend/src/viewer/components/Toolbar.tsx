@@ -1,15 +1,25 @@
 import clsx from 'clsx'
 import {
+  ArrowLeft,
   ArrowUpRight,
+  BookmarkPlus,
+  BookOpen,
+  Presentation as PresentationIcon,
+  TextInitial,
   Circle,
   Download,
+  Ellipsis,
   Eraser,
+  Eye,
   FileSignature,
   FormInput,
+  Globe,
   Hand,
+  HelpCircle,
   Highlighter,
   Image as ImageIcon,
   Info,
+  Keyboard,
   LayoutGrid,
   Link2,
   Minus,
@@ -22,6 +32,9 @@ import {
   Save,
   Scissors,
   Search,
+  Settings2,
+  Share2,
+  Sparkles,
   Square,
   Stamp,
   StickyNote,
@@ -33,11 +46,19 @@ import {
   Volume2,
   WrapText,
 } from 'lucide-react'
-import { useState } from 'react'
-import { FONT_OPTIONS } from '../fonts'
+import { Fragment, useState, type ReactNode } from 'react'
+import { useT, type TFunction } from '../../lib/i18n'
+import { useShell } from '../shell'
+import { useShortcuts, useShortcutLabel, formatCombo, effectiveKeys, type CommandId, type Bindings } from '../shortcuts'
 import { INK_COLORS, MARKUP_COLORS, STAMP_PRESETS, stampSubtext, useDirtyCount, useViewer } from '../store'
-import type { FieldType, FontName, MarkupType, Mode, ShapeType } from '../types'
+import { TOOLBAR_META, useToolbarConfig, type ToolbarItemId } from '../toolbarConfig'
+import type { FieldType, MarkupType, Mode, ShapeType } from '../types'
+import { openFindReplace, openSpelling } from '../editing'
+import TextStyleControls from './TextStyleControls'
+import { enterPresentation } from '../presentation'
+import { PopoverButton } from './Popover'
 import { ColorSwatches, Divider, IconButton, Toggle, inputCls } from './ui'
+import ViewMenu, { ViewMenuContent } from './ViewMenu'
 
 export interface ToolbarActions {
   save: () => void
@@ -46,9 +67,31 @@ export interface ToolbarActions {
   saving: boolean
 }
 
-export default function Toolbar({ actions }: { actions: ToolbarActions }) {
+const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
+
+/** One clickable control of a toolbar item (groups like Markup have several). */
+interface Entry {
+  key: string
+  label: string
+  icon: ReactNode
+  onClick: () => void
+  active?: boolean
+  disabled?: boolean
+  shortcut?: string
+}
+
+interface ItemRender {
+  entries: Entry[]
+  /** Replaces the entries on the toolbar (popover buttons, spacer). */
+  node?: ReactNode
+  /** Shown inside the "More" menu instead of running an entry (View options). */
+  panel?: (close: () => void) => ReactNode
+}
+
+/** Everything the toolbar can show, built from the current state. */
+function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
+  const t = useT()
   const mode = useViewer((s) => s.mode)
-  const setMode = useViewer((s) => s.setMode)
   const markupType = useViewer((s) => s.markupType)
   const shapeType = useViewer((s) => s.shapeType)
   const sidebarOpen = useViewer((s) => s.sidebarOpen)
@@ -56,83 +99,147 @@ export default function Toolbar({ actions }: { actions: ToolbarActions }) {
   const canUndo = useViewer((s) => s.past.length > 0)
   const canRedo = useViewer((s) => s.future.length > 0)
   const hasForms = useViewer((s) => s.info?.has_forms ?? false)
-  const dirty = useDirtyCount()
+  const readAloud = useViewer((s) => s.dialog === 'readaloud')
+  const reflow = useShell((s) => s.reflow)
+  const overrides = useShortcuts((s) => s.overrides)
+  const key = (id: CommandId) => keyOf(id, overrides)
+  const v = useViewer.getState
 
-  const m = (target: Mode, label: string, icon: React.ReactNode, shortcut?: string, extra?: () => void) => (
-    <IconButton
-      key={target + label}
-      label={label}
-      shortcut={shortcut}
-      active={mode === target}
-      onClick={() => {
-        extra?.()
-        setMode(target)
-      }}
-    >
-      {icon}
-    </IconButton>
-  )
+  const modeEntry = (target: Mode, label: string, icon: ReactNode, cmd?: CommandId): Entry => ({
+    key: target,
+    label,
+    icon,
+    shortcut: cmd ? key(cmd) : undefined,
+    active: mode === target,
+    onClick: () => v().setMode(target),
+  })
+  const markupIcons: Record<MarkupType, ReactNode> = {
+    highlight: <Highlighter size={17} />,
+    underline: <Underline size={17} />,
+    strikeout: <Strikethrough size={17} />,
+    squiggly: <WrapText size={17} />,
+  }
+  const markupLabels: Record<MarkupType, string> = { highlight: t('v.highlight'), underline: t('v.underline'), strikeout: t('v.strikeout'), squiggly: t('v.squiggly') }
+  const shapes: { t: ShapeType; label: string; icon: ReactNode }[] = [
+    { t: 'rect', label: t('v.rect'), icon: <Square size={17} /> },
+    { t: 'ellipse', label: t('v.ellipse'), icon: <Circle size={17} /> },
+    { t: 'line', label: t('v.line'), icon: <Minus size={17} /> },
+    { t: 'arrow', label: t('v.arrow'), icon: <ArrowUpRight size={17} /> },
+  ]
+  const one = (e: Entry): ItemRender => ({ entries: [e] })
+
+  return {
+    sidebar: one({ key: 'sidebar', label: t('v.sidebar'), icon: <PanelLeft size={17} />, active: sidebarOpen, shortcut: key('sidebar'), onClick: () => v().setSidebar(!sidebarOpen) }),
+    select: one(modeEntry('select', t('v.select'), <MousePointer2 size={17} />, 'tool-select')),
+    hand: one(modeEntry('hand', t('v.pan'), <Hand size={17} />, 'tool-hand')),
+    markup: {
+      entries: (Object.keys(markupLabels) as MarkupType[]).map((m) => ({
+        key: `markup-${m}`,
+        label: markupLabels[m],
+        icon: markupIcons[m],
+        shortcut: m === 'highlight' ? key('tool-highlight') : undefined,
+        active: mode === 'markup' && markupType === m,
+        onClick: () => {
+          v().setMarkupType(m)
+          v().setMode('markup')
+        },
+      })),
+    },
+    draw: one(modeEntry('draw', t('v.draw'), <Pen size={17} />, 'tool-draw')),
+    eraser: one(modeEntry('eraser', t('v.eraser'), <Eraser size={17} />)),
+    shapes: {
+      entries: shapes.map((d) => ({
+        key: `shape-${d.t}`,
+        label: d.label,
+        icon: d.icon,
+        active: mode === 'shape' && shapeType === d.t,
+        onClick: () => {
+          v().setShapeType(d.t)
+          v().setMode('shape')
+        },
+      })),
+    },
+    text: one(modeEntry('text', t('v.addText'), <Type size={17} />, 'tool-text')),
+    'edit-text': one(modeEntry('edit-text', t('v.editText'), <TextCursorInput size={17} />, 'tool-edit-text')),
+    note: one(modeEntry('note', t('v.note'), <StickyNote size={17} />, 'tool-note')),
+    image: one(modeEntry('image', t('v.image'), <ImageIcon size={17} />, 'tool-image')),
+    link: one(modeEntry('link', t('v.link'), <Link2 size={17} />, 'tool-link')),
+    redact: one(modeEntry('redact', t('v.redact'), <Scissors size={17} />, 'tool-redact')),
+    sign: one(modeEntry('sign', t('v.sign'), <FileSignature size={17} />, 'tool-sign')),
+    stamp: one(modeEntry('stamp', t('v.stamp'), <Stamp size={17} />, 'tool-stamp')),
+    forms: one(modeEntry('forms', hasForms ? t('v.formsFill') : t('v.formsAdd'), <FormInput size={17} />, 'tool-forms')),
+    organize: one(modeEntry('organize', t('v.organize'), <LayoutGrid size={17} />, 'tool-organize')),
+    spacer: { entries: [], node: <span className="min-w-2 flex-1" aria-hidden /> },
+    present: one({ key: 'present', label: t('v.present'), icon: <PresentationIcon size={17} />, shortcut: key('present'), onClick: () => void enterPresentation() }),
+    reflow: one({ key: 'reflow', label: reflow ? t('v.reflowBack') : t('v.reflow'), icon: <TextInitial size={17} />, active: reflow, onClick: () => useShell.getState().setReflow(!reflow) }),
+    bookmark: one({ key: 'bookmark', label: t('v.bookmark'), icon: <BookmarkPlus size={17} />, shortcut: key('bookmark'), onClick: () => v().setDialog('bookmark') }),
+    view: {
+      entries: [{ key: 'view', label: t('v.viewOptions'), icon: <Eye size={17} />, onClick: () => undefined }],
+      node: <ViewMenu />,
+      panel: (close) => <ViewMenuContent close={close} />,
+    },
+    undo: one({ key: 'undo', label: t('v.undo'), icon: <Undo2 size={17} />, shortcut: key('undo'), disabled: !canUndo, onClick: () => v().undo() }),
+    redo: one({ key: 'redo', label: t('v.redo'), icon: <Redo2 size={17} />, shortcut: key('redo'), disabled: !canRedo, onClick: () => v().redo() }),
+    search: one({ key: 'search', label: t('v.search'), icon: <Search size={17} />, shortcut: key('find'), onClick: () => v().setSidebar(true, 'search') }),
+    readaloud: one({ key: 'readaloud', label: t('v.readAloud'), icon: <Volume2 size={17} />, active: readAloud, onClick: () => v().setDialog(readAloud ? null : 'readaloud') }),
+    info: one({ key: 'info', label: t('v.info'), icon: <Info size={17} />, onClick: () => v().setDialog('info') }),
+    'open-url': one({ key: 'open-url', label: t('v.openUrl'), icon: <Globe size={17} />, shortcut: formatCombo('Ctrl+Shift+O'), onClick: () => useShell.getState().setUrlDialog({ initial: '' }) }),
+    print: one({ key: 'print', label: t('v.print'), icon: <Printer size={17} />, shortcut: key('print'), onClick: actions.print }),
+    download: one({ key: 'download', label: t('v.download'), icon: <Download size={17} />, shortcut: key('download'), onClick: actions.download }),
+    props: one({ key: 'props', label: t('v.props'), icon: <PanelRight size={17} />, active: propsOpen, onClick: () => v().setPropsOpen(!propsOpen) }),
+  }
+}
+
+function keyOf(id: CommandId, overrides: Bindings): string | undefined {
+  const k = effectiveKeys(id, overrides)[0]
+  return k ? formatCombo(k) : undefined
+}
+
+export default function Toolbar({ actions }: { actions: ToolbarActions }) {
+  const t = useT()
+  const dirty = useDirtyCount()
+  const order = useToolbarConfig((s) => s.order)
+  const hiddenList = useToolbarConfig((s) => s.hidden)
+  const overrides = useShortcuts((s) => s.overrides)
+  const items = useItems(actions)
+  const hidden = new Set(hiddenList)
+  const visible = order.filter((id) => !hidden.has(id))
+  const overflow = order.filter((id) => hidden.has(id) && id !== 'spacer')
 
   return (
     <div className="flex flex-col border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
-      <div className="flex h-11 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
-        <IconButton label="Toggle sidebar" active={sidebarOpen} onClick={() => useViewer.getState().setSidebar(!sidebarOpen)}>
-          <PanelLeft size={17} />
+      <div role="toolbar" aria-label={t('v.toolbarLabel')} className="flex h-11 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
+        {visible.map((id, i) => {
+          const prev = visible[i - 1]
+          const meta = TOOLBAR_META[id]
+          // Dividers separate groups, but never next to the flexible space or at the edges.
+          const divide = prev && prev !== 'spacer' && id !== 'spacer' && TOOLBAR_META[prev].group !== meta.group
+          const it = items[id]
+          return (
+            <Fragment key={id}>
+              {divide && <Divider />}
+              {it.node ?? it.entries.map((e) => <EntryButton key={e.key} e={e} />)}
+            </Fragment>
+          )
+        })}
+        {!visible.includes('spacer') && <span className="min-w-2 flex-1" aria-hidden />}
+        {overflow.length > 0 && <MoreMenu ids={overflow} items={items} t={t} />}
+        <IconButton label="Share & embed" onClick={() => useViewer.getState().setDialog('embed')}>
+          <Share2 size={17} />
         </IconButton>
-        <Divider />
-        {m('select', 'Select', <MousePointer2 size={17} />, 'V')}
-        {m('hand', 'Pan', <Hand size={17} />, 'H')}
-        <Divider />
-        <MarkupButton current={markupType} active={mode === 'markup'} />
-        {m('draw', 'Draw', <Pen size={17} />, 'D')}
-        {m('eraser', 'Eraser', <Eraser size={17} />)}
-        <ShapeButton current={shapeType} active={mode === 'shape'} />
-        {m('text', 'Add text', <Type size={17} />, 'T')}
-        {m('edit-text', 'Edit existing text', <TextCursorInput size={17} />, 'E')}
-        {m('note', 'Sticky note', <StickyNote size={17} />, 'N')}
-        {m('image', 'Insert image', <ImageIcon size={17} />, 'I')}
-        {m('link', 'Link', <Link2 size={17} />, 'L')}
-        <Divider />
-        {m('redact', 'Redact', <Scissors size={17} />, 'R')}
-        {m('sign', 'Sign', <FileSignature size={17} />, 'S')}
-        {m('stamp', 'Stamp', <Stamp size={17} />, 'P')}
-        {m('forms', hasForms ? 'Fill & edit forms' : 'Add form fields', <FormInput size={17} />, 'F')}
-        {m('organize', 'Organize pages', <LayoutGrid size={17} />, 'O')}
-        <span className="flex-1" />
-        <IconButton label="Undo" shortcut="Ctrl+Z" disabled={!canUndo} onClick={() => useViewer.getState().undo()}>
-          <Undo2 size={17} />
+        <IconButton label={t('v.customize')} onClick={() => useViewer.getState().setDialog('customize-toolbar')}>
+          <Settings2 size={17} />
         </IconButton>
-        <IconButton label="Redo" shortcut="Ctrl+Y" disabled={!canRedo} onClick={() => useViewer.getState().redo()}>
-          <Redo2 size={17} />
-        </IconButton>
-        <Divider />
-        <IconButton label="Search" shortcut="Ctrl+F" onClick={() => useViewer.getState().setSidebar(true, 'search')}>
-          <Search size={17} />
-        </IconButton>
-        <IconButton label="Read aloud" active={useViewer((s) => s.dialog === 'readaloud')} onClick={() => useViewer.getState().setDialog(useViewer.getState().dialog === 'readaloud' ? null : 'readaloud')}>
-          <Volume2 size={17} />
-        </IconButton>
-        <IconButton label="Document info" onClick={() => useViewer.getState().setDialog('info')}>
-          <Info size={17} />
-        </IconButton>
-        <IconButton label="Print" shortcut="Ctrl+P" onClick={actions.print}>
-          <Printer size={17} />
-        </IconButton>
-        <IconButton label="Download" onClick={actions.download}>
-          <Download size={17} />
-        </IconButton>
-        <IconButton label="Properties panel" active={propsOpen} onClick={() => useViewer.getState().setPropsOpen(!propsOpen)}>
-          <PanelRight size={17} />
-        </IconButton>
+        <HelpMenu t={t} shortcutsKey={keyOf('shortcuts', overrides)} />
         <button
           type="button"
           onClick={actions.save}
           disabled={actions.saving || dirty === 0}
-          className={clsx('ml-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition', dirty > 0 ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500', actions.saving && 'opacity-60')}
-          title="Save changes (Ctrl+S)"
+          className={clsx('ms-1 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium transition', dirty > 0 ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500', actions.saving && 'opacity-60')}
+          title={t('v.saveTitle', { key: keyOf('save', overrides) ?? '' })}
         >
           <Save size={15} />
-          {actions.saving ? 'Saving…' : dirty > 0 ? `Save (${dirty})` : 'Save'}
+          {actions.saving ? t('v.saving') : dirty > 0 ? t('v.saveN', { count: dirty }) : t('v.save')}
         </button>
       </div>
       <ModeOptions />
@@ -140,59 +247,131 @@ export default function Toolbar({ actions }: { actions: ToolbarActions }) {
   )
 }
 
-function MarkupButton({ current, active }: { current: MarkupType; active: boolean }) {
-  const icons: Record<MarkupType, React.ReactNode> = {
-    highlight: <Highlighter size={17} />,
-    underline: <Underline size={17} />,
-    strikeout: <Strikethrough size={17} />,
-    squiggly: <WrapText size={17} />,
-  }
-  const labels: Record<MarkupType, string> = { highlight: 'Highlight', underline: 'Underline', strikeout: 'Strikeout', squiggly: 'Squiggly' }
+function EntryButton({ e }: { e: Entry }) {
   return (
-    <div className="flex items-center">
-      {(Object.keys(labels) as MarkupType[]).map((t) => (
-        <IconButton
-          key={t}
-          label={labels[t]}
-          shortcut={t === 'highlight' ? 'Shift+H' : undefined}
-          active={active && current === t}
-          onClick={() => {
-            const s = useViewer.getState()
-            s.setMarkupType(t)
-            s.setMode('markup')
-          }}
-        >
-          {icons[t]}
-        </IconButton>
-      ))}
-    </div>
+    <IconButton label={e.label} shortcut={e.shortcut} active={e.active} disabled={e.disabled} onClick={e.onClick}>
+      {e.icon}
+    </IconButton>
   )
 }
 
-function ShapeButton({ current, active }: { current: ShapeType; active: boolean }) {
-  const defs: { t: ShapeType; label: string; icon: React.ReactNode }[] = [
-    { t: 'rect', label: 'Rectangle', icon: <Square size={17} /> },
-    { t: 'ellipse', label: 'Ellipse', icon: <Circle size={17} /> },
-    { t: 'line', label: 'Line', icon: <Minus size={17} /> },
-    { t: 'arrow', label: 'Arrow', icon: <ArrowUpRight size={17} /> },
-  ]
+/** Arrow keys move between the rows of a menu panel. */
+function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
+  const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-menu-row]:not([disabled])'))
+  if (!rows.length) return
+  e.preventDefault()
+  const i = rows.indexOf(document.activeElement as HTMLElement)
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : e.key === 'ArrowDown' ? (i + 1) % rows.length : (i - 1 + rows.length) % rows.length
+  rows[next]?.focus()
+}
+
+const rowCls = 'flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-xs hover:bg-neutral-100 focus-visible:bg-neutral-100 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-neutral-800 dark:focus-visible:bg-neutral-800'
+
+function MenuRow({ icon, label, shortcut, active, disabled, onClick }: { icon: ReactNode; label: string; shortcut?: string; active?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <div className="flex items-center">
-      {defs.map((d) => (
-        <IconButton
-          key={d.t}
-          label={d.label}
-          active={active && current === d.t}
-          onClick={() => {
-            const s = useViewer.getState()
-            s.setShapeType(d.t)
-            s.setMode('shape')
-          }}
-        >
-          {d.icon}
-        </IconButton>
-      ))}
-    </div>
+    <button type="button" data-menu-row aria-pressed={active} disabled={disabled} onClick={onClick} className={clsx(rowCls, active && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200')}>
+      <span className="grid size-5 shrink-0 place-items-center [&>svg]:size-4">{icon}</span>
+      <span className="flex-1 truncate">{label}</span>
+      {shortcut && <kbd className="rounded border border-neutral-200 px-1 font-sans text-[10px] text-neutral-400 dark:border-neutral-700">{shortcut}</kbd>}
+    </button>
+  )
+}
+
+/** Hidden toolbar items, one click away. */
+function MoreMenu({ ids, items, t }: { ids: ToolbarItemId[]; items: Record<ToolbarItemId, ItemRender>; t: TFunction }) {
+  const [panel, setPanel] = useState<ToolbarItemId | null>(null)
+  const active = ids.some((id) => items[id].entries.some((e) => e.active))
+  return (
+    <PopoverButton label={t('v.more')} icon={<Ellipsis size={17} />} active={active} align="right" panelClassName="w-64 p-1.5" onOpenChange={(o) => !o && setPanel(null)}>
+      {(close) => {
+        const p = panel ? items[panel].panel : undefined
+        if (panel && p) {
+          return (
+            <div>
+              <button type="button" onClick={() => setPanel(null)} className={clsx(rowCls, 'mb-1 font-medium')}>
+                <ArrowLeft size={14} className="rtl:rotate-180" /> {t(TOOLBAR_META[panel].label)}
+              </button>
+              <div className="px-1.5 pb-1.5">
+                {p(() => {
+                  setPanel(null)
+                  close()
+                })}
+              </div>
+            </div>
+          )
+        }
+        return (
+          <div role="menu" aria-label={t('v.more')} onKeyDown={menuKeys} className="flex flex-col">
+            {ids.map((id, gi) => {
+              const it = items[id]
+              const divide = gi > 0 && TOOLBAR_META[ids[gi - 1]].group !== TOOLBAR_META[id].group
+              return (
+                <Fragment key={id}>
+                  {divide && <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />}
+                  {it.panel ? (
+                    <MenuRow icon={it.entries[0]?.icon} label={`${t(TOOLBAR_META[id].label)}…`} onClick={() => setPanel(id)} />
+                  ) : (
+                    it.entries.map((e) => (
+                      <MenuRow
+                        key={e.key}
+                        icon={e.icon}
+                        label={e.label}
+                        shortcut={e.shortcut}
+                        active={e.active}
+                        disabled={e.disabled}
+                        onClick={() => {
+                          close()
+                          e.onClick()
+                        }}
+                      />
+                    ))
+                  )}
+                </Fragment>
+              )
+            })}
+            <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
+            <MenuRow
+              icon={<Settings2 />}
+              label={t('v.customize')}
+              onClick={() => {
+                close()
+                useViewer.getState().setDialog('customize-toolbar')
+              }}
+            />
+          </div>
+        )
+      }}
+    </PopoverButton>
+  )
+}
+
+function HelpMenu({ t, shortcutsKey }: { t: TFunction; shortcutsKey?: string }) {
+  const open = (d: 'shortcuts' | 'customize-toolbar' | 'whats-new', close: () => void) => {
+    close()
+    useViewer.getState().setDialog(d)
+  }
+  return (
+    <PopoverButton label={t('v.help')} icon={<HelpCircle size={17} />} align="right" panelClassName="w-60 p-1.5">
+      {(close) => (
+        <div role="menu" aria-label={t('v.help')} onKeyDown={menuKeys} className="flex flex-col">
+          <MenuRow icon={<Keyboard />} label={t('v.shortcuts')} shortcut={shortcutsKey} onClick={() => open('shortcuts', close)} />
+          <MenuRow icon={<Settings2 />} label={t('v.customize')} onClick={() => open('customize-toolbar', close)} />
+          <MenuRow icon={<Sparkles />} label={t('v.whatsNew')} onClick={() => open('whats-new', close)} />
+          <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
+          <MenuRow
+            icon={<BookOpen />}
+            label={t('v.docs')}
+            onClick={() => {
+              close()
+              const bridge = window.folioDesktop
+              if (bridge) void bridge.openExternal(README_URL)
+              else window.open(README_URL, '_blank', 'noopener')
+            }}
+          />
+        </div>
+      )}
+    </PopoverButton>
   )
 }
 
@@ -256,7 +435,7 @@ function ModeOptions() {
         </div>
       )
     case 'edit-text':
-      return <div className={row}>{hint('Hover a line of text and click to retype it. Click an image to replace or delete it.')}</div>
+      return <EditTextOptions row={row} hint={hint} />
     case 'note':
       return <div className={row}>{hint('Click on the page to add a sticky note')}</div>
     case 'image':
@@ -418,13 +597,7 @@ function FontControls() {
   }
   return (
     <>
-      <select value={style.font} onChange={(e) => setStyle({ font: e.target.value as FontName })} className={clsx(inputCls, 'h-7 w-36 max-w-36 shrink-0 py-0 text-xs')}>
-        {FONT_OPTIONS.map((f) => (
-          <option key={f.v} value={f.v}>
-            {f.label}
-          </option>
-        ))}
-      </select>
+      <TextStyleControls size="sm" value={{ font: style.font, underline: style.underline, strike: style.strike }} onChange={(p) => setStyle(p)} />
       <input
         type="number"
         min={4}
@@ -441,5 +614,41 @@ function FontControls() {
       />
       <ColorSwatches colors={['#000000', '#1f3df5', '#e11d48', '#16a34a', '#525252']} value={style.color} onChange={(c) => setStyle({ color: c })} size="sm" />
     </>
+  )
+}
+
+function EditTextOptions({ row, hint }: { row: string; hint: (t: string) => React.ReactNode }) {
+  const unit = useViewer((s) => s.textEditUnit)
+  const setUnit = useViewer((s) => s.setTextEditUnit)
+  const spelling = useViewer((s) => s.spelling.status)
+  const t = useT()
+  const frKey = useShortcutLabel('find-replace')
+  const seg = (v: typeof unit, label: string, tip: string) => (
+    <button
+      key={v}
+      type="button"
+      aria-pressed={unit === v}
+      title={tip}
+      onClick={() => setUnit(v)}
+      className={clsx('rounded-md px-2 py-0.5', unit === v ? 'bg-brand-100 font-medium text-brand-700 dark:bg-brand-900/50 dark:text-brand-200' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800')}
+    >
+      {label}
+    </button>
+  )
+  const btn = 'shrink-0 rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800'
+  return (
+    <div className={row}>
+      <div className="flex shrink-0 items-center gap-0.5 rounded-md border border-neutral-200 p-0.5 dark:border-neutral-700" role="group" aria-label="Edit unit">
+        {seg('line', 'Line', 'Click a line to retype it')}
+        {seg('block', 'Paragraph', 'Click a paragraph to edit it as a whole (keeps line breaks and lists)')}
+      </div>
+      <button type="button" className={btn} onClick={openFindReplace} title={frKey ? `${t('v.findReplace')} (${frKey})` : t('v.findReplace')}>
+        {t('v.findReplace')}…
+      </button>
+      <button type="button" className={btn} onClick={() => openSpelling(true)} disabled={spelling === 'running'} title="Check the spelling of the whole document">
+        {spelling === 'running' ? 'Checking…' : 'Check spelling'}
+      </button>
+      {hint(unit === 'line' ? 'Click a line of text to retype it. Click an image to crop, turn, adjust or replace it.' : 'Click a paragraph to edit it; Ctrl+Enter applies. Lists continue on Enter.')}
+    </div>
   )
 }

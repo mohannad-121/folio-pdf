@@ -9,7 +9,8 @@ import { useNavigate } from 'react-router-dom'
 import { renderUrl } from '../../lib/api'
 import { applyEdits, reorderPages } from '../api'
 import { newId } from '../ops'
-import { pageOrderOf, useViewer } from '../store'
+import { useShell } from '../shell'
+import { docStore, pageOrderOf, useViewer } from '../store'
 import type { EditOp } from '../types'
 import { btnCls, btnPrimaryCls, IconButton, Spinner } from './ui'
 
@@ -94,10 +95,17 @@ export default function OrganizeGrid() {
         res = await applyEdits(outId, blanks.reverse(), false)
         outId = res.outputs[0]?.file_id ?? outId
       }
-      for (const w of res.warnings ?? []) s.notify('warning', w)
       s.clearEdits()
-      s.notify('success', 'Pages reorganised')
-      navigate(`/view/${outId}${window.location.search}`)
+      // Same tab, new file (like saving): bookmarks and the current page follow their pages.
+      const newPos = new Map<number, number>()
+      items.forEach((it, i) => {
+        if (it.source != null && !newPos.has(it.source)) newPos.set(it.source, i + 1)
+      })
+      useShell.getState().replaceTab(fileId, outId, (p) => newPos.get(p) ?? null)
+      const next = docStore(outId)?.getState()
+      for (const w of res.warnings ?? []) next?.notify('warning', w)
+      next?.notify('success', 'Pages reorganised')
+      if (useShell.getState().activeId === outId) navigate(`/view/${outId}${window.location.search}`, { replace: true })
     } catch (e) {
       s.notify('error', `Reorganise failed: ${(e as Error).message}`)
     } finally {

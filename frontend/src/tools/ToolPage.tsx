@@ -23,6 +23,7 @@ import { optionTier, TIER_META, tierCovers, type Tier } from '../lib/plans'
 import { handleGatingError, openUpgrade } from '../lib/upgrade'
 import { useRecentFiles, type RecentFile } from './store'
 import { inputFromFileOut, isPdfType, nextLocalId, type InputFile, type OptionValues } from './types'
+import { useT } from '../lib/i18n'
 
 const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
@@ -63,6 +64,7 @@ function adjustForTier(tool: ToolDef, values: OptionValues, tier: Tier, touched:
 }
 
 function ToolPageInner({ tool }: { tool: ToolDef }) {
+  const t = useT()
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -189,11 +191,11 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
           .catch((e: unknown) => {
             const msg = e instanceof Error ? e.message : 'Upload failed'
             patch(entry.localId, { status: 'error', error: msg })
-            if (!handleGatingError(e)) toast.error('Upload failed', `${entry.name}: ${msg}`)
+            if (!handleGatingError(e)) toast.error(t('tool.uploadFailed'), `${entry.name}: ${msg}`)
           })
       })
     },
-    [addRecent, goToViewer, isPair, limit, multiple, patch, tool.opensViewer],
+    [addRecent, goToViewer, isPair, limit, multiple, patch, t, tool.opensViewer],
   )
 
   const removeFile = useCallback((localId: string) => {
@@ -344,7 +346,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
   }
 
   const related = TOOLS.filter((t) => t.category === tool.category && t.id !== tool.id)
-  const runLabel = multiple && ready.length > 1 ? `Process ${ready.length} files` : tool.name
+  const runLabel = multiple && ready.length > 1 ? t('tool.processFiles', { count: ready.length }) : tool.name
   const onValidity = useCallback((key: string, ok: boolean) => setInvalid((m) => (m[key] === !ok ? m : { ...m, [key]: !ok })), [])
 
   return (
@@ -353,9 +355,9 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
       <header className="card-wash-strong relative mb-8 overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card sm:p-8">
         <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--accent)_26%,transparent),transparent)]" aria-hidden="true" />
         <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_left,black,transparent_60%)] opacity-70" aria-hidden="true" />
-        <nav aria-label="Breadcrumb" className="relative mb-4 flex items-center gap-1 text-xs text-muted">
+        <nav aria-label={t('tool.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
           <Link to="/" className="rounded transition hover:text-fg">
-            All tools
+            {t('nav.allTools')}
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
           <Link to={`/#cat-${tool.category}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>
@@ -428,7 +430,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
               >
                 <section aria-labelledby="step-upload">
                   <h2 id="step-upload" className="sr-only">
-                    Upload
+                    {t('tool.upload')}
                   </h2>
                   <UploadStep tool={tool} files={files} onAdd={addLocal} onRemove={removeFile} onReorder={setFiles} />
                 </section>
@@ -450,12 +452,10 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
                         <>
                           <div className="mb-5 flex items-center justify-between gap-3">
                             <h2 id="step-options" className="text-title text-lg">
-                              Options
+                              {t('tool.options')}
                             </h2>
                             {pageCount != null && (
-                              <Badge tone="neutral" className="tabular">
-                                {pageCount} page{pageCount === 1 ? '' : 's'}
-                              </Badge>
+                              <PageCountBadge count={pageCount} />
                             )}
                           </div>
                           <OptionsForm
@@ -468,7 +468,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
                         </>
                       ) : (
                         <h2 id="step-options" className="flex items-center gap-2 text-sm text-muted">
-                          <Check size={16} className="text-emerald-500" /> No options for this tool — you're ready to go.
+                          <Check size={16} className="text-emerald-500" /> {t('tool.noOptions')}
                         </h2>
                       )}
                       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-border pt-5">
@@ -478,12 +478,12 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
                           </Button>
                         ) : (
                           <Button type="submit" variant="secondary" size="lg" disabled className="min-w-48" leftIcon={<Lock />}>
-                            Requires {TIER_META[entitlement.requiredPlan].name}
+                            {t('tool.requires', { plan: TIER_META[entitlement.requiredPlan].name })}
                           </Button>
                         )}
                         {!entitlement.allowed && (
                           <Button variant="ghost" size="lg" onClick={() => openUpgrade({ requiredPlan: entitlement.requiredPlan, code: 'upgrade_required', feature: tool.name })}>
-                            Unlock
+                            {t('tool.unlock')}
                           </Button>
                         )}
                         <AnimatePresence mode="wait" initial={false}>
@@ -508,15 +508,25 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
   )
 }
 
+function PageCountBadge({ count }: { count: number }) {
+  const t = useT()
+  return (
+    <Badge tone="neutral" className="tabular">
+      {count === 1 ? t('tool.pageOne') : t('tool.pages', { count })}
+    </Badge>
+  )
+}
+
 function Stepper({ phase, hasFiles, hasOptions, viewer }: { phase: Phase; hasFiles: boolean; hasOptions: boolean; viewer: boolean }) {
   const reduce = useReducedMotion()
-  const steps = viewer ? ['Upload', 'Edit in viewer'] : ['Upload', hasOptions ? 'Options' : 'Run', 'Result']
+  const t = useT()
+  const steps = viewer ? [t('tool.upload'), t('tool.editInViewer')] : [t('tool.upload'), hasOptions ? t('tool.options') : t('tool.run'), t('tool.result')]
   const current = phase === 'done' ? 2 : phase === 'running' ? 1 : hasFiles ? 1 : 0
   const progress = steps.length > 1 ? Math.min(1, current / (steps.length - 1)) : 1
   return (
-    <ol className="relative grid text-sm" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label="Progress">
+    <ol className="relative grid text-sm" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={t('tool.progress')}>
       {/* Track + animated fill between the first and last step circle. */}
-      <div className="absolute top-3.5 right-[calc(100%/var(--n)/2)] left-[calc(100%/var(--n)/2)] h-0.5 -translate-y-1/2 rounded-full bg-border" style={{ '--n': steps.length } as CSSProperties} aria-hidden="true">
+      <div className="absolute top-3.5 end-[calc(100%/var(--n)/2)] start-[calc(100%/var(--n)/2)] h-0.5 -translate-y-1/2 rounded-full bg-border" style={{ '--n': steps.length } as CSSProperties} aria-hidden="true">
         <motion.div className="h-full rounded-full bg-[var(--accent)]" initial={false} animate={{ width: `${progress * 100}%` }} transition={reduce ? instant : { type: 'spring', stiffness: 180, damping: 26 }} />
       </div>
       {steps.map((s, i) => {

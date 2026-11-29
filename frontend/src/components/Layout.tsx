@@ -5,6 +5,8 @@ import { Code2 as Github, LogIn, Menu, Search, Sparkles, User as UserIcon, X } f
 import clsx from 'clsx'
 import { PLUGIN_NAV } from '../lib/plugins'
 import { useThemeEffect } from '../lib/theme'
+import { LanguageProvider, useT, type MessageKey } from '../lib/i18n'
+import LanguageSwitcher from './LanguageSwitcher'
 import { useAccountsEnabled, useAuth, useAuthBootstrap } from '../lib/auth'
 import { registerNavigate, useCheckout } from '../lib/paddle'
 import { instant, page, slideDown, spring } from '../lib/motion'
@@ -23,15 +25,15 @@ export { BrandMark }
 const GITHUB_URL = 'https://github.com/mohannad-121/folio-pdf'
 const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? '0.1.0'
 
-const BASE_NAV: { to: string; label: string }[] = [
-  { to: '/', label: 'All tools' },
-  { to: '/tools/merge', label: 'Merge' },
-  { to: '/tools/compress', label: 'Compress' },
-  { to: '/tools/pdf-to-word', label: 'Convert' },
-  { to: '/tools/edit', label: 'Edit' },
-  { to: '/tools/sign', label: 'Sign' },
+const BASE_NAV: { to: string; label: MessageKey }[] = [
+  { to: '/', label: 'nav.allTools' },
+  { to: '/tools/merge', label: 'nav.merge' },
+  { to: '/tools/compress', label: 'nav.compress' },
+  { to: '/tools/pdf-to-word', label: 'nav.convert' },
+  { to: '/tools/edit', label: 'nav.edit' },
+  { to: '/tools/sign', label: 'nav.sign' },
 ]
-const PRICING_NAV = { to: '/pricing', label: 'Pricing' }
+const PRICING_NAV = { to: '/pricing', label: 'nav.pricing' as MessageKey }
 const pluginNav = (signedIn: boolean) => PLUGIN_NAV.filter((n) => !n.requiresAuth || signedIn).map((n) => ({ to: n.to, label: n.label }))
 
 export default function Layout() {
@@ -43,7 +45,9 @@ export default function Layout() {
   const user = useAuth((s) => s.me?.user ?? null)
   const accounts = useAccountsEnabled()
   const openAuth = useCheckout((s) => s.openAuth)
-  const NAV = [...BASE_NAV, ...pluginNav(!!user), ...(billing ? [PRICING_NAV] : [])]
+  const t = useT()
+  // Plugin nav labels come from their modules (English, like tool names).
+  const NAV = [...BASE_NAV.map((n) => ({ to: n.to, label: t(n.label) })), ...pluginNav(!!user), ...(billing ? [{ to: PRICING_NAV.to, label: t(PRICING_NAV.label) }] : [])]
   const { pathname } = useLocation()
   const outlet = useOutlet()
   const reduce = useReducedMotion()
@@ -66,8 +70,9 @@ export default function Layout() {
 
   return (
     <div className="flex h-full flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:rounded-md focus:bg-brand-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white">
-        Skip to content
+      <LanguageProvider />
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[200] focus:rounded-md focus:bg-brand-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white">
+        {t('layout.skip')}
       </a>
       <header className="glass sticky top-0 z-40 border-b border-border/80">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-6">
@@ -79,28 +84,28 @@ export default function Layout() {
           </Link>
 
           <LayoutGroup id="main-nav">
-            <nav className="hidden items-center gap-0.5 text-sm lg:flex" aria-label="Primary">
+            <nav className="hidden items-center gap-0.5 text-sm lg:flex" aria-label={t('nav.primary')}>
               {NAV.map((n) => (
                 <NavItem key={n.to} to={n.to} label={n.label} reduce={!!reduce} />
               ))}
             </nav>
           </LayoutGroup>
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => openPalette(true)}
-              className="hidden h-9 items-center gap-2 rounded-lg border border-border bg-surface/60 pr-1.5 pl-3 text-sm text-muted shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition hover:border-border-strong hover:bg-surface hover:text-fg sm:inline-flex"
-              aria-label="Search tools"
+              className="hidden h-9 items-center gap-2 rounded-lg border border-border bg-surface/60 pe-1.5 ps-3 text-sm text-muted shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition hover:border-border-strong hover:bg-surface hover:text-fg sm:inline-flex"
+              aria-label={t('layout.searchTools')}
             >
               <Search size={15} aria-hidden="true" />
-              <span className="hidden xl:inline">Search tools</span>
-              <span className="ml-1 inline-flex items-center gap-0.5">
+              <span className="hidden xl:inline">{t('layout.searchTools')}</span>
+              <span className="ms-1 inline-flex items-center gap-0.5">
                 <Kbd>{modKey()}</Kbd>
                 <Kbd>K</Kbd>
               </span>
             </button>
-            <button type="button" onClick={() => openPalette(true)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg sm:hidden" aria-label="Search tools">
+            <button type="button" onClick={() => openPalette(true)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg sm:hidden" aria-label={t('layout.searchTools')}>
               <Search size={18} />
             </button>
             {/* Wrappers own visibility: the toggles set their own display utilities. */}
@@ -110,11 +115,12 @@ export default function Layout() {
             <span className="contents xl:hidden">
               <ThemeToggle compact />
             </span>
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={clsx('hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg', billing ? 'xl:grid' : 'sm:grid')} aria-label="GitHub repository">
+            <LanguageSwitcher />
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={clsx('hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg', billing ? 'xl:grid' : 'sm:grid')} aria-label={t('layout.githubRepo')}>
               <Github size={18} />
             </a>
             <UserMenu />
-            <button type="button" onClick={() => setMenu((m) => !m)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg lg:hidden" aria-label={menu ? 'Close menu' : 'Open menu'} aria-expanded={menu} aria-controls="mobile-menu">
+            <button type="button" onClick={() => setMenu((m) => !m)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg lg:hidden" aria-label={menu ? t('layout.closeMenu') : t('layout.openMenu')} aria-expanded={menu} aria-controls="mobile-menu">
               {menu ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
@@ -122,7 +128,7 @@ export default function Layout() {
 
         <AnimatePresence initial={false}>
           {menu && (
-            <motion.nav id="mobile-menu" aria-label="Primary" variants={reduce ? undefined : slideDown} initial="initial" animate="animate" exit="exit" className="overflow-hidden border-t border-border lg:hidden">
+            <motion.nav id="mobile-menu" aria-label={t('nav.primary')} variants={reduce ? undefined : slideDown} initial="initial" animate="animate" exit="exit" className="overflow-hidden border-t border-border lg:hidden">
               <ul className="mx-auto max-w-7xl space-y-0.5 px-3 py-3">
                 {NAV.map((n) => (
                   <li key={n.to}>
@@ -135,7 +141,7 @@ export default function Layout() {
                   <li className="mt-2 border-t border-border pt-2">
                     {user ? (
                       <NavLink to="/account" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg">
-                        <UserIcon size={16} /> Account
+                        <UserIcon size={16} /> {t('layout.account')}
                       </NavLink>
                     ) : (
                       <button
@@ -146,7 +152,7 @@ export default function Layout() {
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg"
                       >
-                        <LogIn size={16} /> Sign in
+                        <LogIn size={16} /> {t('layout.signIn')}
                       </button>
                     )}
                   </li>
@@ -154,13 +160,13 @@ export default function Layout() {
                 {billing && (
                   <li className="sm:hidden">
                     <NavLink to="/pricing" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-surface-2 dark:text-brand-300">
-                      <Sparkles size={16} /> Upgrade
+                      <Sparkles size={16} /> {t('layout.upgrade')}
                     </NavLink>
                   </li>
                 )}
                 <li className="pt-2">
                   <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-fg">
-                    <Github size={16} /> GitHub
+                    <Github size={16} /> {t('layout.github')}
                   </a>
                 </li>
               </ul>
@@ -187,19 +193,22 @@ export default function Layout() {
             <div className="flex items-center gap-2">
               <BrandMark size="sm" />
               <span>
-                Folio PDF <span className="text-muted-2">v{VERSION}</span> — {accounts ? 'every PDF tool in one place. Files are deleted automatically after 24 hours.' : 'open source, self-hosted. Your files never leave your server.'}
+                Folio PDF <span className="text-muted-2">v{VERSION}</span> — {accounts ? t('layout.footerHosted') : t('layout.footerSelf')}
               </span>
             </div>
             <div className="flex items-center gap-4">
               <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-fg">
-                <Github size={14} /> GitHub
+                <Github size={14} /> {t('layout.github')}
               </a>
               <a href={`${GITHUB_URL}#readme`} target="_blank" rel="noreferrer" className="transition hover:text-fg">
-                Docs
+                {t('layout.docs')}
               </a>
+              <Link to="/developers" className="transition hover:text-fg">
+                API &amp; developers
+              </Link>
               {billing && (
                 <Link to="/pricing" className="transition hover:text-fg">
-                  Pricing
+                  {t('nav.pricing')}
                 </Link>
               )}
             </div>

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Plus } from 'lucide-react'
 import clsx from 'clsx'
+import { useT } from '../lib/i18n'
 import type { ToolDef } from '../lib/tools'
 import { fade } from '../lib/motion'
 import UploadDropzone from '../components/UploadDropzone'
@@ -17,21 +18,27 @@ interface Props {
   onReorder: (files: InputFile[]) => void
 }
 
-const PAIR_LABELS = ['Original', 'Revised'] as const
+const PAIR_LABELS = [
+  { name: 'up.original', choose: 'up.chooseOriginal', upload: 'up.uploadOriginal' },
+  { name: 'up.revised', choose: 'up.chooseRevised', upload: 'up.uploadRevised' },
+] as const
 
 /** Step 1: pick files. Renders the right dropzone layout for the tool's input kind. */
 export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: Props) {
   const accept = acceptFor(tool.input)
   const multiple = allowsMultiple(tool.input)
   const reduce = useReducedMotion()
+  const t = useT()
+  const what = acceptLabel(tool.input)
 
   if (tool.input.kind === 'pdf-pair') {
     return (
       <div className="grid gap-4 sm:grid-cols-2">
-        {PAIR_LABELS.map((label, slot) => {
+        {PAIR_LABELS.map((pair, slot) => {
           const f = files.find((x) => x.slot === slot)
+          const label = t(pair.name)
           return (
-            <section key={label} aria-label={`${label} PDF`}>
+            <section key={pair.name} aria-label={`${label} PDF`}>
               <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-muted">
                 <span className={clsx('inline-grid size-5 place-items-center rounded-full text-[11px] font-semibold text-white', slot === 0 ? 'bg-[var(--accent,var(--color-brand-600))]' : 'bg-cat-review-500')}>{slot + 1}</span>
                 {label}
@@ -48,9 +55,9 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
                       multiple={false}
                       accept={accept}
                       onFiles={(fs) => onAdd(fs.slice(0, 1), slot)}
-                      title={`Choose the ${label.toLowerCase()} PDF`}
-                      hint="Drop here or click"
-                      label={`Upload ${label.toLowerCase()} PDF`}
+                      title={t(pair.choose)}
+                      hint={t('up.dropOrClick')}
+                      label={t(pair.upload)}
                       className="py-8"
                     />
                   </motion.div>
@@ -71,10 +78,10 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
         onFiles={onAdd}
         hint={
           <>
-            Accepts {acceptLabel(tool.input)}. {multiple ? 'You can also paste files or drop more later.' : 'You can also paste a file.'}
+            {t('up.accepts', { what })} {multiple ? t('up.pasteMany') : t('up.pasteOne')}
           </>
         }
-        label={`Upload ${acceptLabel(tool.input)}`}
+        label={t('up.uploadWhat', { what })}
       />
     )
   }
@@ -82,7 +89,7 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
   return (
     <div className="space-y-3">
       <FileList files={files} onRemove={onRemove} onReorder={onReorder} sortable={multiple} />
-      {multiple && files.length > 1 && <p className="text-xs text-muted">Drag the handle to change the order. Files are processed top to bottom.</p>}
+      {multiple && files.length > 1 && <p className="text-xs text-muted">{t('up.reorderHint')}</p>}
       {multiple ? (
         <UploadDropzone
           size="sm"
@@ -91,13 +98,13 @@ export default function UploadStep({ tool, files, onAdd, onRemove, onReorder }: 
           onFiles={onAdd}
           title={
             <span className="inline-flex items-center gap-1">
-              <Plus size={14} /> Add more files
+              <Plus size={14} /> {t('up.addMore')}
             </span>
           }
-          label="Add more files"
+          label={t('up.addMore')}
         />
       ) : (
-        <UploadDropzone size="sm" accept={accept} multiple={false} onFiles={onAdd} title="Replace with a different file" label="Replace file" />
+        <UploadDropzone size="sm" accept={accept} multiple={false} onFiles={onAdd} title={t('up.replaceTitle')} label={t('up.replace')} />
       )}
     </div>
   )

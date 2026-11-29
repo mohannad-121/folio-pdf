@@ -2,9 +2,11 @@ import clsx from 'clsx'
 import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { cssSize, type PageGeom } from '../coords'
 import { AnnotationMode, getPage, pdfjsLib, renderPage, type RenderTask } from '../pdfjs'
+import { useShell } from '../shell'
 import { useViewer } from '../store'
 import FormsLayer from './FormsLayer'
 import OverlayLayer from './OverlayLayer'
+import { GridLayer, GuidesLayer, ImageUninvertLayer } from './PageGuides'
 import TextEditLayer from './TextEditLayer'
 
 interface Props {
@@ -33,6 +35,8 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
   const textRef = useRef<HTMLDivElement>(null)
   const { w, h } = cssSize(geom)
   const formsMode = mode === 'forms' && hasFields
+  const uninvert = useShell((s) => s.comfort.tint === 'night' && s.comfort.keepImages)
+  const bookmarked = useViewer((s) => s.bookmarks.some((b) => b.page === page))
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -79,10 +83,14 @@ function PageViewInner({ page, geom, left, top, visible }: Props) {
   return (
     <div className={clsx('v-page', `mode-${mode}`, pageOpsInfo === 'deleted' && 'opacity-50')} style={style} data-page={page}>
       <canvas ref={canvasRef} aria-label={`Page ${page}`} />
+      {visible && uninvert && <ImageUninvertLayer page={page} geom={geom} />}
+      <GridLayer w={w} h={h} scale={geom.scale} />
       <div ref={textRef} className="textLayer" />
       {visible && mode === 'edit-text' && <TextEditLayer page={page} geom={geom} />}
       {visible && formsMode && <FormsLayer page={page} geom={geom} />}
       {visible && <OverlayLayer page={page} geom={geom} cssW={w} cssH={h} />}
+      {visible && <GuidesLayer w={w} h={h} scale={geom.scale} />}
+      {bookmarked && <span className="v-page-bookmark" aria-label="Bookmarked page" title="In My bookmarks" />}
       {pageOpsInfo && (
         <div className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-neutral-900/80 px-2 py-0.5 text-[11px] font-medium text-white">
           {pageOpsInfo === 'deleted' ? 'Deleted on save' : `Rotated ${pageOpsInfo.slice(3)}° on save`}

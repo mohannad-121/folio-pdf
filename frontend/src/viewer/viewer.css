@@ -118,6 +118,28 @@
 
 .v-line-box { position: absolute; border: 1px solid transparent; border-radius: 1px; }
 .v-line-box:hover { border-color: rgba(53, 92, 255, 0.8); background: rgba(53, 92, 255, 0.07); cursor: text; }
+.v-line-box:focus-visible { outline: none; border-color: #355cff; box-shadow: 0 0 0 2px rgba(53, 92, 255, 0.35); }
+.v-block-box { border-style: dashed; border-color: rgba(53, 92, 255, 0.18); border-radius: 3px; }
+
+/* Pending text replacements (edited lines, find & replace, spelling fixes) */
+.v-replace-pending { position: absolute; inset: 0; overflow: hidden; background: #fff; color: #000; outline: 1px dashed rgba(53, 92, 255, 0.55); }
+.v-replace-pending.grown { background: transparent; }
+.v-replace-pending.from-search { outline: 1.5px solid rgba(245, 158, 11, 0.9); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); }
+
+/* Existing images: selection frame, edit preview, crop box */
+.v-image-frame { position: absolute; border: 1px dotted rgba(124, 58, 237, 0.6); cursor: pointer; }
+.v-image-frame:hover { border-style: solid; background: rgba(124, 58, 237, 0.06); }
+.v-image-frame.selected { border: 1.5px solid #7c3aed; background: transparent; }
+.v-image-frame:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+.v-image-frame .v-handle { border-color: #7c3aed; pointer-events: none; }
+.v-image-preview { position: absolute; pointer-events: none; }
+.v-image-preview canvas { width: 100%; height: 100%; display: block; }
+.v-crop-shade { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); pointer-events: none; }
+.v-crop-box { position: absolute; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45); outline: 1.5px solid #fff; cursor: move; touch-action: none; }
+.v-crop-box::before, .v-crop-box::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid rgba(255, 255, 255, 0.5); }
+.v-crop-box::before { border-left-width: 1px; border-right-width: 1px; left: 33.33%; right: 33.33%; }
+.v-crop-box::after { border-top-width: 1px; border-bottom-width: 1px; top: 33.33%; bottom: 33.33%; }
+.v-crop-box .v-handle { border-color: #7c3aed; touch-action: none; }
 
 .v-search-hit { position: absolute; background: rgba(255, 220, 0, 0.45); border-radius: 2px; pointer-events: none; }
 .v-search-hit.current { background: rgba(255, 140, 0, 0.65); outline: 1.5px solid #f97316; }
@@ -147,3 +169,81 @@
 .v-scroll { scrollbar-gutter: stable; }
 .v-fade-in { animation: v-fade 0.15s ease-out; }
 @keyframes v-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---- workspace: grid, guides, rulers -------------------------------------------------- */
+.v-grid { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.v-guides { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.v-guide { position: absolute; pointer-events: auto; outline: none; }
+.v-guide::before { content: ''; position: absolute; background: #06b6d4; }
+.v-guide-x { top: 0; width: 9px; cursor: ew-resize; }
+.v-guide-x::before { left: 4px; top: 0; bottom: 0; width: 1px; }
+.v-guide-y { left: 0; height: 9px; cursor: ns-resize; }
+.v-guide-y::before { top: 4px; left: 0; right: 0; height: 1px; }
+.v-guide:hover::before, .v-guide:focus-visible::before { background: #0891b2; box-shadow: 0 0 0 1px rgba(8, 145, 178, 0.35); }
+.v-guide:focus-visible { background: rgba(6, 182, 212, 0.12); }
+.v-guide[data-locked] { pointer-events: none; }
+.v-guide[data-removing]::before { background: #ef4444; opacity: 0.6; }
+.v-guide-label {
+  position: absolute;
+  z-index: 8;
+  left: 8px;
+  top: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  background: #0e7490;
+}
+.v-guide-preview-x, .v-guide-preview-y { position: absolute; background: #94a3b8; }
+.v-guide-preview-x { top: 0; bottom: 0; left: 0; width: 1px; }
+.v-guide-preview-y { left: 0; right: 0; top: 0; height: 1px; }
+.v-guide-preview-x[data-valid], .v-guide-preview-y[data-valid] { background: #06b6d4; }
+.v-ruler { touch-action: none; }
+.v-ruler-corner { background: #f5f5f5; border-right: 1px solid #d4d4d4; border-bottom: 1px solid #d4d4d4; }
+[data-theme='dark'] .v-ruler-corner { background: #171717; border-color: #404040; }
+
+/* Bookmark ribbon on a page */
+.v-page-bookmark {
+  position: absolute;
+  z-index: 5;
+  top: -2px;
+  right: 14px;
+  width: 12px;
+  height: 18px;
+  pointer-events: none;
+  background: #355cff;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+
+/* ---- reading comfort ------------------------------------------------------------------- */
+.v-scroll .v-page canvas { transition: filter 0.2s ease; }
+.v-tint-night .v-page { background: #000; }
+.v-tint-night .v-page canvas { filter: invert(1) hue-rotate(180deg); }
+.v-tint-sepia .v-page { background: #f4ecd8; }
+.v-tint-sepia .v-page canvas { filter: sepia(0.45) saturate(1.15) brightness(0.96) contrast(0.96); }
+.v-uninvert { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.v-uninvert > div { position: absolute; backdrop-filter: invert(1) hue-rotate(180deg); -webkit-backdrop-filter: invert(1) hue-rotate(180deg); }
+.v-reflow { scrollbar-gutter: stable; }
+.v-reflow article { overflow-wrap: break-word; hyphens: auto; }
+
+/* ---- presentation ---------------------------------------------------------------------- */
+.v-pres-fade-next, .v-pres-fade-prev { animation: v-pres-fade 0.45s ease-out both; }
+.v-pres-slide-next { animation: v-pres-slide-next 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.v-pres-slide-prev { animation: v-pres-slide-prev 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes v-pres-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes v-pres-slide-next { from { transform: translate(calc(-50% + 100vw), -50%); } to { transform: translate(-50%, -50%); } }
+@keyframes v-pres-slide-prev { from { transform: translate(calc(-50% - 100vw), -50%); } to { transform: translate(-50%, -50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .v-fade-in, .v-pres-fade-next, .v-pres-fade-prev, .v-pres-slide-next, .v-pres-slide-prev { animation-duration: 0.01ms; }
+  .v-scroll .v-page canvas { transition: none; }
+}
+
+/* Small screens: the side panels overlay the page instead of squeezing it. */
+@media (max-width: 640px) {
+  .v-sidebar { position: absolute; z-index: 30; left: 0; top: 0; bottom: 0; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4); }
+}

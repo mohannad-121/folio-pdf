@@ -12,6 +12,7 @@ import ToolFileThumb from '../components/ToolFileThumb'
 import { fileIconFor } from '../components/ToolFileIcon'
 import { Badge, Button, buttonBase, buttonSizes, buttonVariants, toast } from '../components/ui'
 import DataView from './DataView'
+import { useT } from '../lib/i18n'
 import { isImageType, isPdfType, type InputFile } from './types'
 
 interface Props {
@@ -35,6 +36,7 @@ function fmtElapsed(ms?: number): string | null {
 /** Step 3: outputs, data, warnings and "continue with" chaining. */
 export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOver, onContinue }: Props) {
   const reduce = useReducedMotion()
+  const tr = useT()
   const outputs = result.outputs ?? []
   const zip = outputs.length > 1 ? outputs.find((o) => /\.zip$/i.test(o.name) || o.content_type.includes('zip')) : undefined
   const others = zip ? outputs.filter((o) => o !== zip) : outputs
@@ -68,7 +70,7 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
             </p>
           </div>
           <Button variant="ghost" size="sm" leftIcon={<RotateCcw />} onClick={onStartOver} className="hidden sm:inline-flex">
-            Start over
+            {tr('tool.startOver')}
           </Button>
         </div>
       </motion.div>
@@ -78,7 +80,7 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
           variants={reduce ? undefined : staggerItem}
           href={downloadUrl(zip)}
           download={zip.name}
-          onClick={() => toast.success('Download started', zip.name)}
+          onClick={() => toast.success(tr('tool.downloadStarted'), zip.name)}
           style={acc.style as CSSProperties}
           className={clsx('group flex items-center gap-4 rounded-2xl bg-linear-to-br p-5 text-white shadow-lift transition hover:brightness-110 hover:shadow-glow', acc.gradient)}
         >
@@ -86,7 +88,7 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
             <FileArchive size={24} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold">Download all (ZIP)</span>
+            <span className="block text-base font-semibold">{tr('tool.downloadAll')}</span>
             <span className="block truncate text-sm text-white/80 tabular">
               {zip.name} · {formatBytes(zip.size)}
             </span>
@@ -162,7 +164,7 @@ export default function ResultsStep({ tool, result, inputs, elapsedMs, onStartOv
 
       <motion.div variants={reduce ? undefined : staggerItem} className="sm:hidden">
         <Button variant="secondary" leftIcon={<RotateCcw />} onClick={onStartOver}>
-          Start over
+          {tr('tool.startOver')}
         </Button>
       </motion.div>
     </motion.div>
@@ -211,6 +213,7 @@ function typeKey(f: FileOut): keyof typeof TYPE_TONES {
 }
 
 function OutputCard({ file, reduce }: { file: FileOut; reduce: boolean }) {
+  const tr = useT()
   const [preview, setPreview] = useState(false)
   const isPdf = isPdfType(file.content_type, file.name)
   const isImage = isImageType(file.content_type, file.name)
@@ -245,11 +248,11 @@ function OutputCard({ file, reduce }: { file: FileOut; reduce: boolean }) {
           </div>
           <div className="mt-0.5 text-xs text-muted tabular">
             {formatBytes(file.size)}
-            {file.page_count != null && ` · ${file.page_count} page${file.page_count === 1 ? '' : 's'}`}
+            {file.page_count != null && ` · ${file.page_count === 1 ? tr('tool.pageOne') : tr('tool.pages', { count: file.page_count })}`}
           </div>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
-            <a href={downloadUrl(file)} download={file.name} onClick={() => toast.success('Download started', file.name)} className={clsx(buttonBase, buttonVariants.primary, buttonSizes.sm, 'btn-press')}>
-              <Download /> Download
+            <a href={downloadUrl(file)} download={file.name} onClick={() => toast.success(tr('tool.downloadStarted'), file.name)} className={clsx(buttonBase, buttonVariants.primary, buttonSizes.sm, 'btn-press')}>
+              <Download /> {tr('tool.download')}
             </a>
             {isPdf && (
               <Link to={`/view/${file.file_id}`} className={clsx(buttonBase, buttonVariants.secondary, buttonSizes.sm, 'btn-press')}>

@@ -39,3 +39,32 @@ httpx>=0.27
 sqlalchemy>=2.0
 PyJWT[crypto]>=2.10
 pg8000>=1.31
+
+# production
+numpy>=1.26
+
+# textops
+pyspellchecker>=0.8
+
+# forms_advanced
+segno>=1.6
+pdf417gen>=0.8
+pystrich>=0.21
+
+# create
+docxtpl>=0.19
+
+# stamps
+tzdata>=2024.1; sys_platform == "win32"
+
+# scan
+opencv-python-headless>=4.8
+
+# preflight (ink coverage and black preservation; also listed by production)
+numpy>=1.26
+
+# comparison (similarity matrices and the pixel diff; also listed by production and preflight)
+numpy>=1.26
+
+# viewer (Unicode cmaps for reusing subset fonts in replace_text; also pulled in by fpdf2/weasyprint)
+fonttools>=4.40

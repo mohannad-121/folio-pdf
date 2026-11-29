@@ -504,3 +504,415 @@ def test_apply_non_latin_text_uses_fallback_font(client, uploaded):
     assert any("fallback font" in w for w in res["warnings"])
     out = open_out(client, res)
     assert out[0].search_for("你好世界") and "Привет" in out[0].get_text()
+
+
+# ---- text styles, embedded fonts, blocks ------------------------------------------------
+
+
+def _spans(page: pymupdf.Page) -> list[dict]:
+    return [sp for b in page.get_text("dict")["blocks"] for ln in b.get("lines", []) for sp in ln["spans"]]
+
+
+def test_styled_font_mapping():
+    from app.tools.edit import font_style, styled_font
+
+    assert styled_font("helv", bold=True) == "hebo"
+    assert styled_font("helv", bold=True, italic=True) == "hebi"
+    assert styled_font("tiro", italic=True) == "tiit"
+    assert styled_font("tibo", bold=False) == "tiro"
+    assert styled_font("cour", bold=True) == "cobo"
+    assert styled_font("cobi", italic=False) == "cobo"
+    assert styled_font("heit") == "heit"
+    assert font_style("tibi") == ("tiro", True, True)
+
+
+def test_apply_bold_italic_fonts_and_decorations(client, uploaded):
+    doc = pymupdf.open("pdf", make_pdf(1))
+    fox = list(doc[0].search_for("quick brown fox")[0])
+    ops = [
+        {"type": "replace_text", "page": 1, "rect": fox, "text": "BOLDSERIF", "font": "tiro", "bold": True},
+        {"type": "text", "page": 1, "rect": [72, 300, 400, 330], "text": "BOLDITALIC", "font": "hebi", "font_size": 14},
+        {"type": "text", "page": 1, "rect": [72, 340, 400, 370], "text": "MONOITALIC", "font": "cour", "italic": True},
+        {
+            "type": "text",
+            "page": 1,
+            "rect": [72, 400, 400, 430],
+            "text": "UNDERLINED",
+            "font_size": 14,
+            "underline": True,
+            "strike": True,
+            "color": "#ff0000",
+        },
+        {
+            "type": "freetext",
+            "page": 1,
+            "rect": [72, 500, 400, 540],
+            "text": "Rich & bold\nsecond",
+            "font": "helv",
+            "bold": True,
+            "underline": True,
+        },
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": uploaded["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    page = open_out(client, res)[0]
+    fonts = {sp["text"].strip(): sp["font"] for sp in _spans(page)}
+    assert fonts["BOLDSERIF"] == "Times-Bold"
+    assert fonts["BOLDITALIC"] == "Helvetica-BoldOblique"
+    assert fonts["MONOITALIC"] == "Courier-Oblique"
+    # underline + strike-through strokes were drawn across the inserted line
+    line = page.search_for("UNDERLINED")[0]
+    strokes = [d for d in page.get_drawings() if d["rect"].x0 <= line.x0 + 1 and d["rect"].x1 >= line.x1 - 1]
+    assert len(strokes) == 2
+    ys = sorted(d["rect"].y0 for d in strokes)
+    assert line.y0 < ys[0] < line.y1 - 2  # strike-through inside the glyphs
+    assert ys[1] > ys[0] + 3  # underline below it
+    ft = next(a for a in page.annots() if a.type[1] == "FreeText")
+    obj = page.parent.xref_object(ft.xref)
+    assert "font-weight:bold" in obj and "underline" in obj
+    assert ft.info["content"] == "Rich & bold\nsecond"
+
+
+def _embedded_font_pdf(subset: bool = False) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_font(fontname="DroidF", fontbuffer=pymupdf.Font("cjk").buffer)
+    page.insert_text((72, 100), "Embedded typeface sample", fontname="DroidF", fontsize=14)
+    if subset:
+        doc.subset_fonts()
+    return doc.tobytes(garbage=3, deflate=True)
+
+
+def test_text_spans_report_embedded_font_and_replace_reuses_it(client):
+    pdf = upload(client, _embedded_font_pdf())
+    fid = pdf["file_id"]
+    spans = client.get(f"/api/edit/text-spans/{fid}/1").json()
+    span = spans["blocks"][0]["lines"][0]["spans"][0]
+    assert span["embedded"] is True and span["font_xref"] > 0
+    original_font = span["font"]
+    assert original_font != "Helvetica"
+    ops = [
+        {
+            "type": "replace_text",
+            "page": 1,
+            "rect": span["bbox"],
+            "text": "Replaced with the same face",
+            "font_xref": span["font_xref"],
+            "font_size": span["size"],
+        }
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    page = open_out(client, res)[0]
+    new = [sp for sp in _spans(page) if "Replaced" in sp["text"]]
+    assert new and new[0]["font"] == original_font
+
+
+def test_subset_font_without_cmap_is_reused_for_shown_characters(client):
+    data = _embedded_font_pdf(subset=True)
+    doc = pymupdf.open("pdf", data)
+    xref = doc[0].get_fonts()[0][0]
+    # the subset program has no Unicode cmap: a plain glyph lookup finds nothing
+    assert not pymupdf.Font(fontbuffer=doc.extract_font(xref)[3]).has_glyph(ord("E"))
+    pdf = upload(client, data)
+    fid = pdf["file_id"]
+    span = client.get(f"/api/edit/text-spans/{fid}/1").json()["blocks"][0]["lines"][0]["spans"][0]
+    # every character below is already shown in the subset ("Embedded typeface sample")
+    op = {"type": "replace_text", "page": 1, "rect": span["bbox"], "text": "Embedded space taped"}
+    ops = [{**op, "font_xref": span["font_xref"]}]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    page = open_out(client, res)[0]
+    assert "Embedded space taped" in page.get_text()
+    new = [sp for sp in _spans(page) if "taped" in sp["text"]]
+    strip = lambda n: n.split("+", 1)[-1]  # noqa: E731
+    # MuPDF may truncate long font names: compare the shared prefix
+    got, want = strip(new[0]["font"]) if new else "", strip(span["font"])
+    assert got and (got.startswith(want) or want.startswith(got)), (got, want)
+    assert new[0]["font"] != "Helvetica"
+
+
+def test_replace_text_falls_back_when_embedded_font_lacks_glyphs(client):
+    pdf = upload(client, _embedded_font_pdf(subset=True))
+    fid = pdf["file_id"]
+    span = client.get(f"/api/edit/text-spans/{fid}/1").json()["blocks"][0]["lines"][0]["spans"][0]
+    assert span["font_xref"]
+    # only the letters of "type" are in the subset ("Embedded typeface sample")
+    op = {"type": "replace_text", "page": 1, "rect": span["bbox"], "text": "type Quiz!"}
+    ops = [{**op, "font_xref": span["font_xref"]}]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
+    assert res["data"]["failed"] == 0
+    warn = next(w for w in res["warnings"] if "lacks glyphs" in w)
+    assert warn.endswith("'!Qiuz'; used a standard font instead"), warn
+    page = open_out(client, res)[0]
+    assert [sp["font"] for sp in _spans(page) if "Quiz" in sp["text"]] == ["Helvetica"]
+
+
+def test_replace_text_multiline_block_with_alignment(client):
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_textbox(pymupdf.Rect(72, 100, 372, 160), "First old line\nSecond old line", fontsize=12)
+    pdf = upload(client, doc.tobytes())
+    spans = client.get(f"/api/edit/text-spans/{pdf['file_id']}/1").json()
+    block = spans["blocks"][0]
+    assert len(block["lines"]) == 2
+    rect = [72, block["bbox"][1], 372, block["bbox"][3]]
+    ops = [
+        {
+            "type": "replace_text",
+            "page": 1,
+            "rect": rect,
+            "text": "Alpha line\nBeta line\nGamma",
+            "font_size": 12,
+            "align": "center",
+            "line_height": 1.15,
+        }
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    out = open_out(client, res)[0]
+    assert "old line" not in out.get_text()
+    lines = [ln for b in out.get_text("dict")["blocks"] for ln in b["lines"]]
+    got = ["".join(sp["text"] for sp in ln["spans"]).strip() for ln in lines]
+    assert got == ["Alpha line", "Beta line", "Gamma"]
+    # centred in the box, stacked top to bottom
+    mids = [(ln["bbox"][0] + ln["bbox"][2]) / 2 for ln in lines]
+    assert all(abs(m - 223) < 4 for m in mids), mids
+    assert lines[0]["bbox"][1] < lines[1]["bbox"][1] < lines[2]["bbox"][1]
+
+
+# ---- edit_image ---------------------------------------------------------------------------
+
+
+def _rgba_png(size=(60, 20)) -> bytes:
+    from PIL import Image
+
+    img = Image.new("RGBA", size, (0, 0, 255, 255))
+    img.paste((255, 0, 0, 128), (0, 0, size[0] // 2, size[1]))  # left half: semi-transparent red
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _rgb_png_red_left() -> bytes:
+    from PIL import Image
+
+    img = Image.new("RGB", (40, 20), (0, 0, 255))
+    img.paste((255, 0, 0), (0, 0, 20, 20))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _image_pdf(png: bytes, rect=(100, 100, 400, 200), rotation: int = 0) -> tuple[bytes, int]:
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    xref = page.insert_image(pymupdf.Rect(*rect), stream=png)
+    page.set_rotation(rotation)
+    return doc.tobytes(), xref
+
+
+def _only_image(page: pymupdf.Page):
+    """(xref, smask, width, height) of the one image the page actually shows (1x1 placeholders aside)."""
+    shown = [i for i in page.get_image_info(xrefs=True) if i["width"] > 1]
+    assert len(shown) == 1, shown
+    xref = shown[0]["xref"]
+    smask = next(it[1] for it in page.get_images(full=True) if it[0] == xref)
+    return xref, smask, shown[0]["width"], shown[0]["height"]
+
+
+def test_edit_image_crop_and_rotate_keeps_smask(client):
+    data, xref = _image_pdf(_rgba_png())
+    pdf = upload(client, data)
+    op = {"type": "edit_image", "page": 1, "xref": xref, "crop": [0, 0, 0.5, 1], "rotate": 90}
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [op]}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    out = open_out(client, res)
+    page = out[0]
+    item = _only_image(page)
+    new_xref, smask, w, h = item[0], item[1], item[2], item[3]
+    assert (w, h) == (20, 30)  # 30x20 crop, turned a quarter
+    assert smask > 0  # transparency survived
+    alpha = pymupdf.Pixmap(out, smask)
+    assert 120 <= alpha.pixel(0, 0)[0] <= 136  # the semi-transparent half was kept
+    # footprint: the left half of the box (100..250 x 100..200), turned about its centre
+    bbox = page.get_image_rects(new_xref)[0]
+    assert abs(bbox.width - 100) < 1 and abs(bbox.height - 150) < 1
+    assert abs((bbox.x0 + bbox.x1) / 2 - 175) < 1 and abs((bbox.y0 + bbox.y1) / 2 - 150) < 1
+
+
+def test_edit_image_flip_and_grayscale_in_place(client):
+    data, xref = _image_pdf(_rgb_png_red_left())
+    pdf = upload(client, data)
+    ops = [{"type": "edit_image", "page": 1, "xref": xref, "flip_h": True}]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    out = open_out(client, res)
+    pix = pymupdf.Pixmap(out, _only_image(out[0])[0])
+    assert (pix.width, pix.height) == (40, 20)
+    assert pix.pixel(0, 0)[:3] == (0, 0, 255) and pix.pixel(39, 0)[:3] == (255, 0, 0)
+
+    ops = [{"type": "edit_image", "page": 1, "xref": xref, "flip_v": True, "grayscale": 1, "rotate": 180}]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    out = open_out(client, res)
+    pix = pymupdf.Pixmap(out, _only_image(out[0])[0])
+    px = pix.pixel(0, 0)
+    assert len(set(px[:3])) == 1 if pix.n >= 3 else True  # grey now
+
+
+def test_edit_image_on_rotated_page_uses_displayed_orientation(client):
+    from PIL import Image
+
+    data, xref = _image_pdf(_rgb_png_red_left(), rotation=90)
+    pdf = upload(client, data)
+    fid = pdf["file_id"]
+    # the viewer endpoint serves the image as it is displayed: quarter-turned, red on top
+    r = client.get(f"/api/edit/image/{fid}/1/{xref}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    shown = Image.open(io.BytesIO(r.content)).convert("RGB")
+    assert shown.size == (20, 40)
+    assert shown.getpixel((10, 2)) == (255, 0, 0) and shown.getpixel((10, 37)) == (0, 0, 255)
+    orig = client.get(f"/api/edit/image/{fid}/1/{xref}?original=true")
+    assert orig.status_code == 200 and "attachment" in orig.headers["content-disposition"]
+    assert client.get(f"/api/edit/image/{fid}/1/99999").status_code == 404
+    # crop the displayed top half -> only red remains
+    op = {"type": "edit_image", "page": 1, "xref": xref, "crop": [0, 0, 1, 0.5]}
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": [op]}).json()
+    assert res["data"]["failed"] == 0, res["warnings"]
+    out = open_out(client, res)
+    pix = pymupdf.Pixmap(out, _only_image(out[0])[0])
+    colors = {pix.pixel(x, y)[:3] for x in range(pix.width) for y in range(pix.height)}
+    assert colors == {(255, 0, 0)}
+
+
+def test_edit_image_validation(client):
+    data, xref = _image_pdf(_rgba_png())
+    pdf = upload(client, data)
+    bad = {"type": "edit_image", "page": 1, "xref": xref, "crop": [0.5, 0, 0.2, 1]}
+    r = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [bad]})
+    assert r.status_code == 422
+    missing = {"type": "edit_image", "page": 1, "xref": 99999, "rotate": 90}
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [missing]}).json()
+    assert res["data"]["failed"] == 1 and "not shown on page" in res["warnings"][0]
+
+
+def _shared_image_pdf() -> tuple[bytes, int]:
+    """One image xref shown twice on page 1 and once on page 2."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    xref = page.insert_image(pymupdf.Rect(100, 100, 400, 200), stream=_rgb_png_red_left())
+    page.insert_image(pymupdf.Rect(100, 400, 400, 500), xref=xref)
+    doc.new_page(width=595, height=842).insert_image(pymupdf.Rect(50, 50, 350, 150), xref=xref)
+    return doc.tobytes(), xref
+
+
+def _shown(page: pymupdf.Page) -> list[tuple[int, int, int, tuple[float, ...]]]:
+    """(xref, width, height, bbox) of every visible image placement, top to bottom."""
+    out = [
+        (i["xref"], i["width"], i["height"], tuple(round(v) for v in i["bbox"]))
+        for i in page.get_image_info(xrefs=True)
+        if i["width"] > 1
+    ]
+    return sorted(out, key=lambda t: t[3][1])
+
+
+def test_edit_image_crop_only_changes_the_selected_placement(client):
+    data, xref = _shared_image_pdf()
+    pdf = upload(client, data)
+    op = {"type": "edit_image", "page": 1, "xref": xref, "crop": [0, 0, 0.5, 1], "bbox": [100, 400, 400, 500]}
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [op]}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    out = open_out(client, res)
+    top, bottom = _shown(out[0])
+    assert top[1:] == (40, 20, (150, 100, 350, 200))  # the other copy is untouched
+    assert bottom[0] != top[0] and bottom[1:] == (20, 20, (150, 400, 250, 500))
+    (second,) = _shown(out[1])  # and so is the one on page 2, still the same image object
+    assert second == (top[0], 40, 20, (100, 50, 300, 150))
+
+
+def test_edit_image_flip_of_shared_image_keeps_other_copies(client):
+    data, xref = _shared_image_pdf()
+    pdf = upload(client, data)
+    op = {"type": "edit_image", "page": 1, "xref": xref, "flip_h": True, "bbox": [100, 100, 400, 200]}
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [op]}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    out = open_out(client, res)
+    top, bottom = _shown(out[0])
+    assert top[0] != bottom[0] and top[3] == (150, 100, 350, 200)
+    assert _shown(out[1])[0][0] == bottom[0]
+    flipped = pymupdf.Pixmap(out, top[0])
+    assert flipped.pixel(0, 0)[:3] == (0, 0, 255) and flipped.pixel(39, 0)[:3] == (255, 0, 0)
+    original = pymupdf.Pixmap(out, bottom[0])
+    assert original.pixel(0, 0)[:3] == (255, 0, 0)
+
+
+def test_original_image_download_checks_the_page(client):
+    data, xref = _image_pdf(_rgba_png())
+    doc = pymupdf.open("pdf", data)
+    doc.new_page()
+    pdf = upload(client, doc.tobytes())
+    fid = pdf["file_id"]
+    assert client.get(f"/api/edit/image/{fid}/1/{xref}?original=true").status_code == 200
+    assert client.get(f"/api/edit/image/{fid}/2/{xref}?original=true").status_code == 404
+
+
+@pytest.mark.parametrize("rotation", [90, 270])
+def test_replace_text_keeps_direction_of_vertical_text_on_rotated_page(client, rotation):
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((100, 120), "Original text", fontsize=12)  # runs up/down the displayed page
+    page.set_rotation(rotation)
+    pdf = upload(client, doc.tobytes())
+    fid = pdf["file_id"]
+    span = client.get(f"/api/edit/text-spans/{fid}/1").json()["blocks"][0]["lines"][0]["spans"][0]
+    ops = [{"type": "replace_text", "page": 1, "rect": span["bbox"], "text": "Rotated new"}]
+    res = client.post("/api/edit/apply", json={"file_id": fid, "ops": ops}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    out = open_out(client, res)[0]
+    lines = [ln for b in out.get_text("dict")["blocks"] for ln in b["lines"]]
+    assert [sp["text"] for ln in lines for sp in ln["spans"]] == ["Rotated new"]
+    assert tuple(round(v) for v in lines[0]["dir"]) == (1, 0)  # same direction as the original line
+
+
+def test_replace_text_block_grows_into_box_without_shrinking(client):
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_textbox(pymupdf.Rect(72, 100, 300, 160), "1. First\n2. Second\n3. Third", fontsize=12)
+    page.insert_text((400, 200), "Neighbour", fontsize=12)  # inside the grown box's band, outside its rect
+    pdf = upload(client, doc.tobytes())
+    block = client.get(f"/api/edit/text-spans/{pdf['file_id']}/1").json()["blocks"][0]
+    rect = block["bbox"]
+    ops = [
+        {
+            "type": "replace_text",
+            "page": 1,
+            "rect": rect,
+            "box": [rect[0], rect[1], rect[0] + 200, rect[1] + 4 * 12 * 1.2 + 4],
+            "text": "1. First\n2. Second\n3. Third\n4. Fourth added line",
+            "font_size": 12,
+            "line_height": 1.2,
+        }
+    ]
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": ops}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    out = open_out(client, res)[0]
+    lines = [ln for b in out.get_text("dict")["blocks"] for ln in b["lines"]]
+    texts = ["".join(sp["text"] for sp in ln["spans"]) for ln in lines]
+    assert "4. Fourth added line" in texts  # not wrapped
+    sizes = {round(sp["size"]) for ln in lines for sp in ln["spans"] if sp["text"].strip()}
+    assert sizes == {12}  # nothing was shrunk
+    assert "Neighbour" in out.get_text()  # only the original rect was erased
+
+
+def test_edit_image_resize_moves_the_image_into_rect(client):
+    data, xref = _image_pdf(_rgba_png())
+    pdf = upload(client, data)
+    op = {"type": "edit_image", "page": 1, "xref": xref, "rect": [100, 100, 250, 150], "grayscale": 1}
+    res = client.post("/api/edit/apply", json={"file_id": pdf["file_id"], "ops": [op]}).json()
+    assert res["data"]["failed"] == 0 and not res["warnings"], res["warnings"]
+    out = open_out(client, res)
+    new_xref, smask, w, h = _only_image(out[0])
+    assert (w, h) == (60, 20) and smask > 0  # same pixels (and transparency), smaller footprint
+    bbox = out[0].get_image_rects(new_xref)[0]
+    assert [round(v) for v in bbox] == [100, 100, 250, 150]

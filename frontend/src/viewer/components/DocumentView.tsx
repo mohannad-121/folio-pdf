@@ -9,9 +9,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PdfInfo } from '../../lib/api'
 import { pdfRectToCss, type PageGeom } from '../coords'
 import { useTextSelection, type SelectionInfo } from '../hooks/useTextSelection'
+import { useShell } from '../shell'
 import { usePageOrder, useViewer } from '../store'
 import type { LayoutMode, MarkupType, ViewRotation } from '../types'
 import PageView from './PageView'
+import Rulers, { RULER } from './Rulers'
 
 const GAP = 16
 const PAD = 24
@@ -97,6 +99,8 @@ export default function DocumentView() {
   const currentPage = useViewer((s) => s.currentPage)
   const scrollRequest = useViewer((s) => s.scrollRequest)
   const mode = useViewer((s) => s.mode)
+  const rulers = useShell((s) => s.view.rulers)
+  const comfort = useShell((s) => s.comfort)
   const containerRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const [scroll, setScroll] = useState({ top: 0, left: 0 })
@@ -212,6 +216,30 @@ export default function DocumentView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollRequest, layoutData])
 
+  // Coming back to a tab (or opening a re-keyed document after saving): return to its page once
+  // the container has been measured and any fit zoom applied.
+  const restored = useRef(false)
+  useEffect(() => {
+    if (restored.current || !layoutData || !size.w) return
+    restored.current = true
+    const page = useViewer.getState().currentPage
+    if (page <= 1 || layout === 'single') return
+    // Not cleared when the layout settles (fit zoom): the request is handled after it.
+    setTimeout(() => useViewer.getState().scrollToPage(page), 30)
+  }, [layoutData, size.w, layout])
+
+  const pageAt = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = containerRef.current
+      if (!el || !layoutData) return undefined
+      const r = el.getBoundingClientRect()
+      const x = clientX - r.left + el.scrollLeft
+      const y = clientY - r.top + el.scrollTop
+      return layoutData.items.find((it) => x >= it.left && x <= it.left + it.w && y >= it.top && y <= it.top + it.h) ?? layoutData.items.find((it) => y >= it.top && y <= it.top + it.h)
+    },
+    [layoutData],
+  )
+
   // Hand panning.
   const pan = useRef<{ x: number; y: number; sl: number; st: number } | null>(null)
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -256,25 +284,32 @@ export default function DocumentView() {
     return layoutData.items.filter((it) => it.top < scroll.top + size.h + mountMargin && it.top + it.h > scroll.top - mountMargin)
   }, [layoutData, scroll.top, size.h, mountMargin])
 
+  const tintCls = comfort.tint === 'night' ? 'v-tint-night' : comfort.tint === 'sepia' ? 'v-tint-sepia' : null
+  const rulerPage = itemByPage.get(currentPage) ?? layoutData?.items[0]
+
   return (
-    <div
-      ref={containerRef}
-      className={clsx('v-scroll relative h-full w-full overflow-auto bg-neutral-200/80 dark:bg-neutral-900', mode === 'hand' && 'cursor-grab active:cursor-grabbing')}
-      onScroll={onScroll}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      tabIndex={-1}
-    >
-      {layoutData && (
-        <div style={{ position: 'relative', width: layoutData.totalW, height: layoutData.totalH }}>
-          {mounted.map((it) => (
-            <PageView key={it.page} page={it.page} geom={it.geom} left={it.left} top={it.top} visible={visible.has(it.page)} />
-          ))}
-        </div>
-      )}
-      {selection && mode === 'select' && <SelectionPopover selection={selection} onDone={clear} />}
+    <div className="relative h-full w-full">
+      {rulers && <Rulers page={rulerPage} scroll={scroll} zoom={zoom} width={Math.max(0, size.w)} height={Math.max(0, size.h)} containerRef={containerRef} pageAt={pageAt} />}
+      <div
+        ref={containerRef}
+        className={clsx('v-scroll absolute overflow-auto bg-neutral-200/80 dark:bg-neutral-900', tintCls, comfort.tint === 'night' && 'bg-neutral-950 dark:bg-black', mode === 'hand' && 'cursor-grab active:cursor-grabbing')}
+        style={rulers ? { top: RULER, left: RULER, right: 0, bottom: 0 } : { inset: 0 }}
+        onScroll={onScroll}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        tabIndex={-1}
+      >
+        {layoutData && (
+          <div style={{ position: 'relative', width: layoutData.totalW, height: layoutData.totalH }}>
+            {mounted.map((it) => (
+              <PageView key={it.page} page={it.page} geom={it.geom} left={it.left} top={it.top} visible={visible.has(it.page)} />
+            ))}
+          </div>
+        )}
+        {selection && mode === 'select' && <SelectionPopover selection={selection} onDone={clear} />}
+      </div>
     </div>
   )
 }

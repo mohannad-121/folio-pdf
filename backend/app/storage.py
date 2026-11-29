@@ -161,7 +161,9 @@ class FileStore:
         cutoff = time.time() - ttl
         removed = 0
         for d in self.root.iterdir():
-            if not d.is_dir():
+            # Only per-upload folders (named by their 32-hex file id) expire. Feature data kept
+            # next to them (catalog indexes, saved templates, logs...) must survive the sweep.
+            if not d.is_dir() or not re.fullmatch(r"[0-9a-f]{32}", d.name):
                 continue
             try:
                 if d.stat().st_mtime < cutoff:

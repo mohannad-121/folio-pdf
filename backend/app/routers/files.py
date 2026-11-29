@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import mimetypes
+import re
+import time
+from urllib.parse import unquote
+
+import httpx
 import pymupdf as fitz
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from .. import netsafety
+from ..config import settings
 from ..entitlements import UploadLimit, upload_limit
 from ..jobs import jobs
+from ..netsafety import is_public_address  # noqa: F401 - re-exported (tests, older imports)
 from ..pdfutil import file_out, open_pdf
 from ..schemas import FileOut, JobOut
 from ..storage import store
@@ -26,6 +35,167 @@ async def upload(files: list[UploadFile] = File(...), limit: UploadLimit | None 
             sf = await store.save_upload(f, max_bytes=limit.max_bytes, too_large_detail=limit.detail)
         out.append(file_out(sf))
     return out
+
+
+# ---- open from URL ----------------------------------------------------------
+#
+# The viewer's "Open from URL…" downloads a document server-side into the store, exactly like an
+# upload. Because the server fetches an arbitrary URL on the user's behalf, the fetch is hardened
+# against SSRF: http(s) only, no credentials in the URL, every hostname is resolved *before*
+# connecting and the socket is pinned to that address (so DNS rebinding cannot swap in a private
+# host), private / loopback / link-local / multicast / reserved addresses are refused, redirects
+# are followed by hand (at most 3, each hop re-validated) and the body is capped at the upload
+# limit while streaming. FROM_URL_TIMEOUT bounds the *whole* download (all hops, all bytes), not
+# just each connect / read, so a server that drips bytes cannot hold a worker indefinitely.
+
+FROM_URL_TIMEOUT = 30.0
+FROM_URL_MAX_REDIRECTS = 3
+_REDIRECT_CODES = {301, 302, 303, 307, 308}
+_FILENAME_RE = re.compile(r"""filename\*?=(?:UTF-8'')?["']?([^"';]+)""", re.IGNORECASE)
+
+# Tests inject an ``httpx.MockTransport`` here (see test_files.py).
+_transport: httpx.BaseTransport | None = None
+
+
+class FromUrlRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=4096)
+    # Optional file name override (sanitised; the sniffed extension is still enforced).
+    name: str | None = Field(default=None, max_length=255)
+
+
+def _resolve_host(host: str) -> list[str]:
+    """All addresses ``host`` resolves to (tests monkeypatch this to avoid real DNS)."""
+    try:
+        return netsafety.resolve_host(host)
+    except netsafety.UnsafeURL as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+def _check_url(raw: str) -> tuple[httpx.URL, str]:
+    """Validate a URL for server-side fetching. Returns (parsed URL, public IP to connect to)."""
+    try:
+        # Look ``_resolve_host`` up at call time so tests can monkeypatch it.
+        return netsafety.check_url(raw, resolve=lambda h: _resolve_host(h))
+    except netsafety.UnsafeURL as e:
+        detail = str(e)
+        if detail.startswith("Only http"):
+            detail = "Only http:// and https:// URLs can be opened"
+        raise HTTPException(status_code=400, detail=detail) from e
+
+
+def _filename_from(url: httpx.URL, headers: httpx.Headers) -> str:
+    cd = headers.get("content-disposition", "")
+    m = _FILENAME_RE.search(cd)
+    if m:
+        name = unquote(m.group(1)).strip()
+        if name:
+            return name
+    tail = unquote(url.path.rsplit("/", 1)[-1]).strip()
+    return tail or url.host or "download"
+
+
+_MAGIC = (
+    (b"%PDF", "application/pdf", ".pdf"),
+    (b"\x89PNG", "image/png", ".png"),
+    (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
+    (b"GIF8", "image/gif", ".gif"),
+    (b"RIFF", "image/webp", ".webp"),  # only with the WEBP form type, see _magic_matches
+    (b"PK\x03\x04", None, None),  # zip-based (docx/xlsx/pptx): trust the header / extension
+)
+
+
+def _magic_matches(head: bytes, magic: bytes) -> bool:
+    if magic == b"%PDF":
+        return magic in head  # some PDFs have junk before the header
+    if magic == b"RIFF":
+        # RIFF is a container (WAV, AVI, WebP, ...); bytes 8-12 name the form type.
+        return head.startswith(b"RIFF") and head[8:12] == b"WEBP"
+    return head.startswith(magic)
+
+
+def sniff_content_type(data: bytes, header: str, name: str) -> tuple[str, str]:
+    """(content type, file name with a matching extension) from magic bytes, then header, then name."""
+    head = data[:1024]
+    for magic, ctype, ext in _MAGIC:
+        if _magic_matches(head, magic):
+            if ctype is None:
+                break
+            if not name.lower().endswith(ext) and not (ext == ".jpg" and name.lower().endswith(".jpeg")):
+                name = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", name) + ext if "." in name else name + ext
+            return ctype, name
+    ctype = header.split(";", 1)[0].strip().lower()
+    if not ctype or ctype == "application/octet-stream":
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+    elif "." not in name:
+        ext = mimetypes.guess_extension(ctype)
+        if ext:
+            name += ext
+    return ctype, name
+
+
+def fetch_url(raw: str, max_bytes: int) -> tuple[bytes, str, httpx.URL, httpx.Headers]:
+    """Download ``raw`` with the SSRF rules above. Returns (data, content-type header, final URL, headers)."""
+    client = httpx.Client(transport=_transport, timeout=FROM_URL_TIMEOUT, follow_redirects=False, trust_env=False)
+    too_large = HTTPException(status_code=413, detail="The file at that URL is larger than the upload limit")
+    timed_out = HTTPException(status_code=504, detail="Timed out downloading that URL")
+    deadline = time.monotonic() + FROM_URL_TIMEOUT
+
+    def remaining() -> float:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise timed_out
+        return left
+
+    with client:
+        current = raw
+        for _hop in range(FROM_URL_MAX_REDIRECTS + 1):
+            url, ip = _check_url(current)
+            # Connect to the vetted address; keep the real host for routing (Host) and TLS (SNI/verify).
+            target, host_header, ext = netsafety.pinned_request_args(url, ip)
+            headers = {**host_header, "User-Agent": "FolioPDF/1.0 (+open-from-url)", "Accept": "*/*"}
+            try:
+                # Each connect / read may only use what is left of the overall budget.
+                timeout = httpx.Timeout(remaining())
+                with client.stream("GET", target, headers=headers, timeout=timeout, extensions=ext) as r:
+                    if 300 <= r.status_code < 400:
+                        location = r.headers.get("location", "").strip()
+                        if r.status_code in _REDIRECT_CODES and location:
+                            current = str(url.join(location))
+                            continue
+                        # A 3xx without a target (or 300 / 304 / 305) has no document to save.
+                        detail = f"The server answered {r.status_code} without a usable redirect"
+                        raise HTTPException(status_code=400, detail=detail)
+                    if r.status_code >= 400:
+                        raise HTTPException(status_code=400, detail=f"The server answered {r.status_code} for that URL")
+                    length = r.headers.get("content-length")
+                    if length and length.isdigit() and int(length) > max_bytes:
+                        raise too_large
+                    buf = bytearray()
+                    for chunk in r.iter_bytes():
+                        buf += chunk
+                        if len(buf) > max_bytes:
+                            raise too_large
+                        remaining()  # raises once the whole download has taken too long
+                    if not buf:
+                        raise HTTPException(status_code=400, detail="The URL returned an empty response")
+                    return bytes(buf), r.headers.get("content-type", ""), url, r.headers
+            except httpx.TimeoutException as e:
+                raise timed_out from e
+            except httpx.HTTPError as e:
+                detail = f"Could not download that URL: {e.__class__.__name__}"
+                raise HTTPException(status_code=400, detail=detail) from e
+        raise HTTPException(status_code=400, detail="Too many redirects")
+
+
+@router.post("/files/from-url", response_model=FileOut)
+def from_url(req: FromUrlRequest, limit: UploadLimit | None = Depends(upload_limit)):
+    """Download a document from a public URL into the store (viewer "Open from URL…")."""
+    max_bytes = settings.max_upload_bytes if limit is None else min(limit.max_bytes, settings.max_upload_bytes)
+    data, ctype_header, final_url, headers = fetch_url(req.url, max_bytes)
+    name = (req.name or "").strip() or _filename_from(final_url, headers)
+    ctype, name = sniff_content_type(data, ctype_header, name)
+    sf = store.save_bytes(data, name, ctype)
+    return file_out(sf)
 
 
 @router.get("/files/{file_id}", response_model=FileOut)
@@ -180,6 +350,31 @@ def search(file_id: str, q: str, password: str | None = None):
 @router.get("/jobs/{job_id}", response_model=JobOut)
 def job(job_id: str):
     return jobs.get(job_id)
+
+
+class WebhookAttempt(BaseModel):
+    attempt: int
+    at: str
+    url: str
+    status_code: int | None = None
+    ok: bool
+    error: str | None = None
+    retryable: bool = False
+    signed: bool = False
+    duration_ms: int = 0
+
+
+class WebhookDeliveries(BaseModel):
+    job_id: str
+    callback_url: str | None
+    status: str  # "none" | "pending" | "delivered" | "failed"
+    attempts: list[WebhookAttempt]
+
+
+@router.get("/jobs/{job_id}/deliveries", response_model=WebhookDeliveries)
+def job_deliveries(job_id: str):
+    """Webhook delivery attempts for a job submitted with a ``callback_url``."""
+    return jobs.deliveries(job_id)
 
 
 @router.get("/health")

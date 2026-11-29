@@ -154,6 +154,8 @@ TOOL_TIERS: dict[str, Tier] = {
     "word-count": "free",
     "inspect": "free",
     "ocr-detect": "free",
+    "open-from-url": "free",
+    "webhook-test": "free",
     # plus
     "insert-pages": "plus",
     "replace-pages": "plus",
@@ -215,6 +217,8 @@ TOOL_TIERS: dict[str, Tier] = {
 TOOL_LABELS: dict[str, str] = {
     "ocr": "OCR",
     "ocr-detect": "Scan detection",
+    "open-from-url": "Open from URL",
+    "webhook-test": "Webhook test delivery",
     "scan-to-pdf": "Scan to PDF",
     "redact": "Redaction",
     "compare": "Compare PDFs",
@@ -335,10 +339,14 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
     ("POST", "/api/sign/self-signed-cert"): "digital-sign",
     ("POST", "/api/sign/digital"): "digital-sign",
     ("POST", "/api/sign/verify"): "verify-signatures",
+    # files (viewer "Open from URL": downloads into the store like an upload)
+    ("POST", "/api/files/from-url"): "open-from-url",
+    # developer platform (signed test delivery to the user's own webhook endpoint)
+    ("POST", "/api/developer/webhook-test"): "webhook-test",
 }
 
 # Tool endpoints whose POSTs are helpers and do not count toward the daily task quota.
-NON_TASK_TOOLS: set[str] = {"ocr-detect"}
+NON_TASK_TOOLS: set[str] = {"ocr-detect", "open-from-url", "webhook-test"}
 
 # Tools that legitimately take several inputs; ``max_files_per_task`` applies to them and the
 # batch rule does not.
@@ -364,6 +372,7 @@ OP_TIERS: dict[str, Tier] = {
     "stamp": "plus",
     "delete_image": "plus",
     "replace_image": "plus",
+    "edit_image": "plus",
     "link": "plus",
     "delete_link": "plus",
     "replace_text": "plus",
@@ -386,6 +395,7 @@ OP_LABELS = {
     "text": "Adding text",
     "replace_text": "Editing existing text",
     "image": "Adding images",
+    "edit_image": "Editing images",
     "signature": "Adding signatures",
     "stamp": "Adding stamps",
     "form_value": "Filling forms",

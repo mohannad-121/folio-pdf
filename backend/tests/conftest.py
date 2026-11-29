@@ -6,9 +6,11 @@ import tempfile
 
 import pytest
 
-# Point the store at a temp dir before the app imports settings.
+# Point the store and the database at a temp dir before the app imports settings. Env vars win
+# over backend/.env, so a developer's real FOLIO_DATABASE_URL (e.g. Supabase) is never touched.
 _tmp = tempfile.mkdtemp(prefix="folio-test-")
 os.environ["FOLIO_DATA_DIR"] = _tmp
+os.environ["FOLIO_DATABASE_URL"] = f"sqlite:///{os.path.join(_tmp, 'folio-test.db').replace(os.sep, '/')}"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

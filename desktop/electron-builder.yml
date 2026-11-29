@@ -36,6 +36,12 @@ fileAssociations:
     role: Editor
     rank: Alternate
 
+# folio://open?url=... links (registered at runtime on Windows/Linux; macOS needs it in Info.plist).
+protocols:
+  - name: Folio PDF
+    schemes:
+      - folio
+
 publish:
   - provider: github
     owner: mohannad-121

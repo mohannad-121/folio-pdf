@@ -2,20 +2,24 @@ import clsx from 'clsx'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, ChevronsDown, ChevronsUp, FilePlus2, FormInput, GripVertical, Images, List, MessageSquare, RotateCcw, RotateCw, Search, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, BookmarkPlus, ChevronsDown, ChevronsUp, FilePlus2, FormInput, GripVertical, Images, List, MessageSquare, RotateCcw, RotateCw, Search, SpellCheck, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { renderUrl } from '../../lib/api'
 import { opBounds, opColor, opLabel, opSummary } from '../ops'
 import { usePageOrder, useViewer } from '../store'
 import type { SidebarTab } from '../types'
 import { useFormValues } from '../hooks/useFormValues'
+import BookmarksPanel from './BookmarksPanel'
 import SearchPanel from './SearchPanel'
+import SpellingPanel from './SpellingPanel'
 
 const TABS: { id: SidebarTab; label: string; icon: React.ReactNode }[] = [
   { id: 'thumbnails', label: 'Pages', icon: <Images size={16} /> },
   { id: 'outline', label: 'Outline', icon: <List size={16} /> },
+  { id: 'bookmarks', label: 'My bookmarks', icon: <Bookmark size={16} /> },
   { id: 'annotations', label: 'Comments', icon: <MessageSquare size={16} /> },
-  { id: 'search', label: 'Search', icon: <Search size={16} /> },
+  { id: 'search', label: 'Find and replace', icon: <Search size={16} /> },
+  { id: 'spelling', label: 'Spelling', icon: <SpellCheck size={16} /> },
   { id: 'forms', label: 'Fields', icon: <FormInput size={16} /> },
 ]
 
@@ -23,7 +27,7 @@ export default function Sidebar() {
   const tab = useViewer((s) => s.sidebarTab)
   const setSidebar = useViewer((s) => s.setSidebar)
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
+    <aside className="v-sidebar flex h-full w-64 shrink-0 flex-col border-r border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
       <div className="flex items-center border-b border-neutral-200 dark:border-neutral-800">
         {TABS.map((t) => (
           <button
@@ -32,6 +36,7 @@ export default function Sidebar() {
             data-tip={t.label}
             data-tip-side="bottom"
             aria-label={t.label}
+            aria-pressed={tab === t.id}
             onClick={() => setSidebar(true, t.id)}
             className={clsx('v-tip relative flex h-10 flex-1 items-center justify-center border-b-2 transition', tab === t.id ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white')}
           >
@@ -45,8 +50,10 @@ export default function Sidebar() {
       <div className="min-h-0 flex-1 overflow-auto">
         {tab === 'thumbnails' && <ThumbnailsPanel />}
         {tab === 'outline' && <OutlinePanel />}
+        {tab === 'bookmarks' && <BookmarksPanel />}
         {tab === 'annotations' && <AnnotationsPanel />}
         {tab === 'search' && <SearchPanel />}
+        {tab === 'spelling' && <SpellingPanel />}
         {tab === 'forms' && <FormsPanel />}
       </div>
     </aside>
@@ -61,6 +68,9 @@ function ThumbnailsPanel() {
   const password = useViewer((s) => s.password)
   const currentPage = useViewer((s) => s.currentPage)
   const ops = useViewer((s) => s.ops)
+  const bookmarks = useViewer((s) => s.bookmarks)
+  const labels = useViewer((s) => s.pageLabels)
+  const bookmarked = useMemo(() => new Set(bookmarks.map((b) => b.page)), [bookmarks])
   const order = usePageOrder()
   const [menu, setMenu] = useState<{ page: number; x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
@@ -137,6 +147,8 @@ function ThumbnailsPanel() {
                 src={renderUrl(fileId, n, 0.25, password)}
                 state={pageState.get(n)}
                 current={currentPage === n}
+                bookmarked={bookmarked.has(n)}
+                label={labels?.[n - 1]}
                 draggable={canReorder}
                 lifted={dragging === n}
                 onOpen={() => s.scrollToPage(n)}
@@ -157,6 +169,16 @@ function ThumbnailsPanel() {
           <MenuItem icon={<ArrowDown size={14} />} label="Move later" disabled={!canReorder || menuPos >= order.length - 1} onClick={() => moveTo(menu.page, menuPos + 1)} />
           <MenuItem icon={<ChevronsDown size={14} />} label="Move to last" disabled={!canReorder || menuPos >= order.length - 1} onClick={() => moveTo(menu.page, order.length - 1)} />
           <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
+          <MenuItem
+            icon={<BookmarkPlus size={14} />}
+            label={bookmarked.has(menu.page) ? 'Remove bookmark' : 'Add to My bookmarks'}
+            onClick={() => {
+              const b = s.bookmarks.find((x) => x.page === menu.page)
+              if (b) s.removeBookmark(b.id)
+              else s.addBookmark(menu.page)
+              setMenu(null)
+            }}
+          />
           <MenuItem icon={<RotateCcw size={14} />} label="Rotate left" onClick={() => (s.addOp({ type: 'rotate_page', page: menu.page, angle: -90 }, false), setMenu(null))} />
           <MenuItem icon={<RotateCw size={14} />} label="Rotate right" onClick={() => (s.addOp({ type: 'rotate_page', page: menu.page, angle: 90 }, false), setMenu(null))} />
           <MenuItem icon={<FilePlus2 size={14} />} label="Insert blank page after" disabled={!!reorderOp} onClick={() => (s.addOp({ type: 'insert_blank_page', page: menu.page, after_page: menu.page }, false), setMenu(null))} />
@@ -174,6 +196,8 @@ function PageThumb({
   src,
   state,
   current,
+  bookmarked,
+  label,
   draggable,
   lifted,
   onOpen,
@@ -185,6 +209,8 @@ function PageThumb({
   src: string
   state?: { deleted: boolean; rotate: number }
   current: boolean
+  bookmarked?: boolean
+  label?: string
   draggable: boolean
   lifted: boolean
   onOpen: () => void
@@ -199,7 +225,7 @@ function PageThumb({
       data-thumb={page}
       {...attributes}
       {...listeners}
-      aria-label={`Page ${position}${moved ? `, originally page ${page}` : ''}`}
+      aria-label={`Page ${position}${label && label !== String(position) ? ` (${label})` : ''}${moved ? `, originally page ${page}` : ''}${bookmarked ? ', bookmarked' : ''}`}
       aria-roledescription={draggable ? 'draggable page' : undefined}
       onClick={onOpen}
       onContextMenu={(e) => {
@@ -216,6 +242,11 @@ function PageThumb({
     >
       <div className="relative w-full overflow-hidden rounded bg-white shadow" style={{ aspectRatio: `1 / ${aspect}` }}>
         <img src={src} alt="" draggable={false} loading="lazy" decoding="async" className={clsx('pointer-events-none h-full w-full object-contain transition-transform', state?.deleted && 'opacity-40 grayscale')} style={state?.rotate ? { transform: `rotate(${state.rotate}deg)` } : undefined} />
+        {bookmarked && (
+          <span className="absolute right-1 top-0 text-brand-600 drop-shadow dark:text-brand-400" aria-hidden="true" title="Bookmarked">
+            <Bookmark size={14} fill="currentColor" />
+          </span>
+        )}
         {state?.deleted && <span className="absolute inset-x-0 bottom-1 mx-auto w-max rounded bg-red-600 px-1 text-[10px] text-white">deleted</span>}
         {!!state?.rotate && !state.deleted && <span className="absolute right-1 top-1 rounded bg-neutral-900/80 px-1 text-[10px] text-white">{((state.rotate % 360) + 360) % 360}°</span>}
         {draggable && (
@@ -226,6 +257,7 @@ function PageThumb({
       </div>
       <span className={clsx('tabular-nums', current ? 'font-semibold text-brand-700 dark:text-brand-200' : 'text-neutral-500')}>
         {position}
+        {label && label !== String(position) && <span className="ml-1 text-neutral-400">({label})</span>}
         {moved && <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">was {page}</span>}
       </span>
     </button>

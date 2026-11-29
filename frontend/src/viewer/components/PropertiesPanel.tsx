@@ -1,13 +1,14 @@
 /** Right-hand panel: properties of the selected object (or tool defaults). */
 import clsx from 'clsx'
-import { AlignCenter, AlignLeft, AlignRight, Trash2, Upload } from 'lucide-react'
-import { useRef } from 'react'
-import { uploadFiles } from '../../lib/api'
-import { opLabel } from '../ops'
+import { AlignCenter, AlignLeft, AlignRight, Maximize2, Trash2 } from 'lucide-react'
+import { downloadUrl } from '../../lib/api'
+import { opLabel, opSummary } from '../ops'
 import { INK_COLORS, MARKUP_COLORS, useViewer } from '../store'
-import type { Align, EditOp, FontName } from '../types'
-import { FONT_OPTIONS } from '../fonts'
-import { ColorSwatches, Field, btnCls, btnDangerCls, inputCls } from './ui'
+import type { Align, EditOp, RectT } from '../types'
+import { ImageEditControls } from './ImageEditor'
+import type { TextStylePatch } from '../fonts'
+import TextStyleControls from './TextStyleControls'
+import { ColorSwatches, Field, Toggle, btnCls, btnDangerCls, inputCls } from './ui'
 
 export default function PropertiesPanel() {
   const selection = useViewer((s) => s.selection)
@@ -41,7 +42,7 @@ export default function PropertiesPanel() {
     const im = (images[selection.page] ?? []).find((x) => x.xref === selection.xref)
     if (im) {
       title = 'Image'
-      body = <ImageProps xref={im.xref} page={selection.page} width={im.width} height={im.height} />
+      body = <ImageProps xref={im.xref} page={selection.page} width={im.width} height={im.height} bbox={im.bbox} />
     }
   } else if (selection?.kind === 'field') {
     const f = fields.find((x) => x.name === selection.name)
@@ -130,40 +131,57 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
       {(op.type === 'text' || op.type === 'freetext' || op.type === 'replace_text') && (
         <>
           <Field label="Text">
-            <textarea value={op.text} onChange={(e) => update({ text: e.target.value } as Partial<EditOp>)} rows={3} className={inputCls} />
+            <textarea value={op.text} spellCheck onChange={(e) => update({ text: e.target.value } as Partial<EditOp>)} rows={op.text.includes('\n') ? 5 : 3} className={inputCls} />
           </Field>
-          <Field label="Font">
-            <select value={op.font ?? 'helv'} onChange={(e) => update({ font: e.target.value as FontName } as Partial<EditOp>)} className={inputCls}>
-              {FONT_OPTIONS.map((f) => (
-                <option key={f.v} value={f.v}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+            <span className="font-medium">Font</span>
+            <TextStyleControls
+              value={{ font: op.font ?? 'helv', underline: op.underline, strike: op.strike }}
+              onChange={(patch: TextStylePatch) => {
+                // a different face replaces the document's embedded font
+                const next = { ...patch } as Partial<EditOp>
+                if (op.type === 'replace_text' && patch.font && patch.font !== op.font) (next as { font_xref?: number }).font_xref = undefined
+                update(next)
+              }}
+            />
+          </div>
+          {op.type === 'replace_text' && op.font_xref != null && (
+            <div className="flex items-start gap-2 rounded-md bg-emerald-50 p-2 text-[11px] text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <span className="flex-1">Uses the document’s own embedded font (falls back to {opFontLabel(op.font)} if a character is missing).</span>
+              <button type="button" className="shrink-0 underline" onClick={() => update({ font_xref: undefined } as Partial<EditOp>)}>
+                Use standard
+              </button>
+            </div>
+          )}
           <Field label="Font size" inline>
-            <input type="number" min={4} max={144} value={op.font_size ?? 11} onChange={(e) => update({ font_size: Number(e.target.value) } as Partial<EditOp>)} className={clsx(inputCls, 'w-20')} />
+            <input type="number" min={4} max={144} step={0.5} value={op.font_size ?? 11} onChange={(e) => update({ font_size: Number(e.target.value) } as Partial<EditOp>)} className={clsx(inputCls, 'w-20')} />
           </Field>
-          {op.type !== 'replace_text' && (
-            <Field label="Alignment">
-              <div className="flex gap-1">
-                {(
-                  [
-                    ['left', <AlignLeft size={14} key="l" />],
-                    ['center', <AlignCenter size={14} key="c" />],
-                    ['right', <AlignRight size={14} key="r" />],
-                  ] as [Align, React.ReactNode][]
-                ).map(([a, icon]) => (
-                  <button key={a} type="button" aria-label={a} onClick={() => update({ align: a } as Partial<EditOp>)} className={clsx('grid h-7 w-8 place-items-center rounded border', op.align === a ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200' : 'border-neutral-300 dark:border-neutral-600')}>
+          <Field label="Alignment">
+            <div className="flex gap-1" role="group" aria-label="Alignment">
+              {(
+                [
+                  ['left', <AlignLeft size={14} key="l" />, 'Align left'],
+                  ['center', <AlignCenter size={14} key="c" />, 'Centre'],
+                  ['right', <AlignRight size={14} key="r" />, 'Align right'],
+                ] as [Align, React.ReactNode, string][]
+              ).map(([a, icon, label]) => {
+                const on = (op.align ?? 'left') === a
+                return (
+                  <button key={a} type="button" aria-label={label} aria-pressed={on} onClick={() => update({ align: a } as Partial<EditOp>)} className={clsx('grid h-7 w-8 place-items-center rounded border', on ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200' : 'border-neutral-300 dark:border-neutral-600')}>
                     {icon}
                   </button>
-                ))}
-              </div>
+                )
+              })}
+            </div>
+          </Field>
+          {op.type === 'replace_text' && op.text.includes('\n') && (
+            <Field label={`Line spacing ${(op.line_height ?? 1.2).toFixed(2)}×`}>
+              <input type="range" min={0.8} max={2.5} step={0.05} value={op.line_height ?? 1.2} onChange={(e) => update({ line_height: Number(e.target.value) } as Partial<EditOp>)} className="accent-brand-600" />
             </Field>
           )}
-          {op.type !== 'replace_text' && (
-            <div className="text-[11px] text-neutral-500">{op.type === 'text' ? 'Baked into the page content (not editable afterwards).' : 'Stored as a FreeText annotation.'}</div>
-          )}
+          <div className="text-[11px] text-neutral-500">
+            {op.type === 'text' ? 'Baked into the page content (not editable afterwards).' : op.type === 'freetext' ? 'Stored as a FreeText annotation.' : 'The original text is removed and retyped in this box on save. Double-click it on the page to edit.'}
+          </div>
         </>
       )}
       {op.type === 'note' && (
@@ -202,15 +220,28 @@ function OpProps({ id, op }: { id: string; op: EditOp }) {
         </>
       )}
       {op.type === 'image' && (
-        <Field label="Rotation" inline>
-          <select value={op.rotate} onChange={(e) => update({ rotate: Number(e.target.value) } as Partial<EditOp>)} className={clsx(inputCls, 'w-24')}>
-            {[0, 90, 180, 270].map((r) => (
-              <option key={r} value={r}>
-                {r}°
-              </option>
-            ))}
-          </select>
-        </Field>
+        <>
+          <Field label="Rotation" inline>
+            <select value={op.rotate} onChange={(e) => update({ rotate: Number(e.target.value) } as Partial<EditOp>)} className={clsx(inputCls, 'w-24')}>
+              {[0, 90, 180, 270].map((r) => (
+                <option key={r} value={r}>
+                  {r}°
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Toggle checked={op.keep_proportion !== false} onChange={(b) => update({ keep_proportion: b } as Partial<EditOp>)} label="Keep aspect ratio" />
+          <button type="button" className={clsx(btnCls, 'w-full')} onClick={() => void fitToImage(id, op.image_file_id, op.rect, op.rotate)}>
+            <Maximize2 size={14} /> Fit box to image
+          </button>
+          <div className="text-[11px] text-neutral-500">{op.keep_proportion !== false ? 'Corner handles keep the proportions; hold Shift to stretch.' : 'The picture stretches to fill its box.'}</div>
+        </>
+      )}
+      {op.type === 'edit_image' && (
+        <>
+          <div className="text-xs text-neutral-600 dark:text-neutral-300">{opSummary(op)}</div>
+          <ImageEditControls im={{ xref: op.xref, bbox: op.bbox }} page={op.page} />
+        </>
       )}
       {op.type === 'redact' && (
         <>
@@ -308,22 +339,10 @@ function ExistingLinkProps({ xref, page, rect, uri, targetPage }: { xref: number
   )
 }
 
-function ImageProps({ xref, page, width, height }: { xref: number; page: number; width: number; height: number }) {
+function ImageProps({ xref, page, width, height, bbox }: { xref: number; page: number; width: number; height: number; bbox: RectT }) {
   const ops = useViewer((s) => s.ops)
-  const fileRef = useRef<HTMLInputElement>(null)
   const deleted = ops.some((p) => p.op.type === 'delete_image' && p.op.xref === xref)
   const replaced = ops.some((p) => p.op.type === 'replace_image' && p.op.xref === xref)
-  const onReplace = async (f: File | undefined) => {
-    if (!f) return
-    const s = useViewer.getState()
-    try {
-      const [out] = await uploadFiles([f])
-      s.addOp({ type: 'replace_image', page, xref, image_file_id: out.file_id }, false)
-      s.notify('success', 'Image will be replaced on save')
-    } catch (e) {
-      s.notify('error', (e as Error).message)
-    }
-  }
   return (
     <>
       <div className="text-xs text-neutral-500">
@@ -333,15 +352,36 @@ function ImageProps({ xref, page, width, height }: { xref: number; page: number;
       {replaced && <div className="rounded-md bg-violet-50 p-2 text-xs text-violet-700 dark:bg-violet-950/40 dark:text-violet-300">Will be replaced on save.</div>}
       {!deleted && (
         <>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void onReplace(e.target.files?.[0])} />
-          <button type="button" className={clsx(btnCls, 'w-full')} onClick={() => fileRef.current?.click()}>
-            <Upload size={14} /> Replace image…
-          </button>
-          <button type="button" className={clsx(btnDangerCls, 'w-full')} onClick={() => useViewer.getState().addOp({ type: 'delete_image', page, xref }, false)}>
-            <Trash2 size={14} /> Delete image
-          </button>
+          <ImageEditControls im={{ xref, bbox }} page={page} />
+          <p className="text-[11px] leading-relaxed text-neutral-400">Double-click the image on the page to crop it; drag its handles (or press Alt+arrow keys) to resize it. Edits are previewed on the page and applied when you save.</p>
         </>
       )}
     </>
   )
+}
+
+function opFontLabel(font: string | undefined): string {
+  if (font?.startsWith('ti')) return 'Times'
+  if (font?.startsWith('co')) return 'Courier'
+  return 'Helvetica'
+}
+
+/** Resize an inserted image's box to the picture's own proportions (same width, same centre). */
+async function fitToImage(id: string, fileId: string, rect: RectT, rotate: number) {
+  const aspect = await new Promise<number | null>((resolve) => {
+    const img = new Image()
+    img.onload = () => resolve(img.naturalWidth / Math.max(1, img.naturalHeight))
+    img.onerror = () => resolve(null)
+    img.src = downloadUrl(fileId, true)
+  })
+  if (!aspect) {
+    useViewer.getState().notify('error', 'Could not read the image size')
+    return
+  }
+  const a = rotate === 90 || rotate === 270 ? 1 / aspect : aspect
+  const w = rect[2] - rect[0]
+  const cy = (rect[1] + rect[3]) / 2
+  const h = w / a
+  const r = (n: number) => Math.round(n * 100) / 100
+  useViewer.getState().updateOp(id, { rect: [rect[0], r(cy - h / 2), rect[2], r(cy + h / 2)] } as Partial<EditOp>)
 }

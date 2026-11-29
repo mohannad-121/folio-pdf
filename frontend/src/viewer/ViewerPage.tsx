@@ -1,28 +1,55 @@
 import clsx from 'clsx'
-import { AlertTriangle, CheckCircle2, FileUp, Info, Lock, X, XCircle } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, CheckCircle2, FileUp, Globe, Info, Lock, X, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { downloadUrl, getPdfInfo, uploadFiles, ApiError } from '../lib/api'
 import { handleGatingError } from '../lib/upgrade'
-import { addFormFields, applyEdits, fetchPdfBytes, getAnnotations, getFormFields, getLinks, getImages } from './api'
+import { addFormFields, applyEdits, fetchPdfBytes, getAnnotations, getFormFields, getLinks, getImages, normaliseUrlInput } from './api'
+import { documentFingerprint, fullScreenAsked, loadBookmarks, loadGuides, normaliseBookmarks, pageMapAfterSave, rememberFullScreenAsked, saveBookmarks, saveGuides } from './bookmarks'
+import { BookmarkDialog } from './components/BookmarksPanel'
+import CustomizeToolbarDialog from './components/CustomizeToolbarDialog'
 import DocumentView from './components/DocumentView'
+import EmbedDialog from './components/EmbedDialog'
 import InfoDialog from './components/InfoDialog'
+import OpenUrlDialog from './components/OpenUrlDialog'
 import OrganizeGrid from './components/OrganizeGrid'
+import PrintDialog from './components/PrintDialog'
+import Presentation from './components/Presentation'
 import PropertiesPanel from './components/PropertiesPanel'
 import ReadAloud from './components/ReadAloud'
 import RedactSearchDialog from './components/RedactSearchDialog'
+import ReflowView from './components/ReflowView'
 import Sidebar from './components/Sidebar'
+import ShortcutsDialog from './components/ShortcutsDialog'
 import SignatureDialog from './components/SignatureDialog'
 import StatusBar from './components/StatusBar'
+import TabStrip from './components/TabStrip'
 import Toolbar from './components/Toolbar'
+import WhatsNewDialog from './components/WhatsNewDialog'
 import { btnCls, btnPrimaryCls, inputCls, Spinner } from './components/ui'
-import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
+import { desktopBridge } from './desktop'
+import { useClipboard } from './hooks/useClipboard'
+import { runCommand, useKeyboardShortcuts, useTabShortcuts } from './hooks/useKeyboardShortcuts'
+import { useOpenDocuments } from './hooks/useOpenDocuments'
+import { useTabActions } from './hooks/useTabActions'
 import { serializeOps } from './ops'
 import { loadDocument, PasswordRequiredError } from './pdfjs'
-import { useDirtyCount, useViewer } from './store'
+import { enterPresentation } from './presentation'
+import { tabTitleOf, useShell } from './shell'
+import { docStore, useDirtyCount, useViewer } from './store'
+import type { CommandId } from './shortcuts'
 import type { Mode } from './types'
+import { acquireWakeLock } from './wakeLock'
 import './viewer.css'
+
+/** Desktop menu commands that map onto viewer commands (see desktop/src/main.js). */
+const MENU_COMMANDS = new Set<string>(['print', 'shortcuts', 'customize-toolbar', 'go-to-page', 'find', 'find-replace', 'full-screen', 'rotate-cw', 'rotate-ccw', 'first-page', 'last-page', 'zoom-in', 'zoom-out', 'zoom-reset'])
+const menuActions = {
+  save: () => undefined,
+  download: () => undefined,
+  print: () => useViewer.getState().setDialog('print'),
+}
 
 const TOOL_MODES: Record<string, Mode> = {
   edit: 'select',
@@ -34,53 +61,229 @@ const TOOL_MODES: Record<string, Mode> = {
   'fill-form': 'forms',
 }
 
-export default function ViewerPage() {
-  const { fileId } = useParams()
-  const [params] = useSearchParams()
-  const navigate = useNavigate()
-  const tool = params.get('tool')
-
-  if (!fileId) return <OpenDropzone onOpen={(id) => navigate(`/view/${id}${tool ? `?tool=${tool}` : ''}`)} />
-  return <Viewer key={fileId} fileId={fileId} tool={tool} />
+/** URL text dragged in from a browser address bar or link (not arbitrary selected text). */
+function droppedUrl(dt: Pick<DataTransfer, 'getData'>): string | null {
+  const list = dt.getData('text/uri-list')
+  const first = list
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l && !l.startsWith('#'))
+  const plain = dt.getData('text/plain').trim()
+  const raw = first || (/^(https?|folio):\/\/\S+$/i.test(plain) ? plain : '')
+  return raw ? normaliseUrlInput(raw) : null
 }
 
-function OpenDropzone({ onOpen }: { onOpen: (id: string) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState(0)
+function carriesDocument(dt: DataTransfer | null): boolean {
+  if (!dt) return false
+  const types = Array.from(dt.types)
+  return types.includes('Files') || types.includes('text/uri-list')
+}
+
+let tabsRestored = false
+/** Rebuild the tab strip from sessionStorage the first time the viewer renders after a reload. */
+function restoreTabsOnce() {
+  if (tabsRestored) return
+  tabsRestored = true
+  useShell.getState().restoreTabs()
+}
+
+/**
+ * /view and /view/:fileId. Every opened document gets a tab (kept in sessionStorage, so a reload
+ * restores them); the route follows the active tab.
+ */
+export default function ViewerPage() {
+  const { fileId } = useParams()
+  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const tool = params.get('tool')
+  const urlParam = params.get('url')
+  restoreTabsOnce()
+  const tabs = useShell((s) => s.tabs)
+  const activeId = useShell((s) => s.activeId)
+  const activeTab = tabs.find((t) => t.fileId === activeId)
+  const wakeLock = useShell((s) => s.comfort.wakeLock)
+  const anyDirty = useShell((s) => s.tabs.some((t) => t.dirty))
+  const [dragOver, setDragOver] = useState(false)
+  const { openFiles } = useOpenDocuments()
+  const tabActions = useTabActions()
+
+  // Tab shortcuts work in every state of the viewer (loading, load error, empty page).
+  const tabKeys = useMemo(
+    () => ({
+      stepTab: tabActions.stepTab,
+      closeTab: () => {
+        const id = useShell.getState().activeId
+        if (id) tabActions.closeTab(id)
+      },
+      openFile: () => (document.getElementById('v-open-input') ?? document.getElementById('v-open-input-empty'))?.click(),
+      openUrl: () => useShell.getState().setUrlDialog({ initial: '' }),
+    }),
+    [tabActions],
+  )
+  useTabShortcuts(true, tabKeys)
+
+  // The route decides the active tab: /view/<id> opens (or focuses) that document's tab.
+  useLayoutEffect(() => {
+    if (fileId) {
+      useShell.getState().openTab(fileId, tool ? { tool } : {})
+      return
+    }
+    const a = useShell.getState().activeId
+    if (a) navigate(`/view/${a}`, { replace: true })
+  }, [fileId, tool, navigate])
+
+  // ?url=… (and folio:// links forwarded by the desktop app): confirm, then open.
+  useEffect(() => {
+    if (!urlParam) return
+    const u = normaliseUrlInput(urlParam)
+    if (u) useShell.getState().setUrlDialog({ initial: u })
+    const next = new URLSearchParams(params)
+    next.delete('url')
+    setParams(next, { replace: true })
+  }, [urlParam, params, setParams])
+
+  // Desktop: files opened from the OS and folio:// links / File > Open from URL.
+  useEffect(() => {
+    const bridge = desktopBridge()
+    if (!bridge) return
+    const offs: (() => void)[] = []
+    offs.push(
+      bridge.onOpenFile(({ fileId: id }) => {
+        if (id && /^[0-9a-f]{32}$/.test(id)) navigate(`/view/${id}`)
+      }),
+    )
+    if (bridge.onOpenUrl) offs.push(bridge.onOpenUrl(({ url }) => useShell.getState().setUrlDialog({ initial: (url && normaliseUrlInput(url)) || '' })))
+    // Application menu: Close tab (Ctrl+W), F11 / Presentation mode, next / previous tab.
+    if (bridge.onCommand) {
+      offs.push(
+        bridge.onCommand(({ cmd }) => {
+          if (cmd === 'close-tab') tabKeys.closeTab()
+          else if (cmd === 'next-tab' || cmd === 'prev-tab') tabKeys.stepTab(cmd === 'next-tab' ? 1 : -1)
+          else if (cmd === 'present' && useViewer.getState().doc && !useShell.getState().presenting) void enterPresentation()
+          else if (useViewer.getState().doc && !useShell.getState().presenting && MENU_COMMANDS.has(cmd)) runCommand(cmd as CommandId, menuActions)
+        }),
+      )
+    }
+    // View > Presentation (older preloads send it as a command instead).
+    if (bridge.onPresent) {
+      offs.push(
+        bridge.onPresent(() => {
+          if (useViewer.getState().doc && !useShell.getState().presenting) void enterPresentation()
+        }),
+      )
+    }
+    return () => offs.forEach((off) => off())
+  }, [navigate, tabKeys])
+
+  // Keep the screen awake while reading (preference).
+  useEffect(() => {
+    if (!wakeLock) return
+    let handle: { release: () => void } | null = null
+    let cancelled = false
+    void acquireWakeLock().then((h) => {
+      if (cancelled) h.release()
+      else {
+        handle = h
+        if (h.method === 'unsupported') useViewer.getState().notify('warning', 'This browser cannot keep the screen awake')
+      }
+    })
+    return () => {
+      cancelled = true
+      handle?.release()
+    }
+  }, [wakeLock])
+
+  // Unsaved changes in any tab: warn before leaving the page.
+  useEffect(() => {
+    if (!anyDirty) return
+    const onBefore = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', onBefore)
+    return () => window.removeEventListener('beforeunload', onBefore)
+  }, [anyDirty])
+
+  const onDrop = (e: React.DragEvent) => {
+    setDragOver(false)
+    if (!carriesDocument(e.dataTransfer)) return
+    const files = Array.from(e.dataTransfer.files)
+    // The empty page's dropzone already took these files (it marks the drop as handled).
+    if (e.defaultPrevented && files.length) return
+    e.preventDefault()
+    if (files.length) {
+      void openFiles(files).catch(() => undefined)
+      return
+    }
+    const url = droppedUrl(e.dataTransfer)
+    if (url) useShell.getState().setUrlDialog({ initial: url })
+  }
+
+  const showViewer = !!fileId && activeId === fileId && !!activeTab
+  return (
+    <div
+      className="relative flex h-full flex-col"
+      onDragOver={(e) => {
+        if (!carriesDocument(e.dataTransfer)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        if (!dragOver) setDragOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false)
+      }}
+      onDrop={onDrop}
+    >
+      {tabs.length > 0 && <TabStrip />}
+      <div className="min-h-0 flex-1">{showViewer ? <Viewer key={fileId} fileId={fileId} tool={activeTab.tool} /> : !fileId && !activeId ? <OpenDropzone /> : null}</div>
+      <OpenUrlDialog />
+      <Toasts />
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-2 z-[80] grid place-items-center rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/80 text-sm font-medium text-brand-800 backdrop-blur-sm dark:bg-brand-950/70 dark:text-brand-100">
+          <span className="flex items-center gap-2">
+            <FileUp size={18} /> Drop to open in a new tab
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OpenDropzone() {
+  const { openFiles, busy, progress } = useOpenDocuments()
   const [error, setError] = useState<string | null>(null)
   const onDrop = useCallback(
     async (files: File[]) => {
       if (!files.length) return
-      setBusy(true)
       setError(null)
       try {
-        const [out] = await uploadFiles([files[0]], setProgress)
-        onOpen(out.file_id)
+        await openFiles(files)
       } catch (e) {
         setError((e as Error).message)
-        setBusy(false)
       }
     },
-    [onOpen],
+    [openFiles],
   )
-  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, multiple: false, noClick: true })
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, multiple: true, noClick: true })
   return (
     <div {...getRootProps()} className={clsx('flex h-full flex-col items-center justify-center p-8 transition', isDragActive && 'bg-brand-50 dark:bg-brand-950/30')}>
-      <input {...getInputProps()} />
+      <input {...getInputProps({ id: 'v-open-input-empty' })} />
       <div className={clsx('flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border-2 border-dashed p-12 text-center', isDragActive ? 'border-brand-500' : 'border-neutral-300 dark:border-neutral-700')}>
         <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200">
           <FileUp size={26} />
         </span>
         <h1 className="text-xl font-semibold">Drop a PDF to open</h1>
-        <p className="text-sm text-neutral-500">View, annotate, edit text, fill forms, sign, redact and organize pages — all in your browser.</p>
+        <p className="text-sm text-neutral-500">View, annotate, edit text, fill forms, sign, redact and organize pages, all in your browser. Open several files to work in tabs.</p>
         {busy ? (
           <div className="flex items-center gap-2 text-sm text-neutral-600 dark:text-neutral-300">
             <Spinner /> Uploading… {Math.round(progress * 100)}%
           </div>
         ) : (
-          <button type="button" onClick={open} className={btnPrimaryCls}>
-            Choose a file
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" onClick={open} className={btnPrimaryCls}>
+              Choose files
+            </button>
+            <button type="button" onClick={() => useShell.getState().setUrlDialog({ initial: '' })} className={btnCls}>
+              <Globe size={15} /> Open from URL…
+            </button>
+          </div>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
@@ -97,91 +300,138 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   const sidebarOpen = useViewer((s) => s.sidebarOpen)
   const propsOpen = useViewer((s) => s.propsOpen)
   const dialog = useViewer((s) => s.dialog)
+  const presenting = useShell((s) => s.presenting)
+  const reflow = useShell((s) => s.reflow)
   const dirty = useDirtyCount()
+  const tabActions = useTabActions()
   const [needPassword, setNeedPassword] = useState<{ wrong: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
-  const passwordRef = useRef<string | undefined>(undefined)
-  const printFrame = useRef<HTMLIFrameElement>(null)
 
   // ---- load --------------------------------------------------------------------
+  // Everything async writes to *this document's* store (captured up front), never to whichever
+  // tab happens to be active when a request comes back.
   const load = useCallback(
     async (password?: string) => {
-      const s = useViewer.getState()
-      s.setLoading(true)
+      const store = docStore(fileId)
+      if (!store) return
+      const st = () => store.getState()
+      /** The tab was closed (or re-keyed by a save) while we were waiting. */
+      const gone = () => docStore(fileId) !== store
+      const shell = useShell.getState()
+      st().setLoading(true)
+      shell.setTabError(fileId, false)
       try {
         const info = await getPdfInfo(fileId, password)
+        if (gone()) return
         if (info.encrypted && info.page_count === 0) {
-          s.setLoading(false)
+          st().setLoading(false)
           setNeedPassword({ wrong: !!password })
           return
         }
+        useShell.getState().setTabTitle(fileId, tabTitleOf(info))
         const bytes = await fetchPdfBytes(fileId)
+        if (gone()) return
+        // Fingerprint before pdf.js takes (and detaches) the buffer.
+        const fpPromise = documentFingerprint(bytes, info.page_count).catch(() => null)
         let doc
         try {
           doc = await loadDocument(bytes, password)
         } catch (e) {
           if (e instanceof PasswordRequiredError) {
-            s.setLoading(false)
+            if (gone()) return
+            st().setLoading(false)
             setNeedPassword({ wrong: !!password })
             return
           }
           throw e
         }
-        passwordRef.current = password
-        s.openDocument({ fileId, info, doc, password })
+        const [fingerprint, pageLabels, pageMode] = await Promise.all([fpPromise, doc.getPageLabels().catch(() => null), doc.getPageMode().catch(() => null)])
+        if (gone()) {
+          // Closed while pdf.js was parsing: release the document instead of leaking it.
+          void doc.loadingTask.destroy().catch(() => undefined)
+          return
+        }
+        const s = st()
+        // Bookmarks and guides: stored ones for this file, else those carried over from the
+        // version before saving (a saved file has a new fingerprint), which are then stored under it.
+        let bookmarks = fingerprint ? loadBookmarks(fingerprint, info.page_count) : []
+        if (!bookmarks.length && s.bookmarks.length) {
+          bookmarks = normaliseBookmarks(s.bookmarks, info.page_count)
+          if (fingerprint) saveBookmarks(fingerprint, bookmarks)
+        }
+        let guides = fingerprint ? loadGuides(fingerprint) : []
+        if (!guides.length && s.guides.length) {
+          guides = s.guides
+          if (fingerprint) saveGuides(fingerprint, guides)
+        }
+        const labels = pageLabels && pageLabels.length === info.page_count && pageLabels.some((l, i) => l !== String(i + 1)) ? pageLabels : null
+        s.openDocument({ fileId, info, doc, password, pageLabels: labels, pageMode, fingerprint, bookmarks, guides })
+        // Desktop: File > Recent files (the app skips files it opened from disk itself).
+        void desktopBridge()?.addRecent?.({ title: tabTitleOf(info), fileId }).catch(() => undefined)
         setNeedPassword(null)
         const initial = tool ? TOOL_MODES[tool] : undefined
-        if (initial) s.setMode(initial)
-        else if (s.mode === 'organize') s.setMode('select')
-        if (initial === 'forms') s.setSidebar(true, 'forms')
+        if (initial) st().setMode(initial)
+        else if (st().mode === 'organize') st().setMode('select')
+        if (initial === 'forms') st().setSidebar(true, 'forms')
+        // /PageMode /FullScreen: offer it once per document (not again after a reload or a save).
+        if (pageMode === 'FullScreen' && !st().fullScreenAsked && !(fingerprint && fullScreenAsked(fingerprint)) && !useShell.getState().presenting) {
+          st().setFullScreenAsked(true)
+          if (fingerprint) rememberFullScreenAsked(fingerprint)
+          st().notify('info', 'This document wants to open full screen.', { label: 'Enter', onClick: () => void enterPresentation() })
+        }
         // Secondary data (non-blocking)
-        getAnnotations(fileId).then(s.setAnnotations).catch(() => undefined)
-        getLinks(fileId).then(s.setLinks).catch(() => undefined)
+        getAnnotations(fileId).then((a) => st().setAnnotations(a)).catch(() => undefined)
+        getLinks(fileId).then((l) => st().setLinks(l)).catch(() => undefined)
         if (info.has_forms || initial === 'forms') {
           getFormFields(fileId)
-            .then((r) => s.setFields(r.fields))
+            .then((r) => st().setFields(r.fields))
             .catch(() => undefined)
         }
       } catch (e) {
+        if (gone()) return
         const msg = e instanceof ApiError && e.status === 404 ? 'File not found. It may have expired.' : (e as Error).message
-        s.setLoading(false, msg)
+        st().setLoading(false, msg)
+        useShell.getState().setTabError(fileId, true)
       }
     },
     [fileId, tool],
   )
 
   useEffect(() => {
+    // Switching back to a tab that is already loaded keeps its state; only new tabs load.
+    const s = docStore(fileId)?.getState()
+    if (!s || (s.fileId === fileId && s.doc)) return
     // Deferred so React finishes committing before the async load mutates state.
     const t = setTimeout(() => void load(), 0)
-    return () => {
-      clearTimeout(t)
-      useViewer.getState().closeDocument()
-    }
-  }, [load])
+    return () => clearTimeout(t)
+  }, [load, fileId])
 
   // Images for visible pages when needed (edit-text / image mode).
   const currentPage = useViewer((s) => s.currentPage)
   useEffect(() => {
     if (!ready || (mode !== 'edit-text' && mode !== 'image')) return
-    const s = useViewer.getState()
+    const store = docStore(fileId)
+    if (!store) return
+    const s = store.getState()
     const pages = [currentPage - 1, currentPage, currentPage + 1].filter((p) => p >= 1 && p <= (s.info?.page_count ?? 0))
     for (const p of pages) {
       if (s.images[p]) continue
+      // Written to this document's store even if another tab is active by the time it returns.
       getImages(fileId, p)
-        .then((imgs) => useViewer.getState().setImages(p, imgs))
-        .catch(() => useViewer.getState().setImages(p, []))
+        .then((imgs) => store.getState().setImages(p, imgs))
+        .catch(() => store.getState().setImages(p, []))
     }
   }, [ready, mode, currentPage, fileId])
 
-  // ---- unsaved changes guard ---------------------------------------------------
+  // The tab shows a dot while this document has unsaved changes.
   useEffect(() => {
-    if (!dirty) return
-    const onBefore = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-    }
-    window.addEventListener('beforeunload', onBefore)
-    return () => window.removeEventListener('beforeunload', onBefore)
-  }, [dirty])
+    useShell.getState().setTabDirty(fileId, dirty > 0)
+  }, [fileId, dirty])
+
+  // Picking an editing tool leaves the text-only reflow view.
+  useEffect(() => {
+    if (mode !== 'select' && useShell.getState().reflow) useShell.getState().setReflow(false)
+  }, [mode])
 
   // ---- actions -----------------------------------------------------------------
   const save = useCallback(async () => {
@@ -211,10 +461,17 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         const failed = r.data?.failed
         if (Array.isArray(failed) && failed.length) warnings.push(`${failed.length} operation(s) could not be applied`)
       }
-      for (const w of warnings) s.notify('warning', w)
+      const oldId = s.fileId
+      // Bookmarks and the current page follow their pages when the save deleted or moved some.
+      const mapPage = pageMapAfterSave(serializeOps(s.ops), s.info?.page_count ?? 0)
       s.clearEdits()
-      s.notify('success', 'Saved')
-      navigate(`/view/${fid}${window.location.search}`)
+      // The tab now shows the saved file (same position, same view, same bookmarks).
+      useShell.getState().replaceTab(oldId, fid, mapPage)
+      const next = docStore(fid)?.getState()
+      for (const w of warnings) next?.notify('warning', w)
+      next?.notify('success', 'Saved')
+      // Only follow the saved file in the URL if the user is still on this tab.
+      if (useShell.getState().activeId === fid) navigate(`/view/${fid}${window.location.search}`, { replace: true })
     } catch (e) {
       if (handleGatingError(e)) s.notify('info', 'Saving these edits needs a higher plan')
       else s.notify('error', `Save failed: ${(e as Error).message}`)
@@ -230,22 +487,20 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     a.click()
   }, [fileId])
 
-  const print = useCallback(() => {
-    const f = printFrame.current
-    if (!f) return
-    f.onload = () => {
-      try {
-        f.contentWindow?.focus()
-        f.contentWindow?.print()
-      } catch {
-        window.open(downloadUrl(fileId, true), '_blank')
-      }
-    }
-    f.src = downloadUrl(fileId, true)
-  }, [fileId])
+  // Ctrl+P, the toolbar and the desktop File > Print… menu all open the Print dialog.
+  const print = useCallback(() => useViewer.getState().setDialog('print'), [])
 
-  const actions = useMemo(() => ({ save: () => void save(), download, print, saving }), [save, download, print, saving])
-  useKeyboardShortcuts(ready, actions)
+  const actions = useMemo(
+    () => ({
+      save: () => void save(),
+      download,
+      print,
+      saving,
+    }),
+    [save, download, print, saving],
+  )
+  useKeyboardShortcuts(ready && !presenting, actions)
+  useClipboard(ready && !presenting && !reflow)
 
   // Image insertion upload (hidden input shared by toolbar + overlay).
   const onImagePicked = async (file: File | undefined) => {
@@ -274,9 +529,14 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
         <XCircle className="text-red-500" size={32} />
         <p className="text-sm text-neutral-700 dark:text-neutral-300">{loadError}</p>
-        <button type="button" className={btnCls} onClick={() => navigate('/view')}>
-          Open another file
-        </button>
+        <div className="flex gap-2">
+          <button type="button" className={btnCls} onClick={() => void load()}>
+            Try again
+          </button>
+          <button type="button" className={btnCls} onClick={() => tabActions.closeTab(fileId)}>
+            Close tab
+          </button>
+        </div>
       </div>
     )
   }
@@ -288,23 +548,46 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     )
   }
 
+  const center = reflow ? <ReflowView /> : mode === 'organize' ? <OrganizeGrid /> : <DocumentView />
+  const sideOk = mode !== 'organize' && !reflow
   return (
     <div className="flex h-full flex-col bg-neutral-100 dark:bg-neutral-900">
       <Toolbar actions={actions} />
       {dialog === 'readaloud' && <ReadAloud onClose={() => useViewer.getState().setDialog(null)} />}
       {dirty > 0 && <UnsavedBanner count={dirty} onSave={() => void save()} saving={saving} />}
-      <div className="flex min-h-0 flex-1">
-        {sidebarOpen && mode !== 'organize' && <Sidebar />}
-        <div className="relative min-w-0 flex-1">{mode === 'organize' ? <OrganizeGrid /> : <DocumentView />}</div>
-        {propsOpen && mode !== 'organize' && <PropertiesPanel />}
+      <div className="relative flex min-h-0 flex-1">
+        {sidebarOpen && sideOk && <Sidebar />}
+        {/* Pages keep left-to-right geometry even when the interface is right-to-left. */}
+        <div className="relative min-w-0 flex-1" dir="ltr">
+          {center}
+        </div>
+        {propsOpen && sideOk && <PropertiesPanel />}
       </div>
       <StatusBar />
-      <Toasts />
       <input id="v-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => void onImagePicked(e.target.files?.[0]).then(() => (e.target.value = ''))} />
-      <iframe ref={printFrame} title="print" aria-hidden tabIndex={-1} style={{ position: 'fixed', width: 1, height: 1, left: -10, bottom: 0, border: 0, opacity: 0, pointerEvents: 'none' }} />
       {dialog === 'signature' && <SignatureDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {dialog === 'info' && <InfoDialog onClose={() => useViewer.getState().setDialog(null)} />}
       {dialog === 'redact-search' && <RedactSearchDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'bookmark' && <BookmarkDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'print' && (
+        <PrintDialog
+          onClose={() => useViewer.getState().setDialog(null)}
+          saving={saving}
+          onSave={() => {
+            // Saving replaces the tab's document (and its store); reopen Print on the saved file.
+            const before = useViewer.getState().fileId
+            void save().then(() => {
+              const s = useViewer.getState()
+              if (s.fileId && s.fileId !== before && !s.ops.length) s.setDialog('print')
+            })
+          }}
+        />
+      )}
+      {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'customize-toolbar' && <CustomizeToolbarDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'whats-new' && <WhatsNewDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {dialog === 'embed' && <EmbedDialog onClose={() => useViewer.getState().setDialog(null)} />}
+      {presenting && <Presentation />}
     </div>
   )
 }
@@ -362,11 +645,23 @@ function Toasts() {
   if (!toasts.length) return null
   const icon = { info: <Info size={15} />, success: <CheckCircle2 size={15} className="text-emerald-500" />, warning: <AlertTriangle size={15} className="text-amber-500" />, error: <XCircle size={15} className="text-red-500" /> }
   return (
-    <div className="pointer-events-none fixed bottom-12 right-4 z-[60] flex w-80 flex-col gap-2">
+    <div className="pointer-events-none fixed bottom-12 right-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className="v-fade-in pointer-events-auto flex items-start gap-2 rounded-lg border border-neutral-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
           <span className="mt-0.5 shrink-0">{icon[t.kind]}</span>
           <span className="flex-1 break-words">{t.text}</span>
+          {t.action && (
+            <button
+              type="button"
+              onClick={() => {
+                dismiss(t.id)
+                t.action?.onClick()
+              }}
+              className="-my-0.5 shrink-0 rounded bg-brand-600 px-2 py-0.5 font-medium text-white hover:bg-brand-700"
+            >
+              {t.action.label}
+            </button>
+          )}
           <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)} className="text-neutral-400 hover:text-neutral-700 dark:hover:text-white">
             <X size={13} />
           </button>

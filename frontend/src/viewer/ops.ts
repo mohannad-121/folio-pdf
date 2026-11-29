@@ -25,6 +25,7 @@ export function isVisualOp(op: EditOp): boolean {
     case 'update_annot':
     case 'delete_image':
     case 'replace_image':
+    case 'edit_image': // previewed by the image layer, see ImageEditor
     case 'delete_link':
     case 'crop_page':
     case 'reorder_pages':
@@ -61,6 +62,10 @@ export function opBounds(op: EditOp): RectT | null {
       return [op.point[0], op.point[1], op.point[0] + 20, op.point[1] + 20]
     case 'update_annot':
       return op.rect ?? null
+    case 'edit_image':
+      return editedImageRect(op)
+    case 'replace_text':
+      return op.box ? unionRects([op.rect, op.box]) : op.rect
     default:
       if ('rect' in op) return op.rect
       return null
@@ -120,6 +125,7 @@ export function opLabel(op: EditOp): string {
     image: 'Image',
     delete_image: 'Delete image',
     replace_image: 'Replace image',
+    edit_image: 'Edit image',
     link: 'Link',
     delete_link: 'Delete link',
     redact: 'Redaction',
@@ -159,6 +165,8 @@ export function opSummary(op: EditOp): string {
       return op.title
     case 'stamp':
       return op.subtext ? `${op.text} · ${op.subtext}` : op.text
+    case 'edit_image':
+      return imageEditSummary(op)
     case 'reorder_pages': {
       const moved = op.order.map((p, i) => [p, i + 1]).filter(([p, pos]) => p !== pos)
       return moved.length <= 3 ? moved.map(([p, pos]) => `page ${p} → ${pos}`).join(', ') : `${moved.length} pages moved`
@@ -179,5 +187,62 @@ export function opColor(op: EditOp): string | null {
 /** Serialise for the API (strip client ids). */
 export function serializeOps(ops: PendingOp[]): EditOp[] {
   // A stamp whose text was cleared would fail validation for the whole request; drop it instead.
-  return ops.map((p) => p.op).filter((op) => op.type !== 'stamp' || op.text.trim() !== '')
+  return ops
+    .map((p) => p.op)
+    .filter((op) => (op.type !== 'stamp' || op.text.trim() !== '') && (op.type !== 'edit_image' || !isIdentityImageEdit(op)))
+  // edit_image keeps `bbox`: the server uses it to pick the placement when an image is shown more than once
+}
+
+export type EditImageOp = Extract<EditOp, { type: 'edit_image' }>
+
+/** Default (no-op) image edit for an image shown at `bbox`. */
+export function newImageEdit(page: number, xref: number, bbox: RectT): EditImageOp {
+  return { type: 'edit_image', page, xref, bbox, rotate: 0, flip_h: false, flip_v: false, brightness: 1, contrast: 1, grayscale: 0 }
+}
+
+/** Whether two rects are the same within `tol` points (an image placement's identity). */
+export function sameRect(a: RectT, b: RectT, tol = 0.5): boolean {
+  return a.every((v, i) => Math.abs(v - b[i]) <= tol)
+}
+
+export function isIdentityImageEdit(op: EditImageOp): boolean {
+  return !op.crop && !op.rect && !op.rotate && !op.flip_h && !op.flip_v && op.brightness === 1 && op.contrast === 1 && op.grayscale === 0
+}
+
+/** Displayed rect of an edited image: the crop of its box, turned about its centre for quarter turns. */
+export function editedImageRect(op: EditImageOp): RectT {
+  if (op.rect) return op.rect
+  const [x0, y0, x1, y1] = op.bbox
+  const w = x1 - x0
+  const h = y1 - y0
+  let r: RectT = op.crop ? [x0 + op.crop[0] * w, y0 + op.crop[1] * h, x0 + op.crop[2] * w, y0 + op.crop[3] * h] : op.bbox
+  if (op.rotate === 90 || op.rotate === 270) {
+    const cx = (r[0] + r[2]) / 2
+    const cy = (r[1] + r[3]) / 2
+    const rw = r[2] - r[0]
+    const rh = r[3] - r[1]
+    r = [cx - rh / 2, cy - rw / 2, cx + rh / 2, cy + rw / 2]
+  }
+  return r
+}
+
+/** CSS filter matching the backend's brightness / contrast / grayscale adjustments. */
+export function imageFilterCss(op: Pick<EditImageOp, 'brightness' | 'contrast' | 'grayscale'>): string {
+  const parts: string[] = []
+  if (op.brightness !== 1) parts.push(`brightness(${op.brightness})`)
+  if (op.contrast !== 1) parts.push(`contrast(${op.contrast})`)
+  if (op.grayscale > 0) parts.push(`grayscale(${op.grayscale})`)
+  return parts.join(' ') || 'none'
+}
+
+function imageEditSummary(op: EditImageOp): string {
+  const parts: string[] = []
+  if (op.crop) parts.push('cropped')
+  if (op.rect) parts.push('resized')
+  if (op.rotate) parts.push(`turned ${op.rotate}°`)
+  if (op.flip_h) parts.push('flipped ↔')
+  if (op.flip_v) parts.push('flipped ↕')
+  if (op.brightness !== 1 || op.contrast !== 1) parts.push('tone')
+  if (op.grayscale > 0) parts.push('grayscale')
+  return parts.join(', ') || 'no changes'
 }

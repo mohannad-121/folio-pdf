@@ -5,13 +5,17 @@
  */
 import clsx from 'clsx'
 import { Check, ExternalLink, StickyNote, Trash2, X } from 'lucide-react'
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { downloadUrl } from '../../lib/api'
 import { clampRect, cssRectToPdf, cssToPdf, normRect, pdfRectToCss, pdfToCss, roundRect, type CssRect, type PageGeom } from '../coords'
 import { canMove, canResize, isVisualOp, opBounds, resizeOp, translateOp } from '../ops'
 import { stampSubtext, useViewer } from '../store'
-import { fontFamily } from '../fonts'
+import { fontCss } from '../fonts'
+import { continueList } from '../textedit'
+import { ExistingImageFrame, ImageEditPreview } from './ImageEditor'
+import { NO_SNAP, type Snapper } from '../snap'
 import type { EditOp, FieldType, PendingOp, PointT, RectT } from '../types'
+import { usePageSnapper } from '../hooks/usePageSnapper'
 
 const CAPTURE_MODES = new Set(['draw', 'eraser', 'shape', 'text', 'note', 'image', 'link', 'redact', 'sign', 'stamp'])
 /** Placement modes: existing pending ops remain clickable/movable while the tool is active. */
@@ -43,8 +47,11 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
   const redactMatches = useViewer((s) => s.redactMatches)
   const ref = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  // Grid / guide snapping for placement and dragging (hold Alt to place freely).
+  const snap = usePageSnapper(geom.scale)
 
   const pageOps = useMemo(() => ops.filter((p) => 'page' in p.op && p.op.page === page && isVisualOp(p.op)), [ops, page])
+  const pageImageEdits = useMemo(() => ops.flatMap((p) => (p.op.type === 'edit_image' && p.op.page === page ? [{ id: p.id, op: p.op }] : [])), [ops, page])
   const pageAnnots = useMemo(() => annotations.filter((a) => a.page === page), [annotations, page])
   const pageLinks = useMemo(() => links.filter((l) => l.page === page), [links, page])
   const pageImages = imagesByPage[page] ?? []
@@ -55,9 +62,11 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
   const capture = CAPTURE_MODES.has(mode) || (mode === 'forms' && !!fieldTool)
   const opsInteractive = !capture || OPS_INTERACTIVE_MODES.has(mode)
 
-  const localPoint = (e: React.PointerEvent): PointT => {
+  const localPoint = (e: React.PointerEvent, snapped = false): PointT => {
     const r = ref.current!.getBoundingClientRect()
-    return [Math.max(0, Math.min(cssW, e.clientX - r.left)), Math.max(0, Math.min(cssH, e.clientY - r.top))]
+    let p: PointT = [e.clientX - r.left, e.clientY - r.top]
+    if (snapped && !e.altKey) p = snap.point(p)
+    return [Math.max(0, Math.min(cssW, p[0])), Math.max(0, Math.min(cssH, p[1]))]
   }
 
   // ---- creation handlers ---------------------------------------------------
@@ -68,7 +77,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
       s.setEditingOpId(null)
       return
     }
-    const p = localPoint(e)
+    const p = localPoint(e, mode !== 'draw' && mode !== 'eraser')
     const pdfP = cssToPdf(geom, p)
     e.currentTarget.setPointerCapture(e.pointerId)
     switch (mode) {
@@ -97,7 +106,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
         const w = Math.min(200, geom.width - pdfP[0])
         const h = s.style.fontSize * 1.5
         const rect = clampRect(geom, roundRect([pdfP[0], pdfP[1], pdfP[0] + Math.max(60, w), pdfP[1] + h]))
-        const base = { page, rect, text: '', font_size: s.style.fontSize, color: s.style.color === '#ffd400' ? '#000000' : s.style.color, font: s.style.font, align: s.style.align }
+        const base = { page, rect, text: '', font_size: s.style.fontSize, color: s.style.color === '#ffd400' ? '#000000' : s.style.color, font: s.style.font, align: s.style.align, underline: s.style.underline || undefined, strike: s.style.strike || undefined }
         const id = s.addOp(s.textBaked ? { type: 'text', ...base } : { type: 'freetext', ...base })
         s.setEditingOpId(id)
         break
@@ -116,7 +125,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!draft && mode !== 'eraser') return
-    const p = localPoint(e)
+    const p = localPoint(e, !!draft && draft.kind !== 'ink')
     if (mode === 'eraser') {
       if (e.buttons & 1) eraseAt(p)
       return
@@ -319,21 +328,23 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
           />
         ))}
 
+      {/* pending edits of existing images (previewed in every mode) */}
+      {pageImageEdits.map((e) => (
+        <ImageEditPreview key={e.id} op={e.op} geom={geom} />
+      ))}
+
       {/* existing images */}
       {showImages &&
         pageImages.map((im) => (
-          <div
+          <ExistingImageFrame
             key={`im-${im.xref}`}
-            className={clsx('v-annot-outline', selection?.kind === 'image' && selection.xref === im.xref && 'selected', deletedImages.has(im.xref) && 'deleted')}
-            style={{ ...rectStyle(pdfRectToCss(geom, im.bbox)), borderStyle: 'dotted', borderColor: 'rgba(124,58,237,0.6)' }}
-            title={`Image ${im.width}×${im.height}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              useViewer.getState().select({ kind: 'image', xref: im.xref, page })
-            }}
-          >
-            {replacedImages.has(im.xref) && <span className="absolute left-1 top-1 rounded bg-violet-600 px-1 text-[10px] text-white">replaced</span>}
-          </div>
+            im={im}
+            page={page}
+            geom={geom}
+            selected={selection?.kind === 'image' && selection.xref === im.xref && selection.page === page}
+            deleted={deletedImages.has(im.xref)}
+            replaced={replacedImages.has(im.xref)}
+          />
         ))}
 
       {/* pending new form fields */}
@@ -348,7 +359,7 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
 
       {/* pending ops */}
       {pageOps.map((po) => (
-        <OpView key={po.id} po={po} geom={geom} selected={selection?.kind === 'op' && selection.id === po.id} interactive={opsInteractive} />
+        <OpView key={po.id} po={po} geom={geom} selected={selection?.kind === 'op' && selection.id === po.id} interactive={opsInteractive} snap={snap} />
       ))}
 
       {/* in-progress draft */}
@@ -427,7 +438,7 @@ function DraftView({ draft }: { draft: Draft }) {
 
 // ---- a single pending op -------------------------------------------------------
 
-function OpView({ po, geom, selected, interactive }: { po: PendingOp; geom: PageGeom; selected: boolean; interactive: boolean }) {
+function OpView({ po, geom, selected, interactive, snap = NO_SNAP }: { po: PendingOp; geom: PageGeom; selected: boolean; interactive: boolean; snap?: Snapper }) {
   const [draftOp, setDraftOp] = useState<EditOp | null>(null)
   const dragRef = useRef<{ start: PointT; moved: boolean } | null>(null)
   const onResize = useCallback(
@@ -466,8 +477,18 @@ function OpView({ po, geom, selected, interactive }: { po: PendingOp; geom: Page
     const dy = e.clientY - d.start[1]
     if (!d.moved && Math.hypot(dx, dy) < 3) return
     d.moved = true
+    let sdx = dx
+    let sdy = dy
+    if (snap.active && !e.altKey) {
+      // Snap the nearest edge (or the centre) of the object's box to a guide or the grid.
+      const c = pdfRectToCss(geom, opBounds(po.op) ?? [0, 0, 0, 0])
+      const l = c.left + dx
+      const t = c.top + dy
+      sdx += snap.adjust('x', [l, l + c.width / 2, l + c.width])
+      sdy += snap.adjust('y', [t, t + c.height / 2, t + c.height])
+    }
     const a = cssToPdf(geom, [0, 0])
-    const b = cssToPdf(geom, [dx, dy])
+    const b = cssToPdf(geom, [sdx, sdy])
     setDraftOp(translateOp(po.op, b[0] - a[0], b[1] - a[1]))
   }
   const onPointerUp = () => {
@@ -480,7 +501,7 @@ function OpView({ po, geom, selected, interactive }: { po: PendingOp; geom: Page
   const onDoubleClick = (e: React.MouseEvent) => {
     if (!interactive) return
     e.stopPropagation()
-    if (op.type === 'text' || op.type === 'freetext' || op.type === 'note' || op.type === 'link') useViewer.getState().setEditingOpId(po.id)
+    if (op.type === 'text' || op.type === 'freetext' || op.type === 'note' || op.type === 'link' || op.type === 'replace_text') useViewer.getState().setEditingOpId(po.id)
   }
 
   return (
@@ -494,12 +515,12 @@ function OpView({ po, geom, selected, interactive }: { po: PendingOp; geom: Page
       data-op-id={po.id}
     >
       <OpBody op={op} geom={geom} box={box} pad={pad} id={po.id} selected={selected} />
-      {resizable && <Handles box={box} onResize={onResize} />}
+      {resizable && <Handles box={box} onResize={onResize} snap={snap} keepAspect={(op.type === 'image' && op.keep_proportion !== false) || op.type === 'signature'} />}
     </div>
   )
 }
 
-function Handles({ box, onResize }: { box: CssRect; onResize: (r: CssRect, commit: boolean) => void }) {
+function Handles({ box, onResize, snap, keepAspect = false }: { box: CssRect; onResize: (r: CssRect, commit: boolean) => void; snap: Snapper; keepAspect?: boolean }) {
   const start = useRef<{ x: number; y: number; box: CssRect; dir: string } | null>(null)
   const onDown = (dir: string) => (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation()
@@ -522,6 +543,21 @@ function Handles({ box, onResize }: { box: CssRect; onResize: (r: CssRect, commi
       height -= dy
     }
     if (s.dir.includes('s')) height += dy
+    if (snap.active && !e.altKey) {
+      // Box coordinates are relative to the page overlay, like the snapper's.
+      if (s.dir.includes('w')) {
+        const d = snap.adjust('x', [left])
+        left += d
+        width -= d
+      }
+      if (s.dir.includes('e')) width += snap.adjust('x', [left + width])
+      if (s.dir.includes('n')) {
+        const d = snap.adjust('y', [top])
+        top += d
+        height -= d
+      }
+      if (s.dir.includes('s')) height += snap.adjust('y', [top + height])
+    }
     if (width < 4) {
       if (s.dir.includes('w')) left = s.box.left + s.box.width - 4
       width = 4
@@ -529,6 +565,14 @@ function Handles({ box, onResize }: { box: CssRect; onResize: (r: CssRect, commi
     if (height < 4) {
       if (s.dir.includes('n')) top = s.box.top + s.box.height - 4
       height = 4
+    }
+    // Corner drags keep the proportions of images (Shift toggles it for everything else).
+    if (s.dir.length === 2 && keepAspect !== e.shiftKey && s.box.width > 0 && s.box.height > 0) {
+      const aspect = s.box.width / s.box.height
+      if (width / height > aspect) width = height * aspect
+      else height = width / aspect
+      if (s.dir.includes('w')) left = s.box.left + s.box.width - width
+      if (s.dir.includes('n')) top = s.box.top + s.box.height - height
     }
     return { left, top, width, height }
   }
@@ -646,16 +690,19 @@ function OpBody({ op, geom, box, pad, id, selected }: { op: EditOp; geom: PageGe
     case 'freetext':
     case 'text':
       return <TextBody op={op} id={id} scale={s} />
-    case 'replace_text': {
-      return (
-        <div className="absolute inset-0 overflow-hidden whitespace-pre bg-white text-black" style={{ fontSize: (op.font_size ?? 11) * s, fontFamily: fontFamily(op.font), color: op.color ?? '#000', lineHeight: `${box.height}px`, outline: '1px dashed rgba(53,92,255,0.5)' }}>
-          {op.text}
-        </div>
-      )
-    }
+    case 'replace_text':
+      return <ReplaceTextBody op={op} id={id} scale={s} boxHeight={box.height} erase={op.box ? relRect(op.rect) : null} />
     case 'image':
     case 'signature':
-      return <img src={downloadUrl(op.image_file_id, true)} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" style={op.type === 'image' && op.rotate ? { transform: `rotate(${op.rotate}deg)` } : undefined} />
+      return (
+        <img
+          src={downloadUrl(op.image_file_id, true)}
+          alt=""
+          draggable={false}
+          className={clsx('absolute inset-0 h-full w-full select-none', op.type === 'image' && op.keep_proportion === false ? 'object-fill' : 'object-contain')}
+          style={op.type === 'image' && op.rotate ? { transform: `rotate(${op.rotate}deg)` } : undefined}
+        />
+      )
     case 'stamp':
       return <StampBody op={op} />
     case 'link':
@@ -762,9 +809,7 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
   }
   const common: CSSProperties = {
     fontSize: op.font_size * scale,
-    fontFamily: fontFamily(op.font),
-    fontStyle: op.font === 'heit' ? 'italic' : undefined,
-    fontWeight: op.font === 'tibo' ? 700 : undefined,
+    ...fontCss(op.font, op),
     color: op.color,
     textAlign: op.align,
     lineHeight: 1.2,
@@ -788,6 +833,7 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
           s.setEditingOpId(null)
         }}
         placeholder="Type…"
+        spellCheck
         className="absolute inset-0 h-full w-full resize-none overflow-hidden bg-white/90 outline-none ring-2 ring-brand-500"
         style={common}
       />
@@ -796,6 +842,98 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
   return (
     <div className={clsx('absolute inset-0 overflow-hidden whitespace-pre-wrap break-words', op.type === 'freetext' && 'bg-white/70', !op.text && 'text-neutral-400')} style={common}>
       {op.text || 'Double-click to edit'}
+    </div>
+  )
+}
+
+/** A pending retype of existing text: white-out box with the new text; double-click to edit it again. */
+function ReplaceTextBody({ op, id, scale, boxHeight, erase }: { op: Extract<EditOp, { type: 'replace_text' }>; id: string; scale: number; boxHeight: number; erase: CssRect | null }) {
+  const editing = useViewer((s) => s.editingOpId === id)
+  const fromSearch = useViewer((s) => s.sidebarOpen && s.sidebarTab === 'search' && s.replaceOpen)
+  const [value, setValue] = useState(op.text)
+  const [prevText, setPrevText] = useState(op.text)
+  if (prevText !== op.text) {
+    setPrevText(op.text)
+    setValue(op.text)
+  }
+  const multi = op.text.includes('\n')
+  const cancelled = useRef(false)
+  const caret = useRef<number | null>(null)
+  const areaRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (caret.current != null && areaRef.current) {
+      areaRef.current.selectionStart = areaRef.current.selectionEnd = caret.current
+      caret.current = null
+    }
+  })
+  const style: CSSProperties = {
+    fontSize: (op.font_size ?? 11) * scale,
+    ...fontCss(op.font, op),
+    color: op.color ?? '#000',
+    textAlign: op.align ?? 'left',
+    lineHeight: multi ? (op.line_height ?? 1.2) : `${boxHeight}px`,
+  }
+  if (editing) {
+    return (
+      <textarea
+        ref={areaRef}
+        autoFocus
+        spellCheck
+        aria-label="Edit replacement text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Escape') {
+            // cancel: drop the typing, keep the pending replacement as it was
+            e.preventDefault()
+            cancelled.current = true
+            setValue(op.text)
+            e.currentTarget.blur()
+            return
+          }
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !multi)) {
+            e.preventDefault()
+            e.currentTarget.blur()
+            return
+          }
+          if (e.key === 'Enter' && !e.shiftKey) {
+            // list items continue with the next marker, like the paragraph editor
+            const el = e.currentTarget
+            if (el.selectionStart !== el.selectionEnd) return
+            const next = continueList(el.value, el.selectionStart)
+            if (!next) return
+            e.preventDefault()
+            caret.current = next.caret
+            setValue(next.value)
+          }
+        }}
+        onBlur={() => {
+          const s = useViewer.getState()
+          if (!cancelled.current && value !== op.text) s.updateOp(id, { text: value })
+          cancelled.current = false
+          s.setEditingOpId(null)
+        }}
+        className="absolute inset-0 h-full min-h-full w-full resize-none overflow-hidden whitespace-pre-wrap bg-white text-black outline-none ring-2 ring-brand-500"
+        style={style}
+      />
+    )
+  }
+  if (erase) {
+    // the text needs more room than the erased area: white-out only that area, lay the text out over the whole box
+    return (
+      <>
+        <div className="absolute bg-white" style={{ left: erase.left, top: erase.top, width: erase.width, height: erase.height }} aria-hidden />
+        <div className={clsx('v-replace-pending grown', multi ? 'whitespace-pre-wrap break-words' : 'whitespace-pre', fromSearch && 'from-search')} style={style}>
+          {op.text}
+        </div>
+      </>
+    )
+  }
+  return (
+    <div className={clsx('v-replace-pending', multi ? 'whitespace-pre-wrap break-words' : 'whitespace-pre', fromSearch && 'from-search')} style={style}>
+      {op.text}
     </div>
   )
 }

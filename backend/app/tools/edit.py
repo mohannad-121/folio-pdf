@@ -19,15 +19,18 @@ and inserted text/images get ``rotate=page.rotation`` so they appear upright.
 from __future__ import annotations
 
 import datetime as _dt
+import html
 import io
 import os
+import re
 import statistics
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import pymupdf
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from fastapi.responses import Response
+from pydantic import BaseModel, Field, model_validator
 
 from ..pdfutil import file_out, open_pdf, save_doc, with_suffix
 from ..schemas import ToolResult, parse_page_spec
@@ -182,6 +185,39 @@ def font_for(name: str | None) -> str:
     return (name or "helv").strip() or "helv"
 
 
+# Base-14 families and their (regular, bold, italic, bold-italic) PyMuPDF short names.
+BASE14_STYLES: dict[str, tuple[str, str, str, str]] = {
+    "helv": ("helv", "hebo", "heit", "hebi"),
+    "tiro": ("tiro", "tibo", "tiit", "tibi"),
+    "cour": ("cour", "cobo", "coit", "cobi"),
+}
+_BASE14_FAMILY = {v: fam for fam, variants in BASE14_STYLES.items() for v in variants}
+# FreeText rich-text (CSS) family for each base-14 family.
+_CSS_FAMILY = {"helv": "Helvetica,sans-serif", "tiro": "Times,serif", "cour": "Courier,monospace"}
+
+
+def font_style(name: str | None) -> tuple[str, bool, bool]:
+    """``(family, bold, italic)`` of a base-14 short name (unknown names count as Helvetica)."""
+    n = font_for(name).lower()
+    fam = _BASE14_FAMILY.get(n, "helv")
+    idx = BASE14_STYLES[fam].index(n) if n in BASE14_STYLES[fam] else 0
+    return fam, idx in (1, 3), idx in (2, 3)
+
+
+def styled_font(name: str | None, bold: bool | None = None, italic: bool | None = None) -> str:
+    """Base-14 variant of ``name`` with bold/italic switched on or off (``None`` keeps the name's own style).
+
+    ``styled_font("tiro", bold=True) == "tibo"``, ``styled_font("hebi", italic=False) == "hebo"``. Names
+    outside the three base-14 families are returned unchanged when no style is requested."""
+    n = font_for(name)
+    if bold is None and italic is None:
+        return n
+    fam, b, i = font_style(n)
+    b = b if bold is None else bold
+    i = i if italic is None else italic
+    return BASE14_STYLES[fam][(1 if b else 0) + (2 if i else 0)]
+
+
 def needs_fallback_font(text: str) -> bool:
     return any(ord(ch) > LATIN_LIMIT for ch in text)
 
@@ -201,6 +237,128 @@ def font_kwargs(text: str, fontname: str) -> dict[str, Any]:
     return {"fontname": "china-s"}  # Droid Sans Fallback: CJK, Cyrillic, Greek, ...
 
 
+# Font programs PyMuPDF can re-embed for new text (Type 1 and Type 3 fonts are not reused).
+REUSABLE_FONT_EXTS = {"ttf", "otf", "cff"}
+_SUBSET_PREFIX = re.compile(r"^[A-Z]{6}\+")
+
+
+def _strip_subset(name: str) -> str:
+    return _SUBSET_PREFIX.sub("", name or "")
+
+
+def page_font_table(page: pymupdf.Page) -> dict[str, tuple[int, str, str]]:
+    """``{font name without subset prefix: (xref, ext, type)}`` for the fonts a page uses."""
+    out: dict[str, tuple[int, str, str]] = {}
+    for item in page.get_fonts(full=True):
+        xref, ext, ftype, basefont = item[0], item[1], item[2], item[3]
+        key = _strip_subset(basefont)
+        # prefer an embedded program when the same name appears twice
+        if key not in out or (out[key][1] not in REUSABLE_FONT_EXTS and ext in REUSABLE_FONT_EXTS):
+            out[key] = (xref, ext, ftype)
+    return out
+
+
+def lookup_font(table: dict[str, tuple[int, str, str]], span_font: str) -> tuple[int, str, str] | None:
+    """Entry of :func:`page_font_table` for a span's font name. MuPDF truncates long names (31 chars,
+    counting the subset prefix), so a unique prefix match is accepted as well."""
+    name = _strip_subset(span_font)
+    if name in table:
+        return table[name]
+    if len(name) < 6:
+        return None
+    hits = [v for k, v in table.items() if k.startswith(name)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def embedded_font_buffer(doc: pymupdf.Document, xref: int) -> tuple[str, bytes] | None:
+    """``(font name, font program)`` of an embedded TrueType/OpenType/CFF font, or ``None``."""
+    try:
+        name, ext, ftype, buf = doc.extract_font(xref)
+    except Exception:  # noqa: BLE001 - not a font / broken object
+        return None
+    if ftype == "Type3" or ext not in REUSABLE_FONT_EXTS or not buf:
+        return None
+    return _strip_subset(name), buf
+
+
+def missing_glyphs(font: pymupdf.Font, text: str) -> list[str]:
+    """Characters of ``text`` (line breaks aside) that ``font`` has no glyph for."""
+    return sorted({ch for ch in text if ch not in "\r\n\t" and not font.has_glyph(ord(ch))})
+
+
+def _same_font_name(trace_name: str, font_name: str) -> bool:
+    """MuPDF truncates font names in text traces; accept a prefix match either way."""
+    a, b = _strip_subset(trace_name), _strip_subset(font_name)
+    if not a or not b:
+        return False
+    return a == b or (len(a) >= 6 and b.startswith(a)) or (len(b) >= 6 and a.startswith(b))
+
+
+def shown_glyph_map(doc: pymupdf.Document, xref: int, font_name: str, max_pages: int = 200) -> dict[int, int]:
+    """``{unicode: glyph id}`` of the characters the document already shows in font ``xref``.
+
+    Subset fonts (Type0 / Identity-H) are usually embedded without a Unicode cmap, so their glyphs
+    cannot be looked up by character; the text trace pairs each shown character with its glyph."""
+    umap: dict[int, int] = {}
+    scanned = 0
+    for page in doc:
+        if scanned >= max_pages:
+            break
+        if not any(f[0] == xref for f in page.get_fonts()):
+            continue
+        scanned += 1
+        try:
+            trace = page.get_texttrace()
+        except Exception:  # noqa: BLE001 - damaged content stream
+            continue
+        for span in trace:
+            if not _same_font_name(span.get("font", ""), font_name):
+                continue
+            for ch in span.get("chars", ()):
+                ucs, gid = int(ch[0]), int(ch[1])
+                if ucs >= 32 and ucs != 0xFFFD and gid > 0:
+                    umap.setdefault(ucs, gid)
+    return umap
+
+
+def font_with_cmap(buf: bytes, umap: dict[int, int]) -> bytes | None:
+    """``buf`` (TrueType / OpenType) with a Unicode cmap built from ``umap`` merged into its own,
+    or ``None`` when the font program cannot be rewritten."""
+    try:
+        from fontTools.ttLib import TTFont, newTable
+        from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
+    except ImportError:  # pragma: no cover - fontTools ships with the requirements
+        return None
+    try:
+        tt = TTFont(io.BytesIO(buf), lazy=False)
+        order = tt.getGlyphOrder()
+        mapping: dict[int, str] = {}
+        if "cmap" in tt:
+            mapping.update(tt["cmap"].getBestCmap() or {})
+        for ucs, gid in umap.items():
+            if gid < len(order):
+                mapping.setdefault(ucs, order[gid])
+        if not mapping:
+            return None
+        cmap = newTable("cmap")
+        cmap.tableVersion = 0
+        bmp = CmapSubtable.newSubtable(4)
+        bmp.platformID, bmp.platEncID, bmp.language = 3, 1, 0
+        bmp.cmap = {u: g for u, g in mapping.items() if u <= 0xFFFF}
+        cmap.tables = [bmp]
+        if any(u > 0xFFFF for u in mapping):
+            full = CmapSubtable.newSubtable(12)
+            full.platformID, full.platEncID, full.language = 3, 10, 0
+            full.cmap = dict(mapping)
+            cmap.tables.append(full)
+        tt["cmap"] = cmap
+        out = io.BytesIO()
+        tt.save(out)
+        return out.getvalue()
+    except Exception:  # noqa: BLE001 - unusual / damaged font program
+        return None
+
+
 def insert_fitted_text(
     page: pymupdf.Page,
     rect: pymupdf.Rect,
@@ -213,28 +371,34 @@ def insert_fitted_text(
     min_size: float = 6.0,
     shrink: bool = False,
     overlay: bool = True,
+    fk: dict[str, Any] | None = None,
+    lineheight: float | None = None,
 ) -> tuple[float, list[str]]:
     """Insert ``text`` into ``rect`` (displayed space), optionally shrinking until it fits.
 
+    ``fk`` overrides the font kwargs (e.g. a font already registered on the page with ``insert_font``);
+    ``lineheight`` is the line distance as a factor of the font size (``None``: the font's own).
     Returns ``(used_size, warnings)``. Falls back to an unclipped ``insert_text`` at the box origin when the
     text still does not fit (and says so in the warnings)."""
     warnings: list[str] = []
-    fk = font_kwargs(text, fontname)
-    if "fontfile" in fk or fk["fontname"] != font_for(fontname):
-        warnings.append(f"used fallback font {fk['fontname']} for non-Latin text")
+    if fk is None:
+        fk = font_kwargs(text, fontname)
+        if "fontfile" in fk or fk["fontname"] != font_for(fontname):
+            warnings.append(f"used fallback font {fk['fontname']} for non-Latin text")
     ur = to_page_space(page, rect)
     rot = text_rotation(page, rotate)
+    lh: dict[str, Any] = {"lineheight": lineheight} if lineheight else {}
     s = size
     while True:
-        rc = page.insert_textbox(ur, text, fontsize=s, color=rgb, align=align, rotate=rot, overlay=overlay, **fk)
+        rc = page.insert_textbox(ur, text, fontsize=s, color=rgb, align=align, rotate=rot, overlay=overlay, **fk, **lh)
         if rc >= 0:
             return s, warnings
-        if shrink and s - 1 >= min_size:
-            s -= 1
+        if shrink and s - 0.5 >= min_size:
+            s -= 0.5 if s <= 12 else 1
             continue
         break
     start = to_page_space(page, pymupdf.Point(rect.x0, rect.y0 + s))
-    page.insert_text(start, text, fontsize=s, color=rgb, rotate=rot, overlay=overlay, **fk)
+    page.insert_text(start, text, fontsize=s, color=rgb, rotate=rot, overlay=overlay, **fk, **lh)
     warnings.append("text overflowed its box; inserted unclipped at the box origin")
     return s, warnings
 
@@ -279,6 +443,167 @@ def place_image(
         return
     kw: dict[str, Any] = {"filename": str(path)} if path is not None else {"stream": stream}
     page.insert_image(ur, rotate=rot, keep_proportion=keep, overlay=overlay, **kw)
+
+
+# ---- editing existing images ------------------------------------------------------------------
+
+_IMAGE_MEDIA = {
+    "png": "image/png",
+    "jpeg": "image/jpeg",
+    "jpg": "image/jpeg",
+    "jpx": "image/jp2",
+    "jp2": "image/jp2",
+    "tif": "image/tiff",
+    "tiff": "image/tiff",
+    "bmp": "image/bmp",
+    "gif": "image/gif",
+}
+
+
+def image_pil(doc: pymupdf.Document, xref: int):
+    """``(PIL image, has_alpha, original ext)`` for an image xref, its SMask applied as the alpha channel."""
+    from PIL import Image
+
+    info = doc.extract_image(xref)
+    if not info:
+        raise ValueError(f"xref {xref} is not an image")
+    pix = pymupdf.Pixmap(doc, xref)
+    if pix.colorspace is None:
+        raise ValueError(f"image xref {xref} is a stencil mask and cannot be edited")
+    if pix.colorspace.n not in (1, 3):
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
+    img = Image.open(io.BytesIO(pix.tobytes("png")))
+    img.load()
+    has_alpha = img.mode in ("LA", "RGBA")
+    smask = int(info.get("smask") or 0)
+    if smask > 0 and not has_alpha:
+        mpix = pymupdf.Pixmap(doc, smask)
+        if mpix.colorspace is not None and mpix.colorspace.n != 1:
+            mpix = pymupdf.Pixmap(pymupdf.csGRAY, mpix)
+        mask = Image.open(io.BytesIO(mpix.tobytes("png"))).convert("L")
+        if mask.size != img.size:
+            mask = mask.resize(img.size, Image.Resampling.BILINEAR)
+        img = img.convert("RGBA")
+        img.putalpha(mask)
+        has_alpha = True
+    return img, has_alpha, str(info.get("ext") or "png").lower()
+
+
+def image_placements(page: pymupdf.Page, xref: int) -> list[pymupdf.Matrix]:
+    """Matrices mapping the image's unit square (pixel row 0 at the top) to *displayed* page space,
+    one per placement of ``xref`` on ``page``, in content-stream order."""
+    try:
+        hits = page.get_image_rects(xref, transform=True)
+    except Exception:  # noqa: BLE001 - "bad xref" for objects that do not exist
+        hits = []
+    return [pymupdf.Matrix(h[1]) * page.rotation_matrix for h in hits]
+
+
+def _pick_placement(mats: list[pymupdf.Matrix], bbox: pymupdf.Rect | None) -> int:
+    """Index of the placement whose displayed rect overlaps ``bbox`` the most (the first without one)."""
+    if bbox is None or len(mats) < 2:
+        return 0
+    best, best_score = 0, -1.0
+    for i, m in enumerate(mats):
+        r = (pymupdf.Rect(0, 0, 1, 1) * m).normalize()
+        inter = r & bbox
+        common = 0.0 if inter.is_empty else inter.get_area()
+        union = r.get_area() + bbox.get_area() - common
+        score = common / union if union > 0 else 0.0
+        if score > best_score:
+            best, best_score = i, score
+    return best
+
+
+def image_display_matrix(page: pymupdf.Page, xref: int, bbox: pymupdf.Rect | None = None) -> pymupdf.Matrix:
+    """Display matrix of the placement of ``xref`` on ``page`` nearest ``bbox`` (see :func:`image_placements`)."""
+    mats = image_placements(page, xref)
+    if not mats:
+        raise ValueError(f"image xref {xref} is not shown on page {page.number + 1}")
+    return mats[_pick_placement(mats, bbox)]
+
+
+def remove_image_placement(page: pymupdf.Page, xref: int, index: int) -> bool:
+    """Remove only the ``index``-th placement (content-stream order) of image ``xref`` from ``page``,
+    keeping its other placements. ``False`` when it is not drawn directly by the page content
+    (e.g. from inside a form XObject) and so cannot be told apart."""
+    items = [it for it in page.get_images(full=True) if it[0] == xref]
+    if not items or any(it[9] != 0 for it in items):
+        return False
+    names = sorted({it[7] for it in items if it[7]}, key=len, reverse=True)
+    if not names:
+        return False
+    count = len(page.get_image_rects(xref))
+    doc = page.parent
+    page.clean_contents()
+    streams = page.get_contents()
+    if len(streams) != 1:
+        return False
+    data = doc.xref_stream(streams[0])
+    alt = b"|".join(re.escape(n.encode("latin-1")) for n in names)
+    pat = re.compile(rb"/(?:" + alt + rb")\s+Do(?![A-Za-z0-9])")
+    hits = list(pat.finditer(data))
+    if len(hits) != count or not 0 <= index < count:
+        return False
+    m = hits[index]
+    doc.update_stream(streams[0], data[: m.start()] + data[m.end() :])
+    return True
+
+
+def orientation_ops(t: pymupdf.Matrix) -> list:
+    """PIL transposes turning the stored pixels into what the page shows (axis flips / swap).
+
+    Apply them in order to go from stored to displayed orientation; in reverse order to go back."""
+    from PIL import Image
+
+    tp = Image.Transpose
+    o = pymupdf.Point(0, 0) * t
+    ex = pymupdf.Point(1, 0) * t - o
+    ey = pymupdf.Point(0, 1) * t - o
+    ops = []
+    if abs(ex.x) >= abs(ex.y):  # stored x axis runs horizontally on screen
+        if ex.x < 0:
+            ops.append(tp.FLIP_LEFT_RIGHT)
+        if ey.y < 0:
+            ops.append(tp.FLIP_TOP_BOTTOM)
+    else:  # quarter-turned: swap the axes first
+        ops.append(tp.TRANSPOSE)
+        if ey.x < 0:
+            ops.append(tp.FLIP_LEFT_RIGHT)
+        if ex.y < 0:
+            ops.append(tp.FLIP_TOP_BOTTOM)
+    return ops
+
+
+def adjust_image(img, brightness: float = 1.0, contrast: float = 1.0, grayscale: float = 0.0):
+    """CSS-filter-equivalent ``brightness() contrast() grayscale()`` on the colour channels (alpha kept)."""
+    from PIL import Image, ImageOps
+
+    if brightness == 1 and contrast == 1 and grayscale <= 0:
+        return img
+    alpha = img.getchannel("A") if img.mode in ("RGBA", "LA") else None
+    rgb = img.convert("RGB")
+    if brightness != 1 or contrast != 1:
+        lut = [max(0, min(255, round((v * brightness - 127.5) * contrast + 127.5))) for v in range(256)]
+        rgb = rgb.point(lut * 3)
+    if grayscale > 0:
+        gray = ImageOps.grayscale(rgb).convert("RGB")
+        rgb = Image.blend(rgb, gray, min(1.0, grayscale))
+    if alpha is not None:
+        rgb.putalpha(alpha)
+    return rgb
+
+
+def encode_image(img, has_alpha: bool, ext: str) -> bytes:
+    """PNG when there is transparency (becomes an SMask again) or the source was lossless, else JPEG."""
+    buf = io.BytesIO()
+    if has_alpha:
+        img.convert("RGBA").save(buf, "PNG", optimize=True)
+    elif ext in ("jpeg", "jpg", "jpx", "jp2"):
+        img.convert("L" if img.mode in ("L", "LA") else "RGB").save(buf, "JPEG", quality=92)
+    else:
+        img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
 
 
 # ---- annotation / widget helpers -----------------------------------------------------------
@@ -374,6 +699,7 @@ def text_spans(file_id: str, page: int, password: str | None = None):
     try:
         pg = get_page(doc, page)
         d = pg.get_text("dict")
+        fonts = page_font_table(pg)
         blocks = []
         for b in d.get("blocks", []):
             if b.get("type") != 0:
@@ -383,16 +709,23 @@ def text_spans(file_id: str, page: int, password: str | None = None):
                 spans = []
                 for sp in ln.get("spans", []):
                     flags = int(sp.get("flags", 0))
+                    fname = sp.get("font", "")
+                    low = fname.lower()
+                    finfo = lookup_font(fonts, fname)
                     spans.append(
                         {
                             "bbox": disp_list(pg, sp["bbox"]),
                             "text": sp.get("text", ""),
-                            "font": sp.get("font", ""),
+                            "font": fname,
                             "size": sp.get("size", 0),
                             "color": int_to_hex(sp.get("color", 0)),
                             "flags": flags,
-                            "bold": bool(flags & 16) or "bold" in sp.get("font", "").lower(),
-                            "italic": bool(flags & 2) or "italic" in sp.get("font", "").lower(),
+                            "bold": bool(flags & 16) or "bold" in low or "black" in low or "heavy" in low,
+                            "italic": bool(flags & 2) or "italic" in low or "oblique" in low,
+                            # xref of the PDF font object, and whether its font program is embedded
+                            # and reusable for edited text (TrueType / OpenType / CFF, not Type 3)
+                            "font_xref": finfo[0] if finfo else None,
+                            "embedded": bool(finfo and finfo[1] in REUSABLE_FONT_EXTS),
                         }
                     )
                 lines.append({"bbox": disp_list(pg, ln["bbox"]), "spans": spans})
@@ -436,6 +769,38 @@ def _link_kind(kind: int) -> str:
         pymupdf.LINK_LAUNCH: "launch",
         pymupdf.LINK_NAMED: "named",
     }.get(kind, "none")
+
+
+@router.get("/image/{file_id}/{page}/{xref}")
+def image_data(file_id: str, page: int, xref: int, original: bool = False, password: str | None = None):
+    """An image of a page: as displayed (upright PNG with its transparency) or, with ``original``, the
+    stored image file as a download."""
+    doc = open_pdf(file_id, password)
+    try:
+        pg = get_page(doc, page)
+        if original:
+            if not any(it[0] == xref for it in pg.get_images(full=True)):
+                raise ValueError(f"image xref {xref} is not shown on page {page}")
+            info = doc.extract_image(xref)
+            if not info:
+                raise ValueError(f"xref {xref} is not an image")
+            ext = str(info.get("ext") or "bin").lower()
+            return Response(
+                info["image"],
+                media_type=_IMAGE_MEDIA.get(ext, "application/octet-stream"),
+                headers={"Content-Disposition": f'attachment; filename="image-p{page}-{xref}.{ext}"'},
+            )
+        t = image_display_matrix(pg, xref)
+        img, _, _ = image_pil(doc, xref)
+        for step in orientation_ops(t):
+            img = img.transpose(step)
+        buf = io.BytesIO()
+        img.save(buf, "PNG")
+        return Response(buf.getvalue(), media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    finally:
+        doc.close()
 
 
 @router.get("/links/{file_id}")
@@ -539,6 +904,10 @@ class FreeTextOp(_PageOp):
     border_color: str | None = None
     fill_color: str | None = None
     opacity: float = 1.0
+    bold: bool | None = None
+    italic: bool | None = None
+    underline: bool = False
+    strike: bool = False
 
 
 class TextOp(_PageOp):
@@ -550,6 +919,10 @@ class TextOp(_PageOp):
     font: str = "helv"
     align: str = "left"
     rotate: int = 0
+    bold: bool | None = None
+    italic: bool | None = None
+    underline: bool = False
+    strike: bool = False
 
 
 class ImageOp(_PageOp):
@@ -619,6 +992,47 @@ class ReplaceTextOp(_PageOp):
     font: str = "helv"
     align: str = "left"
     background: str = "#ffffff"
+    bold: bool | None = None
+    italic: bool | None = None
+    underline: bool = False
+    strike: bool = False
+    # xref of the span's embedded font: reuse that typeface for the new text when it has every glyph
+    font_xref: int | None = Field(default=None, ge=1)
+    # line distance as a factor of the font size, for multi-line (block) replacements
+    line_height: float | None = Field(default=None, ge=0.5, le=4)
+    # where the new text is laid out when it needs more room than the erased ``rect`` (an edited
+    # paragraph that gained lines); ``rect`` alone is erased, so neighbouring content is kept
+    box: Rect4 | None = None
+
+
+class EditImageOp(_PageOp):
+    """Edit an existing image in place. ``crop`` is relative (0-1) to the image as displayed on the page;
+    then the image is flipped, rotated clockwise and colour-adjusted (``brightness``/``contrast`` are
+    factors like CSS filters, ``grayscale`` 0-1). The SMask (transparency) is transformed with it."""
+
+    type: Literal["edit_image"]
+    xref: int = Field(ge=1)
+    crop: Rect4 | None = None
+    rotate: Literal[0, 90, 180, 270] = 0
+    flip_h: bool = False
+    flip_v: bool = False
+    brightness: float = Field(default=1.0, ge=0, le=3)
+    contrast: float = Field(default=1.0, ge=0, le=3)
+    grayscale: float = Field(default=0.0, ge=0, le=1)
+    # displayed rect of the placement the user selected (an image can be shown several times)
+    bbox: Rect4 | None = None
+    # where the edited image goes (displayed space), when it was resized; default: its own footprint
+    rect: Rect4 | None = None
+
+    @model_validator(mode="after")
+    def _check_crop(self) -> EditImageOp:
+        if self.crop is not None:
+            x0, y0, x1, y1 = self.crop
+            if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+                raise ValueError("crop must be a relative rect within [0, 1] with x0 < x1 and y0 < y1")
+            if (x0, y0, x1, y1) == (0, 0, 1, 1):
+                self.crop = None
+        return self
 
 
 class DeleteAnnotOp(_PageOp):
@@ -698,6 +1112,7 @@ EditOp = Annotated[
     | StampOp
     | DeleteImageOp
     | ReplaceImageOp
+    | EditImageOp
     | LinkOp
     | DeleteLinkOp
     | RedactOp
@@ -737,6 +1152,9 @@ class _Ctx:
         self.original_page_count = doc.page_count
         self.page_order: list[int] | None = None
         self.page_count_changed = False  # pages inserted/moved by other ops: original numbers no longer line up
+        # embedded fonts reused for replaced text: xref -> (name, buffer, Font) or False when unusable
+        self.embedded_fonts: dict[int, Any] = {}
+        self.page_fonts: set[tuple[int, int]] = set()  # (page index, font xref) already inserted
 
     def page(self, no: int) -> pymupdf.Page:
         return get_page(self.doc, no)
@@ -841,38 +1259,120 @@ def _op_note(ctx: _Ctx, op: NoteOp):
     _finish_annot(a, author=op.author)
 
 
-def _op_freetext(ctx: _Ctx, op: FreeTextOp):
-    page = ctx.page(op.page)
+_RC_BODY = (
+    '<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" '
+    'xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:contentType="text/html" '
+    'xfa:APIVersion="Acrobat:8.0.0" xfa:spec="2.4"><p style="text-align:{align}">{text}</p></body>'
+)
+
+
+def _freetext_rich(page: pymupdf.Page, rect: pymupdf.Rect, op: FreeTextOp, fontname: str) -> pymupdf.Annot:
+    """FreeText annotation with rich text (/RC + /DS) so bold, italic, underline and strike-through survive
+    in every viewer (the plain /DA form only knows the regular Helv/TiRo/Cour faces)."""
+    fam, bold, italic = font_style(fontname)
+    deco = " ".join(d for d, on in (("underline", op.underline), ("line-through", op.strike)) if on) or "none"
+    style = (
+        f"font-family:{_CSS_FAMILY[fam]};font-size:{op.font_size:g}pt;font-weight:{'bold' if bold else 'normal'};"
+        f"font-style:{'italic' if italic else 'normal'};text-decoration:{deco};color:{op.color or '#000000'}"
+    )
     a = page.add_freetext_annot(
-        to_page_space(page, R(op.rect)),
+        rect,
         op.text,
         fontsize=op.font_size,
-        fontname=font_for(op.font),
-        text_color=hex_to_rgb(op.color),
         fill_color=hex_to_rgb(op.fill_color),
         border_color=hex_to_rgb(op.border_color),
         align=align_code(op.align),
         rotate=text_rotation(page),
+        richtext=True,
+        style=style,
     )
+    # PyMuPDF wraps the text in an indented XML template whose whitespace renders as an extra
+    # (underlined) blank line; write a compact body instead, one <br/> per line break.
+    body = "<br/>".join(html.escape(line) for line in op.text.splitlines() or [""])
+    align = {"center": "center", "right": "right", "justify": "justify"}.get((op.align or "left").lower(), "left")
+    page.parent.xref_set_key(a.xref, "RC", pymupdf.get_pdf_str(_RC_BODY.format(align=align, text=body)))
+    page.parent.xref_set_key(a.xref, "Contents", pymupdf.get_pdf_str(op.text))
+    return next(x for x in page.annots() if x.xref == a.xref)
+
+
+def _op_freetext(ctx: _Ctx, op: FreeTextOp):
+    page = ctx.page(op.page)
+    fontname = styled_font(op.font, op.bold, op.italic)
+    rect = to_page_space(page, R(op.rect))
+    if op.underline or op.strike or fontname not in ("helv", "tiro", "cour"):
+        a = _freetext_rich(page, rect, op, fontname)
+    else:
+        a = page.add_freetext_annot(
+            rect,
+            op.text,
+            fontsize=op.font_size,
+            fontname=fontname,
+            text_color=hex_to_rgb(op.color),
+            fill_color=hex_to_rgb(op.fill_color),
+            border_color=hex_to_rgb(op.border_color),
+            align=align_code(op.align),
+            rotate=text_rotation(page),
+        )
     if op.opacity < 1:
         a.set_opacity(op.opacity)
     a.update()
 
 
+def _line_keys(page: pymupdf.Page, clip: pymupdf.Rect) -> set[tuple]:
+    out = set()
+    for b in page.get_text("dict", clip=clip).get("blocks", []):
+        for ln in b.get("lines", []):
+            text = "".join(sp.get("text", "") for sp in ln.get("spans", []))
+            out.add((tuple(round(v, 1) for v in ln["bbox"]), text))
+    return out
+
+
+def _decorate_new_lines(
+    page: pymupdf.Page, clip: pymupdf.Rect, before: set[tuple], underline: bool, strike: bool, rgb
+) -> None:
+    """Draw underline / strike-through strokes for the text lines that appeared in ``clip`` (unrotated
+    space) since ``before`` was taken -- i.e. the lines just inserted -- in the page content."""
+    if not (underline or strike):
+        return
+    for b in page.get_text("dict", clip=clip).get("blocks", []):
+        for ln in b.get("lines", []):
+            spans = [sp for sp in ln.get("spans", []) if sp.get("text", "").strip()]
+            text = "".join(sp.get("text", "") for sp in ln.get("spans", []))
+            if not spans or (tuple(round(v, 1) for v in ln["bbox"]), text) in before:
+                continue
+            dx, dy = ln.get("dir", (1, 0))
+            nx, ny = -dy, dx  # unit normal pointing "down" from the baseline
+            size = max(float(sp.get("size", 0)) for sp in spans)
+            start = pymupdf.Point(spans[0]["origin"])
+            # extent of the line along its direction
+            last = pymupdf.Rect(spans[-1]["bbox"])
+            length = max((c.x - start.x) * dx + (c.y - start.y) * dy for c in (last.tl, last.tr, last.bl, last.br))
+            end = start + pymupdf.Point(dx, dy) * length
+            width = max(0.5, size * 0.06)
+            for on, off in ((underline, size * 0.12), (strike, -size * 0.28)):
+                if on:
+                    shift = pymupdf.Point(nx, ny) * off
+                    page.draw_line(start + shift, end + shift, color=rgb, width=width)
+
+
 def _op_text(ctx: _Ctx, op: TextOp):
     ctx.flush_redactions(op.page)
     page = ctx.page(op.page)
+    clip = to_page_space(page, R(op.rect))
+    before = _line_keys(page, clip) if op.underline or op.strike else set()
+    rgb = hex_to_rgb(op.color)
     _, warns = insert_fitted_text(
         page,
         R(op.rect),
         op.text,
         op.font_size,
-        font_for(op.font),
-        hex_to_rgb(op.color),
+        styled_font(op.font, op.bold, op.italic),
+        rgb,
         align_code(op.align),
         op.rotate,
     )
     ctx.warnings.extend(warns)
+    _decorate_new_lines(page, clip, before, op.underline, op.strike, rgb)
 
 
 def _op_image(ctx: _Ctx, op: ImageOp):
@@ -977,6 +1477,90 @@ def _op_replace_image(ctx: _Ctx, op: ReplaceImageOp):
     ctx.page(op.page).replace_image(op.xref, filename=str(store.path(op.image_file_id)))
 
 
+def _op_edit_image(ctx: _Ctx, op: EditImageOp):
+    from PIL import Image
+
+    tp = Image.Transpose
+    ctx.flush_redactions(op.page)
+    page = ctx.page(op.page)
+    mats = image_placements(page, op.xref)
+    if not mats:
+        raise ValueError(f"image xref {op.xref} is not shown on page {op.page}")
+    index = _pick_placement(mats, R(op.bbox) if op.bbox else None)
+    t = mats[index]
+    img, has_alpha, ext = image_pil(ctx.doc, op.xref)
+    orient = orientation_ops(t)
+    for step in orient:
+        img = img.transpose(step)
+    # all edits happen in displayed orientation, exactly as the viewer previews them
+    if op.crop is not None:
+        w, h = img.size
+        x0, y0, x1, y1 = op.crop
+        left, top = min(round(x0 * w), w - 1), min(round(y0 * h), h - 1)
+        img = img.crop((left, top, max(round(x1 * w), left + 1), max(round(y1 * h), top + 1)))
+    if op.flip_h:
+        img = img.transpose(tp.FLIP_LEFT_RIGHT)
+    if op.flip_v:
+        img = img.transpose(tp.FLIP_TOP_BOTTOM)
+    if op.rotate:
+        img = img.transpose({90: tp.ROTATE_270, 180: tp.ROTATE_180, 270: tp.ROTATE_90}[op.rotate])
+    img = adjust_image(img, op.brightness, op.contrast, op.grayscale)
+
+    # other placements of the same image (on this page or others) keep the original pixels
+    others = len(mats) - 1
+    other_pages = [
+        p.number + 1
+        for p in ctx.doc
+        if p.number != page.number and any(it[0] == op.xref for it in p.get_images(full=True))
+    ]
+    shared = bool(others or other_pages)
+    same_footprint = op.crop is None and op.rotate in (0, 180) and op.rect is None
+
+    def swap_in_place() -> None:
+        nonlocal img
+        for step in reversed(orient):
+            img = img.transpose(step)
+        page.replace_image(op.xref, stream=encode_image(img, has_alpha, ext))
+
+    if same_footprint and not shared:
+        swap_in_place()  # keeps the xref, its stacking order and its matrix
+        return
+
+    # place the edited image upright in its (new) display rect
+    disp = (pymupdf.Rect(0, 0, 1, 1) * t).normalize()
+    new = pymupdf.Rect(disp)
+    if op.crop is not None:
+        x0, y0, x1, y1 = op.crop
+        new = pymupdf.Rect(
+            disp.x0 + x0 * disp.width, disp.y0 + y0 * disp.height, disp.x0 + x1 * disp.width, disp.y0 + y1 * disp.height
+        )
+    if op.rotate in (90, 270):
+        c = (new.tl + new.br) / 2
+        new = pymupdf.Rect(c.x - new.height / 2, c.y - new.width / 2, c.x + new.height / 2, c.y + new.width / 2)
+    if op.rect is not None:
+        new = R(op.rect)
+        if new.is_empty:
+            raise ValueError("rect must have a positive width and height")
+
+    if not shared:
+        page.delete_image(op.xref)
+    elif not remove_image_placement(page, op.xref, index):
+        where = []
+        if others:
+            where.append(f"{others} more time(s) on page {op.page}")
+        if other_pages:
+            where.append("on page(s) " + ", ".join(map(str, other_pages[:10])))
+        if same_footprint:
+            # this placement cannot be singled out: edit the shared image, which changes every copy
+            swap_in_place()
+            shown = " and ".join(where)
+            ctx.warnings.append(f"image xref {op.xref} is also shown {shown}; the edit changed those copies too")
+            return
+        page.delete_image(op.xref)
+        ctx.warnings.append(f"image xref {op.xref} was also shown {' and '.join(where)}; it was removed there too")
+    place_image(page, new, stream=encode_image(img, has_alpha, ext), keep=False)
+
+
 def _delete_link_xref(page: pymupdf.Page, xref: int) -> bool:
     for ln in page.get_links():
         if ln.get("xref") == xref:
@@ -1028,18 +1612,88 @@ def _op_erase(ctx: _Ctx, op: EraseOp):
     _queue_redact(ctx, op.page, [op.rect], (1, 1, 1), None, True)
 
 
-def _span_style_under(page: pymupdf.Page, rect: pymupdf.Rect) -> tuple[float | None, str | None]:
-    """Font size and colour of the span that overlaps ``rect`` (unrotated space) the most."""
-    best, best_area = None, 0.0
+def _span_under(page: pymupdf.Page, rect: pymupdf.Rect) -> tuple[dict | None, tuple[float, float]]:
+    """The span overlapping ``rect`` (unrotated space) the most, and its line's writing direction."""
+    best, best_dir, best_area = None, (1.0, 0.0), 0.0
     for b in page.get_text("dict").get("blocks", []):
         for ln in b.get("lines", []):
             for sp in ln.get("spans", []):
                 inter = pymupdf.Rect(sp["bbox"]) & rect
                 if not inter.is_empty and inter.get_area() > best_area:
                     best, best_area = sp, inter.get_area()
+                    best_dir = tuple(ln.get("dir") or (1.0, 0.0))
+    return best, best_dir
+
+
+def _span_style_under(page: pymupdf.Page, rect: pymupdf.Rect) -> tuple[float | None, str | None]:
+    """Font size and colour of the span that overlaps ``rect`` (unrotated space) the most."""
+    best, _ = _span_under(page, rect)
     if best is None:
         return None, None
     return float(best.get("size", 0)) or None, int_to_hex(best.get("color", 0))
+
+
+def _text_turn_under(page: pymupdf.Page, rect: pymupdf.Rect) -> int:
+    """Quarter turns (degrees, relative to the displayed page) of the text under ``rect``: 0 for text
+    that reads left to right on screen, 90 / 270 for text running up / down a rotated page."""
+    import math
+
+    best, (dx, dy) = _span_under(page, rect)
+    if best is None:
+        return 0
+    angle = round(math.degrees(math.atan2(-dy, dx)) / 90) * 90 % 360  # insert_text's rotate, unrotated space
+    return (angle - page.rotation) % 360
+
+
+def _load_embedded_font(ctx: _Ctx, xref: int) -> Any:
+    """Cache entry ``(name, font program, Font)`` for embedded font ``xref``, or ``False`` (with a warning).
+
+    Call it before any redaction removes text: subset fonts without a Unicode cmap get one built from the
+    characters the document shows in that font, so ``has_glyph`` and text insertion work on them."""
+    cached = ctx.embedded_fonts.get(xref)
+    if cached is not None:
+        return cached
+    got = embedded_font_buffer(ctx.doc, xref)
+    if got is None:
+        ctx.embedded_fonts[xref] = False
+        ctx.warnings.append(f"font xref {xref} is not an embedded TrueType/CFF font; used a standard font instead")
+        return False
+    name, buf = got
+    try:
+        font = pymupdf.Font(fontbuffer=buf)
+    except Exception as e:  # noqa: BLE001 - damaged font program
+        ctx.embedded_fonts[xref] = False
+        ctx.warnings.append(f"embedded font {name} could not be loaded ({e}); used a standard font instead")
+        return False
+    umap = shown_glyph_map(ctx.doc, xref, name)
+    if umap and any(not font.has_glyph(u) for u in umap):
+        patched = font_with_cmap(buf, umap)
+        if patched is not None:
+            try:
+                font, buf = pymupdf.Font(fontbuffer=patched), patched
+            except Exception:  # noqa: BLE001 - keep the original program
+                pass
+    cached = ctx.embedded_fonts[xref] = (name, buf, font)
+    return cached
+
+
+def _embedded_font_kwargs(ctx: _Ctx, page: pymupdf.Page, xref: int, text: str) -> dict[str, Any] | None:
+    """Font kwargs that write ``text`` with the document's own embedded font ``xref`` (registered on
+    ``page`` under a unique name), or ``None`` with a warning when that font cannot be reused."""
+    cached = _load_embedded_font(ctx, xref)
+    if cached is False:
+        return None
+    name, buf, font = cached
+    missing = missing_glyphs(font, text)
+    if missing:
+        shown = "".join(missing[:10])
+        ctx.warnings.append(f"embedded font {name} lacks glyphs for {shown!r}; used a standard font instead")
+        return None
+    fontname = f"FolioE{xref}"
+    if (page.number, xref) not in ctx.page_fonts:
+        page.insert_font(fontname=fontname, fontbuffer=buf)
+        ctx.page_fonts.add((page.number, xref))
+    return {"fontname": fontname}
 
 
 def _op_replace_text(ctx: _Ctx, op: ReplaceTextOp):
@@ -1050,15 +1704,41 @@ def _op_replace_text(ctx: _Ctx, op: ReplaceTextOp):
         s, c = _span_style_under(page, to_page_space(page, rect))
         size = size or s or min(12.0, max(6.0, rect.height * 0.8))
         color = color or c or "#000000"
+    # keep the writing direction of the replaced text (e.g. a line running up the displayed page)
+    turn = _text_turn_under(page, to_page_space(page, rect))
+    if turn in (90, 270) and rect.height < rect.width:
+        turn = 0  # a horizontal box was drawn: write horizontally
     _queue_redact(ctx, op.page, [rect], hex_to_rgb(op.background) or (1, 1, 1), None, False)
     ctx.flush_redactions(op.page)
     page = ctx.page(op.page)
+    fk = _embedded_font_kwargs(ctx, page, op.font_xref, op.text) if op.font_xref else None
     # a little slack so descenders fit after the redaction removed the old glyphs
-    box = pymupdf.Rect(rect.x0, rect.y0 - 1, rect.x1 + 2, rect.y1 + 2)
+    area = R(op.box) | rect if op.box else rect
+    box = pymupdf.Rect(area.x0, area.y0 - 1, area.x1 + 2, area.y1 + 2)
+    if turn:
+        box = pymupdf.Rect(area.x0 - 2, area.y0 - 2, area.x1 + 2, area.y1 + 2)
+    if len(op.text.splitlines()) > 1 and not turn:
+        # a block: leave room for the line spacing of the last line as well
+        box.y1 += size * 0.25
+    clip = to_page_space(page, box)
+    before = _line_keys(page, clip) if op.underline or op.strike else set()
+    rgb = hex_to_rgb(color)
     _, warns = insert_fitted_text(
-        page, box, op.text, size, font_for(op.font), hex_to_rgb(color), align_code(op.align), shrink=True
+        page,
+        box,
+        op.text,
+        size,
+        styled_font(op.font, op.bold, op.italic),
+        rgb,
+        align_code(op.align),
+        rotate=turn,
+        shrink=True,
+        min_size=min(6.0, size),
+        fk=fk,
+        lineheight=op.line_height,
     )
     ctx.warnings.extend(warns)
+    _decorate_new_lines(page, clip, before, op.underline, op.strike, rgb)
 
 
 def _op_delete_annot(ctx: _Ctx, op: DeleteAnnotOp):
@@ -1199,6 +1879,7 @@ _HANDLERS = {
     "stamp": _op_stamp,
     "delete_image": _op_delete_image,
     "replace_image": _op_replace_image,
+    "edit_image": _op_edit_image,
     "link": _op_link,
     "delete_link": _op_delete_link,
     "redact": _op_redact,
@@ -1224,6 +1905,13 @@ def apply(req: ApplyRequest):
     ctx = _Ctx(doc)
     applied = failed = 0
     try:
+        # read embedded fonts while all of their text is still on the pages (replacements redact it)
+        for op in req.ops:
+            if isinstance(op, ReplaceTextOp) and op.font_xref:
+                try:
+                    _load_embedded_font(ctx, op.font_xref)
+                except Exception:  # noqa: BLE001 - reported by the op itself
+                    ctx.embedded_fonts.pop(op.font_xref, None)
         for i, op in enumerate(req.ops, start=1):
             try:
                 _HANDLERS[op.type](ctx, op)

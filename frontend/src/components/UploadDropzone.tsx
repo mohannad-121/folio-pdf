@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { Upload } from 'lucide-react'
 import clsx from 'clsx'
 import type { ReactNode } from 'react'
+import { useT } from '../lib/i18n'
 
 interface Props {
   onFiles: (files: File[]) => void
@@ -25,6 +26,7 @@ interface Props {
  */
 export default function UploadDropzone({ onFiles, accept, multiple = true, disabled, size = 'lg', title, hint, className, label }: Props) {
   const reduce = useReducedMotion()
+  const t = useT()
   const { getRootProps, getInputProps, isDragActive, isDragReject, fileRejections } = useDropzone({
     onDrop: (accepted) => {
       if (accepted.length) onFiles(accepted)
@@ -58,7 +60,7 @@ export default function UploadDropzone({ onFiles, accept, multiple = true, disab
     >
       {/* Soft spotlight behind the icon while dragging. */}
       <span className={clsx('pointer-events-none absolute inset-0 bg-[radial-gradient(400px_circle_at_50%_30%,color-mix(in_oklab,var(--accent,var(--color-brand-500))_12%,transparent),transparent)] transition-opacity duration-300', dragging ? 'opacity-100' : 'opacity-0')} aria-hidden="true" />
-      <input {...getInputProps({ 'aria-label': label ?? 'Choose files' })} />
+      <input {...getInputProps({ 'aria-label': label ?? t('up.chooseFiles') })} />
       <div className="relative flex flex-col items-center gap-2">
         {lg ? (
           <PageStack dragging={dragging} reject={isDragReject} />
@@ -68,7 +70,7 @@ export default function UploadDropzone({ onFiles, accept, multiple = true, disab
           </span>
         )}
         <div className={clsx(lg ? 'mt-2 text-lg font-semibold tracking-tight' : 'text-sm font-medium')}>
-          {title ?? (isDragReject ? 'This file type is not supported' : isDragActive ? 'Drop to upload' : 'Drop files here or click to browse')}
+          {title ?? (isDragReject ? t('up.unsupported') : isDragActive ? t('up.dropToUpload') : t('up.dropOrBrowse'))}
         </div>
         {hint && <div className="max-w-md text-sm text-muted text-pretty">{hint}</div>}
         {rejected > 0 && (

@@ -1,0 +1,166 @@
+/**
+ * Clipboard for the page: Ctrl+V pastes an image (as an `image` op) or text (as a `freetext` box)
+ * onto the current page; Ctrl+C / Ctrl+X copy or cut the selected object, which pastes as a copy.
+ * Copying selected document text is left to the browser (pdf.js text layer).
+ */
+import { useEffect } from 'react'
+import { uploadFiles } from '../../lib/api'
+import { opLabel, opSummary, translateOp } from '../ops'
+import { useViewer } from '../store'
+import type { EditOp, RectT } from '../types'
+
+const OP_MIME = 'application/x-folio-op'
+/** Fallback when the browser drops custom clipboard types: the last object copied in this tab. */
+let lastCopied: { op: EditOp; text: string } | null = null
+
+function isEditableTarget(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false
+  const tag = t.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable
+}
+
+const NOT_COPYABLE = new Set<EditOp['type']>(['replace_text', 'erase', 'edit_image', 'delete_image', 'replace_image', 'delete_annot', 'update_annot', 'delete_link', 'form_value', 'rotate_page', 'delete_page', 'insert_blank_page', 'move_page', 'reorder_pages', 'crop_page', 'set_metadata'])
+
+function pageSize(page: number): { w: number; h: number } {
+  const p = useViewer.getState().info?.pages[page - 1]
+  return { w: p?.width ?? 612, h: p?.height ?? 792 }
+}
+
+/** A rect of size w×h centred on the page (clamped to it), rounded to 0.1pt. */
+function centred(page: number, w: number, h: number): RectT {
+  const { w: pw, h: ph } = pageSize(page)
+  const ww = Math.min(w, pw - 20)
+  const hh = Math.min(h, ph - 20)
+  const x = (pw - ww) / 2
+  const y = (ph - hh) / 2
+  const r = (n: number) => Math.round(n * 10) / 10
+  return [r(x), r(y), r(x + ww), r(y + hh)]
+}
+
+async function pasteImage(file: File): Promise<void> {
+  const s = useViewer.getState()
+  const page = s.currentPage
+  try {
+    const named = file.name ? file : new File([file], `pasted.${(file.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: file.type })
+    const [out] = await uploadFiles([named])
+    const aspect = await new Promise<number>((resolve) => {
+      const img = new Image()
+      const url = URL.createObjectURL(file)
+      img.onload = () => {
+        resolve(img.naturalWidth / Math.max(1, img.naturalHeight))
+        URL.revokeObjectURL(url)
+      }
+      img.onerror = () => {
+        resolve(4 / 3)
+        URL.revokeObjectURL(url)
+      }
+      img.src = url
+    })
+    const st = useViewer.getState()
+    if (st.fileId !== s.fileId) return
+    const { w: pw } = pageSize(page)
+    const w = Math.min(240, pw * 0.5)
+    st.addOp({ type: 'image', page, rect: centred(page, w, w / aspect), image_file_id: out.file_id, rotate: 0, keep_proportion: true })
+    st.notify('success', 'Image pasted — drag to move, corners to resize')
+  } catch (e) {
+    useViewer.getState().notify('error', `Paste failed: ${(e as Error).message}`)
+  }
+}
+
+function pasteText(text: string): void {
+  const s = useViewer.getState()
+  const page = s.currentPage
+  const clean = text.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').trimEnd()
+  const lines = clean.split('\n')
+  const size = s.style.fontSize
+  const { w: pw } = pageSize(page)
+  const longest = Math.max(...lines.map((l) => l.length))
+  const w = Math.min(pw * 0.7, Math.max(80, longest * size * 0.55 + 8))
+  // wrapped line count at that width, for the box height
+  const perLine = Math.max(1, Math.floor((w - 4) / (size * 0.55)))
+  const rows = lines.reduce((n, l) => n + Math.max(1, Math.ceil(l.length / perLine)), 0)
+  const rect = centred(page, w, Math.min(rows, 40) * size * 1.25 + 6)
+  const color = s.style.color === '#ffd400' ? '#000000' : s.style.color
+  s.addOp({ type: 'freetext', page, rect, text: clean, font_size: size, color, font: s.style.font, align: s.style.align, underline: s.style.underline || undefined, strike: s.style.strike || undefined })
+}
+
+function pasteOp(op: EditOp): void {
+  const s = useViewer.getState()
+  let next = translateOp(op, 12, 12)
+  if ('page' in next && next.page !== s.currentPage) next = { ...next, page: s.currentPage } as EditOp
+  s.addOp(next)
+  s.notify('info', `${opLabel(next)} pasted`)
+}
+
+export function useClipboard(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return
+    const blocked = () => {
+      const s = useViewer.getState()
+      return !s.doc || !!s.dialog || s.mode === 'organize'
+    }
+    const selectedOp = () => {
+      const s = useViewer.getState()
+      if (s.selection?.kind !== 'op' || s.editingOpId) return null
+      const id = s.selection.id
+      const po = s.ops.find((p) => p.id === id)
+      return po && !NOT_COPYABLE.has(po.op.type) ? po : null
+    }
+    const copy = (e: ClipboardEvent, cut: boolean) => {
+      if (e.defaultPrevented || isEditableTarget(e.target) || blocked()) return
+      const sel = window.getSelection()
+      if (sel && !sel.isCollapsed && sel.toString().trim()) return // copying document text: native
+      const po = selectedOp()
+      if (!po || !e.clipboardData) return
+      e.preventDefault()
+      const text = opSummary(po.op) || opLabel(po.op)
+      e.clipboardData.setData(OP_MIME, JSON.stringify(po.op))
+      e.clipboardData.setData('text/plain', text)
+      lastCopied = { op: po.op, text }
+      const s = useViewer.getState()
+      if (cut) s.removeOp(po.id)
+      s.notify('info', `${opLabel(po.op)} ${cut ? 'cut' : 'copied'}`)
+    }
+    const onCopy = (e: ClipboardEvent) => copy(e, false)
+    const onCut = (e: ClipboardEvent) => copy(e, true)
+    const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || isEditableTarget(e.target) || blocked()) return
+      const dt = e.clipboardData
+      if (!dt) return
+      const raw = dt.getData(OP_MIME)
+      if (raw) {
+        try {
+          e.preventDefault()
+          pasteOp(JSON.parse(raw) as EditOp)
+          return
+        } catch {
+          // not ours after all: fall through
+        }
+      }
+      const file = Array.from(dt.files).find((f) => f.type.startsWith('image/')) ?? Array.from(dt.items).find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile()
+      if (file) {
+        e.preventDefault()
+        void pasteImage(file)
+        return
+      }
+      const text = dt.getData('text/plain')
+      if (lastCopied && text === lastCopied.text) {
+        e.preventDefault()
+        pasteOp(lastCopied.op)
+        return
+      }
+      if (text.trim()) {
+        e.preventDefault()
+        pasteText(text)
+      }
+    }
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCut)
+    document.addEventListener('paste', onPaste)
+    return () => {
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCut)
+      document.removeEventListener('paste', onPaste)
+    }
+  }, [enabled])
+}

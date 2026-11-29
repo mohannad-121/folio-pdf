@@ -1,16 +1,33 @@
-/** "Edit existing text" layer: hoverable line boxes; click a line to retype it. */
-import { useEffect, useMemo, useState } from 'react'
+/**
+ * "Edit existing text" layer. Line mode: hover a line and click to retype it. Block mode: click a
+ * paragraph to edit it as a whole in a multi-line editor (line breaks kept, list markers continued
+ * on Enter, alignment switchable). Both commit one `replace_text` op.
+ */
+import clsx from 'clsx'
+import { AlignCenter, AlignLeft, AlignRight, Check, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { getTextSpans } from '../api'
 import { pdfRectToCss, type PageGeom } from '../coords'
+import { fontCss, guessFont } from '../fonts'
 import { useViewer } from '../store'
-import type { TextLine } from '../types'
-import { fontFamily, guessFont } from '../fonts'
+import { blockText, continueList, firstSpan, guessAlign, lineHeightFactor, lineText, rectInside, rectKey, replaceOpForBlock, replaceOpForLine, textLines } from '../textedit'
+import type { Align, RectT, TextBlock, TextLine } from '../types'
+
+type Editing = { kind: 'line'; line: TextLine; value: string } | { kind: 'block'; block: TextBlock; value: string; align: Align; original: string; originalAlign: Align }
 
 export default function TextEditLayer({ page, geom }: { page: number; geom: PageGeom }) {
   const fileId = useViewer((s) => s.fileId)
   const spans = useViewer((s) => s.textSpans[page])
   const ops = useViewer((s) => s.ops)
-  const [editing, setEditing] = useState<{ line: TextLine; value: string } | null>(null)
+  const unit = useViewer((s) => s.textEditUnit)
+  const [editing, setEditingState] = useState<Editing | null>(null)
+  // Mirrors `editing` synchronously so a blur that fires while the editor unmounts (after Escape)
+  // cannot commit a stale value.
+  const editingRef = useRef<Editing | null>(null)
+  const setEditing = (e: Editing | null) => {
+    editingRef.current = e
+    setEditingState(e)
+  }
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -26,99 +43,246 @@ export default function TextEditLayer({ page, geom }: { page: number; geom: Page
     }
   }, [fileId, page, spans])
 
-  const lines = useMemo(() => {
-    if (!spans) return []
-    const out: TextLine[] = []
-    for (const b of spans.blocks) for (const l of b.lines) if (l.spans.some((s) => s.text.trim())) out.push(l)
+  const blocks = useMemo(() => (spans ? spans.blocks.filter((b) => textLines(b).length > 0) : []), [spans])
+  const lines = useMemo(() => blocks.flatMap((b) => textLines(b)), [blocks])
+
+  // Text already replaced by a pending op is hidden (the op renders instead).
+  const replacedRects = useMemo(() => {
+    const out: RectT[] = []
+    for (const p of ops) if (p.op.type === 'replace_text' && p.op.page === page) out.push(p.op.rect)
     return out
-  }, [spans])
-
-  // Lines already replaced by a pending op are hidden (the op renders instead).
-  const replacedKeys = useMemo(() => {
-    const set = new Set<string>()
-    for (const p of ops) if (p.op.type === 'replace_text' && p.op.page === page) set.add(p.op.rect.map((n) => n.toFixed(1)).join(','))
-    return set
   }, [ops, page])
+  const covered = (r: RectT) => replacedRects.some((x) => rectKey(x) === rectKey(r) || rectInside(r, x))
 
+  const commitLine = (line: TextLine, value: string) => {
+    if (value === lineText(line)) return
+    // select it so the Properties panel (font, bold / italic / underline…) opens on the edit
+    const id = useViewer.getState().addOp(replaceOpForLine(page, line, value), false)
+    useViewer.getState().select({ kind: 'op', id })
+  }
+  const commitBlock = (e: Extract<Editing, { kind: 'block' }>) => {
+    if (e.value === e.original && e.align === e.originalAlign) return
+    const id = useViewer.getState().addOp(replaceOpForBlock(page, e.block, e.value.replace(/\s+$/, ''), e.align), false)
+    useViewer.getState().select({ kind: 'op', id })
+  }
   const commit = () => {
-    if (!editing) return
-    const { line, value } = editing
+    const e = editingRef.current
     setEditing(null)
-    const original = line.spans.map((s) => s.text).join('')
-    if (value === original) return
-    const first = line.spans[0]
-    useViewer.getState().addOp(
-      {
-        type: 'replace_text',
-        page,
-        rect: line.bbox,
-        text: value,
-        font_size: first?.size,
-        color: first?.color,
-        font: guessFont(first),
-      },
-      false,
-    )
+    if (!e) return
+    if (e.kind === 'line') commitLine(e.line, e.value)
+    else commitBlock(e)
   }
 
   if (error) return <div className="absolute left-2 top-8 z-10 rounded bg-red-600/90 px-2 py-1 text-xs text-white">Text spans unavailable: {error}</div>
 
+  const startLine = (line: TextLine) => setEditing({ kind: 'line', line, value: lineText(line) })
+  const startBlock = (block: TextBlock) => {
+    const text = blockText(block)
+    const align = guessAlign(block)
+    setEditing({ kind: 'block', block, value: text, align, original: text, originalAlign: align })
+  }
+  const activate = (e: React.KeyboardEvent, fn: () => void) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      e.stopPropagation()
+      fn()
+    }
+  }
+
   return (
     <div className="absolute inset-0 z-[2]">
-      {lines.map((line, i) => {
-        const key = line.bbox.map((n) => n.toFixed(1)).join(',')
-        if (replacedKeys.has(key)) return null
-        const css = pdfRectToCss(geom, line.bbox)
-        const isEditing = editing?.line === line
-        const first = line.spans[0]
-        if (isEditing) {
+      {unit === 'line' &&
+        lines.map((line, i) => {
+          if (covered(line.bbox)) return null
+          const css = pdfRectToCss(geom, line.bbox)
+          if (editing?.kind === 'line' && editing.line === line) {
+            const first = firstSpan(line)
+            return (
+              <textarea
+                key={i}
+                autoFocus
+                spellCheck
+                aria-label="Edit line"
+                value={editing.value}
+                onChange={(e) => setEditing({ kind: 'line', line, value: e.target.value })}
+                onBlur={commit}
+                onKeyDown={(e) => {
+                  e.stopPropagation()
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    commit()
+                  }
+                  if (e.key === 'Escape') setEditing(null)
+                }}
+                onFocus={(e) => e.target.select()}
+                className="absolute z-10 resize-none overflow-hidden whitespace-pre bg-white text-black outline-none ring-2 ring-brand-500"
+                style={{
+                  left: css.left - 2,
+                  top: css.top - 2,
+                  width: Math.max(css.width + 40, 80),
+                  height: css.height + 4,
+                  fontSize: (first?.size ?? 11) * geom.scale,
+                  ...fontCss(guessFont(first)),
+                  lineHeight: `${css.height}px`,
+                  padding: '2px',
+                  color: first?.color ?? '#000',
+                }}
+              />
+            )
+          }
           return (
-            <textarea
+            <div
               key={i}
-              autoFocus
-              value={editing.value}
-              onChange={(e) => setEditing({ line, value: e.target.value })}
-              onBlur={commit}
-              onKeyDown={(e) => {
+              role="button"
+              tabIndex={0}
+              aria-label={`Edit line: ${lineText(line).slice(0, 60)}`}
+              className="v-line-box"
+              style={{ left: css.left - 1, top: css.top - 1, width: css.width + 2, height: css.height + 2 }}
+              title="Click to edit this line"
+              onKeyDown={(e) => activate(e, () => startLine(line))}
+              onClick={(e) => {
                 e.stopPropagation()
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  commit()
-                }
-                if (e.key === 'Escape') setEditing(null)
-              }}
-              onFocus={(e) => e.target.select()}
-              className="absolute z-10 resize-none overflow-hidden whitespace-pre bg-white text-black outline-none ring-2 ring-brand-500"
-              style={{
-                left: css.left - 2,
-                top: css.top - 2,
-                width: Math.max(css.width + 40, 80),
-                height: css.height + 4,
-                fontSize: (first?.size ?? 11) * geom.scale,
-                fontFamily: fontFamily(guessFont(first)),
-                fontWeight: first?.bold ? 700 : 400,
-                fontStyle: first?.italic ? 'italic' : 'normal',
-                lineHeight: `${css.height}px`,
-                padding: '2px',
-                color: first?.color ?? '#000',
+                startLine(line)
               }}
             />
           )
-        }
-        return (
-          <div
-            key={i}
-            className="v-line-box"
-            style={{ left: css.left - 1, top: css.top - 1, width: css.width + 2, height: css.height + 2 }}
-            title="Click to edit this line"
-            onClick={(e) => {
-              e.stopPropagation()
-              setEditing({ line, value: line.spans.map((s) => s.text).join('') })
-            }}
-          />
-        )
-      })}
+        })}
+      {unit === 'block' &&
+        blocks.map((block, i) => {
+          if (covered(block.bbox)) return null
+          const css = pdfRectToCss(geom, block.bbox)
+          if (editing?.kind === 'block' && editing.block === block) return <BlockEditor key={i} editing={editing} geom={geom} onChange={setEditing} onCommit={commit} onCancel={() => setEditing(null)} />
+          return (
+            <div
+              key={i}
+              role="button"
+              tabIndex={0}
+              aria-label={`Edit paragraph: ${blockText(block).slice(0, 60)}`}
+              className="v-line-box v-block-box"
+              style={{ left: css.left - 2, top: css.top - 2, width: css.width + 4, height: css.height + 4 }}
+              title="Click to edit this paragraph"
+              onKeyDown={(e) => activate(e, () => startBlock(block))}
+              onClick={(e) => {
+                e.stopPropagation()
+                startBlock(block)
+              }}
+            />
+          )
+        })}
       {!spans && !error && <div className="absolute left-2 top-8 z-10 rounded bg-neutral-900/70 px-2 py-1 text-xs text-white">Loading text…</div>}
+    </div>
+  )
+}
+
+function BlockEditor({
+  editing,
+  geom,
+  onChange,
+  onCommit,
+  onCancel,
+}: {
+  editing: Extract<Editing, { kind: 'block' }>
+  geom: PageGeom
+  onChange: (e: Editing) => void
+  onCommit: () => void
+  onCancel: () => void
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const caretRef = useRef<number | null>(null)
+  const { block } = editing
+  const css = pdfRectToCss(geom, block.bbox)
+  const first = firstSpan(textLines(block)[0])
+  const size = (first?.size ?? 11) * geom.scale
+  const lh = lineHeightFactor(block) ?? 1.2
+  const rows = editing.value.split('\n').length
+  const height = Math.max(css.height + 8, rows * size * lh + 8)
+
+  useEffect(() => {
+    if (caretRef.current != null && ref.current) {
+      ref.current.selectionStart = ref.current.selectionEnd = caretRef.current
+      caretRef.current = null
+    }
+  })
+
+  const setAlign = (align: Align) => onChange({ ...editing, align })
+  return (
+    <div
+      className="absolute z-10"
+      style={{ left: css.left - 4, top: css.top - 4, width: Math.max(css.width + 8, 120) }}
+      onBlur={(e) => {
+        // leaving the editor (not moving between its own controls) commits
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onCommit()
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div data-selection-popover className="v-fade-in absolute -top-9 left-0 flex items-center gap-0.5 rounded-lg border border-neutral-200 bg-white p-0.5 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+        {(
+          [
+            ['left', <AlignLeft size={14} key="l" />, 'Align left'],
+            ['center', <AlignCenter size={14} key="c" />, 'Centre'],
+            ['right', <AlignRight size={14} key="r" />, 'Align right'],
+          ] as [Align, React.ReactNode, string][]
+        ).map(([a, icon, label]) => (
+          <button
+            key={a}
+            type="button"
+            aria-label={label}
+            aria-pressed={editing.align === a}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setAlign(a)}
+            className={clsx('grid h-7 w-7 place-items-center rounded-md', editing.align === a ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/60 dark:text-brand-200' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800')}
+          >
+            {icon}
+          </button>
+        ))}
+        <span className="mx-1 h-5 w-px bg-neutral-200 dark:bg-neutral-700" aria-hidden />
+        <button type="button" aria-label="Cancel (Esc)" title="Cancel (Esc)" onMouseDown={(e) => e.preventDefault()} onClick={onCancel} className="grid h-7 w-7 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800">
+          <X size={14} />
+        </button>
+        <button type="button" aria-label="Done (Ctrl+Enter)" title="Done (Ctrl+Enter)" onMouseDown={(e) => e.preventDefault()} onClick={onCommit} className="grid h-7 w-7 place-items-center rounded-md bg-brand-600 text-white hover:bg-brand-700">
+          <Check size={14} />
+        </button>
+      </div>
+      <textarea
+        ref={ref}
+        autoFocus
+        spellCheck
+        aria-label="Edit paragraph"
+        value={editing.value}
+        onChange={(e) => onChange({ ...editing, value: e.target.value })}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            onCancel()
+            return
+          }
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault()
+            onCommit()
+            return
+          }
+          if (e.key === 'Enter' && !e.shiftKey) {
+            const el = e.currentTarget
+            if (el.selectionStart !== el.selectionEnd) return
+            const next = continueList(el.value, el.selectionStart)
+            if (!next) return
+            e.preventDefault()
+            caretRef.current = next.caret
+            onChange({ ...editing, value: next.value })
+          }
+        }}
+        className="block w-full resize-none overflow-hidden whitespace-pre-wrap break-words bg-white text-black outline-none ring-2 ring-brand-500"
+        style={{
+          height,
+          fontSize: size,
+          ...fontCss(guessFont(first)),
+          lineHeight: lh,
+          padding: 3,
+          textAlign: editing.align,
+          color: first?.color ?? '#000',
+        }}
+      />
     </div>
   )
 }

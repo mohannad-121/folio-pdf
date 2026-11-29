@@ -1,0 +1,78 @@
+/**
+ * Opening more documents into the tab strip: local files (picker / drop) and URLs. Each opened
+ * file becomes a tab; the router URL (/view/<id>) follows the active tab.
+ */
+import { useCallback, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { uploadFiles, type FileOut } from '../../lib/api'
+import { handleGatingError } from '../../lib/upgrade'
+import { useRecentFiles } from '../../tools/store'
+import { normaliseUrlInput, openFromUrl } from '../api'
+import { useShell } from '../shell'
+import { useViewer } from '../store'
+
+export function isPdfFile(f: { name: string; type: string }): boolean {
+  return f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
+}
+
+export function isPdfOut(f: FileOut): boolean {
+  return f.content_type === 'application/pdf' || /\.pdf$/i.test(f.name)
+}
+
+export function useOpenDocuments() {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
+
+  /** Upload local PDFs and open each in a tab (the last one becomes active). */
+  const openFiles = useCallback(
+    async (files: File[]): Promise<void> => {
+      const pdfs = files.filter(isPdfFile)
+      if (!pdfs.length) {
+        if (files.length) useViewer.getState().notify('warning', 'Only PDF files can be opened in the viewer')
+        return
+      }
+      setBusy(true)
+      setProgress(0)
+      try {
+        const outs = await uploadFiles(pdfs, setProgress)
+        // Also listed under Recent files on the home page and the tool pages.
+        for (const o of outs) useRecentFiles.getState().add(o, 'upload')
+        const shell = useShell.getState()
+        outs.forEach((o, i) => shell.openTab(o.file_id, { title: o.name.replace(/\.pdf$/i, ''), activate: i === outs.length - 1 }))
+        const last = outs[outs.length - 1]
+        if (last) navigate(`/view/${last.file_id}`)
+      } catch (e) {
+        if (!handleGatingError(e)) useViewer.getState().notify('error', `Upload failed: ${(e as Error).message}`)
+        throw e
+      } finally {
+        setBusy(false)
+      }
+    },
+    [navigate],
+  )
+
+  /** Download a URL server-side and open it in a new tab. Throws with a readable message. */
+  const openUrl = useCallback(
+    async (raw: string): Promise<void> => {
+      const url = normaliseUrlInput(raw)
+      if (!url) throw new Error('Enter an http:// or https:// address')
+      setBusy(true)
+      try {
+        const out = await openFromUrl(url)
+        if (!isPdfOut(out)) throw new Error(`That address is not a PDF (${out.content_type || 'unknown type'})`)
+        useRecentFiles.getState().add(out, 'upload')
+        useShell.getState().openTab(out.file_id, { title: out.name.replace(/\.pdf$/i, '') })
+        navigate(`/view/${out.file_id}`)
+      } catch (e) {
+        if (handleGatingError(e)) throw new Error('Opening from a URL needs a higher plan', { cause: e })
+        throw e
+      } finally {
+        setBusy(false)
+      }
+    },
+    [navigate],
+  )
+
+  return { openFiles, openUrl, busy, progress }
+}

@@ -95,7 +95,9 @@ export const btnDangerCls = 'inline-flex items-center justify-center gap-1.5 rou
 export function Dialog({ title, onClose, children, width = 'max-w-lg', footer }: { title: string; onClose: () => void; children: ReactNode; width?: string; footer?: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      // A control inside the dialog that used Escape itself (e.g. cancelling a keyboard drag)
+      // marks it handled; the dialog then stays open.
+      if (e.key === 'Escape' && !e.defaultPrevented) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -119,9 +121,9 @@ export function Dialog({ title, onClose, children, width = 'max-w-lg', footer }:
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (b: boolean) => void; label: string }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 text-xs text-neutral-700 select-none dark:text-neutral-300">
-      <span role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={clsx('relative h-4 w-7 rounded-full transition', checked ? 'bg-brand-600' : 'bg-neutral-300 dark:bg-neutral-600')}>
+      <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={clsx('relative h-4 w-7 shrink-0 rounded-full transition outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-900', checked ? 'bg-brand-600' : 'bg-neutral-300 dark:bg-neutral-600')}>
         <span className={clsx('absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition', checked ? 'left-3.5' : 'left-0.5')} />
-      </span>
+      </button>
       {label}
     </label>
   )
