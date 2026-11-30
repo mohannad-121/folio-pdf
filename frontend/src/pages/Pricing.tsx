@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, CalendarX, Check, ChevronDown, Code2 as Github, Crown, Gift, Lock, Minus, Receipt, Server, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
@@ -13,6 +13,9 @@ import ToolIcon from '../components/ToolIcon'
 import { TierIcon } from '../components/TierBadge'
 import { Badge, Button, Segmented } from '../components/ui'
 import { translate, useT } from '../lib/i18n'
+
+/** Key points shown on each plan card; the full list is in the comparison table. */
+const CARD_FEATURES = 6
 
 const GITHUB_URL = 'https://github.com/mohannad-121/folio-pdf'
 
@@ -272,9 +275,9 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
           ))}
         </dl>
 
-        {/* Features */}
+        {/* Features: the plan's key points only; everything else lives in the comparison table. */}
         <ul className="mt-6 space-y-2.5 text-sm">
-          {t.features.map((f, i) => {
+          {t.features.slice(0, CARD_FEATURES).map((f, i) => {
             const everything = i === 0 && /^everything in/i.test(f)
             return (
               <li key={f} className={clsx('flex items-start gap-2.5', everything && 'font-semibold')}>
@@ -286,6 +289,11 @@ function TierCard({ tier: t, interval, me, billing }: { tier: PlanTier; interval
             )
           })}
         </ul>
+        {t.features.length > CARD_FEATURES && (
+          <a href="#compare-h" className={clsx('mt-4 inline-flex items-center gap-1 text-sm font-medium hover:underline', isMax ? 'text-tier-max-200' : 'text-[var(--accent)]')}>
+            {tr('pages.pricing.seeAllFeatures')} <ArrowRight size={14} aria-hidden="true" />
+          </a>
+        )}
       </article>
     </motion.li>
   )
@@ -345,19 +353,6 @@ function TrustStrip() {
 // ---------------------------------------------------------------------------
 // Comparison table
 // ---------------------------------------------------------------------------
-
-const mdQuery = '(min-width: 768px)'
-function useIsMd(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const mq = window.matchMedia(mdQuery)
-      mq.addEventListener('change', cb)
-      return () => mq.removeEventListener('change', cb)
-    },
-    () => window.matchMedia(mdQuery).matches,
-    () => true,
-  )
-}
 
 type Cell = boolean | string
 interface Row {
@@ -419,9 +414,9 @@ function buildGroups(plans: PlansResponse): Group[] {
 function Comparison({ plans }: { plans: PlansResponse }) {
   const tr = useT()
   const groups = useMemo(() => buildGroups(plans), [plans])
-  const isMd = useIsMd()
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
-  const isOpen = (id: string) => toggled[id] ?? (isMd || id === 'limits')
+  // Only the limits start open: each tool category is one summary row ("18/30") until opened.
+  const isOpen = (id: string) => toggled[id] ?? id === 'limits'
   const allOpen = groups.every((g) => isOpen(g.id))
 
   return (
@@ -477,11 +472,12 @@ function Comparison({ plans }: { plans: PlansResponse }) {
 }
 
 function ComparisonGroup({ group: g, open, onToggle }: { group: Group; open: boolean; onToggle: () => void }) {
+  const tr = useT()
   const acc = g.category ? categoryAccent(g.category) : null
   return (
     <tbody style={(acc?.style ?? { '--accent': 'var(--color-brand-500)' }) as CSSProperties}>
       <tr>
-        <th colSpan={5} scope="colgroup" className="p-0 text-left">
+        <th colSpan={g.category ? 1 : 5} scope="colgroup" className="p-0 text-left">
           <button type="button" onClick={onToggle} aria-expanded={open} className="section-wash flex w-full items-center gap-3 border-b border-border px-3 py-3 text-left transition hover:bg-surface-2/60 sm:px-5">
             {acc ? (
               <span className={clsx('grid size-7 shrink-0 place-items-center rounded-lg', acc.tile)}>
@@ -497,6 +493,15 @@ function ComparisonGroup({ group: g, open, onToggle }: { group: Group; open: boo
             <ChevronDown size={16} className={clsx('ml-auto shrink-0 text-muted transition-transform duration-200', open && 'rotate-180')} aria-hidden="true" />
           </button>
         </th>
+        {g.category &&
+          TIER_ORDER.map((t) => {
+            const n = g.rows.filter((r) => r.cells[t] === true).length
+            return (
+              <td key={t} style={tierStyle(t)} className={clsx('section-wash border-b border-border px-1 py-3 text-center text-xs font-semibold tabular sm:text-sm', n === g.rows.length ? 'text-[var(--accent)]' : n === 0 ? 'text-muted-2' : 'text-fg')}>
+                {n === g.rows.length ? tr('pages.pricing.allTools') : `${n}/${g.rows.length}`}
+              </td>
+            )
+          })}
       </tr>
       {open &&
         g.rows.map((r) => (

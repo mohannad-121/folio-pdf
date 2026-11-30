@@ -6064,6 +6064,8 @@ export const pt: Partial<Record<MessageKey, string>> = {
   'teams.teamsPage.youllBeItsOwnerSeats': 'Você será o proprietário. As licenças vêm do seu plano.',
   'teams.plugin.team': 'Equipe',
   'pages.pricing.n7DayFreeTrialOn': 'Teste grátis de 7 dias em todos os planos pagos',
+  'pages.pricing.seeAllFeatures': 'Ver todos os recursos',
+  'pages.pricing.allTools': 'Todos',
   'pages.pricing.simplePricing': 'Preços simples.',
   'pages.pricing.everyPlanStartsFreeFor': 'Todo plano começa grátis por 7 dias.',
   'pages.pricing.startWithTheEssentialsFor': 'Comece grátis com o essencial. Faça upgrade quando precisar de conversores, OCR, redação ou arquivos maiores. Cancele quando quiser, em dois cliques.',

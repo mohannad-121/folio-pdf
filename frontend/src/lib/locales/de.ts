@@ -6050,6 +6050,8 @@ export const de: Partial<Record<MessageKey, string>> = {
   'teams.teamsPage.youllBeItsOwnerSeats': 'Sie werden ihr Eigentümer. Lizenzen stammen aus Ihrem Tarif.',
   'teams.plugin.team': 'Team',
   'pages.pricing.n7DayFreeTrialOn': '7 Tage kostenlos testen bei jedem kostenpflichtigen Tarif',
+  'pages.pricing.seeAllFeatures': 'Alle Funktionen ansehen',
+  'pages.pricing.allTools': 'Alle',
   'pages.pricing.simplePricing': 'Einfache Preise.',
   'pages.pricing.everyPlanStartsFreeFor': 'Jeder Tarif beginnt mit 7 kostenlosen Tagen.',
   'pages.pricing.startWithTheEssentialsFor': 'Starten Sie kostenlos mit dem Wichtigsten. Upgraden Sie, wenn Sie Konverter, OCR, Schwärzung oder größere Dateien brauchen. Jederzeit mit zwei Klicks kündbar.',

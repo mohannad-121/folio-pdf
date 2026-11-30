@@ -6065,6 +6065,8 @@ export const fr: Partial<Record<MessageKey, string>> = {
   'teams.teamsPage.youllBeItsOwnerSeats': 'Vous en serez le propriétaire. Les licences proviennent de votre formule.',
   'teams.plugin.team': 'Équipe',
   'pages.pricing.n7DayFreeTrialOn': 'Essai gratuit de 7 jours sur toutes les formules payantes',
+  'pages.pricing.seeAllFeatures': 'Voir toutes les fonctionnalités',
+  'pages.pricing.allTools': 'Toutes',
   'pages.pricing.simplePricing': 'Des tarifs simples.',
   'pages.pricing.everyPlanStartsFreeFor': 'Chaque formule commence gratuitement pendant 7 jours.',
   'pages.pricing.startWithTheEssentialsFor': 'Commencez gratuitement avec l’essentiel. Passez à une formule supérieure quand vous avez besoin de convertisseurs, de l’OCR, de la biffure ou de fichiers plus volumineux. Résiliable à tout moment, en deux clics.',

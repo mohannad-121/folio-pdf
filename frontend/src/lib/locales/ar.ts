@@ -6064,6 +6064,8 @@ export const ar: Partial<Record<MessageKey, string>> = {
   'teams.teamsPage.youllBeItsOwnerSeats': 'ستكون مالكها. تأتي المقاعد من خطتك.',
   'teams.plugin.team': 'الفريق',
   'pages.pricing.n7DayFreeTrialOn': 'فترة تجريبية مجانية لمدة 7 أيام في كل خطة مدفوعة',
+  'pages.pricing.seeAllFeatures': 'عرض كل الميزات',
+  'pages.pricing.allTools': 'الكل',
   'pages.pricing.simplePricing': 'تسعير بسيط.',
   'pages.pricing.everyPlanStartsFreeFor': 'تبدأ كل خطة مجانًا لمدة 7 أيام.',
   'pages.pricing.startWithTheEssentialsFor': 'ابدأ بالأساسيات مجانًا. قم بالترقية عندما تحتاج إلى المحوّلات أو OCR أو التنقيح أو ملفات أكبر. ألغِ في أي وقت، بنقرتين.',

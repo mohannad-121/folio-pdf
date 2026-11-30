@@ -6435,6 +6435,8 @@ export const en = {
 
   // ---- pages/Pricing.tsx
   'pages.pricing.n7DayFreeTrialOn': '7-day free trial on every paid plan',
+  'pages.pricing.seeAllFeatures': 'See all features',
+  'pages.pricing.allTools': 'All',
   'pages.pricing.simplePricing': 'Simple pricing.',
   'pages.pricing.everyPlanStartsFreeFor': 'Every plan starts free for 7 days.',
   'pages.pricing.startWithTheEssentialsFor': 'Start with the essentials for free. Upgrade when you need converters, OCR, redaction or bigger files. Cancel anytime, in two clicks.',
