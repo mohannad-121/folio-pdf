@@ -13,6 +13,11 @@ os.environ["FOLIO_DATA_DIR"] = _tmp
 os.environ["FOLIO_DATABASE_URL"] = f"sqlite:///{os.path.join(_tmp, 'folio-test.db').replace(os.sep, '/')}"
 # no background starter-font downloads during tests (tests that need it switch it on)
 os.environ["FOLIO_FONT_STARTER"] = "false"
+# A developer's .env may turn on Paddle billing or Supabase accounts; the suite expects both off
+# (tests that need them enable them explicitly), so the results do not depend on the local .env.
+os.environ["FOLIO_BILLING_ENABLED"] = "false"
+for _k in ("FOLIO_SUPABASE_URL", "FOLIO_SUPABASE_PUBLISHABLE_KEY", "FOLIO_SUPABASE_SECRET_KEY"):
+    os.environ[_k] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 
