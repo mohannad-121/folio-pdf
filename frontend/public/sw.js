@@ -12,13 +12,13 @@
  */
 'use strict'
 
-const VERSION = 'v1'
+const VERSION = 'v2'
 const SHELL_CACHE = `folio-shell-${VERSION}`
 const ASSET_CACHE = `folio-assets-${VERSION}`
 const STATIC_CACHE = `folio-static-${VERSION}`
 const CURRENT = new Set([SHELL_CACHE, ASSET_CACHE, STATIC_CACHE])
 const SHELL_URL = '/index.html'
-const PRECACHE = ['/manifest.webmanifest', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-192.png']
+const PRECACHE = ['/manifest.webmanifest', '/favicon.ico', '/logo.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-192.png']
 const MAX_ASSETS = 160
 const MAX_STATIC = 60
 
