@@ -129,7 +129,10 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="AM PDF Editor API", version=__version__, lifespan=lifespan)
+    # Startup progress, so a host that kills a slow or failing start still shows how far it got.
+    log.info("Starting AM PDF Editor API %s: connecting to the database", __version__)
     init_db()
+    log.info("Database ready; loading tools")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

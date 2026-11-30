@@ -41,4 +41,6 @@ COPY app ./app
 
 VOLUME ["/data"]
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Print a line before Python starts (so an early kill is still visible in the host's logs), report
+# fatal crashes with a traceback (faulthandler), and listen on $PORT when the host sets one.
+CMD ["sh", "-c", "echo \"AM PDF Editor API: starting on port ${PORT:-8000}\" && exec python -X faulthandler -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --log-level info"]
