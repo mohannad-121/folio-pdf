@@ -245,7 +245,10 @@ export async function uploadFiles(files: File[], onProgress?: (frac: number) => 
         reject(apiErrorFrom(xhr.status, body, xhr.statusText || 'Upload failed'))
       }
     }
-    xhr.onerror = () => reject(new ApiError(0, 'Network error'))
+    xhr.onerror = () => reject(new ApiError(0, 'Could not reach the server. Check your connection and try again.'))
+    // A server that never answers (asleep, restarting) must not leave "Opening… 0%" forever.
+    xhr.timeout = 180_000
+    xhr.ontimeout = () => reject(new ApiError(0, 'The server took too long to answer. Please try again.'))
     xhr.send(form)
   })
 }

@@ -80,6 +80,7 @@ export const ar: Partial<Record<MessageKey, string>> = {
   'landing.dropHint': "أو أفلت ملف PDF هنا",
   'landing.dropNow': "أفلت الملف لفتحه",
   'landing.opening': "جارٍ الفتح… {pct}%",
+  'landing.waking': 'جارٍ تشغيل الخادم… قد يستغرق أول ملف بعد فترة هدوء حتى دقيقة.',
   'landing.notPdf': "هذا ليس ملف PDF. لتحويل ملفات أخرى اختر أداة من الأسفل.",
   'landing.openFailed': "تعذّر فتح الملف",
   'landing.searchLabel': "ماذا تريد أن تفعل؟",

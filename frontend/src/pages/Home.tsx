@@ -6,7 +6,7 @@
  * animations, no per-tool cards, and the returning-visitor pieces (workspace, recent files) load
  * on demand.
  */
-import { lazy, Suspense, useId, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Download, FileUp, Languages, MonitorSmartphone, MousePointerClick, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react'
 import clsx from 'clsx'
@@ -23,6 +23,7 @@ import { useLibraryAccess } from '../components/services/access'
 import ToolIcon from '../components/ToolIcon'
 import { toast } from '../components/ui'
 import { loadAllTools } from './allToolsLoader'
+import { d } from '../lib/drafts/store'
 
 // Returning visitors only: both render nothing for a first visit, so they stay out of the entry chunk.
 const WorkspaceStrip = lazy(() => import('../components/WorkspaceStrip').then((m) => ({ default: m.WorkspaceStrip })))
@@ -66,6 +67,17 @@ function Hero() {
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  // Nothing sent after a few seconds: the hosted server is waking up (or restarting). Say so.
+  const [slow, setSlow] = useState(false)
+  const waiting = progress === 0
+  useEffect(() => {
+    if (!waiting) return
+    const id = window.setTimeout(() => setSlow(true), 5000)
+    return () => {
+      window.clearTimeout(id)
+      setSlow(false)
+    }
+  }, [waiting])
 
   const open = async (files: FileList | File[] | null) => {
     const file = files ? [...files].find(isPdf) : undefined
@@ -135,6 +147,7 @@ function Hero() {
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
                 <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(4, progress * 100)}%` }} />
               </div>
+              {slow && <p className="mt-2 text-xs text-muted">{d('landing.waking', 'Starting the server… the first file after a quiet period can take up to a minute.')}</p>}
             </div>
           )}
           {error && (

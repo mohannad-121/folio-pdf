@@ -84,6 +84,7 @@ export const en = {
   'landing.dropHint': "or drop a PDF here",
   'landing.dropNow': "Drop to open your PDF",
   'landing.opening': "Opening… {pct}%",
+  'landing.waking': 'Starting the server… the first file after a quiet period can take up to a minute.',
   'landing.notPdf': "That is not a PDF. To convert other files, pick a tool below.",
   'landing.openFailed': "Could not open the file",
   'landing.searchLabel': "What do you want to do?",
