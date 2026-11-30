@@ -17,6 +17,8 @@ export interface AuthConfig {
   enabled: boolean
   supabase_url: string
   publishable_key: string
+  /** Per-account data on this server; false in the desktop app (sign-in only decides the plan). Absent = `enabled`. */
+  accounts?: boolean
 }
 
 let client: SupabaseClient | null = null

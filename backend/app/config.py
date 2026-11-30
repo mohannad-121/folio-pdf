@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -70,6 +71,45 @@ class Settings(BaseSettings):
     # Public URL of the frontend (checkout success redirect).
     public_url: str = "http://localhost:5173"
 
+    # ---- paid plans in the desktop app (signed entitlements, see app/desktop_plan.py) ----------
+    # Hosted server: Ed25519 private key that signs GET /api/auth/entitlement answers (base64 of
+    # the raw 32-byte key, or PEM). Unset = that endpoint answers 503 and desktop apps stay on Free.
+    entitlement_signing_key: str = ""
+    # How long a signed entitlement stays valid = how long the desktop app may run offline on it.
+    entitlement_ttl_days: int = 7
+    # Desktop engine: base URL of the hosted API that issues entitlements. Setting it turns on
+    # "desktop plans": billing/gating on, the plan of the signed-in account comes from that server,
+    # local data stays single-user. Empty (self-hosted, Docker, dev) = unchanged behaviour.
+    entitlement_url: str = ""
+    # Desktop engine: Ed25519 public key that verifies entitlements (base64 raw 32 bytes, or PEM).
+    entitlement_public_key: str = ""
+    # Desktop engine: re-ask the hosted server for the plan after this many seconds.
+    entitlement_refresh_seconds: int = 900
+    # Desktop engine: the hosted website (pricing, checkout, account management open there).
+    hosted_web_url: str = ""
+
+    @model_validator(mode="after")
+    def _desktop_plans_need_billing(self) -> Settings:
+        # Desktop plans are pointless without gating: switch billing on whenever they are on.
+        if self.entitlement_url.strip():
+            self.billing_enabled = True
+        return self
+
+    @property
+    def desktop_plans(self) -> bool:
+        """This engine is a desktop app whose plan comes from a hosted server's signed entitlement."""
+        return bool(self.entitlement_url.strip())
+
+    @property
+    def sign_in_enabled(self) -> bool:
+        """Supabase sign-in is available (the frontend shows the sign-in UI)."""
+        return bool(self.supabase_url.strip())
+
+    @property
+    def multi_tenant(self) -> bool:
+        """A shared hosted server (billing on, not a single-user desktop engine)."""
+        return self.billing_enabled and not self.desktop_plans
+
     @property
     def paddle_api_base(self) -> str:
         if self.paddle_environment == "production":
@@ -78,7 +118,10 @@ class Settings(BaseSettings):
 
     @property
     def accounts_enabled(self) -> bool:
-        return bool(self.supabase_url.strip())
+        """Per-account data (library, AI spaces...) and login walls. Off on a desktop engine with
+        plans: the signed-in account only decides the tier, every document stays with the one
+        local owner."""
+        return bool(self.supabase_url.strip()) and not self.desktop_plans
 
     @property
     def supabase_base(self) -> str:

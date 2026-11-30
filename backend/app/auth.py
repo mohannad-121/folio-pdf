@@ -69,11 +69,12 @@ class _JwksCache:
     def __init__(self) -> None:
         self.keys: dict[str, jwt.PyJWK] = {}
         self.fetched_at = 0.0
+        self.failed_at = 0.0
         self.lock = threading.Lock()
 
     def reset(self) -> None:
         with self.lock:
-            self.keys, self.fetched_at = {}, 0.0
+            self.keys, self.fetched_at, self.failed_at = {}, 0.0, 0.0
 
     def _refresh(self) -> None:
         doc = _fetch_jwks(jwks_url())
@@ -94,13 +95,18 @@ class _JwksCache:
             age = time.time() - self.fetched_at
             stale = age > JWKS_TTL_SECONDS
             missing = kid not in self.keys
-            if stale or (missing and age > JWKS_MIN_REFETCH_SECONDS):
+            # A desktop engine may be offline for days: don't retry the JWKS on every request.
+            backoff = settings.desktop_plans and time.time() - self.failed_at < JWKS_MIN_REFETCH_SECONDS
+            if (stale or (missing and age > JWKS_MIN_REFETCH_SECONDS)) and not backoff:
                 try:
                     self._refresh()
                 except (httpx.HTTPError, ValueError) as e:
+                    self.failed_at = time.time()
                     log.warning("Could not fetch the Supabase JWKS: %s", e)
                     if not self.keys:
                         raise TokenError("signing keys unavailable") from e
+            elif backoff and not self.keys:
+                raise TokenError("signing keys unavailable")
             key = self.keys.get(kid)
         if key is None:
             raise TokenError("unknown signing key")
@@ -181,12 +187,18 @@ def effective_tier(user: User | None) -> str:
 class Principal:
     user: User | None  # detached ORM object (safe to read attributes)
     ip: str
-    via: str | None = None  # "supabase" | "api_key" | None
+    via: str | None = None  # "supabase" | "api_key" | "desktop" | None
     claims: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
+    # Desktop plans (settings.desktop_plans): the signed-in hosted account (display only; data stays
+    # with the local owner, so ``user`` is None) and its verified entitlement (None = Free).
+    account: dict | None = None
+    entitlement: Any = None
 
     @property
     def tier(self) -> str:
+        if settings.desktop_plans and self.user is None:
+            return self.entitlement.tier if self.entitlement is not None else "free"
         return effective_tier(self.user)
 
     @property
@@ -204,7 +216,11 @@ class Principal:
     @property
     def email(self) -> str | None:
         """The verified email from the access token (falls back to the stored one)."""
-        return self.claims.get("email") or (self.user.email if self.user else None)
+        return (
+            self.claims.get("email")
+            or (self.user.email if self.user else None)
+            or (self.account.get("email") if self.account else None)
+        )
 
 
 def _display_name(claims: dict) -> str | None:
@@ -244,7 +260,42 @@ def upsert_user(claims: dict) -> User:
         return user
 
 
-def _load_principal(request: Request) -> Principal:
+def _desktop_principal(token: str, ip: str, *, force: bool = False) -> Principal:
+    """Desktop plans: who is signed in (hosted Supabase account) and what their signed plan allows.
+
+    The account never becomes a local ``User``: every document stays with the single local owner,
+    exactly as before, and only the tier changes. When the access token cannot be verified (offline,
+    or expired and supabase-js could not refresh it) the account is still recognised from its
+    claims, but only a cached entitlement *signed for that account* can lift it above Free.
+    """
+    from . import desktop_plan
+
+    if not token:
+        return Principal(user=None, ip=ip)
+    verified = True
+    try:
+        claims = verify_access_token(token)
+    except TokenError as e:
+        verified = False
+        log.info("Desktop: access token not verifiable (%s); using the cached plan", e)
+        claims = desktop_plan.unverified_claims(token) or {}
+    uid = valid_uuid(claims.get("sub"))
+    if uid is None:
+        return Principal(user=None, ip=ip)
+    ent = desktop_plan.entitlement_for(uid, token if verified else None, force=force)
+    email = claims.get("email") or (ent.claims.get("email") if ent else None) or ""
+    account = {
+        "id": uid,
+        "email": email,
+        "name": _display_name(claims) or (ent.claims.get("name") if ent else None),
+        "created_at": None,
+    }
+    return Principal(
+        user=None, ip=ip, via="desktop", claims=claims if verified else {}, account=account, entitlement=ent
+    )
+
+
+def _load_principal(request: Request, *, force_plan_refresh: bool = False) -> Principal:
     ip = client_ip(request)
     auth = request.headers.get("authorization", "")
     if not auth.lower().startswith("bearer "):
@@ -262,6 +313,8 @@ def _load_principal(request: Request) -> Principal:
         if not plans.tier_at_least(principal.tier, "max"):
             raise _err(402, "upgrade_required", "API access is available on Max.", required_plan="max", feature="api")
         return principal
+    if settings.desktop_plans:
+        return _desktop_principal(token, ip, force=force_plan_refresh)
     if not settings.accounts_enabled or not token:
         return Principal(user=None, ip=ip)
     try:
@@ -453,6 +506,8 @@ def build_me(principal: Principal, user: User | None = None) -> dict:
     from .entitlements import usage_today
 
     user = user if user is not None else principal.user
+    if settings.desktop_plans and user is None:
+        return _build_desktop_me(principal)
     tier = effective_tier(user)
     limits = plans.limits_for(tier) if settings.billing_enabled else plans.unlocked_limits()
     subject = user.id if user else f"ip:{principal.ip}"
@@ -485,6 +540,37 @@ def build_me(principal: Principal, user: User | None = None) -> dict:
     }
 
 
+def _build_desktop_me(principal: Principal) -> dict:
+    """/api/auth/me on a desktop engine with plans: the hosted account and its signed plan."""
+    from . import desktop_plan
+    from .entitlements import usage_today
+
+    ent = principal.entitlement
+    c = ent.claims if ent is not None else {}
+    tier = principal.tier
+    limits = plans.limits_for(tier)
+    acct = principal.account
+    return {
+        "user": acct,
+        "plan": tier,
+        "plan_status": c.get("plan_status"),
+        "plan_interval": c.get("plan_interval"),
+        "trial_ends_at": c.get("trial_ends_at"),
+        "current_period_end": c.get("current_period_end"),
+        "cancel_at": c.get("cancel_at"),
+        "trial_used": bool(c.get("trial_used")),
+        "billing_enabled": True,
+        "accounts_enabled": False,
+        "aal": principal.claims.get("aal"),
+        "mfa_enabled": False,
+        "mfa_enrolled": False,
+        "org_requires_mfa": False,
+        "limits": limits,
+        "usage": {"today": usage_today(principal.subject), "daily_limit": limits["daily_tasks"]},
+        "desktop": desktop_plan.status(acct["id"] if acct else None, ent),
+    }
+
+
 # ---- schemas ------------------------------------------------------------------------------
 
 
@@ -504,17 +590,58 @@ router = APIRouter(prefix="/api", tags=["auth"])
 @router.get("/auth/config")
 def auth_config():
     """Public Supabase settings so the frontend (and the desktop build) can configure supabase-js."""
-    enabled = settings.accounts_enabled
-    return {
+    enabled = settings.sign_in_enabled
+    out = {
         "enabled": enabled,
         "supabase_url": settings.supabase_base if enabled else "",
         "publishable_key": settings.supabase_publishable_key if enabled else "",
     }
+    if settings.desktop_plans:
+        # Sign-in only decides the plan here: no per-account data, no login walls.
+        out["accounts"] = False
+    return out
 
 
 @router.get("/auth/me")
 def me(principal: Principal = Depends(get_principal)):
     return build_me(principal)
+
+
+@router.get("/auth/entitlement")
+def entitlement(principal: Principal = Depends(require_user)):
+    """Hosted: the caller's effective plan, signed for the desktop app (see app.desktop_plan)."""
+    from . import desktop_plan
+
+    try:
+        return desktop_plan.sign_entitlement(principal.user, effective_tier(principal.user))
+    except desktop_plan.EntitlementUnavailable as e:
+        raise _err(503, "entitlement_unavailable", "This server does not issue desktop plans.") from e
+
+
+def _require_desktop_plans() -> None:
+    if not settings.desktop_plans:
+        raise _err(404, "not_found", "Not available on this server.")
+
+
+@router.post("/auth/entitlement/refresh")
+def refresh_entitlement(request: Request):
+    """Desktop: ask the hosted server for the signed-in account's plan now ("Refresh plan")."""
+    _require_desktop_plans()
+    principal = _load_principal(request, force_plan_refresh=True)
+    request.state.folio_principal = principal
+    return build_me(principal)
+
+
+@router.delete("/auth/entitlement", status_code=204)
+def forget_entitlement(request: Request):
+    """Desktop: sign-out drops the cached plan of that account."""
+    from . import desktop_plan
+
+    _require_desktop_plans()
+    principal = get_principal(request)
+    if principal.account:
+        desktop_plan.forget(principal.account["id"])
+    return Response(status_code=204)
 
 
 @router.patch("/account")

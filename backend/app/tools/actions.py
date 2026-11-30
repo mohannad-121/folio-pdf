@@ -1712,7 +1712,7 @@ def effective_folders() -> list[_Folder]:
 def _runtime_config_allowed() -> tuple[bool, str]:
     if actions_settings.watch_folders:
         return False, "Watched folders are configured by FOLIO_WATCH_FOLDERS on this server."
-    if settings.billing_enabled and not actions_settings.watch_roots:
+    if settings.multi_tenant and not actions_settings.watch_roots:
         return False, "Watched folders are available on self-hosted and desktop installs (or set FOLIO_WATCH_ROOTS)."
     return True, ""
 
@@ -1995,7 +1995,7 @@ async def _poller() -> None:
 def _visible(f: _Folder, principal: Principal) -> bool:
     if f.owner == principal.subject:
         return True
-    return f.owner is None and not settings.billing_enabled
+    return f.owner is None and not settings.multi_tenant
 
 
 @router.get("/watch/status")

@@ -8069,6 +8069,20 @@ export const en = {
   'cmp.fontPicker.unavailable': "Font list unavailable — check your connection",
   'cmp.fontPicker.retry': "Retry",
   'cmp.fontPicker.allFontsPlain': "All fonts",
+  // ---- desktop app: plans come from the AM PDF Editor account
+  'desktopPlan.refresh': 'Refresh plan',
+  'desktopPlan.refreshed': 'Plan updated',
+  'desktopPlan.refreshFailed': "Couldn't check your plan",
+  'desktopPlan.offline': "Couldn't reach AM PDF Editor. Your last checked plan is used until {date}.",
+  'desktopPlan.offlineNoPlan': "Couldn't reach AM PDF Editor to check your plan. Free tools are available until you reconnect.",
+  'desktopPlan.rejected': 'Your session has expired. Sign in again to use your plan.',
+  'desktopPlan.lastChecked': 'Last checked {date}',
+  'desktopPlan.validUntil': 'Works offline until {date}',
+  'desktopPlan.manageOnWeb': 'Manage account and billing',
+  'desktopPlan.manageHint': 'Plans, payment details and team seats are managed on the website. Your plan is updated here automatically when you come back to the app.',
+  'desktopPlan.openedInBrowser': 'Opened in your browser',
+  'desktopPlan.openedInBrowserHint': 'Finish there, then come back: your plan updates when you return to the app.',
+  'desktopPlan.title': 'Your plan in the desktop app',
 } as const
 
 export type MessageKey = keyof typeof en

@@ -16,6 +16,7 @@ import { ApiError, getJson } from './api'
 import { getSupabase, loadAuthConfig, requireSupabase, setMfaPending } from './supabase'
 import { FALLBACK_TIERS, isTier, tierCovers, tierRank, toolTier, usePlans, type BillingInterval, type PlanLimits, type Tier } from './plans'
 import { translate } from './i18n'
+import { forgetDesktopPlan, refreshDesktopPlanOnFocus, type DesktopPlanStatus } from './desktopPlan'
 
 export { tierRank } from './plans'
 
@@ -47,6 +48,8 @@ export interface Me {
   org_requires_mfa?: boolean
   limits: PlanLimits
   usage: { today: number; daily_limit: number | null }
+  /** Desktop app only: the plan comes from the AM PDF Editor account (see lib/desktopPlan). */
+  desktop?: DesktopPlanStatus | null
 }
 
 /**
@@ -129,8 +132,12 @@ interface AuthState {
   loading: boolean
   /** True when /api/auth/me exists on this server. */
   available: boolean
-  /** Supabase accounts are configured on this server (null = not known yet). */
+  /** Per-account data and login walls on this server (null = not known yet). False on self-hosted
+   *  servers and in the desktop app, where everything belongs to the one local owner. */
   accountsEnabled: boolean | null
+  /** The sign-in UI is available (Supabase configured). Same as accountsEnabled except in the
+   *  desktop app, where signing in only decides the plan. */
+  signInEnabled: boolean | null
   session: Session | null
   user: SupabaseUser | null
   aal: Aal | null
@@ -173,6 +180,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
   loading: true,
   available: false,
   accountsEnabled: null,
+  signInEnabled: null,
   session: null,
   user: null,
   aal: null,
@@ -291,6 +299,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
   signOut: async (scope = 'local') => {
     const client = await getSupabase()
     try {
+      await forgetDesktopPlan()
       if (client) await client.auth.signOut({ scope })
     } finally {
       setMfaPending(false)
@@ -369,7 +378,7 @@ export function useAuthBootstrap() {
     void usePlans.getState().load()
     void (async () => {
       const cfg = await loadAuthConfig()
-      useAuth.setState({ accountsEnabled: cfg.enabled })
+      useAuth.setState({ accountsEnabled: cfg.accounts ?? cfg.enabled, signInEnabled: cfg.enabled })
       const client = await getSupabase()
       if (client && alive) {
         await useAuth.getState().syncAal().catch(() => undefined)
@@ -398,17 +407,26 @@ export function useAuthBootstrap() {
       if (document.visibilityState === 'visible') void useAuth.getState().refresh()
     }
     document.addEventListener('visibilitychange', onFocus)
+    // Desktop app: back from checkout in the system browser → re-check the plan.
+    const onWindowFocus = () => refreshDesktopPlanOnFocus()
+    window.addEventListener('focus', onWindowFocus)
     return () => {
       alive = false
       unsub?.()
       document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('focus', onWindowFocus)
     }
   }, [])
 }
 
-/** Whether sign-in / account UI should show at all. */
+/** Whether this server keeps per-account data (library, teams...) behind sign-in. */
 export function useAccountsEnabled(): boolean {
   return useAuth((s) => !!s.accountsEnabled)
+}
+
+/** Whether the sign-in / account UI should show at all (also in the desktop app). */
+export function useSignInEnabled(): boolean {
+  return useAuth((s) => !!(s.signInEnabled ?? s.accountsEnabled))
 }
 
 // ---------------------------------------------------------------------------

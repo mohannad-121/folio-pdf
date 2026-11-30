@@ -28,7 +28,8 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { ApiError, getJson, sendJson } from '../lib/api'
-import { currentTier, daysUntil, useAccountsEnabled, useAuth, type Me } from '../lib/auth'
+import { currentTier, daysUntil, useAuth, useSignInEnabled, type Me } from '../lib/auth'
+import { openHosted, planProblem, refreshDesktopPlan } from '../lib/desktopPlan'
 import { getSupabase } from '../lib/supabase'
 import { formatMb, formatPrice, getPlanTier, tierCovers, TIER_META, usePlans, tierStyle } from '../lib/plans'
 import { announceAuth, openBillingPortal, startCheckout, syncBilling, useCheckout } from '../lib/paddle'
@@ -97,6 +98,7 @@ export default function Account() {
   }
 
   if (!me?.user) return <SignedOut tab={tab} />
+  if (me.desktop) return <DesktopAccount me={me} />
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10">
@@ -122,9 +124,71 @@ export default function Account() {
   )
 }
 
+/** Desktop app: the account is managed on the website; here only the plan in use and a refresh. */
+function DesktopAccount({ me }: { me: Me }) {
+  const tx = useT()
+  const signOut = useAuth((s) => s.signOut)
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const d = me.desktop!
+  const problem = planProblem(me)
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:py-10">
+      <AccountHeader me={me} />
+      <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
+        <h2 className="text-lg font-semibold">{tx('desktopPlan.title')}</h2>
+        <p className="mt-1 text-sm text-muted">{tx('desktopPlan.manageHint')}</p>
+        {problem && (
+          <p role="status" className="mt-4 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+            <TriangleExclamationPoint size={16} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" /> {problem}
+          </p>
+        )}
+        <dl className="mt-4 grid gap-2 text-sm text-muted sm:grid-cols-2">
+          {d.checked_at && <div>{tx('desktopPlan.lastChecked', { date: new Date(d.checked_at).toLocaleString() })}</div>}
+          {d.expires_at && <div>{tx('desktopPlan.validUntil', { date: new Date(d.expires_at).toLocaleDateString() })}</div>}
+        </dl>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            leftIcon={<RefreshCw size={16} aria-hidden="true" />}
+            loading={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                await refreshDesktopPlan()
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {tx('desktopPlan.refresh')}
+          </Button>
+          <Button variant="secondary" leftIcon={<ExternalLink size={16} aria-hidden="true" />} onClick={() => openHosted('/account?tab=billing')}>
+            {tx('desktopPlan.manageOnWeb')}
+          </Button>
+          {me.plan !== 'max' && (
+            <Button variant="accent" rightIcon={<ArrowRight size={16} aria-hidden="true" />} onClick={() => navigate('/pricing')}>
+              {me.plan === 'free' ? tx('cmp.userMenu.upgrade') : tx('common.changePlan')}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            onClick={async () => {
+              await signOut()
+              navigate('/')
+            }}
+          >
+            {tx('cmp.userMenu.signOut')}
+          </Button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 function SignedOut({ tab }: { tab: Tab }) {
   const tx = useT()
-  const accounts = useAccountsEnabled()
+  const accounts = useSignInEnabled()
   const [mode, setMode] = useState<AuthMode>('signin')
   if (!accounts) {
     return (

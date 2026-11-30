@@ -148,6 +148,8 @@ set, AM PDF Editor runs as a self-hosted single-user server with every tool unlo
 | `FOLIO_PADDLE_ENVIRONMENT`, `FOLIO_PADDLE_CLIENT_TOKEN`, `FOLIO_PADDLE_API_KEY`, `FOLIO_PADDLE_WEBHOOK_SECRET` | Paddle Billing credentials |
 | `FOLIO_PADDLE_PRICE_{PLUS,PRO,MAX}_{MONTHLY,YEARLY}` | Paddle price ids per plan and interval |
 | `FOLIO_TRIAL_DAYS` | Trial length shown on the pricing page |
+| `FOLIO_ENTITLEMENT_SIGNING_KEY`, `FOLIO_ENTITLEMENT_TTL_DAYS` | Hosted server: Ed25519 private key that signs desktop-app plans, and how long a signed plan works offline (default 7 days). See [Plans in the desktop app](#plans-in-the-desktop-app) |
+| `FOLIO_ENTITLEMENT_URL`, `FOLIO_ENTITLEMENT_PUBLIC_KEY`, `FOLIO_ENTITLEMENT_REFRESH_SECONDS`, `FOLIO_HOSTED_WEB_URL` | Desktop engine only (set by the Electron app): where to check the plan, the key that verifies it, how often to re-check (default 900 s) and the website for checkout |
 
 **External programs** (empty = look on `PATH`)
 
@@ -284,6 +286,65 @@ http://127.0.0.1:47821/api/connectors/box/callback
 If every candidate port is taken, the app falls back to a random port and logs a warning. Connectors then
 need re-registering for that session. Set `FOLIO_DESKTOP_PORT` to a free port to avoid this.
 
+### Plans in the desktop app
+
+The desktop app uses the same AM PDF Editor account as the website.
+
+* **Signed out:** the app has exactly the Free plan's tools and limits (daily tasks, file size,
+  files per task), with lock icons on paid tools, the plan badge, **Upgrade** and **Pricing**.
+* **Signed in** (same sign-in UI as the website): the local engine asks the hosted API for that
+  account's plan and unlocks Plus, Pro or Max exactly like the website does, including trials and
+  team seats. Your documents still stay on your computer; signing in does not move them anywhere.
+* **Upgrading:** checkout and billing open the website (`/pricing?plan=…`, `/account`) in your
+  browser, because Paddle cannot run on the app's local `127.0.0.1` page. When you come back to
+  the app window it checks the plan again. **Account → Refresh plan** does the same on demand.
+* **Offline:** the last successful check keeps working for 7 days. After that the app falls back
+  to Free until it can reach the server again.
+
+How it works: the hosted backend has `GET /api/auth/entitlement`. It takes the user's Supabase
+access token and returns `{tier, plan_status, expires_at, token}`. `token` is a JWT signed with
+Ed25519 (`EdDSA`) over the user id, the tier and the expiry. The desktop engine forwards the
+signed-in user's own token to that endpoint at most every 15 minutes and verifies the answer with
+the Ed25519 **public** key shipped in the app. It caches the result in
+`<userData>/data/desktop-entitlement.json`. Editing that file cannot unlock anything: only tokens
+signed by the server's private key count. The engine never gets the Supabase secret key or the
+hosted database. The threat model is at the top of `backend/app/desktop_plan.py`.
+
+**Set it up (once):**
+
+1. Generate a key pair (run from `backend/`):
+
+   ```bash
+   .venv/Scripts/python -m app.desktop_plan      # or .venv/bin/python; prints both lines
+   ```
+
+   Or with nothing but `cryptography` installed:
+
+   ```bash
+   python -c "import base64;from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey as K;from cryptography.hazmat.primitives import serialization as s;k=K.generate();print('FOLIO_ENTITLEMENT_SIGNING_KEY='+base64.b64encode(k.private_bytes(s.Encoding.Raw,s.PrivateFormat.Raw,s.NoEncryption())).decode());print('FOLIO_ENTITLEMENT_PUBLIC_KEY='+base64.b64encode(k.public_key().public_bytes(s.Encoding.Raw,s.PublicFormat.Raw)).decode())"
+   ```
+
+2. **Render** (the hosted API): add the secret env var `FOLIO_ENTITLEMENT_SIGNING_KEY=<private key>`
+   and redeploy. Optionally set `FOLIO_ENTITLEMENT_TTL_DAYS` (default `7`). Without the key the
+   endpoint answers `503 entitlement_unavailable` and desktop users stay on Free.
+3. **Desktop build:** fill `desktop/src/hosted-config.json`. Every value there is public:
+   * `entitlementPublicKey`: the public key from step 1;
+   * `supabaseUrl` and `supabasePublishableKey`: the same values as the website's
+     `FOLIO_SUPABASE_URL` / `FOLIO_SUPABASE_PUBLISHABLE_KEY`. **Never** put the `sb_secret_…` key here;
+   * `entitlementUrl` (hosted API) and `webUrl` (website) are already filled in.
+
+   Environment variables with the same names as the backend settings (`FOLIO_ENTITLEMENT_URL`,
+   `FOLIO_ENTITLEMENT_PUBLIC_KEY`, `FOLIO_HOSTED_WEB_URL`, `FOLIO_SUPABASE_URL`,
+   `FOLIO_SUPABASE_PUBLISHABLE_KEY`) override the file at run time.
+4. **Supabase:** nothing is required, because sign-in uses email codes and passwords. If you want
+   links in sign-up emails to open the app, add `http://127.0.0.1:47821/**` to *Authentication →
+   URL Configuration → Redirect URLs*.
+
+If any of the four values is missing, or `FOLIO_ENTITLEMENT_URL=off`, the app starts exactly as
+before: billing off, every tool unlocked, no accounts. That is what self-built and open-source
+copies get. `docker compose`, `npm run dev` and the hosted deployment are unaffected, because they
+never set `FOLIO_ENTITLEMENT_URL`.
+
 **Connect to an AM PDF Editor server and sync.** Use **File → Connect to AM PDF Editor server…** and enter the server address and a
 sign-in token, which is an API key from that server's Account → API keys. Only `http(s)` addresses are accepted.
 The app checks them with `GET <server>/api/auth/me` and stores them in `<userData>/config.json`. The token is
@@ -317,7 +378,7 @@ Other desktop integrations:
 * **Risky attachments.** Attachments with extensions that can run code (`.exe .js .vbs .bat .cmd .ps1 .html
   .hta .svg .lnk .scr .jar .msi` and similar) are never opened without a confirmation.
 
-Unit tests for the port picker, the sync diff and the printer scripts: `node --test desktop/src/__tests__/*.test.js`.
+Unit tests for the port picker, the sync diff, the printer scripts and the plan settings: `npm test` in `desktop/`.
 
 Requirements: Node 22+, the backend virtualenv from [Development](#development) (or any
 Python 3.12+ with `backend/requirements.txt` installed; point `FOLIO_PYTHON` at it) plus

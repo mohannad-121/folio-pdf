@@ -19,6 +19,7 @@ const log = require('electron-log/main');
 const ports = require('./ports');
 const { createSync, normalizeServerUrl } = require('./sync');
 const { createPrinter } = require('./printer');
+const { resolveHosted } = require('./hosted');
 
 const isDev = !app.isPackaged;
 const isMac = process.platform === 'darwin';
@@ -210,6 +211,10 @@ async function pickPort() {
 async function startBackend() {
   const port = await pickPort();
   const { cmd, args } = backendCommand();
+  // Paid plans: the AM PDF Editor account's plan, checked with the hosted service (see hosted.js).
+  // Not configured → billing stays off and every tool is unlocked, as before.
+  const hosted = resolveHosted();
+  log.info(`Plans: ${hosted.enabled ? 'on' : 'off'} (${hosted.reason})`);
   const env = {
     ...process.env,
     PATH: backendPath(),
@@ -222,6 +227,7 @@ async function startBackend() {
     FOLIO_STATIC_DIR: staticDir(),
     FOLIO_BILLING_ENABLED: 'false',
     FOLIO_FILE_TTL_SECONDS: '604800',
+    ...hosted.env,
     // The engine exits when its stdin pipe closes (Electron crashed or was killed). folio_server.py
     // starts this watch after importing the app and polls the pipe on Windows, so it no longer blocks
     // native module loading. Set FOLIO_DESKTOP_STDIN_WATCH=0 to turn it off.

@@ -5,7 +5,7 @@ import { Building2, Check, FileText, PenLine, ScanText, ShieldCheck } from 'luci
 import clsx from 'clsx'
 import { AuthFlow, type AuthMode } from '../components/AuthDialog'
 import { EmptyState } from '../components/ui'
-import { useAccountsEnabled, useAuth } from '../lib/auth'
+import { useAuth, useSignInEnabled } from '../lib/auth'
 import { isTier, type BillingInterval, type PaidTier } from '../lib/plans'
 import { announceAuth, resumeCheckout, type CheckoutIntent } from '../lib/paddle'
 import { staggerContainer, staggerItem } from '../lib/motion'
@@ -25,8 +25,8 @@ export default function AuthPage({ mode }: { mode: PageMode }) {
   const reduce = useReducedMotion()
   const t = useT()
   const user = useAuth((s) => s.me?.user)
-  const accounts = useAccountsEnabled()
-  const configKnown = useAuth((s) => s.accountsEnabled !== null)
+  const accounts = useSignInEnabled()
+  const configKnown = useAuth((s) => s.signInEnabled !== null)
   const finishing = useRef(false)
   const next = params.get('next') || '/account'
   const planParam = params.get('plan')

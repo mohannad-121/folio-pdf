@@ -8,6 +8,9 @@
  *     → checkout.completed → POST /api/billing/sync (retries) → refresh me → /account
  *
  * Paddle.js is loaded lazily (first checkout) from `/api/billing/config`.
+ *
+ * In the desktop app (`me.desktop`) Paddle cannot run on the local 127.0.0.1 origin: checkout and
+ * the billing portal open the website in the system browser instead (lib/desktopPlan).
  */
 import type { Paddle, PaddleEventData } from '@paddle/paddle-js'
 import { create } from 'zustand'
@@ -17,6 +20,7 @@ import { getPlanTier, type BillingInterval, type PaidTier, type Tier } from './p
 import { useTheme } from './theme'
 import { toast } from '../components/ui/Toaster'
 import { translate } from './i18n'
+import { desktopPlan, openHosted } from './desktopPlan'
 
 export interface BillingConfig {
   enabled: boolean
@@ -160,6 +164,11 @@ async function afterCheckout(intent: CheckoutIntent | null) {
 // ---------------------------------------------------------------------------
 
 export async function startCheckout(plan: Tier, interval: BillingInterval = 'monthly'): Promise<void> {
+  if (desktopPlan()) {
+    if (plan === 'free' && !useAuth.getState().me?.user) useCheckout.getState().openAuth('signin')
+    else if (plan !== 'free') openHosted(`/pricing?plan=${plan}&interval=${interval}`)
+    return
+  }
   if (plan === 'free') {
     if (!useAuth.getState().me?.user) useCheckout.getState().openAuth('signup')
     return
@@ -228,6 +237,7 @@ export async function changePlan(intent: CheckoutIntent): Promise<Me> {
 
 /** Opens the Paddle customer portal in a new tab. */
 export async function openBillingPortal(): Promise<void> {
+  if (openHosted('/account?tab=billing')) return
   // Open the tab synchronously (popup blockers), then point it at the URL.
   const tab = window.open('about:blank', '_blank')
   try {

@@ -162,6 +162,10 @@ def library_owner(principal: Principal = Depends(get_principal)) -> str:
 def _tier_of_owner(db: Session, owner: str) -> str:
     if not settings.billing_enabled:
         return "max"
+    if settings.desktop_plans and owner == "local":
+        from ..desktop_plan import active_tier
+
+        return active_tier()
     uid = valid_uuid(owner)
     user = db.get(User, uid) if uid else None
     return effective_tier(user)

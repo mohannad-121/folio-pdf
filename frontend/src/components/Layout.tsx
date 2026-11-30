@@ -6,7 +6,7 @@ import clsx from 'clsx'
 import { useThemeEffect } from '../lib/theme'
 import { LanguageProvider, useT } from '../lib/i18n'
 import LanguageSwitcher from './LanguageSwitcher'
-import { useAccountsEnabled, useAuth, useAuthBootstrap } from '../lib/auth'
+import { useAccountsEnabled, useAuth, useAuthBootstrap, useSignInEnabled } from '../lib/auth'
 import { registerNavigate, useCheckout } from '../lib/paddle'
 import { instant, page, slideDown, spring } from '../lib/motion'
 import ThemeToggle from './ThemeToggle'
@@ -41,6 +41,7 @@ export default function Layout() {
   const billing = useAuth((s) => !!s.me?.billing_enabled)
   const user = useAuth((s) => s.me?.user ?? null)
   const accounts = useAccountsEnabled()
+  const signIn = useSignInEnabled()
   const openAuth = useCheckout((s) => s.openAuth)
   const t = useT()
   // Signed in, or a server without accounts (everyone is the local owner).
@@ -162,7 +163,7 @@ export default function Layout() {
                   </li>
                 )}
                 <InstallAppMenuItemRow onDone={() => setMenu(false)} />
-                {(accounts || user) && (
+                {(signIn || user) && (
                   <li className="mt-2 border-t border-border pt-2">
                     {user ? (
                       <NavLink to="/account" onClick={() => setMenu(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg">

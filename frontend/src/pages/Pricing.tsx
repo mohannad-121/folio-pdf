@@ -1,5 +1,5 @@
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, CalendarX, Check, ChevronDown, Code2 as Github, Crown, Gift, Lock, Minus, Receipt, Server, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
@@ -14,6 +14,25 @@ import { TierIcon } from '../components/TierBadge'
 import { Badge, Button, Segmented } from '../components/ui'
 import { translate, useT } from '../lib/i18n'
 
+/**
+ * `/pricing?plan=pro&interval=monthly` (the desktop app's Upgrade buttons open this in the browser):
+ * start that checkout once the session is known. Not signed in → the auth dialog, then checkout.
+ */
+function useCheckoutFromLink(loading: boolean, billing: boolean, setInterval: (i: BillingInterval) => void) {
+  const [params, setParams] = useSearchParams()
+  const done = useRef(false)
+  useEffect(() => {
+    if (done.current || loading || !billing) return
+    const plan = params.get('plan')
+    if (plan !== 'plus' && plan !== 'pro' && plan !== 'max') return
+    done.current = true
+    const interval: BillingInterval = params.get('interval') === 'yearly' ? 'yearly' : 'monthly'
+    setInterval(interval)
+    setParams({}, { replace: true })
+    void startCheckout(plan, interval)
+  }, [loading, billing, params, setParams, setInterval])
+}
+
 /** Key points shown on each plan card; the full list is in the comparison table. */
 const CARD_FEATURES = 6
 
@@ -26,6 +45,7 @@ export default function Pricing() {
   const billing = !!me?.billing_enabled
   const [interval, setInterval] = useState<BillingInterval>('yearly')
   const maxSaving = Math.round(Math.max(...plans.tiers.map(yearlySaving)) * 100)
+  useCheckoutFromLink(loading, billing, setInterval)
 
   return (
     <div className="pb-24">
