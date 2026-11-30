@@ -381,7 +381,7 @@ function buildGroups(plans: PlansResponse): Group[] {
         { key: 'batch', label: translate('pages.pricing.batchProcessing'), cells: by((t) => t.limits.batch) },
         { key: 'priority', label: translate('pages.pricing.priorityProcessing'), cells: by((t) => t.limits.priority_processing) },
         { key: 'api', label: translate('pages.pricing.restApiAccess'), cells: by((t) => t.limits.api_access) },
-        { key: 'seats', label: translate('pages.pricing.teamSeatsComingSoon'), cells: by((t) => (t.limits.team_seats > 1 ? `${t.limits.team_seats} (soon)` : '1')) },
+        { key: 'seats', label: translate('pages.pricing.teamSeatsComingSoon'), cells: by((t) => String(Math.max(1, t.limits.team_seats))) },
       ],
     },
   ]
@@ -426,7 +426,7 @@ function Comparison({ plans }: { plans: PlansResponse }) {
         <h2 id="compare-h" className="text-title mt-2 text-3xl sm:text-4xl">
           {tr('pages.pricing.everyTool')} <span className="text-gradient">{tr('pages.pricing.sideBySide')}</span>
         </h2>
-        <p className="mt-3 max-w-[52ch] text-muted text-pretty">{tr('pages.pricing.lengthToolsAcrossEightCategories', { length: TOOLS.length })}</p>
+        <p className="mt-3 max-w-[52ch] text-muted text-pretty">{tr('pages.pricing.lengthToolsAcrossEightCategories', { length: TOOLS.length, count: CATEGORY_ORDER.filter((c) => toolsInCategory(c).length > 0).length })}</p>
         <button type="button" onClick={() => setToggled(Object.fromEntries(groups.map((g) => [g.id, !allOpen])))} className="mt-4 rounded-md px-2 py-1 text-sm font-medium text-brand-600 transition hover:underline dark:text-brand-300">
           {allOpen ? tr('pages.pricing.collapseAll') : tr('pages.pricing.expandAll')}
         </button>
@@ -532,7 +532,7 @@ function CellValue({ value, tier, required }: { value: Cell; tier: Tier; require
           <span className="sr-only sm:not-sr-only">{tr('pages.pricing.unlimited')}</span>
         </span>
       )
-    return <span className="text-[11px] font-medium whitespace-nowrap tabular sm:text-sm">{value.replace(' (soon)', '')}</span>
+    return <span className="text-[11px] font-medium whitespace-nowrap tabular sm:text-sm">{value}</span>
   }
   if (value)
     return (
