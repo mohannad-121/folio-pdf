@@ -87,6 +87,8 @@ class EntitlementRejected(Exception):
 
 
 def _key_bytes(raw: str) -> bytes:
+    # Tolerate a pasted trailing comment ("<key>   # note") and surrounding whitespace/quotes.
+    raw = raw.split("#", 1)[0].strip().strip("\"'")
     text = "".join(raw.split())
     if len(text) == 64:  # hex of 32 bytes (also valid base64, so try it first)
         try:
@@ -478,5 +480,7 @@ def unverified_claims(token: str) -> dict | None:
 
 if __name__ == "__main__":  # python -m app.desktop_plan  -> a fresh key pair
     private, public = generate_key_pair()
-    print(f"FOLIO_ENTITLEMENT_SIGNING_KEY={private}   # hosted server only (secret)")
-    print(f"FOLIO_ENTITLEMENT_PUBLIC_KEY={public}   # desktop/src/hosted-config.json entitlementPublicKey")
+    print("# Hosted server only (keep secret): set on the API host")
+    print(f"FOLIO_ENTITLEMENT_SIGNING_KEY={private}")
+    print("# Public: desktop/src/hosted-config.json -> entitlementPublicKey")
+    print(f"FOLIO_ENTITLEMENT_PUBLIC_KEY={public}")
