@@ -77,7 +77,7 @@ export default function Layout() {
       {!isViewer && (
       <header className="glass sticky top-0 z-40 border-b border-border/80">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-6">
-          <Link to="/" className="group flex items-center gap-2.5 rounded-md font-semibold tracking-tight">
+          <Link to="/" className="group flex shrink-0 items-center gap-2.5 rounded-md font-semibold tracking-tight whitespace-nowrap">
             <BrandMark />
             <span>
               AM<span className="text-muted-2 transition-colors group-hover:text-brand-500"> PDF Editor</span>
@@ -85,7 +85,7 @@ export default function Layout() {
           </Link>
 
           <LayoutGroup id="main-nav">
-            <nav className="hidden items-center gap-0.5 text-sm lg:flex" aria-label={t('nav.primary')}>
+            <nav className="hidden min-w-0 items-center gap-0.5 text-sm lg:flex" aria-label={t('nav.primary')}>
               {NAV.map((n) => (
                 <NavItem key={n.to} to={n.to} label={n.label} reduce={!!reduce} />
               ))}
@@ -102,7 +102,7 @@ export default function Layout() {
               aria-label={t('layout.searchTools')}
             >
               <Search size={15} aria-hidden="true" />
-              <span className="hidden xl:inline">{t('layout.searchTools')}</span>
+              <span className="hidden whitespace-nowrap 2xl:inline">{t('layout.searchTools')}</span>
               <span className="ms-1 inline-flex items-center gap-0.5">
                 <Kbd>{modKey()}</Kbd>
                 <Kbd>K</Kbd>
@@ -112,10 +112,10 @@ export default function Layout() {
               <Search size={18} />
             </button>
             {/* Wrappers own visibility: the toggles set their own display utilities. */}
-            <span className="hidden xl:contents">
+            <span className="hidden 2xl:contents">
               <ThemeToggle />
             </span>
-            <span className="contents xl:hidden">
+            <span className="contents 2xl:hidden">
               <ThemeToggle compact />
             </span>
             <InstallAppButton />
@@ -125,7 +125,7 @@ export default function Layout() {
               </ServiceBoundary>
             )}
             <LanguageSwitcher />
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={clsx('hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg', billing ? 'xl:grid' : 'sm:grid')} aria-label={t('layout.githubRepo')}>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={clsx('hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg', billing ? '2xl:grid' : 'xl:grid')} aria-label={t('layout.githubRepo')}>
               <Github size={18} />
             </a>
             <UserMenu />
@@ -272,7 +272,7 @@ function MobileLink({ to, label, onClick }: { to: string; label: string; onClick
 
 function NavItem({ to, label, reduce }: { to: string; label: string; reduce: boolean }) {
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => clsx('relative rounded-md px-3 py-1.5 font-medium transition-colors', isActive ? 'text-fg' : 'text-muted hover:text-fg')}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => clsx('relative rounded-md px-2.5 py-1.5 font-medium whitespace-nowrap transition-colors', isActive ? 'text-fg' : 'text-muted hover:text-fg')}>
       {({ isActive }) => (
         <>
           {label}

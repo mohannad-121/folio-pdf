@@ -47,7 +47,7 @@ export default function UserMenu() {
   const plan = getPlanTier(me.plan)
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2">
+    <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap sm:gap-2">
       {billing && trialDays != null && (
         <Link
           to="/account?tab=billing"

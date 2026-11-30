@@ -71,13 +71,13 @@ export default function DraftsMenu() {
         aria-label={`${label} (${drafts.length})`}
         title={d('drafts.menuHint', 'Continue editing “{name}” and other unsaved drafts', { name: latest.name })}
         className={clsx(
-          'relative inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition',
+          'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium whitespace-nowrap transition',
           'border-amber-300/80 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100 dark:hover:bg-amber-900/50',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500',
         )}
       >
         <FilePen size={16} aria-hidden="true" />
-        <span className="hidden md:inline">{d('drafts.continue', 'Continue editing')}</span>
+        <span className="hidden whitespace-nowrap 2xl:inline">{d('drafts.continue', 'Continue editing')}</span>
         <span className="grid min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[11px] leading-5 font-semibold text-white tabular-nums dark:bg-amber-500" aria-hidden="true">
           {drafts.length}
         </span>
