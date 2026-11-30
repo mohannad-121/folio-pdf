@@ -9,7 +9,7 @@
  * the newest version. They are refused while there are unsaved pending edits: those edits were
  * made against the current version, and the user should save (or discard) them first.
  */
-import { ApiError, getPdfInfo, type ToolResult } from '../lib/api'
+import { ApiError, getFile, getPdfInfo, uploadFiles, type ToolResult } from '../lib/api'
 import { translate, type MessageKey } from '../lib/i18n'
 import { handleGatingError } from '../lib/upgrade'
 import { fetchPdfBytes, getAnnotations, getFormFields, getLinks } from './api'
@@ -342,4 +342,41 @@ export function openOutput(url: string, download: boolean, name?: string): void 
   document.body.appendChild(a)
   a.click()
   a.remove()
+}
+
+/**
+ * The hosted server keeps files on a disk that a restart (a deploy, or waking from sleep) wipes.
+ * The open document is still here in pdf.js, so when the server no longer knows `fileId`, upload
+ * that copy again and point the tab at the new id. Pending edits stay: they were made against the
+ * same bytes. Returns the id to use (the same one when nothing was lost). The free trial recognises
+ * the copy by its content, so it stays the same trial document.
+ */
+const reviving = new Map<string, Promise<string>>()
+export function ensureOnServer(fileId: string): Promise<string> {
+  const running = reviving.get(fileId)
+  if (running) return running
+  const p = (async () => {
+    try {
+      await getFile(fileId)
+      return fileId
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 404) return fileId
+    }
+    const store = docStore(fileId)
+    const doc = store?.getState().doc
+    if (!store || !doc) return fileId
+    const bytes = await doc.getData()
+    const title = useShell.getState().tabs.find((t) => t.fileId === fileId)?.title || 'document'
+    const name = /\.pdf$/i.test(title) ? title : `${title}.pdf`
+    const [out] = await uploadFiles([new File([new Uint8Array(bytes)], name, { type: 'application/pdf' })])
+    if (!out || docStore(fileId) !== store) return fileId
+    const newId = out.file_id
+    rekeyView(fileId, newId)
+    const wasActive = useShell.getState().activeId === fileId
+    useShell.getState().renameTab(fileId, newId)
+    if (wasActive) navigateTo?.(newId)
+    return newId
+  })().finally(() => reviving.delete(fileId))
+  reviving.set(fileId, p)
+  return p
 }

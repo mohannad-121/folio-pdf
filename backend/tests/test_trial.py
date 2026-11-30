@@ -365,3 +365,33 @@ def test_client_ip_from_forwarded_for(monkeypatch):
     monkeypatch.setattr(settings, "trust_proxy", False)
     assert trial.client_ip(_req({"X-Forwarded-For": "8.8.8.8"}, peer="9.9.9.9")) == "9.9.9.9"
     assert trial.client_ip(_req({}, peer="10.0.0.2")) is None
+
+
+def _upload_bytes(c: TestClient, data: bytes, h: dict) -> str:
+    r = c.post("/api/files", files=[("files", ("doc.pdf", io.BytesIO(data), "application/pdf"))], headers=h)
+    assert r.status_code == 200, r.text
+    return r.json()[0]["file_id"]
+
+
+def test_reuploaded_copy_of_the_trial_document_continues_the_trial(tclient):
+    """The hosted server lost its files (restart without a disk): the browser uploads its copy again."""
+    from app.storage import store
+
+    h = who(DEV_C, FP_C, IP_3)
+    original = make_pdf(3, text="Trial copy")
+    root = _upload_bytes(tclient, original, h)
+    o1 = out_id(rotate(tclient, root, h))
+    saved = tclient.get(f"/api/files/{o1}/download", headers=h).content
+    # The server forgets both files (what a restart on Render's free plan does).
+    for fid in (root, o1):
+        store.delete(fid)
+    # The same bytes under a new id are the same trial document: edits and downloads go on.
+    copy_root = _upload_bytes(tclient, original, h)
+    assert out_id(rotate(tclient, copy_root, h))
+    copy_out = _upload_bytes(tclient, saved, h)
+    o2 = out_id(rotate(tclient, copy_out, h))
+    assert tclient.get(f"/api/files/{o2}/download").status_code == 200
+    assert len([g for g in grants() if g.fp_hash]) >= 1
+    # A different document is still refused.
+    other = _upload_bytes(tclient, make_pdf(1, text="Something else"), h)
+    assert rotate(tclient, other, h).json()["detail"]["code"] == "trial_other_document"

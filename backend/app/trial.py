@@ -39,6 +39,7 @@ import re
 import secrets
 import threading
 from dataclasses import dataclass, field
+from pathlib import Path
 from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
 
@@ -50,7 +51,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from . import plans
 from .config import settings
 from .db import iso, session_scope, utcnow
-from .models.trial import TrialFile, TrialGrant
+from .models.trial import TrialFile, TrialFileHash, TrialGrant
 from .storage import StoredFile, add_new_file_hook, store
 
 log = logging.getLogger("folio.trial")
@@ -427,7 +428,7 @@ def begin(request: Request, tool: str, body: dict, required_tier: str) -> TrialR
         assert g is not None
         if primary is None:
             return TrialRun(signals=sig, mode="noinput", grant_id=g.id)
-        chain = _chain(g.id)
+        chain = _adopt_copies(g.id, _chain(g.id), [primary, *batch])
         if chain.get(primary) not in ("root", "output") or any(chain.get(x) not in ("root", "output") for x in batch):
             return refuse("trial_other_document")
         # Files merged into the trial document: already in the chain, or uploaded around the session.
@@ -497,6 +498,58 @@ def _add_files(grant_id: str, files: list[tuple[str, str]]) -> None:
                 s.add(TrialFile(grant_id=grant_id, file_id=fid, kind=kind))
 
 
+def _sha256(path: Path) -> str | None:
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def _record_hashes(grant_id: str, paths: list[Path]) -> None:
+    """Remember the content of chain documents so a re-uploaded copy is recognised (best effort)."""
+    try:
+        digests = {d for d in (_sha256(p) for p in paths) if d}
+        if not digests:
+            return
+        with session_scope() as s:
+            have = set(s.scalars(select(TrialFileHash.sha256).where(TrialFileHash.grant_id == grant_id)))
+            for d in digests - have:
+                s.add(TrialFileHash(grant_id=grant_id, sha256=d))
+    except Exception:  # noqa: BLE001 - the trial itself must not fail on this
+        log.warning("trial: could not record document hashes", exc_info=True)
+
+
+def _adopt_copies(grant_id: str, chain: dict[str, str], file_ids: list[str]) -> dict[str, str]:
+    """Files not in the chain whose content equals a chain document join it (as outputs).
+
+    That is the browser's own copy of the trial document, uploaded again after the server lost its
+    files (a restart on a host without a persistent disk). Returns the updated chain.
+    """
+    missing = [x for x in dict.fromkeys(file_ids) if x and chain.get(x) not in ("root", "output")]
+    if not missing:
+        return chain
+    with session_scope() as s:
+        known = set(s.scalars(select(TrialFileHash.sha256).where(TrialFileHash.grant_id == grant_id)))
+    if not known:
+        return chain
+    adopted: list[tuple[str, str]] = []
+    for x in missing:
+        try:
+            digest = _sha256(store.get(x).fs_path)
+        except HTTPException:
+            continue
+        if digest in known:
+            adopted.append((x, "output"))
+    if adopted:
+        _add_files(grant_id, adopted)
+        chain = {**chain, **dict(adopted)}
+    return chain
+
+
 def _refuse_output(run: TrialRun, detail: dict) -> None:
     run.mode, run.deny = "deny", detail
     raise HTTPException(status_code=403, detail=detail)
@@ -514,6 +567,7 @@ def _on_new_file(sf: StoredFile) -> None:
             files = [(x, "extra") for x in run.extras] + [(sf.file_id, "output")]
             run.extras = []
             _add_files(run.grant_id, files)
+            _record_hashes(run.grant_id, [sf.fs_path])
             return
         with _grant_lock:
             # Re-check: another request from this device may have started the trial meanwhile.
@@ -527,6 +581,7 @@ def _on_new_file(sf: StoredFile) -> None:
                     _refuse_output(run, trial_error("trial_other_document").detail)
                 run.grant_id = _create_grant(run, sf.file_id, [(sf.file_id, "output")])
                 run.mode = "chain"
+                _record_hashes(run.grant_id, [sf.fs_path])
                 return
             # fresh
             if st.state == "active":
@@ -536,10 +591,13 @@ def _on_new_file(sf: StoredFile) -> None:
                 run.grant_id, run.mode = st.grant.id, "chain"
                 _add_files(run.grant_id, [(x, "extra") for x in run.extras] + [(sf.file_id, "output")])
                 run.extras = []
+                _record_hashes(run.grant_id, [sf.fs_path])
                 return
             files = [(run.root, "root")] + [(x, "extra") for x in run.extras] + [(sf.file_id, "output")]
             run.grant_id = _create_grant(run, run.root, files)
             run.mode, run.extras = "chain", []
+            root_paths = [store.get(run.root).fs_path] if store.exists(run.root) else []
+            _record_hashes(run.grant_id, [*root_paths, sf.fs_path])
 
 
 add_new_file_hook(_on_new_file)
@@ -563,6 +621,7 @@ def sweep() -> int:
         if not ids:
             return 0
         s.execute(delete(TrialFile).where(TrialFile.grant_id.in_(ids)))
+        s.execute(delete(TrialFileHash).where(TrialFileHash.grant_id.in_(ids)))
         s.execute(delete(TrialGrant).where(TrialGrant.id.in_(ids)))
     return len(ids)
 

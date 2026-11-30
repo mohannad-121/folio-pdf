@@ -47,3 +47,20 @@ class TrialFile(Base):
     file_id: Mapped[str] = mapped_column(String(32), index=True)
     kind: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TrialFileHash(Base):
+    """SHA-256 of a document in a grant's chain (the root and its outputs).
+
+    The hosted server keeps files on a disk that a restart wipes; the browser then uploads its own
+    copy of the open document again. A copy whose content matches a hash here is the same trial
+    document under a new file id, so it joins the chain instead of counting as another PDF.
+    """
+
+    __tablename__ = "trial_file_hashes"
+    __table_args__ = (UniqueConstraint("grant_id", "sha256", name="uq_trial_file_hashes_grant_sha"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    grant_id: Mapped[str] = mapped_column(String(36), ForeignKey("trial_grants.id", ondelete="CASCADE"), index=True)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

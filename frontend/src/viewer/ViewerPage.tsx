@@ -43,7 +43,7 @@ import WhatsNewDialog from './components/WhatsNewDialog'
 import { btnCls, btnPrimaryCls, inputCls, Spinner } from './components/ui'
 import { applyDeepLink, deepLinkVersion, parseDeepLink, queueDeepLink, stripDeepLink, subscribeDeepLinks, takeDeepLink } from './deepLink'
 import { desktopBridge } from './desktop'
-import { adoptSavedDocument, currentIdOf, setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
+import { adoptSavedDocument, currentIdOf, ensureOnServer, setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
 import { useClipboard } from './hooks/useClipboard'
 import { runCommand, useKeyboardShortcuts, useTabShortcuts } from './hooks/useKeyboardShortcuts'
 import { useOpenDocuments } from './hooks/useOpenDocuments'
@@ -563,6 +563,26 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     if (store && store.getState().fileId === loadedFor) void loadFieldDetails(store)
   }, [ready, hasForms, mode, fileId, loadedFor])
 
+  // The hosted server forgets files when it restarts (a deploy, or waking from sleep). Check when
+  // the document is shown and when the window comes back, and re-upload the open copy if needed,
+  // so text editing, previews and Save keep working.
+  useEffect(() => {
+    if (!ready) return
+    let last = 0
+    const check = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 30_000) return
+      last = Date.now()
+      void ensureOnServer(fileId).catch(() => undefined)
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('focus', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('focus', check)
+    }
+  }, [ready, fileId])
+
   // The tab shows a dot while this document has unsaved changes.
   useEffect(() => {
     useShell.getState().setTabDirty(fileId, dirty > 0)
@@ -590,7 +610,9 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     if (hasRedact && !window.confirm(tr('viewer.viewerPage.redactionsPermanentlyRemoveTheUnderlying'))) return null
     setSaving(true)
     try {
-      let fid = s.fileId
+      // The server may have lost the file (a restart): upload the open copy again first.
+      const baseId = await ensureOnServer(s.fileId)
+      let fid = baseId
       let warnings: string[] = []
       if (s.newFields.length) {
         const r = await addFormFields(fid, s.newFields)
@@ -624,7 +646,7 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         const failed = r.data?.failed
         if (Array.isArray(failed) && failed.length) warnings.push(tr('viewer.viewerPage.lengthOperationSCouldNot', { length: failed.length }))
       }
-      const oldId = s.fileId
+      const oldId = baseId
       const store = docStore(oldId)
       // Bookmarks and the current page follow their pages when the save deleted or moved some.
       const savedOps = serializeOps(s.ops)
