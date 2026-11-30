@@ -3,7 +3,7 @@
  * Review / Protect) and the "Find text, tools, or help" box. Share lives on the toolbar.
  */
 import clsx from 'clsx'
-import { BookOpen, FileSearch, Keyboard, Search, Settings2, Sparkles, X } from 'lucide-react'
+import { FileSearch, Keyboard, Search, Settings2, Sparkles, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -15,7 +15,6 @@ import { Tile } from './parts'
 import { useWorkspace } from './store'
 import { useW } from './text'
 
-const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
 export default function WorkspaceHeader() {
   const w = useW()
@@ -116,16 +115,6 @@ function FindBox({ compact = false }: { compact?: boolean }) {
       { id: 'help:keys', label: w('ws.helpKeys', 'Keyboard shortcuts'), icon: <Keyboard size={15} />, run: () => useViewer.getState().setDialog('shortcuts') },
       { id: 'help:toolbar', label: w('ws.helpToolbar', 'Customize the toolbar'), icon: <Settings2 size={15} />, run: () => useViewer.getState().setDialog('customize-toolbar') },
       { id: 'help:new', label: w('ws.helpNew', 'What’s new'), icon: <Sparkles size={15} />, run: () => useViewer.getState().setDialog('whats-new') },
-      {
-        id: 'help:docs',
-        label: w('ws.helpDocs', 'Documentation'),
-        icon: <BookOpen size={15} />,
-        run: () => {
-          const bridge = window.folioDesktop
-          if (bridge) void bridge.openExternal(README_URL)
-          else window.open(README_URL, '_blank', 'noopener')
-        },
-      },
     ]
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)
     const helpHits = words.length ? help.filter((h) => words.every((x) => `${h.label} help`.toLowerCase().includes(x))) : help.slice(0, 2)

@@ -27,7 +27,6 @@ import { inputFromFileOut, isPdfType, nextLocalId, type InputFile, type OptionVa
 import { useT, translate } from '../lib/i18n'
 import type { LibraryDoc } from '../lib/libraryClient'
 
-const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
 export default function ToolPage() {
   const { toolId } = useParams()
@@ -649,14 +648,6 @@ function ErrorPanel({ error, reduce }: { error: Error; reduce: boolean }) {
           {missingBinary && (
             <div className="mt-3 rounded-xl border border-red-200/70 bg-surface/70 p-3 text-xs text-fg dark:border-red-500/20">
               <p className="text-muted">{tr('tools.toolPage.conversionsUseLibreofficeAndOcr')}</p>
-              <pre className="mt-2 overflow-x-auto rounded-lg bg-neutral-900 px-3 py-2 font-mono text-[11px] text-neutral-100">docker compose up -d</pre>
-              <p className="mt-2 text-muted">
-                {tr('tools.toolPage.orInstallTheMissingBinary')}
-                <a href={README_URL} target="_blank" rel="noreferrer" className="font-medium text-fg underline underline-offset-2">
-                  {tr('tools.toolPage.seeTheReadme')}
-                </a>
-                .
-              </p>
             </div>
           )}
           {status === 0 && !missingBinary && <p className="mt-1 text-red-700 dark:text-red-300">{tr('tools.toolPage.isTheBackendRunningCheck')}</p>}

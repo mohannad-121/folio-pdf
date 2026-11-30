@@ -884,7 +884,6 @@ interface WebhookSub {
 }
 
 const WH = '/api/developer/webhooks'
-const REPO = 'https://github.com/mohannad-121/folio-pdf'
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
@@ -1243,20 +1242,19 @@ function SdkLinks({ base }: { base: string }) {
     }
   }
   const cards: { title: string; body: ReactNode; href?: string; action?: ReactNode }[] = [
-    { title: tr('pages.developers.nodeTypescript'), body: <>{tr('pages.developers.helperLibraryUploadRuntoolWaitforjob')}</>, href: `${REPO}/tree/main/sdk/node` },
-    { title: 'Python', body: <>{tr('pages.developers.helperLibraryUploadRunTool')}</>, href: `${REPO}/tree/main/sdk/python` },
-    { title: tr('pages.developers.generatedClients'), body: <>{tr('pages.developers.typescriptPythonJavaAndC', { base })}</>, href: `${REPO}/tree/main/sdk` },
+    { title: tr('pages.developers.nodeTypescript'), body: <>{tr('pages.developers.helperLibraryUploadRuntoolWaitforjob')}</> },
+    { title: 'Python', body: <>{tr('pages.developers.helperLibraryUploadRunTool')}</> },
+    { title: tr('pages.developers.generatedClients'), body: <>{tr('pages.developers.typescriptPythonJavaAndC', { base })}</> },
     {
       title: tr('pages.developers.powerAutomateLogicApps'),
       body: <>{tr('pages.developers.customConnectorWithUploadfileConverttopdf')}</>,
-      href: `${REPO}/tree/main/integrations/power-automate`,
       action: (
         <Button size="sm" variant="secondary" leftIcon={<Download />} onClick={() => void downloadV2()}>
           {tr('pages.developers.swagger20')}
         </Button>
       ),
     },
-    { title: 'UiPath', body: <>{tr('pages.developers.templatesForTheHttpRequest')}</>, href: `${REPO}/tree/main/integrations/uipath` },
+    { title: 'UiPath', body: <>{tr('pages.developers.templatesForTheHttpRequest')}</> },
   ]
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

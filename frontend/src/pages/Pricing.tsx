@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ArrowRight, CalendarX, Check, ChevronDown, Code2 as Github, Crown, Gift, Lock, Minus, Receipt, Server, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowRight, CalendarX, Check, ChevronDown, Crown, Gift, Lock, Minus, Receipt, Server, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth, type Me } from '../lib/auth'
 import { formatMb, formatPrice, monthlyEquivalent, tierRank, TIER_META, TIER_ORDER, toolTier, usePlans, yearlySaving, type BillingInterval, type PlanTier, type PlansResponse, type Tier, tierStyle } from '../lib/plans'
@@ -35,8 +35,6 @@ function useCheckoutFromLink(loading: boolean, billing: boolean, setInterval: (i
 
 /** Key points shown on each plan card; the full list is in the comparison table. */
 const CARD_FEATURES = 6
-
-const GITHUB_URL = 'https://github.com/mohannad-121/folio-pdf'
 
 export default function Pricing() {
   const plans = usePlans((s) => s.plans)
@@ -583,22 +581,6 @@ const FAQ: { q: string; a: ReactNode }[] = [
   {
     get q() { return translate('pages.pricing.whatHappensToMyFiles') },
     get a() { return translate('pages.pricing.filesAreProcessedOnOur') },
-  },
-  {
-    get q() { return translate('pages.pricing.isFolioReallyFreeTo') },
-    get a() {
-    return (
-      (
-      <>
-        {translate('pages.pricing.yesFolioIsOpenSource')}
-        <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-fg underline underline-offset-2">
-          <Github size={13} aria-hidden="true" /> {translate('pages.pricing.getItOnGithub')}
-        </a>
-        {translate('pages.pricing.thePaidPlansFundDevelopment')}
-      </>
-    )
-    )
-  },
   },
   {
     get q() { return translate('pages.pricing.whichPaymentMethodsDoYou') },

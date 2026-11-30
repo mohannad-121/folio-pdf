@@ -5,7 +5,6 @@ import {
   AlignRight,
   ArrowLeft,
   ArrowUpRight,
-  BookOpen,
   ShieldCheck,
   Camera,
   Circle,
@@ -94,7 +93,6 @@ export interface ToolbarActions {
   saveToCloud?: () => void
 }
 
-const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
 /** A translated label, or `fallback` while the locale files do not have `key` yet. */
 function tx(t: TFunction, key: string, fallback: string): string {
@@ -459,17 +457,6 @@ function HelpMenu({ t, shortcutsKey, showLabel }: { t: TFunction; shortcutsKey?:
             onClick={() => {
               close()
               useShell.getState().setTrustManagerOpen(true)
-            }}
-          />
-          <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
-          <MenuRow
-            icon={<BookOpen />}
-            label={t('v.docs')}
-            onClick={() => {
-              close()
-              const bridge = window.folioDesktop
-              if (bridge) void bridge.openExternal(README_URL)
-              else window.open(README_URL, '_blank', 'noopener')
             }}
           />
         </div>
