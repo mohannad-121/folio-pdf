@@ -171,13 +171,34 @@ interface AuthState {
 
 let inflight: Promise<Me | null> | null = null
 
+/** The last /api/auth/me answer, kept in this browser so the header (account, plan) renders instantly
+ *  while a sleeping server wakes up; replaced as soon as the real answer arrives. */
+const ME_CACHE_KEY = 'am.me.v1'
+function readCachedMe(): Me | null {
+  try {
+    const raw = localStorage.getItem(ME_CACHE_KEY)
+    return raw ? (JSON.parse(raw) as Me) : null
+  } catch {
+    return null
+  }
+}
+function writeCachedMe(me: Me | null): void {
+  try {
+    if (me) localStorage.setItem(ME_CACHE_KEY, JSON.stringify(me))
+    else localStorage.removeItem(ME_CACHE_KEY)
+  } catch {
+    /* storage unavailable: no instant header next time */
+  }
+}
+const cachedMe = readCachedMe()
+
 async function sb(): Promise<SupabaseClient> {
   return requireSupabase()
 }
 
 export const useAuth = create<AuthState>()((set, get) => ({
-  me: null,
-  loading: true,
+  me: cachedMe,
+  loading: !cachedMe,
   available: false,
   accountsEnabled: null,
   signInEnabled: null,
@@ -193,6 +214,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       .then((me) => {
         const m = normalise(me)
         if (devBillingPreview()) Object.assign(m, previewOverrides(m))
+        writeCachedMe(m)
         set({ me: m, available: true, loading: false })
         return m
       })
@@ -209,7 +231,11 @@ export const useAuth = create<AuthState>()((set, get) => ({
       })
     return inflight
   },
-  setMe: (me) => set({ me: normalise(me), available: true, loading: false }),
+  setMe: (me) => {
+    const m = normalise(me)
+    writeCachedMe(m)
+    set({ me: m, available: true, loading: false })
+  },
 
   syncAal: async () => {
     const client = await getSupabase()
@@ -303,6 +329,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       if (client) await client.auth.signOut({ scope })
     } finally {
       setMfaPending(false)
+      writeCachedMe(null)
       set({ session: null, user: null, aal: null, nextAal: null, mfaPending: false, me: anonymousMe(get().me?.billing_enabled ?? false) })
       void get().refresh()
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react'
-import { Code2 as Github, LogIn, Menu, Search, Sparkles, User as UserIcon, X } from 'lucide-react'
+import { LogIn, Menu, Search, Sparkles, User as UserIcon, X } from 'lucide-react'
 import clsx from 'clsx'
 import { useThemeEffect } from '../lib/theme'
 import { LanguageProvider, useT } from '../lib/i18n'
@@ -30,7 +30,6 @@ import DraftsMenu from './drafts/DraftsMenu'
 
 export { BrandMark }
 
-const GITHUB_URL = 'https://github.com/mohannad-121/folio-pdf'
 const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? '0.1.0'
 
 
@@ -131,9 +130,6 @@ export default function Layout() {
               </ServiceBoundary>
             )}
             <LanguageSwitcher />
-            <a href={GITHUB_URL} target="_blank" rel="noreferrer" className={clsx('hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg', billing ? '2xl:grid' : 'xl:grid')} aria-label={t('layout.githubRepo')}>
-              <Github size={18} />
-            </a>
             <UserMenu />
             <button type="button" onClick={() => setMenu((m) => !m)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg lg:hidden" aria-label={menu ? t('layout.closeMenu') : t('layout.openMenu')} aria-expanded={menu} aria-controls="mobile-menu">
               {menu ? <X size={20} /> : <Menu size={20} />}
@@ -192,11 +188,6 @@ export default function Layout() {
                     </NavLink>
                   </li>
                 )}
-                <li className="pt-2">
-                  <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-surface-2 hover:text-fg">
-                    <Github size={16} /> {t('layout.github')}
-                  </a>
-                </li>
               </ul>
             </motion.nav>
           )}
@@ -226,12 +217,6 @@ export default function Layout() {
               </span>
             </div>
             <div className="flex items-center gap-4">
-              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 transition hover:text-fg">
-                <Github size={14} /> {t('layout.github')}
-              </a>
-              <a href={`${GITHUB_URL}#readme`} target="_blank" rel="noreferrer" className="transition hover:text-fg">
-                {t('layout.docs')}
-              </a>
               <Link to="/developers" className="transition hover:text-fg">
                 {t('cmp.layout.apiDevelopers')}
               </Link>

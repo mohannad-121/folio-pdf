@@ -7,7 +7,7 @@ import { daysUntil, initials, useAuth, useSignInEnabled } from '../lib/auth'
 import { getPlanTier, TIER_META } from '../lib/plans'
 import { useCheckout } from '../lib/paddle'
 import { pop } from '../lib/motion'
-import { Skeleton, toast } from './ui'
+import { toast } from './ui'
 import TierBadge from './TierBadge'
 import { useT } from '../lib/i18n'
 import { openHosted, refreshDesktopPlan } from '../lib/desktopPlan'
@@ -36,7 +36,14 @@ export default function UserMenu() {
   const openAuth = useCheckout((s) => s.openAuth)
   const accounts = useSignInEnabled()
 
-  if (loading) return <Skeleton className="h-8 w-20 rounded-lg" />
+  // Nothing known yet (first visit, server still waking up): offer Sign in right away instead of a
+  // grey placeholder; the real state replaces it as soon as the server answers.
+  if (loading && !me)
+    return (
+      <button type="button" onClick={() => openAuth('signin')} className="h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-medium text-fg transition hover:bg-surface-2">
+        {t('layout.signIn')}
+      </button>
+    )
   if (!me) return null
   const billing = me.billing_enabled
   const user = me.user
