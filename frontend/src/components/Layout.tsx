@@ -23,7 +23,7 @@ import NavMore from './NavMore'
 import { buildNav, isActivePath } from './nav'
 import ServiceBoundary from './services/ServiceBoundary'
 import { LazyNotificationsBell, LazyUpdateToast } from './services/lazy'
-import { DesktopLibraryBridge, InstallAppButton, InstallAppMenuItem } from './services/HeaderServices'
+import { DesktopLibraryBridge, InstallAppMenuItem } from './services/HeaderServices'
 import { useLibraryAccess } from './services/access'
 import DraftsHost from './drafts/DraftsHost'
 import DraftsMenu from './drafts/DraftsMenu'
@@ -90,7 +90,7 @@ export default function Layout() {
           </Link>
 
           <LayoutGroup id="main-nav">
-            <nav className="hidden min-w-0 items-center gap-0.5 text-sm lg:flex" aria-label={t('nav.primary')}>
+            <nav className="hidden shrink-0 items-center gap-0.5 text-sm lg:flex" aria-label={t('nav.primary')}>
               {NAV.map((n) => (
                 <NavItem key={n.to} to={n.to} label={n.label} reduce={!!reduce} />
               ))}
@@ -103,12 +103,11 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => openPalette(true)}
-              className="hidden h-9 items-center gap-2 rounded-lg border border-border bg-surface/60 pe-1.5 ps-3 text-sm text-muted shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition hover:border-border-strong hover:bg-surface hover:text-fg sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-surface/60 pe-1.5 ps-2.5 text-sm text-muted shadow-[0_1px_2px_rgb(15_23_42/0.04)] transition hover:border-border-strong hover:bg-surface hover:text-fg sm:inline-flex"
               aria-label={t('layout.searchTools')}
             >
               <Search size={15} aria-hidden="true" />
-              <span className="hidden whitespace-nowrap 2xl:inline">{t('layout.searchTools')}</span>
-              <span className="ms-1 inline-flex items-center gap-0.5">
+              <span className="inline-flex items-center gap-0.5">
                 <Kbd>{modKey()}</Kbd>
                 <Kbd>K</Kbd>
               </span>
@@ -116,17 +115,7 @@ export default function Layout() {
             <button type="button" onClick={() => openPalette(true)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg sm:hidden" aria-label={t('layout.searchTools')}>
               <Search size={18} />
             </button>
-            {/* Wrappers own visibility: the toggles set their own display utilities. */}
-            <span className="hidden 2xl:contents">
-              <ThemeToggle />
-            </span>
-            <span className="contents 2xl:hidden">
-              <ThemeToggle compact />
-            </span>
-            {/* Phones: the install entry lives in the menu (InstallAppMenuItemRow) so the header fits 360 px. */}
-            <span className="hidden sm:contents">
-              <InstallAppButton />
-            </span>
+            <ThemeToggle compact />
             {workspace && (
               <ServiceBoundary failed={null}>
                 <LazyNotificationsBell />

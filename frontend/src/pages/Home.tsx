@@ -22,7 +22,6 @@ import { useRecentTools } from '../components/recentTools'
 import { useLibraryAccess } from '../components/services/access'
 import ToolIcon from '../components/ToolIcon'
 import { toast } from '../components/ui'
-import HomeDraftCard from '../components/drafts/HomeDraftCard'
 import { loadAllTools } from './allToolsLoader'
 
 // Returning visitors only: both render nothing for a first visit, so they stay out of the entry chunk.
@@ -45,7 +44,6 @@ export default function Home() {
   const history = recentFiles || recentTools
   return (
     <div className="pb-20">
-      <HomeDraftCard />
       <Hero />
       <Popular />
       <Suspense fallback={null}>

@@ -77,7 +77,6 @@ export default function DraftsMenu() {
         )}
       >
         <FilePen size={16} aria-hidden="true" />
-        <span className="hidden whitespace-nowrap 2xl:inline">{d('drafts.continue', 'Continue editing')}</span>
         <span className="grid min-w-5 place-items-center rounded-full bg-amber-500 px-1 text-[11px] leading-5 font-semibold text-white tabular-nums dark:bg-amber-500" aria-hidden="true">
           {drafts.length}
         </span>
