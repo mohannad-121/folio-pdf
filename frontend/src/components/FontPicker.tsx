@@ -58,6 +58,8 @@ const ROW = 32
 const PAGE = 40
 const PANEL_W = 340
 const OVERSCAN = 6
+/** How long the catalog may take before the picker says it is unavailable. */
+const CATALOG_TIMEOUT_MS = 15000
 const CATEGORIES: FontCategory[] = ['sans-serif', 'serif', 'display', 'handwriting', 'monospace']
 
 type Row =
@@ -66,7 +68,7 @@ type Row =
   | { kind: 'lib'; font: LibraryFont; section: 'mine' | 'all' }
   | { kind: 'doc'; opt: PickerDocFont }
   | { kind: 'slot'; index: number }
-  | { kind: 'status'; text: string; tone?: 'warn' | 'error'; retry?: () => void }
+  | { kind: 'status'; text: string; tone?: 'warn' | 'error'; detail?: string; retry?: () => void }
 
 const selectable = (r: Row | undefined) => !!r && (r.kind === 'std' || r.kind === 'lib' || r.kind === 'doc')
 
@@ -111,12 +113,21 @@ function useCatalog(open: boolean, q: string, category: string, script: string) 
   useEffect(() => {
     if (open) fetchPage(0)
   }, [open, fetchPage])
+  // A request that never answers would leave skeleton rows forever: give up after a while.
+  const [stalled, setStalled] = useState<string | null>(null)
+  const waiting = open && cur.total == null && !cur.error
+  useEffect(() => {
+    if (!waiting) return
+    const t = window.setTimeout(() => setStalled(key), CATALOG_TIMEOUT_MS)
+    return () => window.clearTimeout(t)
+  }, [waiting, key])
   const retry = () => {
     inflight.current.clear()
+    setStalled(null)
     setState({ key, total: null, items: [], error: null })
     fetchPage(0)
   }
-  return { ...cur, fetchPage, retry }
+  return { ...cur, stalled: waiting && stalled === key, fetchPage, retry }
 }
 
 export default function FontPicker({ value, onChange, docFonts, size = 'md', disabled, id, className, title }: FontPickerProps) {
@@ -320,13 +331,15 @@ function FontPopover({
       }
     }
     const n = cat.total
+    // The catalog request failed, timed out, or the server has no catalog at all (0 fonts, no filter).
+    const unavailable = (n == null && (!!cat.error || cat.stalled)) || (n === 0 && !filtering)
     out.push({
       kind: 'header',
-      label: filtering && n != null ? translate('cmp.fontPicker.matchingFonts', { count: n.toLocaleString() }) : translate('cmp.fontPicker.allFonts', { count: (n ?? total).toLocaleString() }),
+      label: unavailable ? translate('cmp.fontPicker.allFontsPlain') : filtering && n != null ? translate('cmp.fontPicker.matchingFonts', { count: n.toLocaleString() }) : translate('cmp.fontPicker.allFonts', { count: (n ?? total).toLocaleString() }),
     })
     if (!online) out.push({ kind: 'status', tone: 'warn', text: translate('cmp.fontPicker.offline') })
     else if (meta?.offline) out.push({ kind: 'status', tone: 'warn', text: translate('cmp.fontPicker.serverOffline') })
-    if (cat.error && n == null) out.push({ kind: 'status', tone: 'error', text: cat.error, retry: cat.retry })
+    if (unavailable) out.push({ kind: 'status', tone: 'error', text: translate('cmp.fontPicker.unavailable'), detail: cat.error ?? undefined, retry: cat.retry })
     else if (n == null) for (let i = 0; i < 8; i++) out.push({ kind: 'slot', index: i })
     else if (n === 0) out.push({ kind: 'status', text: translate('cmp.fontPicker.noMatch') })
     else
@@ -335,7 +348,7 @@ function FontPopover({
         out.push(f ? { kind: 'lib', font: f, section: 'all' } : { kind: 'slot', index: i })
       }
     return out
-  }, [mine, seeding, docFonts, dq, category, script, filtering, cat.total, cat.items, cat.error, cat.retry, total, online, meta])
+  }, [mine, seeding, docFonts, dq, category, script, filtering, cat.total, cat.items, cat.error, cat.stalled, cat.retry, total, online, meta])
 
   // the visible window of the virtualised list
   const listH = Math.max(120, (pos?.height ?? 400) - 128)
@@ -648,12 +661,12 @@ function RowView({
     return (
       <div className={clsx('flex h-full items-center gap-2 px-3 text-[11px]', row.tone === 'warn' ? 'text-amber-700 dark:text-amber-300' : row.tone === 'error' ? 'text-red-600 dark:text-red-400' : 'text-neutral-500')}>
         {row.tone === 'warn' && <WifiOff size={12} className="shrink-0" aria-hidden />}
-        <span className="min-w-0 flex-1 truncate" title={row.text}>
+        <span className="min-w-0 flex-1 truncate" title={row.detail ? `${row.text} (${row.detail})` : row.text} data-font-status>
           {row.text}
         </span>
         {row.retry && (
-          <button type="button" onClick={row.retry} className="shrink-0 underline">
-            {t('common.tryAgain')}
+          <button type="button" onClick={row.retry} className="shrink-0 rounded border border-current px-1.5 py-0.5 font-medium" data-font-retry>
+            {t('cmp.fontPicker.retry')}
           </button>
         )}
       </div>

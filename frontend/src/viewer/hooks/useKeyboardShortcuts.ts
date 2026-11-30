@@ -175,7 +175,8 @@ export function runCommand(id: CommandId, actions: ShortcutActions): void {
     case 'grid':
       return sh.setView({ grid: !sh.view.grid })
     case 'sidebar':
-      return s.setSidebar(!s.sidebarOpen)
+      // The Pages panel (the other document panels have their own rail buttons).
+      return s.sidebarOpen && s.sidebarTab === 'thumbnails' ? s.setSidebar(false) : s.setSidebar(true, 'thumbnails')
     case 'undo':
       return s.undo()
     case 'redo':

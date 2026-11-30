@@ -83,15 +83,25 @@ interface PageOp {
   page: number // 1-based
 }
 
+/**
+ * Added text (box or baked) turned `angle` degrees clockwise about the centre of its `rect` (the
+ * unrotated box) and mirrored inside that box first (`flip_h` left-right, `flip_v` top-bottom).
+ */
+export interface TextTransform {
+  angle?: number
+  flip_h?: boolean
+  flip_v?: boolean
+}
+
 export type EditOp =
   | (PageOp & { type: MarkupType; rects: RectT[]; color: string; opacity: number })
   | (PageOp & { type: 'ink'; paths: PointT[][]; color: string; width: number; opacity: number })
   | (PageOp & { type: 'rect' | 'ellipse'; rect: RectT; stroke: string; fill: string | null; width: number; opacity: number })
   | (PageOp & { type: 'line' | 'arrow'; from: PointT; to: PointT; stroke: string; width: number })
   | (PageOp & { type: 'note'; point: PointT; contents: string; author: string })
-  | (PageOp & TextDecoration & { type: 'freetext'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align; /** a downloaded (`gf-<id>`) or bundled font, embedded in the box's appearance */ fontfile?: string })
+  | (PageOp & TextDecoration & TextTransform & { type: 'freetext'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align; /** a downloaded (`gf-<id>`) or bundled font, embedded in the box's appearance */ fontfile?: string })
   /** `font_xref` (a font embedded in this document) or `fontfile` (a bundled font id) picks a "Document font"; `font` is the base-14 fallback. */
-  | (PageOp & TextDecoration & DocFontRef & { type: 'text'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
+  | (PageOp & TextDecoration & DocFontRef & TextTransform & { type: 'text'; rect: RectT; text: string; font_size: number; color: string; font: FontName; align: Align })
   /** `keep_proportion` (default true) letterboxes the picture in its rect; false stretches it. */
   | (PageOp & { type: 'image'; rect: RectT; image_file_id: string; rotate: number; keep_proportion?: boolean })
   | (PageOp & { type: 'delete_image'; xref: number })

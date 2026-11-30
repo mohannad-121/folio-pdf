@@ -285,6 +285,21 @@ export interface OpenDocumentParams {
   guides?: Guide[]
 }
 
+/** The saved version of the open document, swapped in place by Save (see docSwap.adoptSavedDocument). */
+export interface AdoptSavedParams {
+  info: PdfInfo
+  doc: PDFDocumentProxy
+  pageLabels: string[] | null
+  fingerprint: string | null
+  /** Ids of the pending edits the saved file now contains (edits made while saving stay pending). */
+  savedOpIds: Set<string>
+  savedFields: NewFormField[]
+  /** Where each page went (deleted / moved / inserted pages). */
+  mapPage?: (page: number) => number | null
+  /** Pages were added, removed, moved, rotated or cropped: scroll back to the current page. */
+  rescroll: boolean
+}
+
 export interface ViewerState extends DocState, DesignState, ContentEditState {
   // view
   zoom: number
@@ -366,6 +381,8 @@ export interface ViewerState extends DocState, DesignState, ContentEditState {
   setLoading: (loading: boolean, error?: string | null) => void
   openDocument: (p: OpenDocumentParams) => void
   closeDocument: () => void
+  /** Swap in the saved document without a reload: view, scroll, panels and tools stay. */
+  adoptSaved: (p: AdoptSavedParams) => void
   setZoom: (zoom: number, fitMode?: 'width' | 'page' | null) => void
   setFitMode: (m: 'width' | 'page' | null) => void
   setViewRotation: (r: ViewRotation) => void
@@ -638,6 +655,53 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
         const prev = get().doc
         if (prev) void prev.loadingTask.destroy().catch(() => undefined)
         set({ ...docDefaults() })
+      },
+      adoptSaved: ({ info, doc, pageLabels, fingerprint, savedOpIds, savedFields, mapPage, rescroll }) => {
+        const cur = get()
+        const old = cur.doc
+        const d = docDefaults()
+        const mapped = mapPage ? (mapPage(cur.currentPage) ?? 1) : cur.currentPage
+        const currentPage = Math.min(Math.max(1, info.page_count), Math.max(1, mapped))
+        set({
+          info,
+          doc,
+          pageLabels,
+          fingerprint: fingerprint ?? cur.fingerprint,
+          ops: cur.ops.filter((p) => !savedOpIds.has(p.id)),
+          newFields: cur.newFields.filter((f) => !savedFields.includes(f)),
+          // The undo history was made against the previous version.
+          past: [],
+          future: [],
+          selection: null,
+          editingOpId: null,
+          // Everything read from the previous version is read again from the saved one.
+          annotations: d.annotations,
+          links: d.links,
+          fields: d.fields,
+          textSpans: d.textSpans,
+          images: d.images,
+          drawings: d.drawings,
+          paths: d.paths,
+          search: { ...cur.search, hits: [], index: -1, running: false },
+          redactMatches: d.redactMatches,
+          spelling: d.spelling,
+          comments: d.comments,
+          fieldDetails: d.fieldDetails,
+          fieldSel: d.fieldSel,
+          tabDraft: d.tabDraft,
+          proposals: d.proposals,
+          focusField: d.focusField,
+          signatureCheck: d.signatureCheck,
+          contentHover: d.contentHover,
+          contentSel: d.contentSel,
+          measureLive: d.measureLive,
+          flash: d.flash,
+          currentPage,
+          bookmarks: mapPage ? remapBookmarks(cur.bookmarks, mapPage) : cur.bookmarks,
+        })
+        if (rescroll) get().scrollToPage(currentPage)
+        // Pages re-render with the saved document first; release the previous one afterwards.
+        if (old && old !== doc) setTimeout(() => void old.loadingTask.destroy().catch(() => undefined), 1500)
       },
 
       setZoom: (zoom, fitMode = null) => set({ zoom: Math.min(8, Math.max(0.1, zoom)), fitMode }),

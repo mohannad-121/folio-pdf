@@ -17,12 +17,31 @@ import { documentFingerprint, saveBookmarks, saveGuides } from './bookmarks'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { loadDocument } from './pdfjs'
 import { useShell } from './shell'
-import { dirtyCountOf, docStore, useViewer, type DocStore } from './store'
+import { dirtyCountOf, docStore, useViewer, type AdoptSavedParams, type DocStore } from './store'
 
 /** Stable React key for a tab whose file id changed through a server-side change. */
 const viewKeys = new Map<string, string>()
 export function viewKeyOf(fileId: string): string {
   return viewKeys.get(fileId) ?? fileId
+}
+
+/**
+ * Previous file id -> the id its tab moved to (saves and server-side changes). The router applies
+ * the new URL in a transition, so for a moment the route still names the old id while the tab
+ * already has the new one: the viewer follows the tab instead of unmounting (which would reset the
+ * scroll position and the panels).
+ */
+const movedTo = new Map<string, string>()
+export function currentIdOf(fileId: string): string {
+  let id = fileId
+  for (let i = 0; i < 100 && movedTo.has(id); i++) id = movedTo.get(id)!
+  return id
+}
+
+function rekeyView(oldId: string, newId: string): void {
+  viewKeys.set(newId, viewKeyOf(oldId))
+  viewKeys.delete(oldId)
+  movedTo.set(oldId, newId)
 }
 
 let navigateTo: ((fileId: string) => void) | null = null
@@ -185,8 +204,7 @@ export function errorText(e: unknown): string {
  * store (scroll, zoom, panels, measurements, bookmarks) stays.
  */
 async function swapDocument(store: DocStore, oldId: string, newId: string, contentChanged: boolean, xrefMap: Record<string, number>): Promise<void> {
-  viewKeys.set(newId, viewKeyOf(oldId))
-  viewKeys.delete(oldId)
+  rekeyView(oldId, newId)
   const wasActive = useShell.getState().activeId === oldId
   useShell.getState().renameTab(oldId, newId)
   // Pending edits made while the request ran were made against the same pages: keep them, but the
@@ -239,6 +257,54 @@ async function swapDocument(store: DocStore, oldId: string, newId: string, conte
     }
   } catch (e) {
     if (!gone()) store.getState().notify('error', translate('srv.reloadFailed', { error: errorText(e) }))
+  }
+}
+
+/**
+ * Save produced `newId` (the open document with the pending edits applied). Load it first, then
+ * point the tab at it and swap it into the *same* store: no remount, no loading screen, the
+ * scroll position, zoom, open panels and the current tool stay. Rejects (with the tab still on
+ * `oldId`) when the saved file cannot be loaded; the caller then falls back to reopening it.
+ */
+export async function adoptSavedDocument(
+  store: DocStore,
+  oldId: string,
+  newId: string,
+  opts: Pick<AdoptSavedParams, 'savedOpIds' | 'savedFields' | 'mapPage' | 'rescroll'>,
+): Promise<void> {
+  const password = store.getState().password
+  const [info, bytes] = await Promise.all([getPdfInfo(newId, password), fetchPdfBytes(newId)])
+  const fingerprint = await documentFingerprint(bytes, info.page_count).catch(() => null)
+  const doc = await loadDocument(bytes, password)
+  const labels = await doc.getPageLabels().catch(() => null)
+  if (docStore(oldId) !== store) {
+    // The tab was closed while saving.
+    void doc.loadingTask.destroy().catch(() => undefined)
+    return
+  }
+  rekeyView(oldId, newId)
+  const wasActive = useShell.getState().activeId === oldId
+  useShell.getState().renameTab(oldId, newId)
+  const pageLabels = labels && labels.length === info.page_count && labels.some((l, i) => l !== String(i + 1)) ? labels : null
+  store.getState().adoptSaved({ info, doc, pageLabels, fingerprint, ...opts })
+  if (wasActive) navigateTo?.(newId)
+  const cur = store.getState()
+  if (fingerprint) {
+    if (cur.bookmarks.length) saveBookmarks(fingerprint, cur.bookmarks)
+    if (cur.guides.length) saveGuides(fingerprint, cur.guides)
+    cur.setMeasureScale(cur.measureScale)
+  }
+  const gone = () => docStore(newId) !== store
+  getAnnotations(newId)
+    .then((a) => !gone() && store.getState().setAnnotations(a))
+    .catch(() => undefined)
+  getLinks(newId)
+    .then((l) => !gone() && store.getState().setLinks(l))
+    .catch(() => undefined)
+  if (info.has_forms) {
+    getFormFields(newId)
+      .then((r) => !gone() && store.getState().setFields(r.fields))
+      .catch(() => undefined)
   }
 }
 

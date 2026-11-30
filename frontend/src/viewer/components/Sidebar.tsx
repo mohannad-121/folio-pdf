@@ -30,60 +30,53 @@ const ContentPanel = lazy(() => import('./ContentPanel'))
 const JsConsolePanel = lazy(() => import('./JsConsolePanel'))
 
 
-const TABS: { id: Tab; label: MessageKey; icon: React.ReactNode }[] = [
-  { id: 'thumbnails', label: 'sb.pages', icon: <Images size={16} /> },
-  { id: 'outline', label: 'sb.outline', icon: <List size={16} /> },
-  { id: 'bookmarks', label: 'sb.bookmarks', icon: <Bookmark size={16} /> },
-  { id: 'annotations', label: 'sb.comments', icon: <MessageSquare size={16} /> },
-  { id: 'attachments', label: 'sb.attachments', icon: <Paperclip size={16} /> },
-  { id: 'layers', label: 'sb.layers', icon: <Layers size={16} /> },
-  { id: 'destinations', label: 'sb.destinations', icon: <Signpost size={16} /> },
-  { id: 'articles', label: 'viewer.sidebar.articles', icon: <Newspaper size={16} /> },
-  { id: 'media', label: 'viewer.sidebar.media', icon: <Clapperboard size={16} /> },
-  { id: 'content', label: 'viewer.sidebar.content', icon: <PencilRuler size={16} /> },
-  { id: 'measurements', label: 'sb.measurements', icon: <Ruler size={16} /> },
-  { id: 'search', label: 'sb.search', icon: <Search size={16} /> },
-  { id: 'spelling', label: 'sb.spelling', icon: <SpellCheck size={16} /> },
-  { id: 'forms', label: 'sb.fields', icon: <FormInput size={16} /> },
-  { id: 'signatures', label: 'sg.title', icon: <ShieldCheck size={16} /> },
-  { id: 'javascript', label: 'viewer.sidebar.javascript', icon: <Braces size={16} /> },
-]
+/** Title and icon of each panel (the panel shows one at a time, opened from the rail or All tools). */
+const PANELS: Record<Tab, { label: MessageKey; icon: React.ReactNode }> = {
+  thumbnails: { label: 'sb.pages', icon: <Images size={15} /> },
+  outline: { label: 'sb.bookmarks', icon: <Bookmark size={15} /> },
+  bookmarks: { label: 'sb.bookmarks', icon: <Bookmark size={15} /> },
+  annotations: { label: 'sb.comments', icon: <MessageSquare size={15} /> },
+  attachments: { label: 'sb.attachments', icon: <Paperclip size={15} /> },
+  layers: { label: 'sb.layers', icon: <Layers size={15} /> },
+  destinations: { label: 'sb.destinations', icon: <Signpost size={15} /> },
+  articles: { label: 'viewer.sidebar.articles', icon: <Newspaper size={15} /> },
+  media: { label: 'viewer.sidebar.media', icon: <Clapperboard size={15} /> },
+  content: { label: 'viewer.sidebar.content', icon: <PencilRuler size={15} /> },
+  measurements: { label: 'sb.measurements', icon: <Ruler size={15} /> },
+  search: { label: 'sb.search', icon: <Search size={15} /> },
+  spelling: { label: 'sb.spelling', icon: <SpellCheck size={15} /> },
+  forms: { label: 'sb.fields', icon: <FormInput size={15} /> },
+  signatures: { label: 'sg.title', icon: <ShieldCheck size={15} /> },
+  javascript: { label: 'viewer.sidebar.javascript', icon: <Braces size={15} /> },
+}
 
+/**
+ * The document side panel: one panel at a time with its own title and close button (no tab
+ * strip). Pages is the default; the others open from the right rail or the All tools panel.
+ */
 export default function Sidebar() {
   const t = useT()
   const tab = useViewer((s) => s.sidebarTab)
-  const setSidebarRaw = useViewer((s) => s.setSidebar)
-  const setSidebar = (open: boolean, id?: Tab) => setSidebarRaw(open, id)
-  const unsavedComments = useViewer((s) => s.ops.length > 0)
+  const meta = PANELS[tab] ?? PANELS.thumbnails
   return (
-    <aside aria-label={t('sb.panels')} className="v-sidebar flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-s border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
-      <div className="flex items-start border-b border-neutral-200 dark:border-neutral-800">
-        <div role="tablist" aria-label={t('sb.panels')} className="grid flex-1 grid-cols-9">
-          {TABS.map((tb) => (
-            <button
-              key={tb.id}
-              type="button"
-              role="tab"
-              data-tip={t(tb.label)}
-              data-tip-side="bottom"
-              aria-label={t(tb.label)}
-              aria-selected={tab === tb.id}
-              onClick={() => setSidebar(true, tb.id)}
-              className={clsx('v-tip relative flex h-9 items-center justify-center border-b-2 transition', tab === tb.id ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-white')}
-            >
-              {tb.icon}
-              {tb.id === 'annotations' && unsavedComments && <span className="absolute end-2 top-1.5 size-1.5 rounded-full bg-amber-500" aria-hidden />}
-            </button>
-          ))}
-        </div>
-        <button type="button" aria-label={t('sb.close')} onClick={() => setSidebar(false)} className="grid h-9 w-8 shrink-0 place-items-center text-neutral-400 hover:text-neutral-700 dark:hover:text-white">
-          <X size={14} />
+    <aside aria-label={t(meta.label)} data-panel={tab} className="v-sidebar flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-s border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-neutral-200 ps-3 pe-1 dark:border-neutral-800">
+        <span className="text-neutral-500" aria-hidden>
+          {meta.icon}
+        </span>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t(meta.label)}</h2>
+        <button type="button" aria-label={t('sb.closePanel')} data-tip={t('sb.closePanel')} data-tip-side="bottom" onClick={() => useViewer.getState().setSidebar(false)} className="v-tip relative grid size-8 shrink-0 place-items-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-white">
+          <X size={15} />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         {tab === 'thumbnails' && <ThumbnailsPanel />}
-        {tab === 'outline' && <OutlinePanel />}
-        {tab === 'bookmarks' && <BookmarksPanel />}
+        {(tab === 'bookmarks' || tab === 'outline') && (
+          <>
+            <BookmarksPanel />
+            <OutlineSection />
+          </>
+        )}
         {tab === 'annotations' && <CommentsPanel />}
         {tab === 'attachments' && <AttachmentsPanel />}
         {tab === 'layers' && <LayersPanel />}
@@ -333,21 +326,27 @@ function MenuItem({ icon, label, onClick, danger, disabled }: { icon: React.Reac
 
 // ---- Outline -------------------------------------------------------------------------
 
-function OutlinePanel() {
+/** The document's own outline, listed under the user's bookmarks. */
+function OutlineSection() {
   const tr = useT()
   const outline = useViewer((s) => s.info?.outline ?? [])
-  if (!outline.length) return <Empty text={tr('viewer.sidebar.thisDocumentHasNoOutline')} />
+  if (!outline.length) return null
   return (
-    <ul className="py-2 text-sm">
-      {outline.map((o, i) => (
-        <li key={i}>
-          <button type="button" onClick={() => useViewer.getState().scrollToPage(o.page)} className="flex w-full items-start justify-between gap-2 px-3 py-1 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800" style={{ paddingLeft: 12 + Math.max(0, o.level - 1) * 14 }}>
-            <span className="truncate">{o.title}</span>
-            <span className="shrink-0 text-xs tabular-nums text-neutral-400">{o.page}</span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <section aria-label={tr('sb.outline')} className="border-t border-neutral-100 dark:border-neutral-800">
+      <h3 className="flex items-center gap-1.5 px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+        <List size={11} aria-hidden /> {tr('sb.outline')}
+      </h3>
+      <ul className="pb-2 text-sm">
+        {outline.map((o, i) => (
+          <li key={i}>
+            <button type="button" onClick={() => useViewer.getState().scrollToPage(o.page)} className="flex w-full items-start justify-between gap-2 px-3 py-1 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800" style={{ paddingLeft: 12 + Math.max(0, o.level - 1) * 14 }}>
+              <span className="truncate">{o.title}</span>
+              <span className="shrink-0 text-xs tabular-nums text-neutral-400">{o.page}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

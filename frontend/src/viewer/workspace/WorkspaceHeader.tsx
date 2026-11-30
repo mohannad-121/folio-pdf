@@ -1,15 +1,15 @@
 /**
  * Workspace header under the document tabs: mode tabs (All tools / Edit / Convert / E-Sign /
- * Review / Protect), the "Find text, tools, or help" box and Share.
+ * Review / Protect) and the "Find text, tools, or help" box. Share lives on the toolbar.
  */
 import clsx from 'clsx'
-import { BookOpen, FileSearch, Keyboard, Search, Settings2, Share2, Sparkles, X } from 'lucide-react'
+import { BookOpen, FileSearch, Keyboard, Search, Settings2, Sparkles, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useHeaderSlot } from './headerSlot'
 import { useViewer } from '../store'
-import { catalogRows, EXTRA_TOOLS, GROUP_LABELS, GROUP_ORDER, searchRows, WORKSPACE_TOOLS, type WsGroup, type WsTool } from './catalog'
+import { catalogRows, EXTRA_TOOLS, GROUP_LABELS, GROUP_ORDER, PANEL_TOOLS, searchRows, WORKSPACE_TOOLS, type WsGroup, type WsTool } from './catalog'
 import { runRow } from './actions'
 import { Tile } from './parts'
 import { useWorkspace } from './store'
@@ -17,7 +17,7 @@ import { useW } from './text'
 
 const README_URL = 'https://github.com/mohannad-121/folio-pdf#readme'
 
-export default function WorkspaceHeader({ onShare }: { onShare?: () => void }) {
+export default function WorkspaceHeader() {
   const w = useW()
   const group = useWorkspace((s) => s.group)
   const listRef = useRef<HTMLDivElement>(null)
@@ -62,12 +62,6 @@ export default function WorkspaceHeader({ onShare }: { onShare?: () => void }) {
       </div>
       {!inline && <div className="min-w-0 flex-1" />}
       <FindBox compact={inline} />
-      {onShare && (
-        <button type="button" onClick={onShare} data-tip={w('ws.share', 'Share')} data-tip-desc={w('ws.shareDesc', 'Share a link to this document or invite people to comment.')} className={clsx('v-tip relative inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 font-medium text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-neutral-950', inline ? 'h-7 px-2.5 text-[13px]' : 'h-8 px-3 text-sm')}>
-          <Share2 size={inline ? 14 : 15} />
-          <span className="hidden sm:inline">{w('ws.share', 'Share')}</span>
-        </button>
-      )}
     </>
   )
   if (slot) return createPortal(content, slot)
@@ -111,7 +105,7 @@ function FindBox({ compact = false }: { compact?: boolean }) {
   const [expanded, setExpanded] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
-  const rows = useMemo<WsTool[]>(() => [...WORKSPACE_TOOLS, ...EXTRA_TOOLS, ...catalogRows()], [])
+  const rows = useMemo<WsTool[]>(() => [...WORKSPACE_TOOLS, ...EXTRA_TOOLS, ...PANEL_TOOLS, ...catalogRows()], [])
 
   const options = useMemo<Option[]>(() => {
     const text = q.trim()

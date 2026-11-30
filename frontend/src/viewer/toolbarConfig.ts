@@ -8,7 +8,6 @@ import { loadPref, savePref } from './prefs'
 import { translate } from '../lib/i18n'
 
 export type ToolbarItemId =
-  | 'sidebar'
   | 'select'
   | 'hand'
   | 'markup'
@@ -30,19 +29,14 @@ export type ToolbarItemId =
   | 'certify'
   | 'organize'
   | 'spacer'
-  | 'present'
-  | 'reflow'
-  | 'bookmark'
   | 'view'
   | 'undo'
   | 'redo'
-  | 'search'
   | 'readaloud'
   | 'info'
   | 'open-url'
   | 'print'
   | 'download'
-  | 'props'
   | 'ai'
   | 'share'
   | 'library'
@@ -58,7 +52,6 @@ export interface ToolbarItemMeta {
 }
 
 export const TOOLBAR_ITEMS: ToolbarItemMeta[] = [
-  { id: 'sidebar', label: 'v.sidebar', group: 'panels' },
   { id: 'select', label: 'v.select', group: 'navigate' },
   { id: 'hand', label: 'v.pan', group: 'navigate' },
   { id: 'markup', label: 'v.markup', group: 'annotate' },
@@ -80,19 +73,14 @@ export const TOOLBAR_ITEMS: ToolbarItemMeta[] = [
   { id: 'certify', label: 'v.certify', group: 'protect' },
   { id: 'organize', label: 'v.organize', group: 'protect' },
   { id: 'spacer', label: 'v.spacer', group: 'layout' },
-  { id: 'present', label: 'v.present', group: 'view' },
-  { id: 'reflow', label: 'v.reflow', group: 'view' },
-  { id: 'bookmark', label: 'v.bookmark', group: 'view' },
   { id: 'view', label: 'v.viewOptions', group: 'view' },
   { id: 'undo', label: 'v.undo', group: 'history' },
   { id: 'redo', label: 'v.redo', group: 'history' },
-  { id: 'search', label: 'v.search', group: 'document' },
   { id: 'readaloud', label: 'v.readAloud', group: 'document' },
   { id: 'info', label: 'v.info', group: 'document' },
   { id: 'open-url', label: 'v.openUrl', group: 'document' },
   { id: 'print', label: 'v.print', group: 'document' },
   { id: 'download', label: 'v.download', group: 'document' },
-  { id: 'props', label: 'v.props', group: 'document' },
   { id: 'ai', label: 'svc.assistant', group: 'services' },
   { id: 'share', label: 'svc.tbShare', group: 'services' },
   { id: 'library', label: 'svc.tbLibrary', group: 'services' },
@@ -109,15 +97,15 @@ export type PresetId = 'default' | 'reading' | 'review' | 'edit' | 'forms' | 'mi
  * What a fresh toolbar shows: the everyday tools. The rest waits in the labelled "More tools"
  * menu (and in the left tools panel), so the bar is not a wall of unlabelled icons.
  */
-export const DEFAULT_VISIBLE: ToolbarItemId[] = ['select', 'hand', 'markup', 'draw', 'shapes', 'text', 'edit-text', 'comment', 'sign', 'spacer', 'view', 'undo', 'redo', 'search', 'print', 'download', 'ai', 'share']
+export const DEFAULT_VISIBLE: ToolbarItemId[] = ['select', 'hand', 'markup', 'draw', 'shapes', 'text', 'edit-text', 'comment', 'sign', 'spacer', 'view', 'undo', 'redo', 'print', 'download', 'ai', 'share']
 
 export const PRESETS: { id: PresetId; label: MessageKey; visible: ToolbarItemId[] }[] = [
   { id: 'default', label: 'cust.preset.default', visible: DEFAULT_VISIBLE },
-  { id: 'reading', label: 'cust.preset.reading', visible: ['sidebar', 'select', 'hand', 'spacer', 'present', 'reflow', 'bookmark', 'view', 'search', 'readaloud', 'print', 'props', 'ai'] },
-  { id: 'review', label: 'cust.preset.review', visible: ['sidebar', 'select', 'hand', 'markup', 'draw', 'shapes', 'text', 'note', 'comment', 'measure', 'stamp', 'spacer', 'bookmark', 'view', 'undo', 'redo', 'search', 'print', 'download', 'props', 'ai', 'share'] },
-  { id: 'edit', label: 'cust.preset.edit', visible: ['sidebar', 'select', 'hand', 'text', 'edit-text', 'image', 'link', 'redact', 'organize', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'props', 'ai', 'library'] },
-  { id: 'forms', label: 'cust.preset.forms', visible: ['sidebar', 'select', 'hand', 'text', 'sign', 'stamp', 'forms', 'prepare', 'certify', 'spacer', 'view', 'undo', 'redo', 'print', 'download', 'props', 'share'] },
-  { id: 'minimal', label: 'cust.preset.minimal', visible: ['select', 'hand', 'spacer', 'search', 'print'] },
+  { id: 'reading', label: 'cust.preset.reading', visible: ['select', 'hand', 'spacer', 'view', 'readaloud', 'print', 'ai'] },
+  { id: 'review', label: 'cust.preset.review', visible: ['select', 'hand', 'markup', 'draw', 'shapes', 'text', 'note', 'comment', 'measure', 'stamp', 'spacer', 'view', 'undo', 'redo', 'print', 'download', 'ai', 'share'] },
+  { id: 'edit', label: 'cust.preset.edit', visible: ['select', 'hand', 'text', 'edit-text', 'image', 'link', 'redact', 'organize', 'spacer', 'view', 'undo', 'redo', 'download', 'ai', 'library'] },
+  { id: 'forms', label: 'cust.preset.forms', visible: ['select', 'hand', 'text', 'sign', 'stamp', 'forms', 'prepare', 'certify', 'spacer', 'view', 'undo', 'redo', 'print', 'download', 'share'] },
+  { id: 'minimal', label: 'cust.preset.minimal', visible: ['select', 'hand', 'spacer', 'print'] },
 ]
 
 export interface ToolbarConfig {
@@ -143,11 +131,11 @@ export const GROUP_LABELS: Record<ToolbarGroup, string> = {
  * in More tools). 'all' uses the user's own toolbar configuration.
  */
 export const GROUP_TOOLBAR: Record<'edit' | 'convert' | 'esign' | 'review' | 'protect', ToolbarItemId[]> = {
-  edit: ['select', 'hand', 'edit-text', 'text', 'image', 'link', 'organize', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'print'],
-  convert: ['select', 'hand', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'print', 'share', 'library'],
+  edit: ['select', 'hand', 'edit-text', 'text', 'image', 'link', 'organize', 'spacer', 'view', 'undo', 'redo', 'download', 'print'],
+  convert: ['select', 'hand', 'spacer', 'view', 'undo', 'redo', 'download', 'print', 'share', 'library'],
   esign: ['select', 'hand', 'sign', 'forms', 'prepare', 'stamp', 'certify', 'spacer', 'view', 'undo', 'redo', 'download', 'print', 'share'],
-  review: ['select', 'hand', 'markup', 'draw', 'shapes', 'note', 'comment', 'measure', 'stamp', 'spacer', 'view', 'undo', 'redo', 'search', 'print', 'share'],
-  protect: ['select', 'hand', 'redact', 'sign', 'certify', 'spacer', 'view', 'undo', 'redo', 'search', 'download', 'print'],
+  review: ['select', 'hand', 'markup', 'draw', 'shapes', 'note', 'comment', 'measure', 'stamp', 'spacer', 'view', 'undo', 'redo', 'print', 'share'],
+  protect: ['select', 'hand', 'redact', 'sign', 'certify', 'spacer', 'view', 'undo', 'redo', 'download', 'print'],
 }
 
 /** Items on the bar and in More tools for a config, optionally narrowed by a mode tab's set. */

@@ -1738,3 +1738,102 @@ def test_edit_path_keeps_the_clip_it_set(client):
     pix = out[0].get_pixmap(alpha=False, clip=pymupdf.Rect(160, 160, 180, 180))
     # the blue square is still clipped away (white), exactly as before the edit
     assert pix.pixel(10, 10) == (255, 255, 255)
+
+
+# ---- added text: turned and mirrored (angle / flip_h / flip_v) -------------------------------
+
+
+def _blank_pdf(rotation: int = 0) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page(width=400, height=400)
+    if rotation:
+        page.set_rotation(rotation)
+    return doc.tobytes()
+
+
+_TURN_TEXT = {"page": 1, "rect": [100, 180, 300, 220], "text": "HELLO TURNED", "font_size": 20}
+
+
+def _words(page: pymupdf.Page) -> dict[str, tuple[float, float, float, float]]:
+    return {w[4]: tuple(w[:4]) for w in page.get_text("words")}
+
+
+def _ink_box(page: pymupdf.Page) -> pymupdf.Rect:
+    """Bounding box of the non-white pixels of ``page`` rendered at 72 dpi."""
+    pix = page.get_pixmap(alpha=False)
+    xs, ys = [], []
+    for y in range(0, pix.height, 2):
+        for x in range(0, pix.width, 2):
+            if sum(pix.pixel(x, y)) < 600:
+                xs.append(x)
+                ys.append(y)
+    assert xs, "nothing was drawn"
+    return pymupdf.Rect(min(xs), min(ys), max(xs), max(ys))
+
+
+def test_baked_text_turned_clockwise_stays_extractable(client):
+    fid = upload(client, _blank_pdf())["file_id"]
+    res = _apply(client, fid, [{"type": "text", **_TURN_TEXT, "align": "center", "angle": 30}])
+    page = open_out(client, res)[0]
+    words = _words(page)
+    assert set(words) == {"HELLO", "TURNED"}, words
+    hello, turned = words["HELLO"], words["TURNED"]
+    # turned clockwise: the line runs down to the right
+    assert turned[0] > hello[0] and turned[1] > hello[1] + 15
+    # the turned box keeps the centre of the requested box (centred text)
+    ink = _ink_box(page)
+    assert abs((ink.x0 + ink.x1) / 2 - 200) < 12 and abs((ink.y0 + ink.y1) / 2 - 200) < 12
+
+
+def test_baked_text_mirrored(client):
+    fid = upload(client, _blank_pdf())["file_id"]
+    plain = _words(open_out(client, _apply(client, fid, [{"type": "text", **_TURN_TEXT}]))[0])
+    flipped = _words(open_out(client, _apply(client, fid, [{"type": "text", **_TURN_TEXT, "flip_h": True}]))[0])
+    # left-right mirror inside the box: the first word is now on the right, same line
+    assert flipped["HELLO"][0] > flipped["TURNED"][0]
+    assert flipped["HELLO"][2] == pytest.approx(300 - (plain["HELLO"][0] - 100), abs=2)
+    assert flipped["HELLO"][1] == pytest.approx(plain["HELLO"][1], abs=1)
+    upside = _words(open_out(client, _apply(client, fid, [{"type": "text", **_TURN_TEXT, "flip_v": True}]))[0])
+    # top-bottom mirror: the line moves to the bottom of the box, reading order unchanged
+    assert upside["HELLO"][0] < upside["TURNED"][0]
+    assert upside["HELLO"][3] > plain["HELLO"][3] + 3
+
+
+def test_turned_text_box_annotation_matches_baked_text(client):
+    fid = upload(client, _blank_pdf())["file_id"]
+    for transform in ({"angle": 30}, {"angle": -45, "flip_h": True}, {"flip_v": True}):
+        res = _apply(client, fid, [{"type": "freetext", **_TURN_TEXT, **transform}])
+        assert not res["warnings"], res["warnings"]
+        page = open_out(client, res)[0]
+        annots = list(page.annots())
+        assert len(annots) == 1 and annots[0].type[1] == "FreeText"
+        a = annots[0]
+        assert a.info["content"] == "HELLO TURNED"
+        ap = page.parent.xref_get_key(a.xref, "AP/N")
+        matrix = page.parent.xref_get_key(int(ap[1].split()[0]), "Matrix")[1]
+        assert matrix != "[1 0 0 1 0 0]"
+        # the annotation's rect is the turned box's bounding box, same centre
+        c = (a.rect.tl + a.rect.br) / 2
+        assert c.x == pytest.approx(200, abs=0.5) and c.y == pytest.approx(200, abs=0.5)
+        # and it renders like the same text written into the page
+        baked = open_out(client, _apply(client, fid, [{"type": "text", **_TURN_TEXT, **transform}]))[0]
+        ink_a, ink_b = _ink_box(page), _ink_box(baked)
+        assert all(abs(u - v) <= 4 for u, v in zip(ink_a, ink_b, strict=True)), (transform, ink_a, ink_b)
+
+
+def test_turned_text_on_rotated_page(client):
+    fid = upload(client, _blank_pdf(rotation=90))["file_id"]
+    res = _apply(client, fid, [{"type": "text", **_TURN_TEXT, "angle": 15}])
+    page = open_out(client, res)[0]
+    assert {"HELLO", "TURNED"} <= set(_words(page))
+    # a turned text box on a rotated page is written into the page (with a warning)
+    res = _apply(client, fid, [{"type": "freetext", **_TURN_TEXT, "angle": 15}])
+    assert any("page content" in w for w in res["warnings"])
+    page = open_out(client, res)[0]
+    assert not list(page.annots()) and {"HELLO", "TURNED"} <= set(_words(page))
+
+
+def test_text_angle_is_validated(client):
+    fid = upload(client, _blank_pdf())["file_id"]
+    r = client.post("/api/edit/apply", json={"file_id": fid, "ops": [{"type": "text", **_TURN_TEXT, "angle": 720}]})
+    assert r.status_code == 422

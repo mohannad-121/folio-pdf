@@ -5,7 +5,7 @@
  * on top; the content panel's hovered / selected object is outlined here.
  */
 import clsx from 'clsx'
-import { Check, ExternalLink, StickyNote, Trash2, X } from 'lucide-react'
+import { Check, ExternalLink, FlipHorizontal2, FlipVertical2, RotateCcw, StickyNote, Trash2, X } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { downloadUrl } from '../../lib/api'
 import { clampRect, cssRectToPdf, cssToPdf, normRect, pdfRectToCss, pdfToCss, roundRect, type CssRect, type PageGeom } from '../coords'
@@ -16,10 +16,11 @@ import { opFontCss } from '../fonts'
 import { continueList } from '../textedit'
 import { ExistingImageFrame, ImageEditPreview } from './ImageEditor'
 import { NO_SNAP, type Snapper } from '../snap'
-import type { EditOp, FieldType, PendingOp, PointT, RectT } from '../types'
+import type { EditOp, FieldType, PendingOp, PointT, RectT, TextTransform } from '../types'
 import { usePageSnapper } from '../hooks/usePageSnapper'
 import { MeasureShape } from './MeasureLayer'
 import { placeLibraryStamp } from '../stampActions'
+import { rememberSignatureSize, signatureSize } from '../signatureSize'
 import { useT } from '../../lib/i18n'
 
 // Mode layers, loaded on first use (they are only needed while their tool is active).
@@ -259,8 +260,13 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
       return
     }
     const aspect = sig.aspect ?? 3
-    const w = s.signPlacement === 'initials' ? 60 : Math.min(180, geom.width * 0.4)
-    const h = w / aspect
+    // The size this signature was last resized to, else the default (bounded to the page).
+    const saved = signatureSize(sig.file_id)
+    let w = saved ? saved.w : s.signPlacement === 'initials' ? 60 : Math.min(180, geom.width * 0.4)
+    let h = saved ? saved.h : w / aspect
+    const fit = Math.min(1, (geom.width * 0.95) / w, (geom.height * 0.95) / h)
+    w *= fit
+    h *= fit
     const rect = clampRect(geom, roundRect([pdfP[0] - w / 2, pdfP[1] - h / 2, pdfP[0] + w / 2, pdfP[1] + h / 2]))
     s.addOp({ type: 'signature', page, rect, image_file_id: sig.file_id })
   }
@@ -493,24 +499,52 @@ function DraftView({ draft }: { draft: Draft }) {
 
 // ---- a single pending op -------------------------------------------------------
 
+/** Added text (box or baked): corner drags scale the font, and it can be rotated and flipped. */
+function isTextOp(op: EditOp): op is Extract<EditOp, { type: 'text' | 'freetext' }> {
+  return op.type === 'text' || op.type === 'freetext'
+}
+
 function OpView({ po, geom, selected, interactive, snap = NO_SNAP }: { po: PendingOp; geom: PageGeom; selected: boolean; interactive: boolean; snap?: Snapper }) {
   const [draftOp, setDraftOp] = useState<EditOp | null>(null)
   const dragRef = useRef<{ start: PointT; moved: boolean } | null>(null)
+  const editing = useViewer((s) => s.editingOpId === po.id)
   const onResize = useCallback(
-    (r: CssRect, commit: boolean) => {
+    (r: CssRect, commit: boolean, scaled: boolean) => {
       const rect = cssRectToPdf(geom, r)
+      let next = resizeOp(po.op, rect)
+      // Corner drags of added text scale the text with the box (like a picture); edges only move the box edges.
+      if (scaled && isTextOp(po.op) && isTextOp(next)) {
+        const b = opBounds(po.op)
+        const before = b ? pdfRectToCss(geom, b).width : 0
+        if (before > 0) next = { ...next, font_size: Math.min(500, Math.max(2, Math.round(po.op.font_size * (r.width / before) * 10) / 10)) }
+      }
       if (commit) {
         setDraftOp(null)
-        useViewer.getState().updateOp(po.id, (cur) => resizeOp(cur, rect))
-      } else setDraftOp(resizeOp(po.op, rect))
+        useViewer.getState().updateOp(po.id, () => next)
+        // The next signature placed with this image gets this size.
+        if (next.type === 'signature') rememberSignatureSize(next.image_file_id, next.rect[2] - next.rect[0], next.rect[3] - next.rect[1])
+      } else setDraftOp(next)
     },
     [geom, po],
+  )
+  const onRotate = useCallback(
+    (deg: number, commit: boolean) => {
+      if (!isTextOp(po.op)) return
+      const next = { ...po.op, angle: deg || undefined }
+      if (commit) {
+        setDraftOp(null)
+        useViewer.getState().updateOp(po.id, () => next)
+      } else setDraftOp(next)
+    },
+    [po],
   )
   const op = draftOp ?? po.op
   const bounds = opBounds(op)
   if (!bounds) return null
   const movable = interactive && canMove(po.op)
   const resizable = interactive && canResize(po.op) && selected
+  const text = isTextOp(op)
+  const angle = text ? (op.angle ?? 0) : 0
   const pad = op.type === 'measure' ? 14 : op.type === 'ink' || op.type === 'line' || op.type === 'arrow' ? ('width' in op ? op.width * geom.scale : 2) + 2 : 0
   const css = pdfRectToCss(geom, bounds)
   const box: CssRect = { left: css.left - pad, top: css.top - pad, width: css.width + pad * 2, height: css.height + pad * 2 }
@@ -534,7 +568,7 @@ function OpView({ po, geom, selected, interactive, snap = NO_SNAP }: { po: Pendi
     d.moved = true
     let sdx = dx
     let sdy = dy
-    if (snap.active && !e.altKey) {
+    if (snap.active && !e.altKey && !angle) {
       // Snap the nearest edge (or the centre) of the object's box to a guide or the grid.
       const c = pdfRectToCss(geom, opBounds(po.op) ?? [0, 0, 0, 0])
       const l = c.left + dx
@@ -559,34 +593,150 @@ function OpView({ po, geom, selected, interactive, snap = NO_SNAP }: { po: Pendi
     if (op.type === 'text' || op.type === 'freetext' || op.type === 'note' || op.type === 'link' || op.type === 'replace_text') useViewer.getState().setEditingOpId(po.id)
   }
 
+  const keepAspect = (op.type === 'image' && op.keep_proportion !== false) || op.type === 'signature' || text
+  return (
+    <>
+      <div
+        className={clsx('v-op', movable && 'movable', selected && 'selected')}
+        style={{ left: box.left, top: box.top, width: box.width, height: box.height, transform: angle ? `rotate(${angle}deg)` : undefined }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onDoubleClick={onDoubleClick}
+        data-op-id={po.id}
+        data-angle={angle || undefined}
+      >
+        <OpBody op={op} geom={geom} box={box} pad={pad} id={po.id} selected={selected} />
+        {resizable && <Handles box={box} angle={angle} onResize={onResize} snap={snap} keepAspect={keepAspect} cornersOnly={op.type === 'signature'} />}
+        {resizable && text && !editing && <RotateHandle angle={angle} onRotate={onRotate} />}
+      </div>
+      {resizable && text && !editing && !draftOp && <TextActions id={po.id} op={op} box={box} angle={angle} />}
+    </>
+  )
+}
+
+/** Drag to turn added text about its centre; Shift snaps to 15° steps. */
+function RotateHandle({ angle, onRotate }: { angle: number; onRotate: (deg: number, commit: boolean) => void }) {
+  const tr = useT()
+  const centre = useRef<{ x: number; y: number } | null>(null)
+  const [live, setLive] = useState<number | null>(null)
+  const calc = (e: React.PointerEvent): number => {
+    const c = centre.current ?? { x: e.clientX, y: e.clientY - 1 }
+    let a = (Math.atan2(e.clientY - c.y, e.clientX - c.x) * 180) / Math.PI + 90
+    if (e.shiftKey) a = Math.round(a / 15) * 15
+    else {
+      a = Math.round(a * 10) / 10
+      // A little stickiness at the right angles.
+      const near = Math.round(a / 90) * 90
+      if (Math.abs(a - near) < 2) a = near
+    }
+    a = ((((a + 180) % 360) + 360) % 360) - 180
+    return a === -180 ? 180 : a
+  }
+  return (
+    <>
+      <span aria-hidden className="pointer-events-none absolute left-1/2 top-[-22px] h-[18px] w-px -translate-x-1/2 bg-brand-500" />
+      <div
+        role="slider"
+        aria-label={tr('viewer.overlayLayer.rotateText')}
+        aria-valuemin={-180}
+        aria-valuemax={180}
+        aria-valuenow={Math.round(angle)}
+        tabIndex={-1}
+        title={tr('viewer.overlayLayer.rotateTextHint')}
+        data-rotate-handle
+        className="absolute left-1/2 top-[-30px] z-[3] size-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-brand-600 bg-white shadow active:cursor-grabbing"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          e.preventDefault()
+          const el = e.currentTarget.parentElement
+          if (!el) return
+          const r = el.getBoundingClientRect()
+          centre.current = { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (!centre.current) return
+          const a = calc(e)
+          setLive(a)
+          onRotate(a, false)
+        }}
+        onPointerUp={(e) => {
+          if (!centre.current) return
+          const a = calc(e)
+          centre.current = null
+          setLive(null)
+          onRotate(a, true)
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      />
+      {live != null && (
+        <span className="pointer-events-none absolute left-1/2 top-[-52px] rounded bg-neutral-900 px-1.5 py-0.5 text-[10px] tabular-nums text-white" style={{ transform: `translateX(-50%) rotate(${-live}deg)` }}>
+          {Math.round(live)}°
+        </span>
+      )}
+    </>
+  )
+}
+
+/** The overlay stretches every svg over its box (`.v-overlay svg`); toolbar icons keep their size. */
+const ICON_STYLE: CSSProperties = { position: 'static', width: 15, height: 15 }
+
+/** Small toolbar under a selected text box: flip it, or undo its rotation. */
+function TextActions({ id, op, box, angle }: { id: string; op: Extract<EditOp, { type: 'text' | 'freetext' }>; box: CssRect; angle: number }) {
+  const tr = useT()
+  const rad = (angle * Math.PI) / 180
+  // Below the rotated box's bounding box.
+  const halfH = Math.abs((box.width / 2) * Math.sin(rad)) + Math.abs((box.height / 2) * Math.cos(rad))
+  const cx = box.left + box.width / 2
+  const top = box.top + box.height / 2 + halfH + 8
+  const set = (patch: TextTransform) => useViewer.getState().updateOp(id, (cur) => ({ ...cur, ...patch }) as EditOp)
+  const btn = 'grid size-7 place-items-center rounded-md hover:bg-neutral-100 aria-pressed:bg-brand-50 aria-pressed:text-brand-700 dark:hover:bg-neutral-800 dark:aria-pressed:bg-brand-900/40 dark:aria-pressed:text-brand-200'
   return (
     <div
-      className={clsx('v-op', movable && 'movable', selected && 'selected')}
-      style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onDoubleClick={onDoubleClick}
-      data-op-id={po.id}
+      data-selection-popover
+      data-text-actions
+      role="toolbar"
+      aria-label={tr('viewer.overlayLayer.textActions')}
+      className="v-fade-in absolute z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-neutral-200 bg-white p-0.5 text-neutral-700 shadow-lg dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+      style={{ left: cx, top }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
     >
-      <OpBody op={op} geom={geom} box={box} pad={pad} id={po.id} selected={selected} />
-      {resizable && <Handles box={box} onResize={onResize} snap={snap} keepAspect={(op.type === 'image' && op.keep_proportion !== false) || op.type === 'signature'} />}
+      <button type="button" className={btn} aria-pressed={!!op.flip_h} aria-label={tr('viewer.overlayLayer.flipHorizontal')} title={tr('viewer.overlayLayer.flipHorizontal')} onClick={() => set({ flip_h: !op.flip_h || undefined })}>
+        <FlipHorizontal2 size={15} style={ICON_STYLE} />
+      </button>
+      <button type="button" className={btn} aria-pressed={!!op.flip_v} aria-label={tr('viewer.overlayLayer.flipVertical')} title={tr('viewer.overlayLayer.flipVertical')} onClick={() => set({ flip_v: !op.flip_v || undefined })}>
+        <FlipVertical2 size={15} style={ICON_STYLE} />
+      </button>
+      {!!angle && (
+        <button type="button" className={btn} aria-label={tr('viewer.overlayLayer.resetRotation')} title={tr('viewer.overlayLayer.resetRotation')} onClick={() => set({ angle: undefined })}>
+          <RotateCcw size={15} style={ICON_STYLE} />
+        </button>
+      )}
     </div>
   )
 }
 
-function Handles({ box, onResize, snap, keepAspect = false }: { box: CssRect; onResize: (r: CssRect, commit: boolean) => void; snap: Snapper; keepAspect?: boolean }) {
+function Handles({ box, angle = 0, onResize, snap, keepAspect = false, cornersOnly = false }: { box: CssRect; angle?: number; onResize: (r: CssRect, commit: boolean, scaled: boolean) => void; snap: Snapper; keepAspect?: boolean; cornersOnly?: boolean }) {
   const start = useRef<{ x: number; y: number; box: CssRect; dir: string } | null>(null)
   const onDown = (dir: string) => (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation()
     start.current = { x: e.clientX, y: e.clientY, box, dir }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
-  const compute = (e: React.PointerEvent): CssRect | null => {
+  const compute = (e: React.PointerEvent): { r: CssRect; scaled: boolean } | null => {
     const s = start.current
     if (!s) return null
-    const dx = e.clientX - s.x
-    const dy = e.clientY - s.y
+    const rad = (angle * Math.PI) / 180
+    const cos = Math.cos(rad)
+    const sin = Math.sin(rad)
+    // The pointer moved on screen; the box edges move along the (rotated) box's own axes.
+    const sx = e.clientX - s.x
+    const sy = e.clientY - s.y
+    const dx = sx * cos + sy * sin
+    const dy = -sx * sin + sy * cos
     let { left, top, width, height } = s.box
     if (s.dir.includes('w')) {
       left += dx
@@ -598,7 +748,7 @@ function Handles({ box, onResize, snap, keepAspect = false }: { box: CssRect; on
       height -= dy
     }
     if (s.dir.includes('s')) height += dy
-    if (snap.active && !e.altKey) {
+    if (snap.active && !e.altKey && !angle) {
       // Box coordinates are relative to the page overlay, like the snapper's.
       if (s.dir.includes('w')) {
         const d = snap.adjust('x', [left])
@@ -621,29 +771,37 @@ function Handles({ box, onResize, snap, keepAspect = false }: { box: CssRect; on
       if (s.dir.includes('n')) top = s.box.top + s.box.height - 4
       height = 4
     }
-    // Corner drags keep the proportions of images (Shift toggles it for everything else).
-    if (s.dir.length === 2 && keepAspect !== e.shiftKey && s.box.width > 0 && s.box.height > 0) {
+    // Corner drags keep the proportions of images, signatures and text (Shift toggles it).
+    const scaled = s.dir.length === 2 && keepAspect !== e.shiftKey && s.box.width > 0 && s.box.height > 0
+    if (scaled) {
       const aspect = s.box.width / s.box.height
       if (width / height > aspect) width = height * aspect
       else height = width / aspect
       if (s.dir.includes('w')) left = s.box.left + s.box.width - width
       if (s.dir.includes('n')) top = s.box.top + s.box.height - height
     }
-    return { left, top, width, height }
+    if (angle) {
+      // Turned about its centre: keep the opposite corner / edge where it is on screen.
+      const vx = left + width / 2 - (s.box.left + s.box.width / 2)
+      const vy = top + height / 2 - (s.box.top + s.box.height / 2)
+      left += cos * vx - sin * vy - vx
+      top += sin * vx + cos * vy - vy
+    }
+    return { r: { left, top, width, height }, scaled }
   }
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = compute(e)
-    if (r) onResize(r, false)
+    const c = compute(e)
+    if (c) onResize(c.r, false, c.scaled)
   }
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = compute(e)
+    const c = compute(e)
     start.current = null
-    if (r) onResize(r, true)
+    if (c) onResize(c.r, true, c.scaled)
   }
   return (
     <>
-      {['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((d) => (
-        <div key={d} className={clsx('v-handle', d)} onPointerDown={onDown(d)} onPointerMove={onMove} onPointerUp={onUp} />
+      {(cornersOnly ? ['nw', 'ne', 'se', 'sw'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']).map((d) => (
+        <div key={d} className={clsx('v-handle', d)} data-handle={d} onPointerDown={onDown(d)} onPointerMove={onMove} onPointerUp={onUp} />
       ))}
     </>
   )
@@ -904,8 +1062,9 @@ function TextBody({ op, id, scale }: { op: Extract<EditOp, { type: 'text' | 'fre
       />
     )
   }
+  const flip = op.flip_h || op.flip_v ? `scale(${op.flip_h ? -1 : 1}, ${op.flip_v ? -1 : 1})` : undefined
   return (
-    <div className={clsx('absolute inset-0 overflow-hidden whitespace-pre-wrap break-words', op.type === 'freetext' && 'bg-white/70', !op.text && 'text-neutral-400')} style={common}>
+    <div className={clsx('absolute inset-0 overflow-hidden whitespace-pre-wrap break-words', op.type === 'freetext' && 'bg-white/70', !op.text && 'text-neutral-400')} style={{ ...common, transform: flip }}>
       {op.text || tr('viewer.overlayLayer.doubleClickToEdit')}
     </div>
   )

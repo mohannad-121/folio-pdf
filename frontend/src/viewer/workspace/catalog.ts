@@ -100,7 +100,20 @@ export const EXTRA_TOOLS: WsTool[] = [
   { id: 'sanitize', get label() { return translate('viewer.workspace.catalog.removeHiddenInformation') }, get desc() { return translate('viewer.workspace.catalog.stripMetadataScriptsAttachmentsAnd') }, icon: 'ShieldCheck', category: 'security', section: 'protect', action: { kind: 'doc', tools: ['sanitize'], result: 'replace' } },
 ]
 
-const ALL_ROWS: Record<string, WsTool> = Object.fromEntries([...WORKSPACE_TOOLS, ...EXTRA_TOOLS].map((t) => [t.id, t]))
+/**
+ * Rarely used document panels. Each opens on its own (title + close) in the document side panel;
+ * this list (All tools > View more, and the Find box) is their one entry point.
+ */
+export const PANEL_TOOLS: WsTool[] = [
+  { id: 'panel-destinations', get label() { return translate('sb.destinations') }, get desc() { return translate('viewer.workspace.catalog.panelDestinationsDesc') }, icon: 'Signpost', category: 'edit', section: 'pages', action: { kind: 'sidebar', tab: 'destinations' }, keywords: 'named destination anchor jump target' },
+  { id: 'panel-articles', get label() { return translate('viewer.sidebar.articles') }, get desc() { return translate('viewer.workspace.catalog.panelArticlesDesc') }, icon: 'Newspaper', category: 'edit', section: 'pages', action: { kind: 'sidebar', tab: 'articles' }, keywords: 'article thread beads columns reading' },
+  { id: 'panel-media', get label() { return translate('viewer.sidebar.media') }, get desc() { return translate('viewer.workspace.catalog.panelMediaDesc') }, icon: 'Clapperboard', category: 'edit', section: 'pages', action: { kind: 'sidebar', tab: 'media' }, keywords: 'video audio sound movie rich media' },
+  { id: 'panel-content', get label() { return translate('viewer.sidebar.content') }, get desc() { return translate('viewer.workspace.catalog.panelContentDesc') }, icon: 'PencilRuler', category: 'production', section: 'pages', action: { kind: 'sidebar', tab: 'content' }, keywords: 'content tree objects structure marked' },
+  { id: 'panel-spelling', get label() { return translate('sb.spelling') }, get desc() { return translate('viewer.workspace.catalog.panelSpellingDesc') }, icon: 'SpellCheck', category: 'review', section: 'pages', action: { kind: 'sidebar', tab: 'spelling' }, keywords: 'spell check typo dictionary' },
+  { id: 'panel-javascript', get label() { return translate('viewer.sidebar.javascript') }, get desc() { return translate('viewer.workspace.catalog.panelJavascriptDesc') }, icon: 'Braces', category: 'automate', section: 'pages', action: { kind: 'sidebar', tab: 'javascript' }, keywords: 'javascript js console script debugger' },
+]
+
+const ALL_ROWS: Record<string, WsTool> = Object.fromEntries([...WORKSPACE_TOOLS, ...EXTRA_TOOLS, ...PANEL_TOOLS].map((t) => [t.id, t]))
 
 /** Rows of each mode tab ('all' lists WORKSPACE_TOOLS by section). */
 export const GROUP_TOOLS: Record<Exclude<WsGroup, 'all'>, string[]> = {

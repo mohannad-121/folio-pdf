@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { AlertTriangle, CheckCircle2, CloudDownload, FileUp, Globe, Info, Library, Lock, ShieldCheck, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CloudDownload, FileUp, Globe, Info, Library, Lock, X, XCircle } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -42,7 +42,7 @@ import WhatsNewDialog from './components/WhatsNewDialog'
 import { btnCls, btnPrimaryCls, inputCls, Spinner } from './components/ui'
 import { applyDeepLink, deepLinkVersion, parseDeepLink, queueDeepLink, stripDeepLink, subscribeDeepLinks, takeDeepLink } from './deepLink'
 import { desktopBridge } from './desktop'
-import { setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
+import { adoptSavedDocument, currentIdOf, setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
 import { useClipboard } from './hooks/useClipboard'
 import { runCommand, useKeyboardShortcuts, useTabShortcuts } from './hooks/useKeyboardShortcuts'
 import { useOpenDocuments } from './hooks/useOpenDocuments'
@@ -105,6 +105,9 @@ const menuActions = {
   print: () => useViewer.getState().setDialog('print'),
 }
 
+/** Saved edits that change the page list or page geometry (the view scrolls back to the current page). */
+const PAGE_LAYOUT_OPS = new Set<string>(['delete_page', 'insert_blank_page', 'move_page', 'reorder_pages', 'rotate_page', 'crop_page'])
+
 const TOOL_MODES: Record<string, Mode> = {
   edit: 'select',
   view: 'select',
@@ -148,7 +151,10 @@ function restoreTabsOnce() {
  */
 export default function ViewerPage() {
   const tr = useT()
-  const { fileId } = useParams()
+  const { fileId: routeId } = useParams()
+  // The document the route names, or the version its tab has moved to since (Save, server changes):
+  // the URL catches up a moment later, and the viewer must not unmount meanwhile.
+  const fileId = routeId ? currentIdOf(routeId) : routeId
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -618,16 +624,30 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         if (Array.isArray(failed) && failed.length) warnings.push(tr('viewer.viewerPage.lengthOperationSCouldNot', { length: failed.length }))
       }
       const oldId = s.fileId
+      const store = docStore(oldId)
       // Bookmarks and the current page follow their pages when the save deleted or moved some.
-      const mapPage = pageMapAfterSave(serializeOps(s.ops), s.info?.page_count ?? 0)
-      markSavedMeasurements(docStore(s.fileId), s.ops.map((p) => p.id))
-      s.clearEdits()
-      // The tab now shows the saved file (same position, same view, same bookmarks).
-      useShell.getState().replaceTab(oldId, fid, mapPage)
+      const savedOps = serializeOps(s.ops)
+      const mapPage = pageMapAfterSave(savedOps, s.info?.page_count ?? 0)
+      markSavedMeasurements(store, s.ops.map((p) => p.id))
+      const rescroll = savedOps.some((op) => PAGE_LAYOUT_OPS.has(op.type))
+      let swapped = false
+      if (store) {
+        // The saved file replaces the document in place: no reload, same scroll, zoom, panels and tool.
+        try {
+          await adoptSavedDocument(store, oldId, fid, { savedOpIds: new Set(s.ops.map((p) => p.id)), savedFields: s.newFields, mapPage, rescroll })
+          swapped = true
+        } catch {
+          swapped = false
+        }
+      }
+      if (!swapped) {
+        // Could not load the saved file here: reopen the tab on it (shows the loading state).
+        s.clearEdits()
+        useShell.getState().replaceTab(oldId, fid, mapPage)
+        if (useShell.getState().activeId === fid) navigate(`/view/${fid}${window.location.search}`, { replace: true })
+      }
       const next = docStore(fid)?.getState()
       for (const w of warnings) next?.notify('warning', w)
-      // Only follow the saved file in the URL if the user is still on this tab.
-      if (useShell.getState().activeId === fid) navigate(`/view/${fid}${window.location.search}`, { replace: true })
       // A document from the library gets a new version ("Saved to Library vN"), else "Saved".
       const inLibrary = !!useShell.getState().tabs.find((tb) => tb.fileId === fid)?.library
       if (!inLibrary) next?.notify('success', 'Saved')
@@ -761,7 +781,7 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
   const sideOk = mode !== 'organize' && !reflow
   return (
     <div className="flex h-full flex-col bg-neutral-100 dark:bg-neutral-900">
-      {!presenting && <WorkspaceHeader onShare={actions.share} />}
+      {!presenting && <WorkspaceHeader />}
       <Toolbar actions={actions} />
       {dialog === 'readaloud' && <ReadAloud onClose={() => useViewer.getState().setDialog(null)} />}
       <SecurityBanners fileId={fileId} security={security} />
@@ -774,7 +794,6 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
         <div className="relative min-w-0 flex-1" dir="ltr">
           {center}
           <OriginChip />
-          <TrustManagerButton />
         </div>
         {/* Right: document panels (comments, bookmarks, pages...), properties and the rail that toggles them. */}
         {sidebarOpen && sideOk && <Sidebar />}
@@ -839,22 +858,6 @@ function policyBlocks(sec: DocumentSecurity | null): boolean {
 /** Opens the Trust Manager: Ctrl+Alt+T, or `window.dispatchEvent(new Event('folio:trust-manager'))`
  * from any menu (the desktop shell and the toolbar's preferences use the event). */
 const TRUST_MANAGER_EVENT = 'folio:trust-manager'
-
-/** Always-available entry to viewer security preferences (sites, folders, attachment types, JS). */
-function TrustManagerButton() {
-  const tr = useT()
-  return (
-    <button
-      type="button"
-      onClick={() => useShell.getState().setTrustManagerOpen(true)}
-      aria-label={tr('viewer.viewerPage.trustManagerSecurityPreferencesCtrl')}
-      title={tr('viewer.viewerPage.trustManagerTrustedSitesFolders')}
-      className="absolute bottom-3 start-3 z-20 grid size-8 place-items-center rounded-full border border-neutral-200 bg-white/90 text-neutral-500 shadow-sm backdrop-blur hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-neutral-700 dark:bg-neutral-900/90 dark:text-neutral-400 dark:hover:text-brand-300"
-    >
-      <ShieldCheck size={15} />
-    </button>
-  )
-}
 
 /** Viewer preferences > Trust Manager (opened through the shell store). */
 function TrustManagerHost() {

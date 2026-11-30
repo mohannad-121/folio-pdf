@@ -22,6 +22,7 @@ import datetime as _dt
 import html
 import io
 import json
+import math
 import os
 import re
 import statistics
@@ -1286,6 +1287,11 @@ class FreeTextOp(_PageOp):
     # a downloaded (``gf-<id>``) or bundled font: the annotation's appearance embeds it, see
     # _freetext_with_font; ``font`` stays the base-14 fallback other viewers use when they redraw it
     fontfile: BundledFontId | None = None
+    # turned ``angle`` degrees clockwise about the centre of ``rect`` (the unrotated box) and mirrored
+    # inside that box first (``flip_h`` left-right, ``flip_v`` top-bottom), see _text_transformed
+    angle: float = Field(default=0, ge=-360, le=360)
+    flip_h: bool = False
+    flip_v: bool = False
 
 
 class TextOp(_PageOp):
@@ -1305,6 +1311,11 @@ class TextOp(_PageOp):
     # (GET /api/edit/bundled-fonts); ``font`` is the base-14 fallback
     font_xref: int | None = Field(default=None, ge=1)
     fontfile: BundledFontId | None = None
+    # turned ``angle`` degrees clockwise about the centre of ``rect`` (the unrotated box) and mirrored
+    # inside that box first (``flip_h`` left-right, ``flip_v`` top-bottom), see _text_transformed
+    angle: float = Field(default=0, ge=-360, le=360)
+    flip_h: bool = False
+    flip_v: bool = False
 
 
 class ImageOp(_PageOp):
@@ -1910,14 +1921,18 @@ def _font_spec(op: FreeTextOp) -> dict[str, Any]:
                                   "bold", "italic", "underline", "strike", "fontfile"})  # fmt: skip
 
 
-def _draw_font_appearance(ctx: _Ctx, annot: pymupdf.Annot, op: FreeTextOp) -> bool:
+def _draw_font_appearance(ctx: _Ctx, annot: pymupdf.Annot, op: FreeTextOp, transform: bool = False) -> bool:
     """Replace ``annot``'s normal appearance with ``op.text`` set in ``op.fontfile`` (embedded).
 
     The text is laid out exactly like baked text (``_op_text``: fitting, bidi / Arabic shaping,
     underline) on a scratch page the size of the annotation, whose content stream and resources (the
     font) then become the appearance stream. Every viewer draws the stored appearance, so the font
     shows in pdf.js, Acrobat and the saved file; the annotation stays movable and deletable. Returns
-    False (with ctx warnings) when the font cannot draw the text: the base-14 appearance stays."""
+    False (with ctx warnings) when the font cannot draw the text: the base-14 appearance stays.
+
+    With ``transform`` the appearance is also turned / mirrored (``op.angle``, ``op.flip_h``,
+    ``op.flip_v``): its /Matrix carries the transformation and the annotation /Rect becomes the
+    bounding box of the turned box (same centre). Unrotated pages only."""
     from pymupdf import mupdf
 
     doc = annot.parent.parent
@@ -1944,14 +1959,16 @@ def _draw_font_appearance(ctx: _Ctx, annot: pymupdf.Annot, op: FreeTextOp) -> bo
             strike=op.strike,
             fontfile=op.fontfile,
         )
-        if _chosen_font_kwargs(tctx, tp, top) is None:
+        if op.fontfile and _chosen_font_kwargs(tctx, tp, top) is None:
             ctx.warnings.extend(tctx.warnings)
             return False
         fill, border = hex_to_rgb(op.fill_color), hex_to_rgb(op.border_color)
         if fill or border:
             tp.draw_rect(pymupdf.Rect(0.5, 0.5, w - 0.5, h - 0.5), color=border, fill=fill, width=1 if border else 0)
         _op_text(tctx, top)
-        ctx.warnings.extend(x for x in tctx.warnings if "overflow" in x)
+        # a turned box shows its text like the preview does (spilling past the box), as plain text boxes do
+        if not transform:
+            ctx.warnings.extend(x for x in tctx.warnings if "overflow" in x)
         content = tp.read_contents()
         tpdf = pymupdf._as_pdf_document(tmp)
         res = mupdf.pdf_dict_get(mupdf.pdf_load_object(tpdf, tp.xref), mupdf.pdf_new_name("Resources"))
@@ -1967,9 +1984,88 @@ def _draw_font_appearance(ctx: _Ctx, annot: pymupdf.Annot, op: FreeTextOp) -> bo
     doc.update_stream(ap_xref, content)
     doc.xref_set_key(ap_xref, "Resources", f"{res_xref} 0 R")
     doc.xref_set_key(ap_xref, "BBox", f"[0 0 {w:.4f} {h:.4f}]")
-    doc.xref_set_key(ap_xref, "Matrix", "[1 0 0 1 0 0]")
+    if transform:
+        m = _text_matrix(op)
+        doc.xref_set_key(ap_xref, "Matrix", f"[{m.a:.6f} {m.b:.6f} {m.c:.6f} {m.d:.6f} 0 0]")
+        page = annot.parent
+        box = _turned_bbox(rect, op.angle) * ~page.transformation_matrix  # PDF space
+        box.normalize()
+        doc.xref_set_key(annot.xref, "Rect", f"[{box.x0:.4f} {box.y0:.4f} {box.x1:.4f} {box.y1:.4f}]")
+    else:
+        doc.xref_set_key(ap_xref, "Matrix", "[1 0 0 1 0 0]")
     doc.xref_set_key(annot.xref, _FOLIO_FONT_KEY, pymupdf.get_pdf_str(json.dumps(_font_spec(op))))
     return True
+
+
+def _text_transformed(op: FreeTextOp | TextOp) -> bool:
+    """The added text is turned or mirrored (see FreeTextOp.angle)."""
+    return abs(op.angle % 360) > 0.01 or op.flip_h or op.flip_v
+
+
+def _text_matrix(op: FreeTextOp | TextOp) -> pymupdf.Matrix:
+    """Mirror, then turn ``op.angle`` degrees clockwise as seen on the page (PDF space is y-up, so the
+    rotation is mathematically negative). No translation: callers centre the result."""
+    return pymupdf.Matrix(-1 if op.flip_h else 1, 0, 0, -1 if op.flip_v else 1, 0, 0) * pymupdf.Matrix(-op.angle)
+
+
+def _turned_bbox(rect: pymupdf.Rect, angle: float) -> pymupdf.Rect:
+    """Bounding box of ``rect`` turned ``angle`` degrees about its centre."""
+    a = math.radians(angle)
+    w = rect.width * abs(math.cos(a)) + rect.height * abs(math.sin(a))
+    h = rect.width * abs(math.sin(a)) + rect.height * abs(math.cos(a))
+    c = (rect.tl + rect.br) / 2
+    return pymupdf.Rect(c.x - w / 2, c.y - h / 2, c.x + w / 2, c.y + h / 2)
+
+
+def _mirror_page(doc: pymupdf.Document, page: pymupdf.Page, flip_h: bool, flip_v: bool) -> None:
+    """Mirror everything drawn on ``page`` (a scratch page whose box starts at 0,0) inside its box."""
+    if not (flip_h or flip_v):
+        return
+    w, h = page.rect.width, page.rect.height
+    cm = f"{-1 if flip_h else 1} 0 0 {-1 if flip_v else 1} {w if flip_h else 0:.4f} {h if flip_v else 0:.4f} cm\n"
+    content = b"q\n" + cm.encode() + page.read_contents() + b"\nQ\n"
+    xref = doc.get_new_xref()
+    doc.update_object(xref, "<<>>")
+    doc.update_stream(xref, content)
+    page.set_contents(xref)
+
+
+def _op_text_turned(ctx: _Ctx, op: TextOp) -> None:
+    """Baked text turned / mirrored (``op.angle``, ``op.flip_h``, ``op.flip_v``).
+
+    The text is laid out upright on a scratch page the size of ``op.rect`` exactly like ``_op_text``
+    (fitting, fonts, shaping, underline), mirrored there, then placed with ``show_pdf_page``: the
+    turned box keeps the centre of ``rect`` and the text stays real (extractable) text in a form
+    XObject. The target page's own rotation is handled by show_pdf_page too."""
+    ctx.flush_redactions(op.page)
+    page = ctx.page(op.page)
+    rect = R(op.rect)
+    w, h = rect.width, rect.height
+    if w < 1 or h < 1:
+        ctx.warnings.append("text box is too small to turn; skipped")
+        return
+    src = pymupdf.open()
+    try:
+        sp = src.new_page(width=w, height=h)
+        sctx = _Ctx(src)
+        upright = op.model_copy(
+            update={"page": 1, "rect": (0, 0, w, h), "angle": 0, "flip_h": False, "flip_v": False, "font_xref": None}
+        )
+        fk: Any = _UNSET
+        if op.font_xref:
+            # the document's own font: loaded from this document, registered on the scratch page
+            saved, ctx.page_fonts = ctx.page_fonts, sctx.page_fonts
+            try:
+                fk = _embedded_font_kwargs(ctx, sp, op.font_xref, op.text)
+            finally:
+                ctx.page_fonts = saved
+        _op_text(sctx, upright, fk=fk)
+        ctx.warnings.extend(sctx.warnings)
+        _mirror_page(src, sp, op.flip_h, op.flip_v)
+        target = _turned_bbox(rect, op.angle)
+        page.show_pdf_page(to_page_space(page, target), src, 0, rotate=page.rotation - op.angle, overlay=True)
+    finally:
+        src.close()
 
 
 def _freetext_with_font(ctx: _Ctx, page: pymupdf.Page, op: FreeTextOp) -> bool:
@@ -2026,8 +2122,43 @@ def _freetext_with_font(ctx: _Ctx, page: pymupdf.Page, op: FreeTextOp) -> bool:
     return True
 
 
+def _freetext_turned(ctx: _Ctx, page: pymupdf.Page, op: FreeTextOp) -> bool:
+    """A turned / mirrored FreeText annotation: its appearance is drawn like a font appearance
+    (_draw_font_appearance) with the transformation in its /Matrix. Unrotated pages only; returns
+    False when it cannot be built (the caller writes the text into the page instead)."""
+    if page.rotation % 360:
+        return False
+    fam = font_style(styled_font(op.font, op.bold, op.italic))[0]
+    a = page.add_freetext_annot(
+        R(op.rect),
+        op.text,
+        fontsize=op.font_size,
+        fontname=fam,
+        text_color=hex_to_rgb(op.color),
+        fill_color=hex_to_rgb(op.fill_color),
+        border_color=hex_to_rgb(op.border_color),
+        align=align_code(op.align),
+    )
+    if op.opacity < 1:
+        a.set_opacity(op.opacity)
+    a.update()
+    try:
+        if _draw_font_appearance(ctx, a, op, transform=True):
+            return True
+    except Exception as e:  # noqa: BLE001 - fall back to baked text
+        ctx.warnings.append(f"turned text box appearance failed ({e})")
+    page.delete_annot(a)
+    return False
+
+
 def _op_freetext(ctx: _Ctx, op: FreeTextOp):
     page = ctx.page(op.page)
+    if _text_transformed(op):
+        if _freetext_turned(ctx, page, op):
+            return
+        ctx.warnings.append("a turned or mirrored text box was written into the page content")
+        _op_text_turned(ctx, _as_text_op(op))
+        return
     if op.fontfile and _freetext_with_font(ctx, page, op):
         return
     fontname = styled_font(op.font, op.bold, op.italic)
@@ -2088,13 +2219,41 @@ def _decorate_new_lines(
                     page.draw_line(start + shift, end + shift, color=rgb, width=width)
 
 
-def _op_text(ctx: _Ctx, op: TextOp):
+_UNSET: Any = object()
+
+
+def _as_text_op(op: FreeTextOp) -> TextOp:
+    return TextOp(
+        type="text",
+        page=op.page,
+        rect=op.rect,
+        text=op.text,
+        font_size=op.font_size,
+        color=op.color,
+        font=op.font,
+        align=op.align,
+        bold=op.bold,
+        italic=op.italic,
+        underline=op.underline,
+        strike=op.strike,
+        fontfile=op.fontfile,
+        angle=op.angle,
+        flip_h=op.flip_h,
+        flip_v=op.flip_v,
+    )
+
+
+def _op_text(ctx: _Ctx, op: TextOp, fk: Any = _UNSET):
+    if _text_transformed(op):
+        _op_text_turned(ctx, op)
+        return
     ctx.flush_redactions(op.page)
     page = ctx.page(op.page)
     clip = to_page_space(page, R(op.rect))
     before = _line_keys(page, clip) if op.underline or op.strike else set()
     rgb = hex_to_rgb(op.color)
-    fk = _chosen_font_kwargs(ctx, page, op)
+    if fk is _UNSET:
+        fk = _chosen_font_kwargs(ctx, page, op)
     _, warns = insert_fitted_text(
         page,
         R(op.rect),

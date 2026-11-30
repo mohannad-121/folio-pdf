@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom'
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '../../lib/tools'
 import { useViewer } from '../store'
 import { PanelLoading } from '../components/panelUi'
-import { catalogRows, CONVERT_TARGETS, GROUP_LABELS, OTHER_TARGETS, groupRows, rowById, searchRows, sectioned, type WsTool } from './catalog'
+import { catalogRows, CONVERT_TARGETS, GROUP_LABELS, OTHER_TARGETS, PANEL_TOOLS, groupRows, rowById, searchRows, sectioned, type WsTool } from './catalog'
 import { leavesDocument, rowActive, runRow } from './actions'
 import { PanelHeader, Tile } from './parts'
 import { PANEL_DEFAULT, PANEL_MAX, PANEL_MIN, useNarrow, useWorkspace } from './store'
@@ -213,9 +213,10 @@ function MoreList() {
   const pins = useWorkspace((s) => s.pins)
   const mode = useViewer((s) => s.mode)
   const all = useMemo(() => catalogRows(), [])
+  const searchable = useMemo(() => [...PANEL_TOOLS, ...all], [all])
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [])
-  const found = useMemo(() => (q.trim() ? searchRows(q, all, 200) : null), [q, all])
+  const found = useMemo(() => (q.trim() ? searchRows(q, searchable, 200) : null), [q, searchable])
   const byCat = useMemo(() => CATEGORY_ORDER.map((c) => ({ c, rows: all.filter((r) => r.category === c) })).filter((g) => g.rows.length), [all])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -254,8 +255,19 @@ function MoreList() {
             <p className="px-2 py-6 text-center text-xs text-neutral-500">{w('ws.noTools', 'No tools match “{q}”.', { q })}</p>
           )
         ) : (
-          byCat.map((g) => (
-            <section key={g.c} className="mt-2 first:mt-0">
+          <>
+          <section className="mt-0">
+            <h3 className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{w('ws.panelRows', 'Document panels')}</h3>
+            <ul className="flex flex-col gap-px">
+              {PANEL_TOOLS.map((r) => (
+                <li key={r.id}>
+                  <Row row={r} active={false} pinned={pins.includes(r.id)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+          {byCat.map((g) => (
+            <section key={g.c} className="mt-2">
               <h3 className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">{CATEGORY_LABELS[g.c]}</h3>
               <ul className="flex flex-col gap-px">
                 {g.rows.map((r) => (
@@ -265,7 +277,8 @@ function MoreList() {
                 ))}
               </ul>
             </section>
-          ))
+          ))}
+          </>
         )}
       </div>
     </div>

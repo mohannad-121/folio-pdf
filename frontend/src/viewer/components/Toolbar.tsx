@@ -5,12 +5,9 @@ import {
   AlignRight,
   ArrowLeft,
   ArrowUpRight,
-  BookmarkPlus,
   BookOpen,
   ShieldCheck,
   Camera,
-  Presentation as PresentationIcon,
-  TextInitial,
   Circle,
   Download,
   Ellipsis,
@@ -39,15 +36,12 @@ import {
   MessageSquarePlus,
   Minus,
   MousePointer2,
-  PanelLeft,
-  PanelRight,
   Pen,
   Printer,
   Redo2,
   Ruler,
   Save,
   Scissors,
-  Search,
   Settings2,
   Share2,
   Sparkles,
@@ -71,12 +65,11 @@ import { useShortcuts, useShortcutLabel, formatCombo, effectiveKeys, type Comman
 import { INK_COLORS, MARKUP_COLORS, stampSubtext, useDirtyCount, useViewer, type SnapshotDpi } from '../store'
 import { GROUP_LABELS, GROUP_TOOLBAR, TOOLBAR_META, splitToolbar, useToolbarConfig, type ToolbarItemId } from '../toolbarConfig'
 import { toolbarHint } from '../toolbarHints'
-import { useNarrow, useWorkspace } from '../workspace/store'
+import { useWorkspace } from '../workspace/store'
 import { useW } from '../workspace/text'
 import type { Align, MarkupType, Mode, ShapeType } from '../types'
 import { openFindReplace, openSpelling } from '../editing'
 import TextStyleControls from './TextStyleControls'
-import { enterPresentation } from '../presentation'
 import { PopoverButton } from './Popover'
 import { ColorSwatches, Divider, IconButton, Toggle, inputCls } from './ui'
 import ViewMenu, { ViewMenuContent } from './ViewMenu'
@@ -134,19 +127,14 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   const mode = useViewer((s) => s.mode)
   const markupType = useViewer((s) => s.markupType)
   const shapeType = useViewer((s) => s.shapeType)
-  const propsOpen = useViewer((s) => s.propsOpen)
   const canUndo = useViewer((s) => s.past.length > 0)
   const canRedo = useViewer((s) => s.future.length > 0)
   const hasForms = useViewer((s) => s.info?.has_forms ?? false)
   const readAloud = useViewer((s) => s.dialog === 'readaloud')
-  const reflow = useShell((s) => s.reflow)
   const assistantOpen = useShell((s) => s.assistant.open)
   const inLibrary = useShell((s) => !!s.tabs.find((tb) => tb.fileId === s.activeId)?.library)
   const overrides = useShortcuts((s) => s.overrides)
   const showLabels = useToolbarConfig((s) => s.showLabels)
-  const narrow = useNarrow()
-  // Wide windows: the panel collapses to an icon rail. Narrow windows: it is an overlay drawer.
-  const toolsShown = useWorkspace((s) => (narrow ? s.drawerOpen : !s.collapsed))
   const key = (id: CommandId) => keyOf(id, overrides)
   const v = useViewer.getState
 
@@ -199,8 +187,6 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
   })
 
   return {
-    // The left tools panel (the document panels open from the right rail).
-    sidebar: one({ key: 'sidebar', label: tx(t, 'ws.toolsPanel', 'Tools panel'), icon: <PanelLeft size={17} />, active: toolsShown, onClick: () => (narrow ? useWorkspace.getState().setDrawerOpen(!toolsShown) : useWorkspace.getState().setCollapsed(!toolsShown)) }),
     select: one(modeEntry('select', t('v.select'), <MousePointer2 size={17} />, 'tool-select')),
     hand: one(modeEntry('hand', t('v.pan'), <Hand size={17} />, 'tool-hand')),
     markup: {
@@ -247,9 +233,6 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
     certify: one(modeEntry('certify', t('v.certify'), <FileKey2 size={17} />, 'tool-certify')),
     organize: one(modeEntry('organize', t('v.organize'), <LayoutGrid size={17} />, 'tool-organize')),
     spacer: { entries: [], node: <span className="min-w-2 flex-1" aria-hidden /> },
-    present: one({ key: 'present', label: t('v.present'), icon: <PresentationIcon size={17} />, shortcut: key('present'), onClick: () => void enterPresentation() }),
-    reflow: one({ key: 'reflow', label: reflow ? t('v.reflowBack') : t('v.reflow'), icon: <TextInitial size={17} />, active: reflow, onClick: () => useShell.getState().setReflow(!reflow) }),
-    bookmark: one({ key: 'bookmark', label: t('v.bookmark'), icon: <BookmarkPlus size={17} />, shortcut: key('bookmark'), onClick: () => v().setDialog('bookmark') }),
     view: {
       entries: [{ key: 'view', label: t('v.viewOptions'), icon: <Eye size={17} />, onClick: () => undefined }],
       node: <ViewMenu desc={toolbarHint('view')} group={GROUP_LABELS.view} showLabel={showLabels} />,
@@ -257,13 +240,11 @@ function useItems(actions: ToolbarActions): Record<ToolbarItemId, ItemRender> {
     },
     undo: one({ key: 'undo', label: t('v.undo'), icon: <Undo2 size={17} />, shortcut: key('undo'), disabled: !canUndo, onClick: () => v().undo() }),
     redo: one({ key: 'redo', label: t('v.redo'), icon: <Redo2 size={17} />, shortcut: key('redo'), disabled: !canRedo, onClick: () => v().redo() }),
-    search: one({ key: 'search', label: t('v.search'), icon: <Search size={17} />, shortcut: key('find'), onClick: () => v().setSidebar(true, 'search') }),
     readaloud: one({ key: 'readaloud', label: t('v.readAloud'), icon: <Volume2 size={17} />, active: readAloud, onClick: () => v().setDialog(readAloud ? null : 'readaloud') }),
     info: one({ key: 'info', label: t('v.info'), icon: <Info size={17} />, onClick: () => v().setDialog('info') }),
     'open-url': one({ key: 'open-url', label: t('v.openUrl'), icon: <Globe size={17} />, shortcut: formatCombo('Ctrl+Shift+O'), onClick: () => useShell.getState().setUrlDialog({ initial: '' }) }),
     print: one({ key: 'print', label: t('v.print'), icon: <Printer size={17} />, shortcut: key('print'), onClick: actions.print }),
     download: one({ key: 'download', label: t('v.download'), icon: <Download size={17} />, shortcut: key('download'), onClick: actions.download }),
-    props: one({ key: 'props', label: t('v.props'), icon: <PanelRight size={17} />, active: propsOpen, onClick: () => v().setPropsOpen(!propsOpen) }),
     ai: one({ key: 'ai', label: t('svc.assistant'), icon: <Bot size={17} />, active: assistantOpen, disabled: !actions.toggleAssistant, onClick: actions.toggleAssistant ?? noop }),
     share: menu('share', t('svc.tbShare'), <Share2 size={17} />, [
       { key: 'share-link', label: t('svc.shareLink'), icon: <Share2 size={17} />, disabled: !actions.share, onClick: actions.share ?? noop },
@@ -327,10 +308,8 @@ export default function Toolbar({ actions }: { actions: ToolbarActions }) {
           )
         })}
         {!visible.includes('spacer') && <span className="min-w-2 flex-1" aria-hidden />}
-        {overflow.length > 0 && <MoreMenu ids={overflow} items={items} t={t} showLabel={showLabels} />}
-        <IconButton label={t('v.customize')} desc={toolbarHint('customize')} showLabel={showLabels} onClick={() => useViewer.getState().setDialog('customize-toolbar')}>
-          <Settings2 size={17} />
-        </IconButton>
+        {/* More tools also holds Customize toolbar, so it is always there. */}
+        <MoreMenu ids={overflow} items={items} t={t} showLabel={showLabels} />
         <HelpMenu t={t} shortcutsKey={keyOf('shortcuts', overrides)} showLabel={showLabels} />
         <button
           type="button"
@@ -447,7 +426,7 @@ function MoreMenu({ ids, items, t, showLabel }: { ids: ToolbarItemId[]; items: R
                 </Fragment>
               )
             })}
-            <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />
+            {ids.length > 0 && <div className="my-1 h-px bg-neutral-100 dark:bg-neutral-800" />}
             <MenuRow
               icon={<Settings2 />}
               label={t('v.customize')}
@@ -464,7 +443,7 @@ function MoreMenu({ ids, items, t, showLabel }: { ids: ToolbarItemId[]; items: R
 }
 
 function HelpMenu({ t, shortcutsKey, showLabel }: { t: TFunction; shortcutsKey?: string; showLabel?: boolean }) {
-  const open = (d: 'shortcuts' | 'customize-toolbar' | 'whats-new', close: () => void) => {
+  const open = (d: 'shortcuts' | 'whats-new', close: () => void) => {
     close()
     useViewer.getState().setDialog(d)
   }
@@ -473,7 +452,6 @@ function HelpMenu({ t, shortcutsKey, showLabel }: { t: TFunction; shortcutsKey?:
       {(close) => (
         <div role="menu" aria-label={t('v.help')} onKeyDown={menuKeys} className="flex flex-col">
           <MenuRow icon={<Keyboard />} label={t('v.shortcuts')} shortcut={shortcutsKey} onClick={() => open('shortcuts', close)} />
-          <MenuRow icon={<Settings2 />} label={t('v.customize')} onClick={() => open('customize-toolbar', close)} />
           <MenuRow icon={<Sparkles />} label={t('v.whatsNew')} onClick={() => open('whats-new', close)} />
           <MenuRow
             icon={<ShieldCheck />}

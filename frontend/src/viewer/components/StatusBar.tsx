@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BookOpen, ChevronLeft, ChevronRight, Columns2, Maximize, MoveHorizontal, RotateCcw, RotateCw, Rows3, ZoomIn, ZoomOut } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Columns2, RotateCw, Rows3, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
 import { resolvePageInput } from '../pageLabels'
 import { usePageOrder, useViewer } from '../store'
@@ -15,12 +15,15 @@ const ZOOM_PRESETS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
  */
 const ACTUAL_SIZE_ZOOM = 96 / 72
 
+/**
+ * Bottom bar: the one place for page navigation, zoom (the menu also fits the width or the page),
+ * rotating the view and the page layout.
+ */
 export default function StatusBar() {
   const t = useT()
   const zoomInKey = useShortcutLabel('zoom-in')
   const zoomOutKey = useShortcutLabel('zoom-out')
   const rotCwKey = useShortcutLabel('rotate-cw')
-  const rotCcwKey = useShortcutLabel('rotate-ccw')
   const pageCount = useViewer((s) => s.info?.page_count ?? 0)
   // `s.currentPage` is a physical page number; the box, progress and arrows use its position in
   // the display order (pages may have been dragged into a new order).
@@ -128,16 +131,7 @@ export default function StatusBar() {
       <IconButton label={t('common.zoomIn')} shortcut={zoomInKey} tipSide="top" onClick={() => useViewer.getState().setZoom(zoom * 1.2)} className="h-7 w-7">
         <ZoomIn size={15} />
       </IconButton>
-      <IconButton label={t('common.fitWidth')} tipSide="top" active={fitMode === 'width'} onClick={() => useViewer.getState().setFitMode('width')} className="h-7 w-7">
-        <MoveHorizontal size={15} />
-      </IconButton>
-      <IconButton label={t('common.fitPage')} tipSide="top" active={fitMode === 'page'} onClick={() => useViewer.getState().setFitMode('page')} className="h-7 w-7">
-        <Maximize size={15} />
-      </IconButton>
       <span className="mx-1 h-5 w-px bg-neutral-200 dark:bg-neutral-700" />
-      <IconButton label={t('viewer.statusBar.rotateViewLeft')} shortcut={rotCcwKey} tipSide="top" onClick={() => rotate(-90)} className="h-7 w-7">
-        <RotateCcw size={15} />
-      </IconButton>
       <IconButton label={t('viewer.statusBar.rotateViewRightValue', { value: viewRotation ? t('viewer.statusBar.nowViewrotation', { viewRotation }) : '' })} shortcut={rotCwKey} tipSide="top" onClick={() => rotate(90)} className="h-7 w-7">
         <RotateCw size={15} />
       </IconButton>
