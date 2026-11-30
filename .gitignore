@@ -16,6 +16,8 @@ dist-ssr/
 # AM PDF Editor runtime data
 backend/data/
 data/
+# ...but not the data that ships with the app (font catalog, ICC profiles)
+!backend/app/data/
 .env
 
 # Editors / OS
