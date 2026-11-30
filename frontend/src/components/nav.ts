@@ -1,5 +1,5 @@
 /**
- * Primary navigation model. The header keeps a short primary row (All tools, Library, Sign
+ * Primary navigation model. The header keeps a short primary row (Tools, Library, Sign
  * requests, AI Assistant, Pricing) and groups everything else under "More"; the mobile menu
  * mirrors both groups. Entries come from the plugins' `nav` exports (lib/plugins.ts), so a
  * feature that is not installed simply drops out; labels are translated here by route.
@@ -37,7 +37,7 @@ export function buildNav(t: TFunction, opts: { signedIn: boolean; billing: boole
     const n = avail.find((x) => x.to === to)
     return n ? { to: n.to, label: label(n.to, n.label) } : null
   }
-  const primary: NavEntry[] = [{ to: '/', label: t('nav.allTools') }, ...PRIMARY.map(pick).filter((n): n is NavEntry => !!n)]
+  const primary: NavEntry[] = [{ to: '/tools', label: t('nav.tools') }, ...PRIMARY.map(pick).filter((n): n is NavEntry => !!n)]
   if (opts.billing) primary.push({ to: '/pricing', label: t('nav.pricing') })
   const known = new Set([...PRIMARY, ...MORE])
   const more: NavEntry[] = [
@@ -51,5 +51,7 @@ export function buildNav(t: TFunction, opts: { signedIn: boolean; billing: boole
 /** Is `pathname` inside the section `to` points at? */
 export function isActivePath(pathname: string, to: string): boolean {
   if (to === '/') return pathname === '/'
+  // The catalog filtered by category (/category/:id) is the Tools page too.
+  if (to === '/tools' && pathname.startsWith('/category/')) return true
   return pathname === to || pathname.startsWith(`${to}/`)
 }

@@ -17,6 +17,7 @@ import { getSupabase, loadAuthConfig, requireSupabase, setMfaPending } from './s
 import { FALLBACK_TIERS, isTier, tierCovers, tierRank, toolTier, usePlans, type BillingInterval, type PlanLimits, type Tier } from './plans'
 import { translate } from './i18n'
 import { forgetDesktopPlan, refreshDesktopPlanOnFocus, type DesktopPlanStatus } from './desktopPlan'
+import { trialUnlocks, useTrial, type TrialStatus } from './trial'
 
 export { tierRank } from './plans'
 
@@ -50,6 +51,8 @@ export interface Me {
   usage: { today: number; daily_limit: number | null }
   /** Desktop app only: the plan comes from the AM PDF Editor account (see lib/desktopPlan). */
   desktop?: DesktopPlanStatus | null
+  /** Hosted website, signed out: the one-PDF free trial (see lib/trial). */
+  trial?: TrialStatus | null
 }
 
 /**
@@ -215,6 +218,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
         const m = normalise(me)
         if (devBillingPreview()) Object.assign(m, previewOverrides(m))
         writeCachedMe(m)
+        if (m.trial !== undefined || !m.user) useTrial.getState().setStatus(m.trial ?? null)
         set({ me: m, available: true, loading: false })
         return m
       })
@@ -470,6 +474,8 @@ export function currentTier(me: Me | null = useAuth.getState().me): Tier {
   // Unknown session (still loading): treat as unlocked so nothing flickers.
   if (!me) return 'max'
   if (!me.billing_enabled) return 'max'
+  // Signed out on the hosted website: the free-trial document is edited as Max until it is used up.
+  if (!me.user && trialUnlocks(useTrial.getState().status ?? me.trial)) return 'max'
   return me.plan
 }
 

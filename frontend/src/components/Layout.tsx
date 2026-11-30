@@ -20,7 +20,7 @@ import UpgradeDialog from './UpgradeDialog'
 import ChangePlanDialog from './ChangePlanDialog'
 import MfaChallengeDialog from './auth/MfaChallengeDialog'
 import NavMore from './NavMore'
-import { buildNav } from './nav'
+import { buildNav, isActivePath } from './nav'
 import ServiceBoundary from './services/ServiceBoundary'
 import { LazyNotificationsBell, LazyUpdateToast } from './services/lazy'
 import { DesktopLibraryBridge, InstallAppButton, InstallAppMenuItem } from './services/HeaderServices'
@@ -53,9 +53,9 @@ export default function Layout() {
   const outlet = useOutlet()
   const reduce = useReducedMotion()
   const isViewer = pathname.startsWith('/view')
-  // Home and /category/:id are one page (a filtered catalog): switching category must not replay
-  // the page transition or remount Home.
-  const pageKey = pathname.startsWith('/category/') ? '/' : pathname
+  // /tools and /category/:id are one page (a filtered catalog): switching category must not replay
+  // the page transition or remount it.
+  const pageKey = pathname.startsWith('/category/') ? '/tools' : pathname
   const [menu, setMenu] = useState(false)
   const togglePalette = useCommandPalette((s) => s.toggle)
   const openPalette = useCommandPalette((s) => s.setOpen)
@@ -85,7 +85,7 @@ export default function Layout() {
           <Link to="/" className="group flex shrink-0 items-center gap-2.5 rounded-md font-semibold tracking-tight whitespace-nowrap">
             <BrandMark />
             <span>
-              AM<span className="text-muted-2 transition-colors group-hover:text-brand-500"> PDF Editor</span>
+              AM<span className="hidden text-muted-2 transition-colors group-hover:text-brand-500 sm:inline"> PDF Editor</span>
             </span>
           </Link>
 
@@ -123,7 +123,10 @@ export default function Layout() {
             <span className="contents 2xl:hidden">
               <ThemeToggle compact />
             </span>
-            <InstallAppButton />
+            {/* Phones: the install entry lives in the menu (InstallAppMenuItemRow) so the header fits 360 px. */}
+            <span className="hidden sm:contents">
+              <InstallAppButton />
+            </span>
             {workspace && (
               <ServiceBoundary failed={null}>
                 <LazyNotificationsBell />
@@ -254,20 +257,23 @@ function InstallAppMenuItemRow({ onDone }: { onDone: () => void }) {
 }
 
 function MobileLink({ to, label, onClick }: { to: string; label: string; onClick: () => void }) {
+  const { pathname } = useLocation()
   return (
-    <NavLink to={to} end={to === '/'} onClick={onClick} className={({ isActive }) => clsx('block rounded-lg px-3 py-2 text-sm font-medium transition', isActive ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200' : 'text-muted hover:bg-surface-2 hover:text-fg')}>
+    <NavLink to={to} end={to === '/'} onClick={onClick} className={({ isActive }) => clsx('block rounded-lg px-3 py-2 text-sm font-medium transition', isActive || isActivePath(pathname, to) ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200' : 'text-muted hover:bg-surface-2 hover:text-fg')}>
       {label}
     </NavLink>
   )
 }
 
 function NavItem({ to, label, reduce }: { to: string; label: string; reduce: boolean }) {
+  const { pathname } = useLocation()
+  const here = isActivePath(pathname, to)
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => clsx('relative rounded-md px-2.5 py-1.5 font-medium whitespace-nowrap transition-colors', isActive ? 'text-fg' : 'text-muted hover:text-fg')}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => clsx('relative rounded-md px-2.5 py-1.5 font-medium whitespace-nowrap transition-colors', isActive || here ? 'text-fg' : 'text-muted hover:text-fg')}>
       {({ isActive }) => (
         <>
           {label}
-          {isActive && <motion.span layoutId="nav-underline" transition={reduce ? instant : spring} className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-linear-to-r from-brand-500 to-cat-organize-500" aria-hidden="true" />}
+          {(isActive || here) && <motion.span layoutId="nav-underline" transition={reduce ? instant : spring} className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-linear-to-r from-brand-500 to-cat-organize-500" aria-hidden="true" />}
         </>
       )}
     </NavLink>

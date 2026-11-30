@@ -18,7 +18,7 @@ import pkgutil
 
 from fastapi import APIRouter, Depends, FastAPI
 
-from .. import auth, billing, plans
+from .. import auth, billing, plans, trial
 from ..entitlements import enforce_tool
 from ..jobs import capture_callback
 from . import files
@@ -31,7 +31,8 @@ def register_all(app: FastAPI) -> list[str]:
     app.include_router(auth.router)
     app.include_router(billing.router)
     app.include_router(plans.router)
-    registered = ["files", "auth", "billing", "plans"]
+    app.include_router(trial.router)
+    registered = ["files", "auth", "billing", "plans", "trial"]
 
     from .. import tools as tools_pkg
 

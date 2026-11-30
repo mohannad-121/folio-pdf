@@ -1,7 +1,7 @@
 /**
  * Runtime <head> management for client-side navigation.
  *
- * Every public page (/, /pricing, /tools/:id, /category/:id, each also under /ar /es /fr /de /pt)
+ * Every public page (/, /pricing, /tools, /tools/:id, /category/:id, each also under /ar /es /fr /de /pt)
  * is prerendered at build time with its full head (scripts/prerender.mjs), so the first load is
  * already right and this module leaves it alone. After an in-app navigation it updates the title,
  * meta description, canonical, hreflang alternates, og:title/og:description/og:url and robots.
@@ -84,6 +84,8 @@ function fromCatalog(path: string): [string, string] | null {
       return [`Free Online PDF Editor – All PDF Tools | ${BRAND}`, 'Merge, split, compress, convert, edit and sign PDFs in your browser or on the desktop. No watermark; files auto-delete after 24 hours.']
     case 'pricing':
       return [`Pricing | ${BRAND}`, `${BRAND} plans: a free plan for everyday PDF tools, and paid plans with a 7-day free trial.`]
+    case 'tools':
+      return [`All PDF Tools – Convert, Edit, Sign & More | ${BRAND}`, `Browse every ${BRAND} tool by category: organize, convert, edit, sign, optimize, secure, review, print and automate PDFs.`]
     case 'tool': {
       const t = TOOLS_BY_ID[r.id]
       return t ? [`${t.name} Online | ${BRAND}`, t.description] : null

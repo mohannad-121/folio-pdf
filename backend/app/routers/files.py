@@ -11,8 +11,8 @@ from urllib.parse import unquote
 
 import httpx
 import pymupdf as fitz
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 from .. import netsafety
@@ -220,8 +220,21 @@ def _base_type(content_type: str | None) -> str:
 
 
 @router.get("/files/{file_id}/download")
-def download(file_id: str, inline: bool = False):
+def download(request: Request, file_id: str, inline: bool = False):
     sf = store.get(file_id)
+    if settings.anonymous_trial:
+        from .. import trial
+        from ..auth import get_principal
+
+        if trial.applies_to(get_principal(request)):
+            try:
+                trial.check_download(file_id)
+            except HTTPException as e:
+                # A plain link click (a browser navigation) lands on the sign-up screen, not raw JSON.
+                if "text/html" in request.headers.get("accept", "") and not inline:
+                    base = settings.public_url.rstrip("/")
+                    return RedirectResponse(f"{base}/free-trial?state=used", status_code=303)
+                raise e
     ctype = _base_type(sf.content_type) or "application/octet-stream"
     if inline and ctype not in INLINE_SAFE_TYPES:
         inline = False

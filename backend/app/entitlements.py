@@ -18,7 +18,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from . import plans
+from . import plans, trial
 from .auth import Principal, get_principal
 from .config import settings
 from .db import Usage, session_scope
@@ -143,9 +143,16 @@ async def enforce_tool(request: Request) -> None:
     if tool is None:
         return  # read-only endpoint (annotations, text spans, metadata...): free
     principal: Principal = await run_in_threadpool(get_principal, request)
+    body = await _json_body(request) if request.method in ("POST", "PUT", "PATCH") else {}
+    if trial.applies_to(principal):
+        # Hosted website, not signed in: the one-PDF free trial replaces the Free plan (app.trial).
+        run = await run_in_threadpool(trial.begin, request, tool, body, requirement_for(tool, body).tier)
+        if run is None or run.mode != "deny":
+            principal.extra["trial_tier"] = "max"
+        trial.activate(run)  # here, in the request's own context, so the endpoint and its jobs see it
+        return
     tier = principal.tier
     limits = plans.limits_for(tier)
-    body = await _json_body(request) if request.method in ("POST", "PUT", "PATCH") else {}
 
     req = requirement_for(tool, body)
     if not plans.tier_at_least(tier, req.tier):
@@ -204,6 +211,21 @@ def upload_limit(request: Request) -> UploadLimit | None:
     principal = get_principal(request)
     tier = principal.tier
     plan_mb = plans.limits_for(tier)["max_file_mb"]
+    if trial.applies_to(principal):
+        trial_mb = trial.upload_cap_mb(request)
+        if trial_mb is not None and trial_mb > plan_mb:
+            plan_mb = trial_mb
+            if plan_mb * 1024 * 1024 < settings.max_upload_bytes:
+                return UploadLimit(
+                    plan_mb * 1024 * 1024,
+                    {
+                        "code": "file_too_large",
+                        "max_mb": plan_mb,
+                        "required_plan": "plus",
+                        "message": f"The free trial works on files up to {plan_mb} MB. "
+                        "Create a free account and upgrade for larger files.",
+                    },
+                )
     plan_bytes = plan_mb * 1024 * 1024
     if plan_bytes >= settings.max_upload_bytes:
         server_mb = settings.max_upload_bytes // (1024 * 1024)

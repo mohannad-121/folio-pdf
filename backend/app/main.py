@@ -21,6 +21,7 @@ from .entitlements import upload_limit
 from .jobs import jobs
 from .routers import register_all
 from .storage import store
+from .trial import DeviceIdMiddleware
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("folio")
@@ -32,6 +33,10 @@ async def _sweeper() -> None:
         try:
             removed = store.sweep()
             jobs.sweep()
+            if settings.anonymous_trial:
+                from . import trial
+
+                trial.sweep()
             if removed:
                 log.info("Swept %d expired files", removed)
         except Exception:  # noqa: BLE001
@@ -138,6 +143,8 @@ def create_app() -> FastAPI:
     log.info("Starting AM PDF Editor API %s: connecting to the database", __version__)
     init_db()
     log.info("Database ready; loading tools")
+    # Free-trial device id (hosted website only; a no-op elsewhere). Added before CORS so CORS wraps it.
+    app.add_middleware(DeviceIdMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -147,7 +154,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
         # A frontend on another origin (e.g. Vercel in front of the API host) can only read these
         # response headers when they are exposed: download file names and share-link permissions.
-        expose_headers=["Content-Disposition", "X-Folio-Download", "X-Folio-Print", "X-Folio-Version"],
+        expose_headers=["Content-Disposition", "X-Folio-Download", "X-Folio-Print", "X-Folio-Version", "X-AM-Device"],
     )
     registered = register_all(app)
     log.info("Registered tool routers: %s", ", ".join(registered))

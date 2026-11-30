@@ -197,6 +197,10 @@ class Principal:
 
     @property
     def tier(self) -> str:
+        # An anonymous visitor working on their free-trial document (app.trial) acts as Max.
+        trial_tier = self.extra.get("trial_tier")
+        if trial_tier:
+            return trial_tier
         if settings.desktop_plans and self.user is None:
             return self.entitlement.tier if self.entitlement is not None else "free"
         return effective_tier(self.user)
@@ -603,8 +607,15 @@ def auth_config():
 
 
 @router.get("/auth/me")
-def me(principal: Principal = Depends(get_principal)):
-    return build_me(principal)
+def me(request: Request, principal: Principal = Depends(get_principal)):
+    out = build_me(principal)
+    from . import trial
+
+    if trial.applies_to(principal):
+        # Hosted website, not signed in: the one-PDF free trial replaces the Free plan's daily tasks.
+        out["trial"] = trial.status_json(trial.status_for(trial.signals(request)))
+        out["usage"] = {**out["usage"], "daily_limit": None}
+    return out
 
 
 @router.get("/auth/entitlement")

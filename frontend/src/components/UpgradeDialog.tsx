@@ -11,6 +11,7 @@ import { spring, staggerContainer, staggerItem } from '../lib/motion'
 import { Button, Dialog } from './ui'
 import { TierIcon } from './TierBadge'
 import { translate, useT } from '../lib/i18n'
+import TrialGateDialog from './TrialGateDialog'
 
 function titleFor(req: UpgradeRequest, planName: string): string {
   switch (req.code) {
@@ -42,16 +43,20 @@ function useCountdown(iso: string | undefined): string | null {
   return `${h ? `${h}h ` : ''}${String(m).padStart(h ? 2 : 1, '0')}m ${String(s).padStart(2, '0')}s`
 }
 
-/** The shared plan-limit dialog (mounted once in Layout; opened via openUpgrade()). */
+/** The shared plan-limit dialog (mounted once in Layout; opened via openUpgrade()), plus the
+ *  signed-out free-trial gate (TrialGateDialog), which shares the mount point. */
 export default function UpgradeDialog() {
   const tr = useT()
   const open = useUpgrade((s) => s.open)
   const req = useUpgrade((s) => s.req)
   const close = useUpgrade((s) => s.close)
   return (
-    <Dialog open={open && !!req} onClose={close} bare size="md" aria-label={tr('cmp.upgradeDialog.upgradeYourPlan')}>
-      {req && <UpgradeBody req={req} close={close} />}
-    </Dialog>
+    <>
+      <Dialog open={open && !!req} onClose={close} bare size="md" aria-label={tr('cmp.upgradeDialog.upgradeYourPlan')}>
+        {req && <UpgradeBody req={req} close={close} />}
+      </Dialog>
+      <TrialGateDialog />
+    </>
   )
 }
 

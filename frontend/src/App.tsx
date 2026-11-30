@@ -3,10 +3,13 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import NotFound from './pages/NotFound'
+import { loadAllTools } from './pages/allToolsLoader'
 import { PLUGIN_ROUTES } from './lib/plugins'
 import { useLang } from './lib/i18n'
 import { useSeo } from './lib/seo'
 
+// The full tool catalog (/tools, /category/:id) is its own chunk: the home page stays small.
+const AllTools = lazy(loadAllTools)
 // Account / billing pages are split out of the main bundle.
 const Pricing = lazy(() => import('./pages/Pricing'))
 const Account = lazy(() => import('./pages/Account'))
@@ -38,8 +41,10 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        {/* /category/:categoryId is the home catalog filtered to one category (crawlable per category). */}
-        <Route path="category/:categoryId" element={<Home />} />
+        {/* /tools is the full catalog; /category/:categoryId is the same page filtered to one category
+            (crawlable per category). The static `tools` index route and `tools/:toolId` never overlap. */}
+        <Route path="tools" element={<Lazy><AllTools /></Lazy>} />
+        <Route path="category/:categoryId" element={<Lazy><AllTools /></Lazy>} />
         {/* /view/:fileId opens the full viewer/editor for an uploaded file */}
         <Route path="view/:fileId?" element={<Lazy><ViewerPage /></Lazy>} />
         {/* /tools/:toolId renders a tool page driven by the catalog in lib/tools.ts */}

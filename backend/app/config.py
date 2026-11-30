@@ -44,6 +44,31 @@ class Settings(BaseSettings):
     database_ssl_root_cert: str = ""
     # Use the first X-Forwarded-For hop as the client IP (only behind a trusted reverse proxy).
     trust_proxy: bool = False
+    # Anonymous free trial (app/trial.py) only: how many reverse proxies in front of the API append
+    # to X-Forwarded-For. The client is the entry that many places from the right (1 = right-most,
+    # the address the last trusted proxy saw), so a forged left-hand entry is never used.
+    trusted_proxy_hops: int = 1
+    # Anonymous free trial only: a header a trusted proxy sets to the client address
+    # (e.g. "cf-connecting-ip" or "true-client-ip"); used before X-Forwarded-For when present.
+    client_ip_header: str = ""
+
+    # ---- anonymous free trial (hosted website, see app/trial.py) -------------------------------
+    # With accounts + billing on, a visitor who is not signed in may edit and download ONE PDF
+    # (as Max) per device per window instead of the Free plan's daily tasks.
+    trial_enabled: bool = True
+    # A device / fingerprint / network that used the trial waits this many days.
+    trial_window_days: int = 14
+    # How long the visitor may keep working on (and downloading) the trial document.
+    trial_session_hours: float = 3
+    # Soft per-network limit (offices, carriers share addresses): trials per IP per window. 0 = off.
+    trial_per_ip: int = 5
+    # HMAC key for the stored device / fingerprint / IP hashes. Empty = generated once and kept in
+    # <data_dir>/.trial_secret (lost with the disk on hosts without a persistent volume).
+    trial_secret: str = ""
+    # Refuse a trial when the browser fingerprint already used one (fuzzy: identical devices match).
+    trial_match_fingerprint: bool = True
+    # Largest upload (MB) a visitor may try the editor on.
+    trial_max_file_mb: int = 50
 
     # ---- Supabase Auth ----------------------------------------------------------------------
     # Accounts are enabled whenever ``supabase_url`` is set (independently of billing).
@@ -109,6 +134,11 @@ class Settings(BaseSettings):
     def multi_tenant(self) -> bool:
         """A shared hosted server (billing on, not a single-user desktop engine)."""
         return self.billing_enabled and not self.desktop_plans
+
+    @property
+    def anonymous_trial(self) -> bool:
+        """Visitors who are not signed in get the one-PDF free trial (hosted website only)."""
+        return self.trial_enabled and self.multi_tenant and self.accounts_enabled
 
     @property
     def paddle_api_base(self) -> str:

@@ -245,7 +245,8 @@ class JobManager:
                 with self._lock:
                     j = self._jobs[job_id]
                     j.state = "error"
-                    j.error = str(e.detail)
+                    # Structured errors (gating codes) stay machine-readable for the client.
+                    j.error = json.dumps(e.detail) if isinstance(e.detail, dict) else str(e.detail)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 with self._lock:
@@ -256,7 +257,9 @@ class JobManager:
                 if cb is not None:
                     self._hooks.submit(self._deliver, job_id)
 
-        self._pool.submit(run)
+        # Run with a copy of the submitting request's context, so request-scoped state (e.g. the
+        # anonymous trial binding outputs to its document, app.trial) follows the work.
+        self._pool.submit(contextvars.copy_context().run, run)
         return job
 
     def get(self, job_id: str) -> JobOut:

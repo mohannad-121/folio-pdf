@@ -157,6 +157,16 @@ export function generatedPage(key) {
       faq: [],
     }
   }
+  if (key === 'tools') {
+    return {
+      title: `All PDF Tools – Convert, Edit, Sign & More | ${BRAND}`,
+      description: `Browse every ${BRAND} tool by category: organize, convert, edit, sign, optimize, secure, review, print and automate PDFs, in your browser or on the desktop.`,
+      h1: 'All PDF tools',
+      intro: `Every ${BRAND} tool, grouped by category: merge, split and compress PDFs, convert them to and from Office formats and images, edit, sign, protect and more.`,
+      sections: [],
+      faq: [],
+    }
+  }
   return {
     title: `Pricing – Free Plan and Paid Plans | ${BRAND}`,
     description: `See ${BRAND} plans: a free plan for everyday PDF tools, and Plus, Pro and Max plans for advanced editing, conversion and OCR, each with a 7-day free trial.`,

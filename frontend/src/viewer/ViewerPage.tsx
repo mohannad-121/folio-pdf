@@ -8,6 +8,7 @@ import { isDirty } from '../lib/drafts/core'
 import { d } from '../lib/drafts/store'
 import { useT } from '../lib/i18n'
 import { handleGatingError } from '../lib/upgrade'
+import TrialBanner from '../components/TrialBanner'
 import { addFormFields, applyEdits, fetchPdfBytes, getAnnotations, getFormFields, getLinks, getImages, normaliseUrlInput } from './api'
 import { documentFingerprint, fullScreenAsked, loadBookmarks, loadGuides, normaliseBookmarks, pageMapAfterSave, rememberFullScreenAsked, saveBookmarks, saveGuides } from './bookmarks'
 import { BookmarkDialog } from './components/BookmarksPanel'
@@ -785,6 +786,7 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       <Toolbar actions={actions} />
       {dialog === 'readaloud' && <ReadAloud onClose={() => useViewer.getState().setDialog(null)} />}
       <SecurityBanners fileId={fileId} security={security} />
+      {!presenting && <TrialBanner className="mx-3 my-2" />}
       {dirty > 0 && <UnsavedBanner count={dirty} onSave={() => void save()} saving={saving} />}
       <div className="relative flex min-h-0 flex-1">
         {/* Left: the tools panel (open whenever a document is open). The quick-tool strip that used

@@ -1101,7 +1101,7 @@ def resume(
 
 def _forward_headers(request: Request) -> dict[str, str]:
     out: dict[str, str] = {}
-    for h in ("authorization", "x-forwarded-for"):
+    for h in ("authorization", "x-forwarded-for", "x-am-device", "x-am-fp", "cookie"):
         v = request.headers.get(h)
         if v:
             out[h] = v

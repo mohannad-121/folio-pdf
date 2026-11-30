@@ -5,6 +5,7 @@
  *
  *   dist/index.html                    /                   (en)
  *   dist/ar/index.html                 /ar                 (ar, es, fr, de, pt likewise)
+ *   dist/tools/index.html              /tools              the full catalog (every category and tool)
  *   dist/tools/<id>/index.html         /tools/<id>         every catalog tool
  *   dist/category/<id>/index.html      /category/<id>      every non-empty category
  *   dist/pricing/index.html            /pricing
@@ -71,6 +72,9 @@ const catList = (lang) => catalog.categories.map((c) => ({ id: c.id, label: catL
 const abs = (lang, path) => ORIGIN + langPath(lang, path)
 const ogImage = (name) => `${ORIGIN}/og/${existsSync(join(DIST, 'og', `${name}.png`)) ? name : 'default'}.png`
 
+/** The tools the home page features (keep in step with POPULAR in src/pages/Home.tsx). */
+const POPULAR = ['merge', 'compress', 'pdf-to-word', 'edit', 'sign', 'split', 'protect', 'ocr']
+
 const ORG = { '@type': 'Organization', '@id': `${ORIGIN}/#org`, name: BRAND, url: `${ORIGIN}/`, logo: `${ORIGIN}/logo.png` }
 const freeOffer = { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
 const faqLd = (faq) =>
@@ -91,20 +95,42 @@ for (const lang of LANGS) {
   const L = (path) => langPath(lang, path)
   const home = { name: ui(lang, 'home'), href: L('/') }
 
-  // Home
+  const seeAll = `<p><a href="${esc(L('/tools'))}">${esc(ui(lang, 'seeAll', { count: catalog.tools.length }))}</a></p>`
+
+  // Home: mirrors the app's short landing page (src/pages/Home.tsx): h1, intro, the popular tools and
+  // a link to /tools, the benefit sections, how it works, FAQ. The full catalog is on /tools.
   {
     const copy = pageCopy(content, catalog, lang, 'home')
-    const cats = catalog.categories
-      .map((c) => `<section><h2><a href="${esc(L(`/category/${c.id}`))}">${esc(catLabel(lang, c.id))}</a></h2><ul class="ssr-grid">${c.tools.map((id) => `<li><a href="${esc(L(`/tools/${id}`))}">${esc(toolLinkName(lang, id))}</a></li>`).join('')}</ul></section>`)
-      .join('')
+    const popular = POPULAR.filter((id) => catalog.toolsById.has(id))
+    const how = ['step1', 'step2', 'step3'].map((k) => `<li>${esc(ui(lang, k))}</li>`).join('')
     pages.push({
       lang, path: '/', kind: 'home', copy, ogType: 'website', image: ogImage('default'),
       crumbs: [home],
-      mainExtra: cats,
+      before: `<section><h2>${esc(ui(lang, 'popular'))}</h2><ul class="ssr-grid">${popular.map((id) => `<li><a href="${esc(L(`/tools/${id}`))}">${esc(toolLinkName(lang, id))}</a></li>`).join('')}</ul>${seeAll}</section>`,
+      mainExtra: `<section><h2>${esc(ui(lang, 'howItWorks'))}</h2><ol>${how}</ol>${seeAll}</section>`,
       ld: [
         { '@context': 'https://schema.org', ...ORG },
         { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${ORIGIN}/#website`, name: BRAND, url: abs(lang, '/'), inLanguage: lang, publisher: { '@id': `${ORIGIN}/#org` } },
         { '@context': 'https://schema.org', '@type': 'WebApplication', name: BRAND, url: abs(lang, '/'), description: copy.description, applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Windows, macOS, Linux', browserRequirements: 'Requires JavaScript', inLanguage: lang, offers: freeOffer, publisher: { '@id': `${ORIGIN}/#org` } },
+        faqLd(copy.faq),
+      ],
+    })
+  }
+
+  // All tools: every category with every tool (the app's /tools page, src/pages/AllTools.tsx).
+  {
+    const copy = pageCopy(content, catalog, lang, 'tools')
+    const crumbs = [home, { name: ui(lang, 'allTools'), href: L('/tools') }]
+    const cats = catalog.categories
+      .map((c) => `<section><h3><a href="${esc(L(`/category/${c.id}`))}">${esc(catLabel(lang, c.id))}</a></h3><ul class="ssr-grid">${c.tools.map((id) => `<li><a href="${esc(L(`/tools/${id}`))}">${esc(toolLinkName(lang, id))}</a></li>`).join('')}</ul></section>`)
+      .join('')
+    pages.push({
+      lang, path: '/tools', kind: 'tools', copy, ogType: 'website', image: ogImage('default'), crumbs,
+      mainExtra: `<section><h2>${esc(ui(lang, 'allIn'))}</h2>${cats}</section>`,
+      ld: [
+        crumbsLd(crumbs),
+        { '@context': 'https://schema.org', '@type': 'CollectionPage', name: copy.h1, url: abs(lang, '/tools'), inLanguage: lang, mainEntity: { '@type': 'ItemList', numberOfItems: catalog.tools.length, itemListElement: catalog.tools.map((t, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(lang, `/tools/${t.id}`), name: toolLinkName(lang, t.id) })) } },
+        { '@context': 'https://schema.org', '@type': 'WebApplication', name: BRAND, url: abs(lang, '/'), applicationCategory: 'BusinessApplication', operatingSystem: 'Web, Windows, macOS, Linux', inLanguage: lang, offers: freeOffer },
         faqLd(copy.faq),
       ],
     })
@@ -128,7 +154,7 @@ for (const lang of LANGS) {
   for (const c of catalog.categories) {
     const path = `/category/${c.id}`
     const copy = pageCopy(content, catalog, lang, `category.${c.id}`)
-    const crumbs = [home, { name: catLabel(lang, c.id), href: L(path) }]
+    const crumbs = [home, { name: ui(lang, 'allTools'), href: L('/tools') }, { name: catLabel(lang, c.id), href: L(path) }]
     const items = c.tools.map((id) => {
       const t = catalog.toolsById.get(id)
       const desc = content[lang]?.tools?.[id]?.description ?? (lang === 'en' ? '' : content.en?.tools?.[id]?.description) ?? ''

@@ -16,6 +16,9 @@ os.environ["FOLIO_FONT_STARTER"] = "false"
 # A developer's .env may turn on Paddle billing or Supabase accounts; the suite expects both off
 # (tests that need them enable them explicitly), so the results do not depend on the local .env.
 os.environ["FOLIO_BILLING_ENABLED"] = "false"
+# The hosted anonymous free trial replaces the Free plan for signed-out visitors when accounts and
+# billing are on; the suite tests the plan rules, so it is off here (tests/test_trial.py enables it).
+os.environ["FOLIO_TRIAL_ENABLED"] = "false"
 for _k in ("FOLIO_SUPABASE_URL", "FOLIO_SUPABASE_PUBLISHABLE_KEY", "FOLIO_SUPABASE_SECRET_KEY"):
     os.environ[_k] = ""
 

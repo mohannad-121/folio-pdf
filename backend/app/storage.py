@@ -15,6 +15,7 @@ import re
 import shutil
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -30,6 +31,17 @@ def sanitize_filename(name: str, default: str = "file") -> str:
     name = Path(name or default).name
     name = _SAFE_NAME.sub("_", name).strip(" .")
     return name or default
+
+
+# Called with every newly registered file (upload or tool output) before its metadata is written. A
+# hook may raise (e.g. the anonymous trial refusing an output): the file is then removed again and
+# the exception propagates to the tool, so a refused output never becomes downloadable.
+_new_file_hooks: list[Callable[[StoredFile], None]] = []
+
+
+def add_new_file_hook(fn: Callable[[StoredFile], None]) -> None:
+    if fn not in _new_file_hooks:
+        _new_file_hooks.append(fn)
 
 
 @dataclass
@@ -61,6 +73,12 @@ class FileStore:
         return self._dir(file_id) / ".meta.json"
 
     def _write_meta(self, sf: StoredFile) -> None:
+        for hook in _new_file_hooks:
+            try:
+                hook(sf)
+            except BaseException:
+                shutil.rmtree(self._dir(sf.file_id), ignore_errors=True)
+                raise
         self._meta_path(sf.file_id).write_text(json.dumps(asdict(sf)), encoding="utf-8")
 
     # ---- public API --------------------------------------------------------

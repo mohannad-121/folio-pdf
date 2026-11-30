@@ -18,6 +18,7 @@ import RecentFiles from './RecentFiles'
 import { allowsMultiple, fileMatches, maxFiles } from './accept'
 import { isVisible } from './visibility'
 import UpgradeCard from '../components/UpgradeCard'
+import TrialBanner from '../components/TrialBanner'
 import { useAuth, useEntitlement, useTier } from '../lib/auth'
 import { optionTier, TIER_META, tierCovers, type Tier } from '../lib/plans'
 import { handleGatingError, openUpgrade } from '../lib/upgrade'
@@ -362,11 +363,11 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
         <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--accent)_26%,transparent),transparent)]" aria-hidden="true" />
         <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_left,black,transparent_60%)] opacity-70" aria-hidden="true" />
         <nav aria-label={t('tool.breadcrumb')} className="relative mb-4 flex items-center gap-1 text-xs text-muted">
-          <Link to="/" className="rounded transition hover:text-fg">
-            {t('nav.allTools')}
+          <Link to="/tools" className="rounded transition hover:text-fg">
+            {t('nav.tools')}
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
-          <Link to={`/#cat-${tool.category}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>
+          <Link to={`/category/${tool.category}`} className={clsx('rounded font-medium transition hover:underline', acc.text)}>
             {CATEGORY_LABELS[tool.category]}
           </Link>
         </nav>
@@ -400,6 +401,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-6">
+          <TrialBanner />
           {!entitlement.allowed && phase !== 'done' && <UpgradeCard tier={entitlement.requiredPlan} toolName={tool.name} />}
 
           <Stepper phase={phase} hasFiles={files.length > 0} hasOptions={!!tool.options?.length} viewer={!!tool.opensViewer} />

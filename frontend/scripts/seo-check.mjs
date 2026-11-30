@@ -78,6 +78,7 @@ function pngSize(file) {
 function discoverRoutes(dist) {
   const routes = ['/']
   if (existsSync(join(dist, 'pricing', 'index.html'))) routes.push('/pricing')
+  if (existsSync(join(dist, 'tools', 'index.html'))) routes.push('/tools')
   for (const kind of ['tools', 'category']) {
     const d = join(dist, kind)
     if (!existsSync(d)) continue

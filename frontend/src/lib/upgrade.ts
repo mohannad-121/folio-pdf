@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import { ApiError } from './api'
 import { useAuth } from './auth'
 import { isTier, type Tier } from './plans'
+import { handleTrialError, isTrialError } from './trial'
 
 export type GatingCode = 'upgrade_required' | 'file_too_large' | 'daily_limit'
 
@@ -56,6 +57,8 @@ export function isGatingError(e: unknown): e is ApiError {
  * When billing is disabled nothing is gated, so this always returns false.
  */
 export function handleGatingError(e: unknown): boolean {
+  // Signed out on the hosted website after the free PDF: the "create a free account" gate.
+  if (isTrialError(e)) return handleTrialError(e)
   if (!isGatingError(e)) return false
   if (!useAuth.getState().me?.billing_enabled) return false
   openUpgrade(gatingRequest(e))

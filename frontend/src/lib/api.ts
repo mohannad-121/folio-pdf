@@ -6,9 +6,14 @@
  * is signed in. A 403 `mfa_required` opens the authenticator-code dialog and retries once (403
  * `mfa_enrollment_required` opens the organization's authenticator set-up gate); a 401
  * `invalid_token` refreshes the session and retries once.
+ *
+ * Every request also carries the free-trial device signals (`X-AM-Device`, `X-AM-FP`, see
+ * lib/device.ts), and a 403 `trial_used` / `trial_other_document` / `trial_unavailable` opens the
+ * "create a free account" gate (lib/trial.ts registers the handler).
  */
 import { getAccessToken, refreshAccessToken } from './supabase'
 import { requestMfa, requestMfaEnrollment } from './mfa'
+import { deviceHeaders, noteDeviceHeader } from './device'
 
 export const API_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
 
@@ -126,28 +131,59 @@ async function errorCode(res: Response): Promise<string | undefined> {
   }
 }
 
-function withAuth(init: RequestInit, token: string | null): RequestInit {
+async function withAuth(init: RequestInit, token: string | null): Promise<RequestInit> {
   const headers = new Headers(init.headers)
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
+  for (const [k, v] of Object.entries(await deviceHeaders(!!token))) if (!headers.has(k)) headers.set(k, v)
   return { credentials: 'include', ...init, headers }
+}
+
+const TRIAL_CODES = new Set(['trial_used', 'trial_other_document', 'trial_unavailable'])
+type TrialRefusalHandler = (code: string, detail: Record<string, unknown> | undefined) => void
+let trialRefusal: TrialRefusalHandler | null = null
+
+/** lib/trial.ts registers the free-trial gate here (keeps this module free of UI state). */
+export function setTrialRefusalHandler(fn: TrialRefusalHandler): void {
+  trialRefusal = fn
+}
+
+/** Open the free-trial gate when an error body is a trial refusal. */
+export function noteTrialRefusal(code: string | undefined, detail?: Record<string, unknown>): void {
+  if (code && TRIAL_CODES.has(code)) trialRefusal?.(code, detail)
+}
+
+async function errorDetail(res: Response): Promise<Record<string, unknown> | undefined> {
+  try {
+    const body = (await res.clone().json()) as { detail?: unknown }
+    return body?.detail && typeof body.detail === 'object' ? (body.detail as Record<string, unknown>) : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** Fetch an API path with the user's bearer token, handling MFA step-up and token refresh. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const url = `${API_BASE}${path}`
-  let res = await fetch(url, withAuth(init, await getAccessToken()))
+  const send = async (token: string | null) => {
+    const r = await fetch(url, await withAuth(init, token))
+    noteDeviceHeader(r)
+    return r
+  }
+  let res = await send(await getAccessToken())
   if (res.status === 401 && (await errorCode(res)) === 'invalid_token') {
     const fresh = await refreshAccessToken()
-    if (fresh) res = await fetch(url, withAuth(init, fresh))
+    if (fresh) res = await send(fresh)
   }
   if (res.status === 403) {
     const code = await errorCode(res)
     if (code === 'mfa_required') {
-      if (await requestMfa()) res = await fetch(url, withAuth(init, await getAccessToken()))
+      if (await requestMfa()) res = await send(await getAccessToken())
     } else if (code === 'mfa_enrollment_required') {
       // The organization requires an authenticator the user has not set up yet: open the enrolment
       // gate. The original 403 is returned; the user retries once the factor is verified.
       requestMfaEnrollment()
+    } else if (code && TRIAL_CODES.has(code)) {
+      noteTrialRefusal(code, await errorDetail(res))
     }
   }
   return res
@@ -182,6 +218,7 @@ export function renderUrl(fileId: string, page: number, scale = 1.5, password?: 
 
 export async function uploadFiles(files: File[], onProgress?: (frac: number) => void): Promise<FileOut[]> {
   const token = await getAccessToken()
+  const extra = await deviceHeaders(!!token)
   // XHR so we get upload progress.
   return new Promise((resolve, reject) => {
     const form = new FormData()
@@ -190,10 +227,12 @@ export async function uploadFiles(files: File[], onProgress?: (frac: number) => 
     xhr.open('POST', `${API_BASE}/api/files`)
     xhr.withCredentials = true
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+    for (const [k, v] of Object.entries(extra)) xhr.setRequestHeader(k, v)
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total)
     }
     xhr.onload = () => {
+      noteDeviceHeader(xhr)
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(JSON.parse(xhr.responseText) as FileOut[])
       } else {
@@ -270,7 +309,9 @@ export async function runTool(
     if (raw.trim().startsWith('{')) {
       try {
         const parsed = JSON.parse(raw) as Record<string, unknown>
-        const status = parsed.code === 'daily_limit' ? 429 : parsed.code === 'file_too_large' ? 413 : parsed.code === 'upgrade_required' ? 402 : 500
+        const code = typeof parsed.code === 'string' ? parsed.code : undefined
+        const status = code === 'daily_limit' ? 429 : code === 'file_too_large' ? 413 : code === 'upgrade_required' ? 402 : code && TRIAL_CODES.has(code) ? 403 : 500
+        noteTrialRefusal(code, parsed)
         throw apiErrorFrom(status, { detail: parsed }, raw)
       } catch (e) {
         if (e instanceof ApiError) throw e

@@ -33,6 +33,7 @@ export function urlLang(): PrefixedLang | null {
 export type PublicRoute =
   | { kind: 'home' }
   | { kind: 'pricing' }
+  | { kind: 'tools' }
   | { kind: 'tool'; id: string }
   | { kind: 'category'; id: string }
 
@@ -41,6 +42,7 @@ export function matchPublicRoute(path: string): PublicRoute | null {
   const p = path.length > 1 ? path.replace(/\/+$/, '') : path
   if (p === '/' || p === '') return { kind: 'home' }
   if (p === '/pricing') return { kind: 'pricing' }
+  if (p === '/tools') return { kind: 'tools' }
   let m = /^\/tools\/([^/]+)$/.exec(p)
   if (m) return { kind: 'tool', id: decodeURIComponent(m[1]) }
   m = /^\/category\/([^/]+)$/.exec(p)

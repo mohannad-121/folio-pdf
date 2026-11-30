@@ -1,6 +1,7 @@
 /**
- * Home page extras above the catalog: a dismissible "What's new" card (lib/changelog.ts), the
- * files from the last 24 hours (tools/store RecentFiles) and the tools used recently.
+ * Returning-visitor extras: a dismissible "What's new" card (lib/changelog.ts; shown on /tools), the
+ * files from the last 24 hours (tools/store RecentFiles) and the tools used recently (shown on the
+ * home page). Renders nothing for a first-time visitor.
  */
 import { createElement, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
@@ -35,18 +36,18 @@ function ago(t: TFunction, ts: number): string {
   return t('home.hoursAgo', { count: Math.floor(min / 60) })
 }
 
-export default function HomeExtras() {
+export default function HomeExtras({ news = true, history = true, className }: { news?: boolean; history?: boolean; className?: string }) {
   const t = useT()
   const allFiles = useRecentFiles((s) => s.files)
-  const files = selectFresh(allFiles).slice(0, 8)
+  const files = history ? selectFresh(allFiles).slice(0, 8) : []
   const toolIds = useRecentTools((s) => s.ids)
-  const tools = toolIds.map((id) => TOOLS_BY_ID[id]).filter(Boolean).slice(0, 8)
+  const tools = history ? toolIds.map((id) => TOOLS_BY_ID[id]).filter(Boolean).slice(0, 8) : []
   const [dismissed, setDismissed] = useState(readDismissed)
-  const showNews = dismissed !== LATEST_RELEASE.id
+  const showNews = news && dismissed !== LATEST_RELEASE.id
   if (!showNews && !files.length && !tools.length) return null
 
   return (
-    <div className="mx-auto mt-8 flex max-w-7xl flex-col gap-6 px-4">
+    <div className={clsx('mx-auto flex max-w-7xl flex-col gap-6 px-4', className ?? 'mt-8')}>
       {showNews && (
         <WhatsNew
           onDismiss={() => {

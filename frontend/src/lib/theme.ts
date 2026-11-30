@@ -32,9 +32,25 @@ export function resolveTheme(pref: ThemePref): ResolvedTheme {
   return pref === 'system' ? (systemPrefersDark() ? 'dark' : 'light') : pref
 }
 
+let unfreeze = 0
+
+/**
+ * Write the theme to <html>. Switching swaps every colour token at once; without care, each of the
+ * hundreds of elements with a `transition` (cards, buttons, fields) would animate its colours, and
+ * the browser re-paints the whole page for every frame of that. `theme-switching` (index.css) turns
+ * transitions off for the frame the attribute changes in, so the switch is a single instant repaint.
+ */
 function apply(resolved: ResolvedTheme) {
   const root = document.documentElement
-  root.setAttribute('data-theme', resolved)
+  if (root.getAttribute('data-theme') !== resolved) {
+    root.classList.add('theme-switching')
+    cancelAnimationFrame(unfreeze)
+    // Two frames: the first paints the new colours with transitions off, the second re-enables them.
+    unfreeze = requestAnimationFrame(() => {
+      unfreeze = requestAnimationFrame(() => root.classList.remove('theme-switching'))
+    })
+    root.setAttribute('data-theme', resolved)
+  }
   root.style.colorScheme = resolved
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])')
   const color = resolved === 'dark' ? '#0a0a0f' : '#fafafa'

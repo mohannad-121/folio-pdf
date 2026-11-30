@@ -289,6 +289,14 @@
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, var(--muted-2) 45%, transparent) transparent;
   }
+  /* Set by lib/theme.ts for the frames in which light/dark changes: no colour transitions, so the
+     switch is one repaint instead of hundreds of animated ones. */
+  .theme-switching,
+  .theme-switching *,
+  .theme-switching *::before,
+  .theme-switching *::after {
+    transition: none !important;
+  }
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;

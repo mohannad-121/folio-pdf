@@ -128,7 +128,7 @@ export function staticBody(p) {
   return [
     `<div class="ssr" dir="${dir}">`,
     `<header class="ssr-h"><div><a class="ssr-brand" href="${L('/')}"><img src="/logo.png" width="28" height="28" alt="" />${BRAND}</a>`,
-    `<nav aria-label="${esc(ui(p.lang, 'primary'))}"><a href="${L('/')}">${esc(ui(p.lang, 'allTools'))}</a><a href="${L('/pricing')}">${esc(ui(p.lang, 'pricing'))}</a></nav></div></header>`,
+    `<nav aria-label="${esc(ui(p.lang, 'primary'))}"><a href="${L('/tools')}">${esc(ui(p.lang, 'allTools'))}</a><a href="${L('/pricing')}">${esc(ui(p.lang, 'pricing'))}</a></nav></div></header>`,
     `<main class="ssr-m">`,
     crumbs,
     `<h1>${esc(p.copy.h1)}</h1>`,
@@ -139,7 +139,7 @@ export function staticBody(p) {
     faqHtml(p.lang, p.copy.faq),
     `</main>`,
     `<footer class="ssr-f"><div>`,
-    `<nav aria-label="${esc(ui(p.lang, 'categories'))}">${p.categories.map((c) => `<a href="${L(`/category/${c.id}`)}">${esc(c.label)}</a>`).join('')}<a href="${L('/pricing')}">${esc(ui(p.lang, 'pricing'))}</a></nav>`,
+    `<nav aria-label="${esc(ui(p.lang, 'categories'))}">${p.categories.map((c) => `<a href="${L(`/category/${c.id}`)}">${esc(c.label)}</a>`).join('')}<a href="${L('/tools')}">${esc(ui(p.lang, 'allTools'))}</a><a href="${L('/pricing')}">${esc(ui(p.lang, 'pricing'))}</a></nav>`,
     `<nav aria-label="${esc(ui(p.lang, 'languages'))}">${langLinks}</nav>`,
     `<p>${BRAND} – ${esc(ui(p.lang, 'footer'))}</p>`,
     `</div></footer></div>`,
