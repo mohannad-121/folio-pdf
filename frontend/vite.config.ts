@@ -25,6 +25,34 @@ function sourceFiles(dir: string): string[] {
  * scans src for capitalised string literals that are lucide export names and re-exports only those.
  * Dev serves the whole set so a newly named icon shows up without a restart.
  */
+/**
+ * Umami analytics (https://umami.is), injected into index.html - and therefore into every
+ * prerendered page - only for builds where UMAMI_WEBSITE_ID is set (the hosted site), never in dev.
+ * Privacy: before anything is sent, path segments that look like ids or tokens (document ids, share
+ * and signing links) are replaced with ":id" and the query string is dropped; the desktop app
+ * (Electron) is never tracked, and `data-domains` limits tracking to the public site's host.
+ */
+function umami(): Plugin {
+  const id = (process.env.UMAMI_WEBSITE_ID ?? '').trim()
+  const src = (process.env.UMAMI_SCRIPT_URL ?? 'https://cloud.umami.is/script.js').trim()
+  let host = ''
+  try {
+    host = process.env.SITE_URL ? new URL(process.env.SITE_URL).hostname : ''
+  } catch {
+    host = ''
+  }
+  return {
+    name: 'am-umami',
+    apply: 'build',
+    transformIndexHtml(html) {
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return html
+      const scrub = `<script>window.amUmamiBeforeSend=function(t,p){if(/Electron/i.test(navigator.userAgent))return false;var f=function(u){return typeof u==='string'?u.split(/[?#]/)[0].replace(/\\/[A-Za-z0-9_-]{16,}(?=\\/|$)/g,'/:id'):u};if(p){p.url=f(p.url);p.referrer=p.referrer&&p.referrer.indexOf(location.origin)===0?f(p.referrer):p.referrer}return p}</script>`
+      const tag = `<script defer src="${src}" data-website-id="${id}" data-before-send="amUmamiBeforeSend"${host ? ` data-domains="${host}"` : ''}></script>`
+      return html.replace('</head>', `    ${scrub}\n    ${tag}\n  </head>`)
+    },
+  }
+}
+
 function toolIcons(): Plugin {
   const ID = 'virtual:tool-icons'
   const RESOLVED = '\0' + ID
@@ -66,7 +94,7 @@ const VENDOR_GROUPS = [
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), toolIcons()],
+  plugins: [react(), tailwindcss(), toolIcons(), umami()],
   server: {
     port: 5173,
     proxy: {
