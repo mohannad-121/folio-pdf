@@ -352,6 +352,8 @@ export function openOutput(url: string, download: boolean, name?: string): void 
  * the copy by its content, so it stays the same trial document.
  */
 const reviving = new Map<string, Promise<string>>()
+/** Ids uploaded by ensureOnServer: copies of an open document, not new documents (free trial). */
+export const revivedIds = new Set<string>()
 export function ensureOnServer(fileId: string): Promise<string> {
   const running = reviving.get(fileId)
   if (running) return running
@@ -371,6 +373,7 @@ export function ensureOnServer(fileId: string): Promise<string> {
     const [out] = await uploadFiles([new File([new Uint8Array(bytes)], name, { type: 'application/pdf' })])
     if (!out || docStore(fileId) !== store) return fileId
     const newId = out.file_id
+    revivedIds.add(newId)
     rekeyView(fileId, newId)
     const wasActive = useShell.getState().activeId === fileId
     useShell.getState().renameTab(fileId, newId)

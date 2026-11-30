@@ -44,7 +44,9 @@ import WhatsNewDialog from './components/WhatsNewDialog'
 import { btnCls, btnPrimaryCls, inputCls, Spinner } from './components/ui'
 import { applyDeepLink, deepLinkVersion, parseDeepLink, queueDeepLink, stripDeepLink, subscribeDeepLinks, takeDeepLink } from './deepLink'
 import { desktopBridge } from './desktop'
-import { adoptSavedDocument, currentIdOf, ensureOnServer, setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
+import { adoptSavedDocument, currentIdOf, ensureOnServer, revivedIds, setDocNavigator, setSaveHandler, viewKeyOf } from './docSwap'
+import { useAuth } from '../lib/auth'
+import { useTrial, type TrialStatus } from '../lib/trial'
 import { useClipboard } from './hooks/useClipboard'
 import { runCommand, useKeyboardShortcuts, useTabShortcuts } from './hooks/useKeyboardShortcuts'
 import { useOpenDocuments } from './hooks/useOpenDocuments'
@@ -630,11 +632,43 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     if (mode !== 'select' && useShell.getState().reflow) useShell.getState().setReflow(false)
   }, [mode])
 
+  // ---- free trial (hosted website, signed out) ------------------------------------
+  // One PDF per device: another document opens read-only with the sign-up window, instead of
+  // letting the visitor edit it and only refusing at Save.
+  const me = useAuth((st) => st.me)
+  const signedOut = !!me && !me.user && !!me.billing_enabled
+  // Judged on a status fetched after this file id was opened (a save switches to a new id).
+  const [trialCheck, setTrialCheck] = useState<{ fileId: string; status: TrialStatus | null } | null>(null)
+  useEffect(() => {
+    if (!signedOut || !ready) return
+    let live = true
+    void useTrial
+      .getState()
+      .refresh()
+      .then((st) => {
+        if (live) setTrialCheck({ fileId, status: st })
+      })
+    return () => {
+      live = false
+    }
+  }, [signedOut, ready, fileId])
+  const trialStatus = trialCheck?.fileId === fileId ? trialCheck.status : null
+  const trialLocked = signedOut && ready && trialBlocks(trialStatus, fileId)
+  useEffect(() => {
+    if (!trialLocked || !trialStatus) return
+    useTrial.getState().openGate({ code: trialStatus.state === 'used' ? 'trial_used' : 'trial_other_document', retryAfter: trialStatus.retry_after ?? null })
+  }, [trialLocked, trialStatus])
+
   // ---- actions -----------------------------------------------------------------
-  const readOnly = !!security?.gate?.read_only
+  const readOnly = !!security?.gate?.read_only || trialLocked
   const save = useCallback(async (): Promise<string | null> => {
     const s = useViewer.getState()
     if (saving || !s.fileId) return null
+    if (trialLocked) {
+      const st = useTrial.getState().status
+      useTrial.getState().openGate({ code: st?.state === 'used' ? 'trial_used' : 'trial_other_document', retryAfter: st?.retry_after ?? null })
+      return null
+    }
     if (readOnly) {
       s.notify('info', 'This document is read-only under its security policy')
       return null
@@ -720,15 +754,18 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
     } finally {
       setSaving(false)
     }
-  }, [navigate, saving, readOnly, tr])
+  }, [navigate, saving, readOnly, trialLocked, tr])
 
   // Read-only under a security policy: editing tools snap back to selecting.
   useEffect(() => {
     if (!readOnly || !ready || mode === 'select') return
     const s = useViewer.getState()
     s.setMode('select')
-    s.notify('info', 'Editing is turned off: this document is read-only under its security policy')
-  }, [readOnly, ready, mode])
+    if (trialLocked) {
+      const st = useTrial.getState().status
+      useTrial.getState().openGate({ code: st?.state === 'used' ? 'trial_used' : 'trial_other_document', retryAfter: st?.retry_after ?? null })
+    } else s.notify('info', 'Editing is turned off: this document is read-only under its security policy')
+  }, [readOnly, ready, mode, trialLocked])
 
   const download = useCallback(() => {
     // Download fetches the file as last saved: unsaved edits stay in the draft until Save.
@@ -1059,4 +1096,13 @@ function Toasts() {
       ))}
     </div>
   )
+}
+
+/** The free trial does not cover this document: it is used up, or running on another PDF. */
+function trialBlocks(st: TrialStatus | null, fileId: string): boolean {
+  if (!st?.enabled) return false
+  if (st.state === 'used') return true
+  if (st.state !== 'active') return false
+  if (revivedIds.has(fileId)) return false // our own re-upload of the open (trial) document
+  return !(st.file_ids ?? []).includes(fileId) && st.root_file_id !== fileId
 }
