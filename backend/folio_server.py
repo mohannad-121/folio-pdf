@@ -110,6 +110,17 @@ def _watch_stdin() -> None:
 
 def main() -> None:
     multiprocessing.freeze_support()
+    # `folio-server --seed-fonts <owner>`: the starter-font download/instancing worker that
+    # app.tools.fonts launches in its own low-priority process, so the server stays responsive.
+    if len(sys.argv) >= 3 and sys.argv[1] == "--seed-fonts":
+        import logging as _log
+
+        _log.basicConfig(level=_log.WARNING)
+        _log.getLogger("folio.fonts").setLevel(_log.INFO)
+        from app.tools.fonts import _seed_starter
+
+        _seed_starter(sys.argv[2])
+        return
     # Make `import app` work when run from another working directory (non-frozen).
     sys.path.insert(0, str(_base_dir()))
 

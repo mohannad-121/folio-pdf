@@ -985,14 +985,13 @@ def start_starter(owner: str, wait: bool = False) -> bool:
 
 def _run_starter(owner: str) -> None:
     """Seed in a separate low-priority process: instancing variable fonts with fontTools is CPU-bound
-    pure Python and, in-process, would starve request threads of the GIL for seconds. Frozen
-    (desktop) builds cannot start a Python child, so they seed in this thread instead."""
+    pure Python and, in-process, would starve request threads of the GIL for seconds (this made the
+    desktop app crawl while it seeded). Frozen (desktop) builds re-launch their own executable with
+    ``--seed-fonts <owner>`` (handled in folio_server.py), which runs only the seeding and exits."""
     import subprocess
     import sys
 
-    if getattr(sys, "frozen", False):
-        _seed_starter(owner)
-        return
+    frozen = getattr(sys, "frozen", False)
     code = (
         "import logging, sys; logging.basicConfig(level=logging.WARNING);"
         "logging.getLogger('folio.fonts').setLevel(logging.INFO);"
@@ -1001,7 +1000,7 @@ def _run_starter(owner: str) -> None:
     flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         proc = subprocess.Popen(  # noqa: S603 - fixed code, owner passed as a plain argument
-            [sys.executable, "-c", code, owner],
+            [sys.executable, "--seed-fonts", owner] if frozen else [sys.executable, "-c", code, owner],
             cwd=str(Path(__file__).resolve().parents[2]),
             stdin=subprocess.DEVNULL,
             creationflags=flags,
