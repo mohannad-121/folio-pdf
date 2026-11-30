@@ -110,8 +110,9 @@ def test_versions_add_and_restore(client):
 
 
 def test_quota_exceeded(client, monkeypatch):
+    monkeypatch.setattr(lib, "backend_name", lambda mode: "supabase")  # per-plan quotas budget the cloud
     used = client.get(f"{P}/usage").json()
-    assert used["quota_bytes"] == 100 * 1024 * 1024 * 1024  # billing off -> max tier
+    assert used["quota_bytes"] == 500 * 1024 * 1024  # billing off -> max tier
     monkeypatch.setattr(lib.library_settings, "quota_max_mb", 0)
     f = upload(client, make_pdf(1), "big.pdf")
     r = client.post(f"{P}/documents/import", json={"file_id": f["file_id"]})
@@ -122,9 +123,10 @@ def test_quota_exceeded(client, monkeypatch):
 
 
 def test_quota_per_tier(client, monkeypatch):
+    monkeypatch.setattr(lib, "backend_name", lambda mode: "supabase")  # per-plan quotas budget the cloud
     with session_scope() as s:
-        assert service.quota_bytes(s, "local", "free") == 100 * 1024 * 1024
-        assert service.quota_bytes(s, "local", "plus") == 2 * 1024 * 1024 * 1024
+        assert service.quota_bytes(s, "local", "free") == 50 * 1024 * 1024
+        assert service.quota_bytes(s, "local", "plus") == 500 * 1024 * 1024
         monkeypatch.setattr(lib.library_settings, "quota_pro_mb", 5)
         assert service.quota_bytes(s, "local", "pro") == 5 * 1024 * 1024
 
@@ -288,6 +290,7 @@ def _load(doc_id: str) -> LibraryDocument:
 
 
 def test_quota_reservation_blocks_concurrent_writes(client, monkeypatch):
+    monkeypatch.setattr(lib, "backend_name", lambda mode: "supabase")  # per-plan quotas budget the cloud
     """Two open sessions cannot both pass the quota check against the same committed total."""
     from fastapi import HTTPException
 
@@ -321,6 +324,7 @@ def test_quota_reservation_blocks_concurrent_writes(client, monkeypatch):
 
 
 def test_quota_concurrent_http_imports(client, monkeypatch):
+    monkeypatch.setattr(lib, "backend_name", lambda mode: "supabase")  # per-plan quotas budget the cloud
     from concurrent.futures import ThreadPoolExecutor
 
     with session_scope() as s:
@@ -425,3 +429,11 @@ def test_thumbnail_renders_without_store_copies(client):
     with session_scope() as s:
         foreign = service.import_bytes(s, f"o-{uuid.uuid4().hex}", make_pdf(1), "f.pdf", "application/pdf").id
     assert client.get(f"{P}/documents/{foreign}/thumbnail").status_code == 404
+
+
+def test_local_disk_library_uses_local_quota(monkeypatch):
+    # Desktop app / self-hosted: files stay on the machine, so the cloud plan quotas do not apply.
+    monkeypatch.setattr(lib, "backend_name", lambda mode: "local")
+    monkeypatch.setattr(lib.library_settings, "quota_free_mb", 1)
+    monkeypatch.setattr(lib.library_settings, "local_quota_mb", 7)
+    assert lib.service.quota_bytes(None, "someone", "free") == 7 * 1024 * 1024

@@ -231,7 +231,9 @@ The installed-font index is cached in `<data dir>/fontmatch/index.json`. To rege
 
 | Variable | Description |
 | --- | --- |
-| `FOLIO_LIBRARY_QUOTA_{FREE,PLUS,PRO,MAX}_MB` | Library storage per plan |
+| `FOLIO_LIBRARY_QUOTA_{FREE,PLUS,PRO,MAX}_MB` | Library storage per plan (defaults 50 / 500 / 500 / 500 MB, sized for Supabase's 1 GB free storage) |
+| `FOLIO_LIBRARY_STORAGE` | Where library files live: `local` (disk), `supabase` (private Supabase Storage bucket; the disk is only a cache) or `auto` (default: `supabase` when `FOLIO_SUPABASE_URL` and `FOLIO_SUPABASE_SECRET_KEY` are set). Use cloud storage on hosts without a persistent disk |
+| `FOLIO_LIBRARY_BUCKET` | Supabase Storage bucket for library files (default `am-library`, created private on first use) |
 | `FOLIO_LIBRARY_TRASH_DAYS`, `FOLIO_LIBRARY_SWEEP_SECONDS`, `FOLIO_LIBRARY_MAX_FOLDER_DEPTH`, `FOLIO_LIBRARY_MAX_TAGS` | Trash retention, sweep interval and structure limits |
 | `FOLIO_SHARE_SECRET` | HMAC key for share-link unlock sessions (else a key file) |
 | `FOLIO_SHARE_SESSION_MINUTES`, `FOLIO_SHARE_PASSWORD_ATTEMPTS`, `FOLIO_SHARE_LOCKOUT_MINUTES` | Unlock session length and password lockout |
@@ -345,7 +347,20 @@ before: billing off, every tool unlocked, no accounts. That is what self-built a
 copies get. `docker compose`, `npm run dev` and the hosted deployment are unaffected, because they
 never set `FOLIO_ENTITLEMENT_URL`.
 
-**Connect to an AM PDF Editor server and sync.** Use **File → Connect to AM PDF Editor server…** and enter the server address and a
+**Library sync with your account.** In builds with plans, signing in also syncs the Document Library with
+the account's cloud library, both ways and automatically (on sign-in, at start-up, on window focus, a few
+seconds after a local change and every 5 minutes; with backoff while offline). New documents, new versions,
+renames, moves, stars, tags, trash and restore travel in both directions. When the same document changed on
+both sides, both are kept: the cloud copy keeps its name and the local one becomes
+"<name> (conflict copy from this computer)". Documents that do not fit the plan's cloud storage stay on this
+computer and are listed as "not synced (storage full)". The Library page shows the status and a **Sync now**
+button. If the computer was synced with another account before, the app asks before uploading its documents
+to the new account. Signing out stops syncing; local files stay. The engine does the work
+(`backend/app/tools/library_sync.py`) with the signed-in user's own session, against the hosted API
+(`GET /api/library/sync/manifest` and the regular library endpoints).
+
+**Connect to an AM PDF Editor server and sync (self-built copies).** Builds without plans keep the manual
+flow below; official builds hide it. Use **File → Connect to AM PDF Editor server…** and enter the server address and a
 sign-in token, which is an API key from that server's Account → API keys. Only `http(s)` addresses are accepted.
 The app checks them with `GET <server>/api/auth/me` and stores them in `<userData>/config.json`. The token is
 encrypted with the system keychain (`safeStorage`) when one is available. **File → Sync library**, or an

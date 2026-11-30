@@ -69,6 +69,8 @@ import DocThumb from './DocThumb'
 import { Breadcrumbs, ConfirmDialog, MoveDialog, NameDialog, VersionsDialog } from './dialogs'
 import { formatBytes, formatDate } from './format'
 import { useT } from '../../../lib/i18n'
+import { useLibrarySync, useSyncAvailable } from '../../../lib/librarySync'
+import SyncStatus from './SyncStatus'
 
 type View = { kind: 'files'; folderId: string | null } | { kind: 'recent' } | { kind: 'starred' } | { kind: 'trash' } | { kind: 'section'; id: string }
 type Layout = 'grid' | 'list'
@@ -140,7 +142,11 @@ function Library() {
   const tr = useT()
   const view = useView()
   const navigate = useNavigate()
-  const sections = useLibrarySections()
+  const syncAvailable = useSyncAvailable()
+  const syncChanges = useLibrarySync((s) => s.changes)
+  const allSections = useLibrarySections()
+  // The account sync replaces the old manual "AM PDF Editor server" connection in official desktop builds.
+  const sections = useMemo(() => (syncAvailable ? allSections.filter((s) => s.id !== 'folio-server') : allSections), [allSections, syncAvailable])
   const [prefs, setPrefs] = useState(loadPrefs)
   const [query, setQuery] = useState('')
   const [q, setQ] = useState('')
@@ -268,6 +274,14 @@ function Library() {
     void load(1)
     refreshUsage()
   }, [load, refreshUsage])
+
+  // A sync brought documents or changes down from the account: show them.
+  const seenSync = useRef(syncChanges)
+  useEffect(() => {
+    if (syncChanges === seenSync.current) return
+    seenSync.current = syncChanges
+    reload()
+  }, [syncChanges, reload])
 
   // ---- actions ---------------------------------------------------------------------------------
 
@@ -609,6 +623,7 @@ function Library() {
               ))}
             </ul>
           </nav>
+          {syncAvailable && <SyncStatus />}
           {usage && (
             <div className="hidden rounded-xl border border-border bg-surface p-3 lg:block">
               <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted">
@@ -1061,7 +1076,13 @@ function DocItem({ doc, layout, trash, selected, selecting, dateField = 'updated
       onToggle(e.shiftKey)
     } else onOpen()
   }
-  const meta = [doc.page_count ? `${doc.page_count} page${doc.page_count === 1 ? '' : 's'}` : null, formatBytes(doc.size), doc.current_version > 1 ? `v${doc.current_version}` : null]
+  const unavailable = doc.available === false
+  const meta = [
+    unavailable ? tr('library.sync.unavailable') : null,
+    doc.page_count ? `${doc.page_count} page${doc.page_count === 1 ? '' : 's'}` : null,
+    formatBytes(doc.size),
+    doc.current_version > 1 ? `v${doc.current_version}` : null,
+  ]
     .filter(Boolean)
     .join(' · ')
   const checkbox = (
@@ -1107,11 +1128,12 @@ function DocItem({ doc, layout, trash, selected, selecting, dateField = 'updated
       type="button"
       onClick={click}
       onKeyDown={onKeyMenu}
-      title={doc.name}
+      title={unavailable ? `${doc.name}
+${tr('library.sync.unavailableHint')}` : doc.name}
       className="min-w-0 flex-1 text-left after:absolute after:inset-0 focus-visible:outline-none [&:focus-visible]:after:rounded-[inherit] [&:focus-visible]:after:ring-2 [&:focus-visible]:after:ring-brand-500"
     >
       <div className="truncate text-sm font-medium">{doc.name}</div>
-      <div className="truncate text-xs text-muted">{layout === 'grid' ? meta || formatDate(doc.updated) : meta}</div>
+      <div className={clsx('truncate text-xs', unavailable ? 'text-red-600 dark:text-red-400' : 'text-muted')}>{layout === 'grid' ? meta || formatDate(doc.updated) : meta}</div>
     </button>
   )
 

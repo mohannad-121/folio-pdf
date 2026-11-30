@@ -43,6 +43,8 @@ export interface LibraryDoc {
   last_opened: string | null
   trashed_at: string | null
   sha256: string
+  /** False when the stored file was lost (kept on a server's ephemeral disk before cloud storage). */
+  available?: boolean
   /** Only on import / upload responses. */
   deduplicated?: boolean
 }

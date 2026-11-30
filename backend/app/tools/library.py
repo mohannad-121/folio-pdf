@@ -9,13 +9,18 @@ as a version (``POST /documents/{id}/versions``).
 Storage layout: ``<data_dir>/library/<owner-hash>/<doc_id>/v<n>.<ext>``. The owner hash is a
 sha256 prefix of the owner id and the doc id is a server-generated uuid, so no user-controlled text
 ever becomes a path component. The upload-store sweep only removes top-level 32-hex folders, so it
-never touches ``library/``.
+never touches ``library/``. With cloud storage (``FOLIO_LIBRARY_STORAGE``, see
+:mod:`app.library_storage`) every version is also uploaded to a private Supabase Storage bucket at
+``<owner-hash>/<doc_id>/v<n>.<ext>`` and the local folder is only a cache: ``document_path``
+downloads a missing file again, permanent deletes remove the objects once the transaction commits.
+Documents whose file is gone everywhere (written to an ephemeral disk before cloud storage was on)
+are reported with ``available: false`` and no longer count towards the quota.
 
 Owners: the signed-in user's id. When accounts are disabled (single-user self-host / desktop)
 everyone is the one local owner ``"local"``. With accounts enabled an anonymous caller gets 401.
 
-Quotas (sum of every stored version, trash included): free 100 MB, plus 2 GB, pro 20 GB,
-max 100 GB, overridable with ``FOLIO_LIBRARY_QUOTA_<TIER>_MB``. Exceeding it is a 413 with
+Quotas (sum of every stored version, trash included): free 50 MB, plus / pro / max 500 MB
+(sized for Supabase's 1 GB free storage), overridable with ``FOLIO_LIBRARY_QUOTA_<TIER>_MB``. Exceeding it is a 413 with
 ``detail.code == "quota_exceeded"``. Trash older than ``FOLIO_LIBRARY_TRASH_DAYS`` (default 30)
 is purged by a background sweep that the router schedules lazily (at most once per
 ``FOLIO_LIBRARY_SWEEP_SECONDS``, on the first library request after the interval).
@@ -75,7 +80,16 @@ from ..auth import Principal, effective_tier, get_principal
 from ..config import settings
 from ..db import User, get_db, iso, session_scope, utcnow, valid_uuid
 from ..entitlements import UploadLimit, upload_limit
+from ..library_storage import (
+    ObjectNotFound,
+    ObjectTooLarge,
+    StorageError,
+    SupabaseStorage,
+    backend_name,
+    remote_backend,
+)
 from ..models.library import LibraryDocument, LibraryFolder, LibraryVersion
+from ..models.library_sync import LibraryMissingFile
 from ..pdfutil import file_out
 from ..schemas import FileOut
 from ..storage import StoredFile, sanitize_filename, store
@@ -90,10 +104,16 @@ class LibrarySettings(BaseSettings):
 
     trash_days: int = 30
     sweep_seconds: int = 3600
-    quota_free_mb: int = 100
-    quota_plus_mb: int = 2 * 1024
-    quota_pro_mb: int = 20 * 1024
-    quota_max_mb: int = 100 * 1024
+    quota_free_mb: int = 50
+    quota_plus_mb: int = 500
+    quota_pro_mb: int = 500
+    quota_max_mb: int = 500
+    # Libraries kept on the machine's own disk (desktop app, self-hosted servers) are not limited by
+    # the hosted cloud budget above: they get this quota instead (default 100 GB).
+    local_quota_mb: int = 102_400
+    # 'local' | 'supabase' | 'auto' (supabase when FOLIO_SUPABASE_URL + FOLIO_SUPABASE_SECRET_KEY are set)
+    storage: str = "auto"
+    bucket: str = "am-library"
     max_folder_depth: int = 32
     max_tags: int = 30
 
@@ -116,6 +136,7 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
         ("DELETE", "/documents/{doc_id}"),
         ("POST", "/documents/{doc_id}/open"),
         ("POST", "/documents/{doc_id}/versions"),
+        ("POST", "/documents/{doc_id}/versions/upload"),
         ("POST", "/documents/{doc_id}/versions/{version}/restore"),
         ("POST", "/documents/{doc_id}/copy"),
         ("POST", "/documents/{doc_id}/restore"),
@@ -130,10 +151,10 @@ ROUTE_TOOLS: dict[tuple[str, str], str] = {
 }
 NON_TASK_TOOLS: set[str] = {"library"}
 FEATURES: dict[str, list[str]] = {
-    "free": ["Document library with 100 MB of storage, folders, versions and trash"],
-    "plus": ["2 GB of document library storage"],
-    "pro": ["20 GB of document library storage"],
-    "max": ["100 GB of document library storage"],
+    "free": ["Document library with 50 MB of cloud storage, folders, versions and trash"],
+    "plus": ["500 MB of document library cloud storage, synced with the desktop app"],
+    # Pro and Max keep Plus's 500 MB ("Everything in Plus"): the hosted library lives in Supabase's
+    # 1 GB free storage tier.
 }
 
 QUOTA_TIERS = ("free", "plus", "pro", "max")
@@ -258,12 +279,110 @@ class LibraryService:
         return self.owner_dir(doc.owner) / did
 
     def document_path(self, doc: LibraryDocument, version: int | None = None) -> Path:
+        """Local file of a version; with cloud storage a cache miss downloads it first."""
         v = doc.current_version if version is None else int(version)
         d = self.doc_dir(doc)
         for p in d.glob(f"v{v}.*"):
             if p.is_file():
                 return p
+        remote = self.remote()
+        if remote is not None:
+            return self._fetch(remote, doc, v, d)
         raise HTTPException(status_code=404, detail=f"Version {v} of this document is not available")
+
+    # -- cloud storage (app.library_storage)
+    def remote(self) -> SupabaseStorage | None:
+        """The cloud storage backend, or None when files live on the local disk only."""
+        return remote_backend(library_settings.storage, library_settings.bucket)
+
+    def storage_prefix(self, doc: LibraryDocument) -> str:
+        return f"{self.owner_dir(doc.owner).name}/{self.doc_dir(doc).name}"
+
+    def _fetch(self, remote: SupabaseStorage, doc: LibraryDocument, v: int, d: Path) -> Path:
+        prefix = self.storage_prefix(doc)
+        try:
+            names = [i["name"] for i in remote.list(prefix)]
+            name = next((n for n in names if re.fullmatch(rf"v{v}\.[a-z0-9]{{1,10}}", n)), None)
+            if name is None:
+                raise ObjectNotFound(f"{prefix}/v{v}.*", 404)
+            target = d / name
+            remote.download(f"{prefix}/{name}", target)
+        except ObjectNotFound as e:
+            if v == doc.current_version:
+                self._set_missing(doc, True)
+            raise _err(
+                404,
+                "file_unavailable",
+                "This document's file is no longer available. It was stored before cloud storage was "
+                "turned on and was lost; delete it and upload it again.",
+            ) from e
+        except StorageError as e:
+            log.warning("Could not download %s v%d from cloud storage: %s", doc.id, v, e)
+            raise _err(503, "storage_unavailable", "Cloud storage is not reachable right now. Please try again.") from e
+        if v == doc.current_version:
+            self._set_missing(doc, False)
+        return target
+
+    def _push(self, db: Session, doc: LibraryDocument, target: Path, mime: str) -> None:
+        """Upload a freshly written version to cloud storage (no-op for local storage)."""
+        remote = self.remote()
+        if remote is None:
+            return
+        key = f"{self.storage_prefix(doc)}/{target.name}"
+        try:
+            remote.upload(key, target, mime)
+        except ObjectTooLarge as e:
+            target.unlink(missing_ok=True)
+            raise _err(
+                413, "file_too_large", "This file is larger than cloud storage accepts for a single file."
+            ) from e
+        except StorageError as e:
+            target.unlink(missing_ok=True)
+            log.warning("Could not upload %s to cloud storage: %s", key, e)
+            raise _err(503, "storage_unavailable", "Cloud storage is not reachable right now. Please try again.") from e
+        # Removed again if this transaction rolls back (quota race, failing request...).
+        db.info.setdefault(_UPLOADED_KEY, []).append(key)
+
+    def _set_missing(self, doc: LibraryDocument, missing: bool) -> None:
+        """Remember (in its own transaction) that a document's file is gone, or that it is back."""
+        try:
+            with session_scope() as s:
+                row = s.get(LibraryMissingFile, doc.id)
+                if missing and row is None:
+                    s.add(LibraryMissingFile(doc_id=doc.id, owner=doc.owner, detected_at=utcnow()))
+                elif not missing and row is not None:
+                    s.delete(row)
+        except Exception as e:  # noqa: BLE001 - bookkeeping only
+            log.info("Could not record the availability of %s: %s", doc.id, e)
+
+    def missing_ids(self, db: Session, owner: str, ids: list[str] | None = None) -> set[str]:
+        q = select(LibraryMissingFile.doc_id).where(LibraryMissingFile.owner == owner)
+        if ids is not None:
+            if not ids:
+                return set()
+            q = q.where(LibraryMissingFile.doc_id.in_(ids))
+        return set(db.scalars(q).all())
+
+    def scan_missing(self, db: Session, *, min_age: timedelta = timedelta(minutes=10)) -> int:
+        """Cloud storage: mark documents that have no objects at all as unavailable. Returns how many."""
+        remote = self.remote()
+        if remote is None:
+            return 0
+        cutoff = utcnow() - min_age
+        marked = set(db.scalars(select(LibraryMissingFile.doc_id)).all())
+        n = 0
+        for owner in db.scalars(select(LibraryDocument.owner).distinct()).all():
+            present = {i["name"] for i in remote.list(self.owner_dir(owner).name)}
+            rows = db.execute(
+                select(LibraryDocument.id, LibraryDocument.created).where(LibraryDocument.owner == owner)
+            ).all()
+            for did, created in rows:
+                if did in marked or did in present or (created is not None and created > cutoff):
+                    continue
+                db.add(LibraryMissingFile(doc_id=did, owner=owner, detected_at=utcnow()))
+                n += 1
+        db.flush()
+        return n
 
     # -- lookups
     def get_document(self, db: Session, owner: str, doc_id: str) -> LibraryDocument:
@@ -290,11 +409,20 @@ class LibraryService:
         q = (
             select(func.coalesce(func.sum(LibraryVersion.size), 0))
             .join(LibraryDocument, LibraryDocument.id == LibraryVersion.doc_id)
-            .where(LibraryDocument.owner == owner)
+            .where(
+                LibraryDocument.owner == owner,
+                # Files lost before cloud storage was on do not take space anywhere.
+                LibraryDocument.id.not_in(select(LibraryMissingFile.doc_id).where(LibraryMissingFile.owner == owner)),
+            )
         )
         return int(db.scalar(q) or 0)
 
     def quota_bytes(self, db: Session, owner: str, tier: str | None = None) -> int:
+        # Per-plan quotas budget the hosted cloud storage; local-disk libraries (desktop app, self-hosted)
+        # use the machine's own space. A signed-in desktop still meets the plan quota when syncing,
+        # because the hosted server enforces it on upload.
+        if backend_name(library_settings.storage) != "supabase":
+            return int(library_settings.local_quota_mb) * MB
         tier = tier or _tier_of_owner(db, owner)
         if tier not in QUOTA_TIERS:
             tier = "free"
@@ -395,13 +523,18 @@ class LibraryService:
         note: str = "",
         tags: list[str] | None = None,
         tier: str | None = None,
+        enforce_quota: bool = True,
     ) -> LibraryDocument:
-        """Create a document from bytes (or a file path) with version 1."""
+        """Create a document from bytes (or a file path) with version 1.
+
+        ``enforce_quota=False`` is for copies of documents that already count against a quota
+        elsewhere (the desktop app downloading the account's cloud library)."""
         if not _SOURCE.match(source):
             raise ValueError(f"bad version source {source!r}")
         name = clean_name(name)
         size, head = self._size_and_head(data)
-        self.check_quota(db, owner, size, tier)
+        if enforce_quota:
+            self.check_quota(db, owner, size, tier)
         mime = _sniff_mime(head, name, mime)
         folder = self.target_folder(db, owner, folder_id)
         now = utcnow()
@@ -420,6 +553,7 @@ class LibraryService:
         )
         target = self.doc_dir(doc) / f"v1.{_ext_for(name, mime)}"
         size, sha = self._write_file(target, data)
+        self._push(db, doc, target, mime)
         doc.size, doc.sha256 = size, sha
         doc.page_count = _page_count(target, mime)
         db.add(doc)
@@ -443,6 +577,7 @@ class LibraryService:
         *,
         name: str | None = None,
         tier: str | None = None,
+        enforce_quota: bool = True,
     ) -> LibraryVersion:
         """Append a version to an owner's document and make it current."""
         if not _SOURCE.match(source):
@@ -451,13 +586,15 @@ class LibraryService:
         if doc.trashed_at is not None:
             raise _err(409, "trashed", "Restore the document from the trash before saving a new version.")
         size, head = self._size_and_head(data)
-        self.check_quota(db, owner, size, tier)
+        if enforce_quota:
+            self.check_quota(db, owner, size, tier)
         latest = db.scalar(select(func.max(LibraryVersion.version)).where(LibraryVersion.doc_id == doc.id)) or 0
         v = int(latest) + 1
         guess = mimetypes.guess_type(name)[0] if name else None
         mime = _sniff_mime(head, name or doc.name, guess or doc.mime)
         target = self.doc_dir(doc) / f"v{v}.{_ext_for(name or doc.name, mime)}"
         size, sha = self._write_file(target, data)
+        self._push(db, doc, target, mime)
         now = utcnow()
         ver = LibraryVersion(
             doc_id=doc.id, version=v, size=size, sha256=sha, created=now, note=(note or "")[:2000], source=source
@@ -465,6 +602,8 @@ class LibraryService:
         db.add(ver)
         doc.current_version, doc.size, doc.sha256, doc.mime, doc.updated = v, size, sha, mime, now
         doc.page_count = _page_count(target, mime)
+        # The current version exists again (a lost document becomes usable).
+        db.query(LibraryMissingFile).filter(LibraryMissingFile.doc_id == doc.id).delete(synchronize_session=False)
         db.flush()
         queue_event(
             db, owner, "library.document.versioned", {"document": event_doc(doc), "version": v, "source": source}
@@ -489,7 +628,11 @@ class LibraryService:
     def delete_document(self, db: Session, doc: LibraryDocument) -> None:
         queue_event(db, doc.owner, "library.document.deleted", {"document": event_doc(doc), "permanent": True})
         db.query(LibraryVersion).filter(LibraryVersion.doc_id == doc.id).delete(synchronize_session=False)
+        db.query(LibraryMissingFile).filter(LibraryMissingFile.doc_id == doc.id).delete(synchronize_session=False)
         path = self.doc_dir(doc)
+        if self.remote() is not None:
+            # Objects go once the deletion is committed (a rolled-back request keeps them).
+            db.info.setdefault(_DELETE_KEY, []).append(self.storage_prefix(doc))
         db.delete(doc)
         db.flush()
         shutil.rmtree(path, ignore_errors=True)
@@ -571,6 +714,52 @@ def _release_reservations(session: Session, transaction) -> None:
                 _reserved.pop(owner, None)
 
 
+# ---- cloud storage clean-up (see LibraryService._push / delete_document) ---------------------------
+
+_UPLOADED_KEY = "folio_library_uploaded"
+_DELETE_KEY = "folio_library_delete_prefixes"
+# Tests set this to run clean-ups inline instead of on a background thread.
+_cleanup_inline = False
+
+
+def _storage_cleanup(remote: SupabaseStorage, keys: list[str], prefixes: list[str]) -> None:
+    try:
+        if keys:
+            remote.delete(keys)
+        for prefix in prefixes:
+            remote.delete_prefix(prefix)
+    except Exception as e:  # noqa: BLE001 - orphans only cost space; logged for the operator
+        log.warning("Could not delete library objects from cloud storage: %s", e)
+
+
+def _cleanup_async(keys: list[str], prefixes: list[str]) -> None:
+    remote = service.remote()
+    if remote is None or not (keys or prefixes):
+        return
+    if _cleanup_inline:
+        _storage_cleanup(remote, keys, prefixes)
+        return
+    threading.Thread(
+        target=_storage_cleanup, args=(remote, keys, prefixes), name="library-storage-cleanup", daemon=True
+    ).start()
+
+
+@event.listens_for(Session, "after_commit")
+def _storage_after_commit(session: Session) -> None:
+    session.info.pop(_UPLOADED_KEY, None)
+    prefixes = session.info.pop(_DELETE_KEY, None)
+    if prefixes:
+        _cleanup_async([], list(dict.fromkeys(prefixes)))
+
+
+@event.listens_for(Session, "after_rollback")
+def _storage_after_rollback(session: Session) -> None:
+    session.info.pop(_DELETE_KEY, None)
+    keys = session.info.pop(_UPLOADED_KEY, None)
+    if keys:
+        _cleanup_async(list(keys), [])
+
+
 def _fmt(n: int) -> str:
     if n >= 1024 * MB:
         return f"{n / (1024 * MB):.1f} GB"
@@ -634,6 +823,11 @@ def _run_sweep() -> None:
             n = service.purge_trash(s)
         if n:
             log.info("Purged %d expired library documents from the trash", n)
+        if service.remote() is not None:
+            with session_scope() as s:
+                m = service.scan_missing(s)
+            if m:
+                log.warning("%d library documents have no file in cloud storage; they are shown as unavailable", m)
     except Exception:  # noqa: BLE001 - a failed sweep retries next interval
         log.exception("Library trash sweep failed")
 
@@ -657,7 +851,7 @@ router = APIRouter(prefix="/api/library", tags=["library"], dependencies=[Depend
 # ---- serialisation --------------------------------------------------------------------------------
 
 
-def doc_out(doc: LibraryDocument) -> dict:
+def doc_out(doc: LibraryDocument, available: bool = True) -> dict:
     return {
         "id": doc.id,
         "name": doc.name,
@@ -674,6 +868,8 @@ def doc_out(doc: LibraryDocument) -> dict:
         "last_opened": iso(doc.last_opened),
         "trashed_at": iso(doc.trashed_at),
         "sha256": doc.sha256,
+        # False: the file was lost (stored on an ephemeral disk before cloud storage was on).
+        "available": available,
     }
 
 
@@ -845,12 +1041,63 @@ def list_documents(
         query = query.order_by(col.desc() if desc else col.asc(), D.id)
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
     rows = db.scalars(query.offset((page - 1) * page_size).limit(page_size)).all()
-    return {"items": [doc_out(d) for d in rows], "total": int(total or 0), "page": page, "page_size": page_size}
+    missing = service.missing_ids(db, owner, [d.id for d in rows])
+    return {
+        "items": [doc_out(d, d.id not in missing) for d in rows],
+        "total": int(total or 0),
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@router.get("/sync/manifest")
+def sync_manifest(
+    owner: str = Depends(library_owner), principal: Principal = Depends(get_principal), db: Session = Depends(get_db)
+):
+    """Every document (trash included) and folder of the caller, compactly: what the desktop app's
+    library sync compares against (``app.tools.library_sync``)."""
+    D, F = LibraryDocument, LibraryFolder
+    missing = service.missing_ids(db, owner)
+    docs = db.scalars(select(D).where(D.owner == owner).order_by(D.created, D.id)).all()
+    folders = db.scalars(select(F).where(F.owner == owner).order_by(F.created, F.id)).all()
+    return {
+        "server_time": iso(utcnow()),
+        "documents": [
+            {
+                "id": d.id,
+                "name": d.name,
+                "folder_id": d.folder_id,
+                "mime": d.mime,
+                "size": d.size,
+                "current_version": d.current_version,
+                "sha256": d.sha256,
+                "starred": bool(d.starred),
+                "tags": list(d.tags or []),
+                "created": iso(d.created),
+                "updated": iso(d.updated),
+                "trashed_at": iso(d.trashed_at),
+                "available": d.id not in missing,
+            }
+            for d in docs
+        ],
+        "folders": [
+            {
+                "id": f.id,
+                "name": f.name,
+                "parent_id": f.parent_id,
+                "created": iso(f.created),
+                "trashed_at": iso(f.trashed_at),
+            }
+            for f in folders
+        ],
+        "usage": service.usage(db, owner, principal.tier),
+    }
 
 
 @router.get("/documents/{doc_id}")
 def get_document(doc_id: str, owner: str = Depends(library_owner), db: Session = Depends(get_db)):
-    return doc_out(service.get_document(db, owner, doc_id))
+    doc = service.get_document(db, owner, doc_id)
+    return doc_out(doc, not service.missing_ids(db, owner, [doc.id]))
 
 
 class DocPatch(BaseModel):
@@ -988,6 +1235,35 @@ def add_document_version(
     ver = service.add_version(db, owner, doc_id, sf.fs_path, body.source, body.note, name=sf.name, tier=principal.tier)
     doc = service.get_document(db, owner, doc_id)
     return {"version": version_out(ver, doc.current_version), "document": doc_out(doc)}
+
+
+@router.post("/documents/{doc_id}/versions/upload")
+async def upload_document_version(
+    doc_id: str,
+    file: UploadFile = File(...),
+    note: str = Form(default="", max_length=2000),
+    source: str = Form(default="save", max_length=64),
+    owner: str = Depends(library_owner),
+    principal: Principal = Depends(get_principal),
+    limit: UploadLimit | None = Depends(upload_limit),
+    db: Session = Depends(get_db),
+):
+    """Add a version straight from a multipart upload (one request instead of /api/files + /versions)."""
+    if not _HTTP_SOURCE.match(source):
+        raise _err(400, "invalid_source", "Unknown version source.")
+    service.get_document(db, owner, doc_id)
+    if limit is None:
+        sf = await store.save_upload(file)
+    else:
+        sf = await store.save_upload(file, max_bytes=limit.max_bytes, too_large_detail=limit.detail)
+    try:
+        ver = service.add_version(
+            db, owner, doc_id, sf.fs_path, source, note, name=file.filename or sf.name, tier=principal.tier
+        )
+        doc = service.get_document(db, owner, doc_id)
+        return {"version": version_out(ver, doc.current_version), "document": doc_out(doc)}
+    finally:
+        store.delete(sf.file_id)
 
 
 @router.get("/documents/{doc_id}/versions")

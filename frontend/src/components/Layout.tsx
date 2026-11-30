@@ -8,6 +8,7 @@ import { LanguageProvider, useT } from '../lib/i18n'
 import LanguageSwitcher from './LanguageSwitcher'
 import { useAccountsEnabled, useAuth, useAuthBootstrap, useSignInEnabled } from '../lib/auth'
 import { registerNavigate, useCheckout } from '../lib/paddle'
+import { useLibrarySyncBootstrap } from '../lib/librarySync'
 import { instant, page, slideDown, spring } from '../lib/motion'
 import ThemeToggle from './ThemeToggle'
 import CommandPalette, { useCommandPalette } from './CommandPalette'
@@ -36,6 +37,7 @@ const VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? '0.1
 export default function Layout() {
   useThemeEffect()
   useAuthBootstrap()
+  useLibrarySyncBootstrap()
   const navigate = useNavigate()
   useEffect(() => registerNavigate(navigate), [navigate])
   const billing = useAuth((s) => !!s.me?.billing_enabled)

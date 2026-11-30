@@ -8083,6 +8083,24 @@ export const en = {
   'desktopPlan.openedInBrowser': 'Opened in your browser',
   'desktopPlan.openedInBrowserHint': 'Finish there, then come back: your plan updates when you return to the app.',
   'desktopPlan.title': 'Your plan in the desktop app',
+
+  // ---- library sync (lib/librarySync.ts, pages/plugins/library/SyncStatus.tsx)
+  "library.sync.signInToSync": "Sign in to sync your library across devices",
+  "library.sync.syncing": "Syncing…",
+  "library.sync.synced": "Synced",
+  "library.sync.syncedAt": "Synced · {when}",
+  "library.sync.offline": "Offline · will retry",
+  "library.sync.problem": "Sync problem · will retry",
+  "library.sync.syncNow": "Sync now",
+  "library.sync.account": "Account: {email}",
+  "library.sync.notSyncedStorageFull": "{count} not synced (storage full)",
+  "library.sync.notSynced": "{count} not synced",
+  "library.sync.confirmTitle": "Upload these {count} local documents to {email}?",
+  "library.sync.confirmBody": "They were added while this computer was synced with another account, or before you signed in.",
+  "library.sync.upload": "Upload",
+  "library.sync.keepLocal": "Keep on this computer only",
+  "library.sync.unavailable": "File unavailable",
+  "library.sync.unavailableHint": "This file was lost before cloud storage was turned on. Delete it and upload it again.",
 } as const
 
 export type MessageKey = keyof typeof en

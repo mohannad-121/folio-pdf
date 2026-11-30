@@ -7529,4 +7529,22 @@ export const es: Partial<Record<MessageKey, string>> = {
   'cmp.fontPicker.unavailable': "Lista de fuentes no disponible: comprueba tu conexión",
   'cmp.fontPicker.retry': "Reintentar",
   'cmp.fontPicker.allFontsPlain': "Todas las fuentes",
+
+  // ---- library sync (lib/librarySync.ts, pages/plugins/library/SyncStatus.tsx)
+  "library.sync.signInToSync": "Inicia sesión para sincronizar tu biblioteca entre dispositivos",
+  "library.sync.syncing": "Sincronizando…",
+  "library.sync.synced": "Sincronizado",
+  "library.sync.syncedAt": "Sincronizado · {when}",
+  "library.sync.offline": "Sin conexión · se reintentará",
+  "library.sync.problem": "Problema de sincronización · se reintentará",
+  "library.sync.syncNow": "Sincronizar ahora",
+  "library.sync.account": "Cuenta: {email}",
+  "library.sync.notSyncedStorageFull": "{count} sin sincronizar (almacenamiento lleno)",
+  "library.sync.notSynced": "{count} sin sincronizar",
+  "library.sync.confirmTitle": "¿Subir estos {count} documentos locales a {email}?",
+  "library.sync.confirmBody": "Se añadieron mientras este equipo estaba sincronizado con otra cuenta, o antes de que iniciaras sesión.",
+  "library.sync.upload": "Subir",
+  "library.sync.keepLocal": "Mantener solo en este equipo",
+  "library.sync.unavailable": "Archivo no disponible",
+  "library.sync.unavailableHint": "Este archivo se perdió antes de activar el almacenamiento en la nube. Elimínalo y vuelve a subirlo.",
 }

@@ -7528,4 +7528,22 @@ export const pt: Partial<Record<MessageKey, string>> = {
   'cmp.fontPicker.unavailable': "Lista de fontes indisponível — verifique sua conexão",
   'cmp.fontPicker.retry': "Tentar novamente",
   'cmp.fontPicker.allFontsPlain': "Todas as fontes",
+
+  // ---- library sync (lib/librarySync.ts, pages/plugins/library/SyncStatus.tsx)
+  "library.sync.signInToSync": "Entre para sincronizar sua biblioteca entre dispositivos",
+  "library.sync.syncing": "Sincronizando…",
+  "library.sync.synced": "Sincronizado",
+  "library.sync.syncedAt": "Sincronizado · {when}",
+  "library.sync.offline": "Offline · nova tentativa em breve",
+  "library.sync.problem": "Problema de sincronização · nova tentativa em breve",
+  "library.sync.syncNow": "Sincronizar agora",
+  "library.sync.account": "Conta: {email}",
+  "library.sync.notSyncedStorageFull": "{count} não sincronizado(s) (armazenamento cheio)",
+  "library.sync.notSynced": "{count} não sincronizado(s)",
+  "library.sync.confirmTitle": "Enviar estes {count} documentos locais para {email}?",
+  "library.sync.confirmBody": "Eles foram adicionados enquanto este computador estava sincronizado com outra conta, ou antes de você entrar.",
+  "library.sync.upload": "Enviar",
+  "library.sync.keepLocal": "Manter só neste computador",
+  "library.sync.unavailable": "Arquivo indisponível",
+  "library.sync.unavailableHint": "Este arquivo foi perdido antes de o armazenamento na nuvem ser ativado. Exclua-o e envie-o novamente.",
 }

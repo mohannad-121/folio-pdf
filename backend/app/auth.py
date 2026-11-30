@@ -641,6 +641,12 @@ def forget_entitlement(request: Request):
     principal = get_principal(request)
     if principal.account:
         desktop_plan.forget(principal.account["id"])
+        try:  # signing out stops the library sync (local files stay)
+            from .tools import library_sync
+
+            library_sync.sign_out(principal.account["id"])
+        except Exception as e:  # noqa: BLE001 - optional module
+            log.info("Could not stop the library sync: %s", e)
     return Response(status_code=204)
 
 

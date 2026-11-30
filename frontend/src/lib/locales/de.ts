@@ -7514,4 +7514,22 @@ export const de: Partial<Record<MessageKey, string>> = {
   'cmp.fontPicker.unavailable': "Schriftliste nicht verfügbar – prüfen Sie Ihre Verbindung",
   'cmp.fontPicker.retry': "Erneut versuchen",
   'cmp.fontPicker.allFontsPlain': "Alle Schriftarten",
+
+  // ---- library sync (lib/librarySync.ts, pages/plugins/library/SyncStatus.tsx)
+  "library.sync.signInToSync": "Melden Sie sich an, um Ihre Bibliothek geräteübergreifend zu synchronisieren",
+  "library.sync.syncing": "Wird synchronisiert…",
+  "library.sync.synced": "Synchronisiert",
+  "library.sync.syncedAt": "Synchronisiert · {when}",
+  "library.sync.offline": "Offline · neuer Versuch folgt",
+  "library.sync.problem": "Synchronisierungsproblem · neuer Versuch folgt",
+  "library.sync.syncNow": "Jetzt synchronisieren",
+  "library.sync.account": "Konto: {email}",
+  "library.sync.notSyncedStorageFull": "{count} nicht synchronisiert (Speicher voll)",
+  "library.sync.notSynced": "{count} nicht synchronisiert",
+  "library.sync.confirmTitle": "Diese {count} lokalen Dokumente zu {email} hochladen?",
+  "library.sync.confirmBody": "Sie wurden hinzugefügt, während dieser Computer mit einem anderen Konto synchronisiert war, oder bevor Sie sich angemeldet haben.",
+  "library.sync.upload": "Hochladen",
+  "library.sync.keepLocal": "Nur auf diesem Computer behalten",
+  "library.sync.unavailable": "Datei nicht verfügbar",
+  "library.sync.unavailableHint": "Diese Datei ging verloren, bevor der Cloud-Speicher aktiviert wurde. Löschen Sie sie und laden Sie sie erneut hoch.",
 }

@@ -7528,4 +7528,22 @@ export const ar: Partial<Record<MessageKey, string>> = {
   'cmp.fontPicker.unavailable': "قائمة الخطوط غير متاحة — تحقّق من اتصالك",
   'cmp.fontPicker.retry': "إعادة المحاولة",
   'cmp.fontPicker.allFontsPlain': "كل الخطوط",
+
+  // ---- library sync (lib/librarySync.ts, pages/plugins/library/SyncStatus.tsx)
+  "library.sync.signInToSync": "سجّل الدخول لمزامنة مكتبتك عبر أجهزتك",
+  "library.sync.syncing": "جارٍ المزامنة…",
+  "library.sync.synced": "تمت المزامنة",
+  "library.sync.syncedAt": "تمت المزامنة · {when}",
+  "library.sync.offline": "غير متصل · ستُعاد المحاولة",
+  "library.sync.problem": "مشكلة في المزامنة · ستُعاد المحاولة",
+  "library.sync.syncNow": "زامن الآن",
+  "library.sync.account": "الحساب: {email}",
+  "library.sync.notSyncedStorageFull": "{count} لم تتم مزامنتها (المساحة ممتلئة)",
+  "library.sync.notSynced": "{count} لم تتم مزامنتها",
+  "library.sync.confirmTitle": "هل تريد رفع هذه المستندات المحلية ({count}) إلى {email}؟",
+  "library.sync.confirmBody": "أُضيفت بينما كان هذا الحاسوب متزامنًا مع حساب آخر، أو قبل تسجيل دخولك.",
+  "library.sync.upload": "رفع",
+  "library.sync.keepLocal": "الاحتفاظ بها على هذا الحاسوب فقط",
+  "library.sync.unavailable": "الملف غير متاح",
+  "library.sync.unavailableHint": "فُقد هذا الملف قبل تفعيل التخزين السحابي. احذفه ثم ارفعه من جديد.",
 }

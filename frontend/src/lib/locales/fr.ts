@@ -7529,4 +7529,22 @@ export const fr: Partial<Record<MessageKey, string>> = {
   'cmp.fontPicker.unavailable': "Liste des polices indisponible — vérifiez votre connexion",
   'cmp.fontPicker.retry': "Réessayer",
   'cmp.fontPicker.allFontsPlain': "Toutes les polices",
+
+  // ---- library sync (lib/librarySync.ts, pages/plugins/library/SyncStatus.tsx)
+  "library.sync.signInToSync": "Connectez-vous pour synchroniser votre bibliothèque sur tous vos appareils",
+  "library.sync.syncing": "Synchronisation…",
+  "library.sync.synced": "Synchronisé",
+  "library.sync.syncedAt": "Synchronisé · {when}",
+  "library.sync.offline": "Hors ligne · nouvel essai bientôt",
+  "library.sync.problem": "Problème de synchronisation · nouvel essai bientôt",
+  "library.sync.syncNow": "Synchroniser maintenant",
+  "library.sync.account": "Compte : {email}",
+  "library.sync.notSyncedStorageFull": "{count} non synchronisé(s) (stockage plein)",
+  "library.sync.notSynced": "{count} non synchronisé(s)",
+  "library.sync.confirmTitle": "Envoyer ces {count} documents locaux vers {email} ?",
+  "library.sync.confirmBody": "Ils ont été ajoutés pendant que cet ordinateur était synchronisé avec un autre compte, ou avant votre connexion.",
+  "library.sync.upload": "Envoyer",
+  "library.sync.keepLocal": "Garder sur cet ordinateur uniquement",
+  "library.sync.unavailable": "Fichier indisponible",
+  "library.sync.unavailableHint": "Ce fichier a été perdu avant l'activation du stockage cloud. Supprimez-le puis envoyez-le à nouveau.",
 }

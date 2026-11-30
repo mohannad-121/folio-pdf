@@ -201,6 +201,10 @@ function whichIn(names) {
  * the stable redirect URI then need re-registering for that session, so we warn.
  */
 let portFallback = false;
+// Official builds (plans from the AM PDF Editor account): the library syncs automatically with the
+// signed-in account (backend app/tools/library_sync.py), so the manual "Connect to server" flow and
+// its sync are hidden. Self-built copies without hosted settings keep it.
+let hostedEnabled = false;
 async function pickPort() {
   const listen = (port) => (port === 0 ? freePort() : ports.netListen(net)(port));
   const res = await ports.pickPort({ env: process.env, config: loadConfig(), listen, warn: (m) => log.warn(m) });
@@ -214,6 +218,7 @@ async function startBackend() {
   // Paid plans: the AM PDF Editor account's plan, checked with the hosted service (see hosted.js).
   // Not configured → billing stays off and every tool is unlocked, as before.
   const hosted = resolveHosted();
+  hostedEnabled = hosted.enabled;
   log.info(`Plans: ${hosted.enabled ? 'on' : 'off'} (${hosted.reason})`);
   const env = {
     ...process.env,
@@ -1503,9 +1508,14 @@ function buildMenu() {
         { type: 'separator' },
         { label: isMac ? 'Save to Library' : 'Save to Li&brary', accelerator: 'CmdOrCtrl+Shift+B', click: () => sendLibraryCommand('save') },
         { type: 'separator' },
-        { label: isMac ? 'Connect to AM PDF Editor Server…' : 'Co&nnect to AM PDF Editor server…', click: () => openConnectWindow() },
-        { label: isMac ? 'Sync Library' : 'S&ync library', enabled: server !== null, click: () => void syncFromMenu() },
-        ...(server ? [{ label: `Disconnect from ${hostOf(server.url)}`, click: () => disconnectServer() }] : []),
+        // Signed-in official builds sync the library with the account automatically (Library page).
+        ...(hostedEnabled
+          ? []
+          : [
+              { label: isMac ? 'Connect to AM PDF Editor Server…' : 'Co&nnect to AM PDF Editor server…', click: () => openConnectWindow() },
+              { label: isMac ? 'Sync Library' : 'S&ync library', enabled: server !== null, click: () => void syncFromMenu() },
+              ...(server ? [{ label: `Disconnect from ${hostOf(server.url)}`, click: () => disconnectServer() }] : []),
+            ]),
         { type: 'separator' },
         { label: isMac ? 'Print…' : '&Print…', accelerator: 'CmdOrCtrl+P', click: () => printFromMenu() },
         { label: isMac ? 'Install AM PDF Editor Printer…' : 'Install AM PDF Editor printer…', click: () => void printer.install() },
@@ -1692,6 +1702,7 @@ async function start() {
   if (isWin) app.setAppUserModelId('com.folio.pdf');
   setupIpc();
   setupDownloads();
+  hostedEnabled = !DEV_URL && resolveHosted().enabled;
   buildMenu();
   createSplash();
 
@@ -1739,7 +1750,7 @@ async function start() {
   });
   // Resume the print-job watcher (when the printer was installed) and the periodic sync.
   printer.resume();
-  if (connectedServer()) sync.schedule(loadConfig().syncIntervalMinutes);
+  if (connectedServer() && !hostedEnabled) sync.schedule(loadConfig().syncIntervalMinutes);
 
   if (!isDev) setTimeout(() => checkForUpdates(false), 8000);
 }
