@@ -137,6 +137,9 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # A frontend on another origin (e.g. Vercel in front of the API host) can only read these
+        # response headers when they are exposed: download file names and share-link permissions.
+        expose_headers=["Content-Disposition", "X-Folio-Download", "X-Folio-Print", "X-Folio-Version"],
     )
     registered = register_all(app)
     log.info("Registered tool routers: %s", ", ".join(registered))
