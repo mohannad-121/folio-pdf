@@ -212,6 +212,12 @@ def _postgres_ssl(url: str, root_cert: str = "") -> tuple[str, ssl.SSLContext | 
     if mode == "disable":
         return clean, None
     if root_cert:
+        if not os.path.isfile(root_cert):
+            # Refuse to fall back to an unverified connection, but say exactly what is wrong.
+            raise RuntimeError(
+                f"FOLIO_DATABASE_SSL_ROOT_CERT is set to {root_cert!r}, but no file exists there. Check the "
+                "path (on Render, secret files are mounted at /etc/secrets/<filename>) or unset the variable."
+            )
         ctx = ssl.create_default_context(cafile=root_cert)
         ctx.check_hostname = mode != "verify-ca"
         return clean, ctx
