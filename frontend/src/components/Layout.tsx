@@ -51,6 +51,9 @@ export default function Layout() {
   const outlet = useOutlet()
   const reduce = useReducedMotion()
   const isViewer = pathname.startsWith('/view')
+  // Home and /category/:id are one page (a filtered catalog): switching category must not replay
+  // the page transition or remount Home.
+  const pageKey = pathname.startsWith('/category/') ? '/' : pathname
   const [menu, setMenu] = useState(false)
   const togglePalette = useCommandPalette((s) => s.toggle)
   const openPalette = useCommandPalette((s) => s.setOpen)
@@ -203,7 +206,7 @@ export default function Layout() {
           outlet
         ) : (
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={pathname} variants={reduce ? undefined : page} initial="initial" animate="animate" exit="exit" className="min-h-full">
+            <motion.div key={pageKey} variants={reduce ? undefined : page} initial="initial" animate="animate" exit="exit" className="min-h-full">
               {outlet}
             </motion.div>
           </AnimatePresence>

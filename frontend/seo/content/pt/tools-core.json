@@ -1,0 +1,3116 @@
+{
+  "merge": {
+    "title": "Juntar PDF Online Grátis – Unir Arquivos PDF | AM PDF Editor",
+    "description": "Junte arquivos PDF online grátis. Una vários PDFs ou imagens em um só documento, arraste para definir a ordem e baixe sem marca d'água e sem cadastro.",
+    "h1": "Juntar arquivos PDF",
+    "intro": "Junte arquivos PDF em um único documento direto no navegador. Solte seus PDFs (ou imagens JPG e PNG), arraste-os na ordem que quiser e una tudo em segundos. É uma ferramenta grátis para unir PDF, sem marca d'água e sem precisar de conta, ideal para quem precisa juntar relatórios, recibos, páginas digitalizadas ou capítulos em um só arquivo.",
+    "steps": [
+      "Envie ou arraste os arquivos PDF que deseja unir.",
+      "Arraste os arquivos na ordem em que devem aparecer.",
+      "Clique em Juntar para uni-los em um único PDF.",
+      "Baixe o PDF combinado."
+    ],
+    "features": [
+      "Grátis, sem marca d'água e sem cadastro",
+      "Reordene os arquivos arrastando antes de juntar",
+      "Adiciona um marcador para cada arquivo original e mantém os marcadores existentes",
+      "Misture PDFs com imagens JPG ou PNG em um só arquivo"
+    ],
+    "faq": [
+      {
+        "q": "Como juntar vários PDFs em um só?",
+        "a": "Envie seus PDFs, arraste-os na ordem certa e clique em Juntar. O PDF combinado fica pronto para baixar em poucos segundos."
+      },
+      {
+        "q": "Juntar PDF é grátis?",
+        "a": "Sim. Juntar faz parte do plano Free, que permite unir até 3 arquivos de até 10 MB cada, 5 vezes por dia. Os planos pagos removem os limites de quantidade de arquivos e de uso diário."
+      },
+      {
+        "q": "Posso juntar arquivos PDF e imagens?",
+        "a": "Sim. Você pode adicionar JPG, PNG e outras imagens junto com os PDFs; cada imagem vira uma página no documento final."
+      },
+      {
+        "q": "Juntar PDFs adiciona marca d'água?",
+        "a": "Não. O PDF combinado contém apenas as suas páginas, sem marca d'água nem logotipo."
+      },
+      {
+        "q": "Meus arquivos ficam guardados depois de juntar?",
+        "a": "Não. Os arquivos são excluídos automaticamente do site em até 24 horas, e você pode excluí-los antes. O aplicativo para desktop funciona totalmente offline."
+      }
+    ],
+    "keywords": [
+      "juntar pdf",
+      "unir pdf",
+      "juntar arquivos pdf",
+      "juntar pdf online grátis",
+      "mesclar pdf"
+    ],
+    "related": [
+      "split",
+      "organize",
+      "compress",
+      "images-to-pdf",
+      "extract-pages"
+    ]
+  },
+  "split": {
+    "title": "Dividir PDF Online Grátis – Separar Páginas | AM PDF Editor",
+    "description": "Divida PDF online grátis: separe por intervalos de páginas, a cada N páginas, uma página por arquivo ou por marcadores. Sem marca d'água e sem cadastro.",
+    "h1": "Dividir PDF",
+    "intro": "Divida um PDF em arquivos menores sem instalar nada. Escolha intervalos de páginas personalizados, corte o documento a cada N páginas, salve cada página como um PDF separado ou divida pelos marcadores principais para que cada capítulo vire um arquivo. Dividir PDF é grátis, não adiciona marca d'água e funciona em qualquer navegador moderno.",
+    "steps": [
+      "Envie o PDF que deseja dividir.",
+      "Escolha o modo: intervalos de páginas, a cada N páginas, cada página ou por marcadores.",
+      "Se escolheu intervalos personalizados, digite-os (por exemplo 1-3, 4-6, 7-).",
+      "Clique em Dividir e baixe os arquivos PDF gerados."
+    ],
+    "features": [
+      "Quatro formas de dividir: intervalos, a cada N páginas, páginas individuais, marcadores",
+      "Grátis, sem marca d'água e sem cadastro",
+      "As páginas originais são copiadas como estão, sem perda de qualidade",
+      "Funciona no navegador e no aplicativo para desktop offline"
+    ],
+    "faq": [
+      {
+        "q": "Como dividir um PDF em vários arquivos?",
+        "a": "Envie o PDF, escolha como dividir (por exemplo a cada 5 páginas ou intervalos como 1-3, 4-8) e clique em Dividir. Você recebe um PDF para cada parte."
+      },
+      {
+        "q": "Posso salvar cada página de um PDF em um arquivo separado?",
+        "a": "Sim. Escolha o modo 'Cada página em um arquivo' e cada página vira um PDF próprio."
+      },
+      {
+        "q": "Posso dividir um PDF por capítulos?",
+        "a": "Se o PDF tiver marcadores, escolha 'Por marcadores principais' e cada seção de marcador principal vira um arquivo separado."
+      },
+      {
+        "q": "Dividir PDF é grátis?",
+        "a": "Sim. Dividir PDF faz parte do plano Free para arquivos de até 10 MB, com 5 tarefas por dia. Os planos pagos aumentam o tamanho máximo e removem o limite diário."
+      }
+    ],
+    "keywords": [
+      "dividir pdf",
+      "separar páginas pdf",
+      "dividir pdf online grátis",
+      "separar pdf",
+      "cortar pdf"
+    ],
+    "related": [
+      "extract-pages",
+      "merge",
+      "delete-pages",
+      "organize"
+    ]
+  },
+  "organize": {
+    "title": "Organizar Páginas PDF – Reordenar e Mover | AM PDF Editor",
+    "description": "Organize páginas de PDF grátis: arraste as miniaturas para reordenar, gire, duplique ou exclua páginas e salve o novo PDF. Sem marca d'água e sem instalar nada.",
+    "h1": "Organizar páginas de PDF",
+    "intro": "Reorganize as páginas de um PDF de forma visual. Cada página aparece como uma miniatura que você pode arrastar para outra posição, girar, duplicar ou remover, para corrigir uma digitalização fora de ordem ou arrumar um documento antes de enviá-lo. Reordenar páginas é grátis, não exige programa e não deixa marca d'água no arquivo.",
+    "steps": [
+      "Abra seu PDF no organizador de páginas.",
+      "Arraste as miniaturas das páginas na ordem desejada.",
+      "Gire, duplique ou exclua páginas conforme necessário.",
+      "Salve e baixe o PDF reorganizado."
+    ],
+    "features": [
+      "Miniaturas de página com arrastar e soltar",
+      "Reordene, gire, duplique e exclua em um só lugar",
+      "Incluído no plano Free, sem marca d'água",
+      "O conteúdo das páginas é copiado como está, sem perda de qualidade"
+    ],
+    "faq": [
+      {
+        "q": "Como mudar a ordem das páginas de um PDF?",
+        "a": "Abra o PDF em Organizar Páginas, arraste as miniaturas para a nova ordem e salve. As páginas são copiadas exatamente como eram, só que na nova sequência."
+      },
+      {
+        "q": "Posso reordenar páginas de PDF de graça?",
+        "a": "Sim. Organizar Páginas faz parte do plano Free, sem marca d'água no resultado."
+      },
+      {
+        "q": "Posso excluir ou girar páginas ao mesmo tempo?",
+        "a": "Sim. Enquanto reordena, você também pode girar páginas em passos de 90°, duplicá-las ou remover as que não precisa."
+      }
+    ],
+    "keywords": [
+      "organizar páginas pdf",
+      "mudar ordem das páginas pdf",
+      "reordenar páginas pdf",
+      "mover páginas pdf",
+      "organizar pdf"
+    ],
+    "related": [
+      "rotate",
+      "delete-pages",
+      "merge",
+      "split",
+      "insert-pages"
+    ]
+  },
+  "rotate": {
+    "title": "Girar PDF Online Grátis – Rotacionar Páginas | AM PDF Editor",
+    "description": "Gire páginas de PDF online grátis. Rotacione todas as páginas ou só as escolhidas em 90° ou 180° e salve o PDF girado de vez. Sem marca d'água e sem cadastro.",
+    "h1": "Girar páginas de PDF",
+    "intro": "Gire um PDF que abre de lado ou de cabeça para baixo e salve-o assim de forma definitiva. Você pode girar todas as páginas ou só as selecionadas em 90° no sentido horário, 90° no sentido anti-horário ou 180°, e até rotacionar vários PDFs de uma vez. Girar PDF é grátis, rápido e não altera o conteúdo das páginas.",
+    "steps": [
+      "Envie um ou mais arquivos PDF.",
+      "Escolha o ângulo: 90° horário, 180° ou 90° anti-horário.",
+      "Digite as páginas a girar ou mantenha 'todas'.",
+      "Clique em Girar e baixe o PDF rotacionado."
+    ],
+    "features": [
+      "Gire todas as páginas ou uma seleção",
+      "Rotação de 90°, 180° e 270°",
+      "Grátis, sem marca d'água e sem cadastro",
+      "A rotação fica salva de forma permanente no arquivo"
+    ],
+    "faq": [
+      {
+        "q": "Como girar um PDF e salvar?",
+        "a": "Envie o PDF, escolha o ângulo e as páginas e clique em Girar. O arquivo baixado mantém a nova orientação em qualquer leitor de PDF."
+      },
+      {
+        "q": "Posso girar só uma página do PDF?",
+        "a": "Sim. Digite o número da página (ou uma lista como 2, 5-7) no campo Páginas e apenas essas páginas serão giradas."
+      },
+      {
+        "q": "Girar PDF é grátis?",
+        "a": "Sim. Girar PDF faz parte do plano Free."
+      },
+      {
+        "q": "Girar o PDF reduz a qualidade?",
+        "a": "Não. A rotação só muda a orientação da página; textos e imagens não são renderizados de novo."
+      }
+    ],
+    "keywords": [
+      "girar pdf",
+      "rotacionar pdf",
+      "girar páginas pdf",
+      "girar pdf e salvar",
+      "virar pdf"
+    ],
+    "related": [
+      "organize",
+      "crop",
+      "page-size",
+      "merge"
+    ]
+  },
+  "extract-pages": {
+    "title": "Extrair Páginas de PDF Online Grátis | AM PDF Editor",
+    "description": "Extraia páginas de um PDF grátis. Escolha páginas avulsas ou intervalos como 1-3, 7 e salve-as como um novo PDF em segundos, sem marca d'água e sem conta.",
+    "h1": "Extrair páginas de um PDF",
+    "intro": "Extraia páginas de um PDF quando você só precisa de parte do documento. Digite as páginas ou intervalos desejados, por exemplo 1-3, 7, 10-12, e receba um novo PDF só com essas páginas, enquanto o original continua igual. Extrair páginas de PDF é grátis e mantém as páginas com qualidade total.",
+    "steps": [
+      "Envie seu PDF.",
+      "Digite as páginas que deseja manter, como 1-3, 7.",
+      "Clique em Extrair e baixe o novo PDF."
+    ],
+    "features": [
+      "Escolha páginas avulsas e intervalos de uma vez",
+      "As páginas são copiadas sem nenhuma perda de qualidade",
+      "Grátis e sem marca d'água",
+      "Seu arquivo original não é alterado"
+    ],
+    "faq": [
+      {
+        "q": "Como salvar só uma página de um PDF?",
+        "a": "Envie o PDF, digite o número da página e clique em Extrair. Você recebe um PDF de uma página."
+      },
+      {
+        "q": "Posso extrair vários intervalos de páginas para um só arquivo?",
+        "a": "Sim. Liste-os separados por vírgulas, como 1-3, 8, 12-15, e eles serão salvos juntos em um único PDF."
+      },
+      {
+        "q": "Extrair páginas é grátis?",
+        "a": "Sim. Extrair Páginas faz parte do plano Free."
+      }
+    ],
+    "keywords": [
+      "extrair páginas pdf",
+      "separar páginas de um pdf",
+      "salvar páginas do pdf",
+      "selecionar páginas pdf"
+    ],
+    "related": [
+      "split",
+      "delete-pages",
+      "merge",
+      "organize"
+    ]
+  },
+  "delete-pages": {
+    "title": "Excluir Páginas de PDF Online Grátis | AM PDF Editor",
+    "description": "Exclua páginas de PDF online grátis. Remova páginas em branco, duplicadas ou indesejadas por número ou intervalo e baixe o PDF limpo, sem marca d'água.",
+    "h1": "Excluir páginas de PDF",
+    "intro": "Exclua páginas de um PDF sem programas especiais. Digite os números ou intervalos das páginas que quer remover, como uma página em branco ou um anexo desatualizado, e baixe um PDF limpo com as páginas restantes na ordem original. Remover páginas de PDF é grátis e não adiciona marca d'água.",
+    "steps": [
+      "Envie seu PDF.",
+      "Digite as páginas a remover, por exemplo 2, 5-7.",
+      "Clique em Excluir e baixe o PDF atualizado."
+    ],
+    "features": [
+      "Remova páginas avulsas ou intervalos inteiros",
+      "As páginas restantes mantêm a ordem e a qualidade",
+      "Grátis, sem marca d'água e sem cadastro",
+      "Funciona no navegador e no aplicativo para desktop offline"
+    ],
+    "faq": [
+      {
+        "q": "Como remover uma página de um PDF?",
+        "a": "Envie o PDF, digite o número da página a remover e clique em Excluir. Baixe o PDF sem essa página."
+      },
+      {
+        "q": "Posso excluir várias páginas de uma vez?",
+        "a": "Sim. Digite uma lista como 1, 4, 9-12 e todas essas páginas são removidas em uma única etapa."
+      },
+      {
+        "q": "Excluir páginas de PDF é grátis?",
+        "a": "Sim. Excluir Páginas faz parte do plano Free."
+      }
+    ],
+    "keywords": [
+      "excluir páginas pdf",
+      "remover páginas de pdf",
+      "apagar página pdf",
+      "remover páginas em branco pdf"
+    ],
+    "related": [
+      "extract-pages",
+      "organize",
+      "split",
+      "insert-pages"
+    ]
+  },
+  "insert-pages": {
+    "title": "Inserir Páginas em PDF – Adicionar Páginas | AM PDF Editor",
+    "description": "Insira páginas em um PDF em qualquer posição: adicione páginas de outro PDF ou páginas em branco após a página escolhida. Plano Plus, com teste grátis.",
+    "h1": "Inserir páginas em um PDF",
+    "intro": "Insira páginas em um PDF exatamente onde elas devem ficar. Adicione as páginas de um segundo PDF depois de qualquer página ou inclua uma ou mais páginas em branco para anotações ou uma seção que faltava. É um jeito rápido de adicionar capa, anexo ou página assinada sem refazer o documento. Inserir Páginas faz parte do plano Plus.",
+    "steps": [
+      "Envie o PDF ao qual deseja adicionar páginas.",
+      "Defina a página após a qual as novas páginas entram (0 significa o início).",
+      "Escolha um PDF para inserir ou deixe vazio e defina quantas páginas em branco adicionar.",
+      "Clique em Inserir e baixe o PDF atualizado."
+    ],
+    "features": [
+      "Insira um PDF inteiro em qualquer posição",
+      "Adicione uma ou mais páginas em branco",
+      "As páginas existentes mantêm a ordem e a qualidade",
+      "Sem marca d'água no resultado"
+    ],
+    "faq": [
+      {
+        "q": "Como adicionar uma página a um PDF existente?",
+        "a": "Envie o PDF, escolha a posição e selecione o PDF cujas páginas deseja adicionar, ou defina um número de páginas em branco. Clique em Inserir para obter o arquivo combinado."
+      },
+      {
+        "q": "Posso inserir uma página em branco em um PDF?",
+        "a": "Sim. Deixe o campo de PDF vazio e defina quantas páginas em branco inserir e depois de qual página."
+      },
+      {
+        "q": "Inserir Páginas é grátis?",
+        "a": "Inserir Páginas faz parte do plano Plus, que você pode testar grátis por 7 dias. Juntar arquivos inteiros, um após o outro, é grátis."
+      }
+    ],
+    "keywords": [
+      "inserir páginas em pdf",
+      "adicionar páginas ao pdf",
+      "adicionar página em branco pdf",
+      "inserir pdf em outro pdf"
+    ],
+    "related": [
+      "merge",
+      "organize",
+      "delete-pages",
+      "blank-pdf"
+    ]
+  },
+  "crop": {
+    "title": "Recortar PDF Online – Cortar Margens do PDF | AM PDF Editor",
+    "description": "Recorte páginas de PDF online: apare as margens brancas automaticamente ou defina valores exatos para cada lado, em todas ou só algumas páginas. Plano Plus.",
+    "h1": "Recortar páginas de PDF",
+    "intro": "Recorte um PDF para remover margens brancas largas ou reduzir as páginas à área que importa. Ative o corte automático para detectar bordas vazias ou digite margens exatas em pontos para cada lado e aplique em todas as páginas ou só em uma seleção. Recortar deixa slides e digitalizações mais fáceis de ler em telas pequenas.",
+    "steps": [
+      "Envie seu PDF.",
+      "Ative o corte automático ou digite as margens superior, direita, inferior e esquerda em pontos.",
+      "Escolha todas as páginas ou uma seleção.",
+      "Clique em Recortar e baixe o resultado."
+    ],
+    "features": [
+      "Corte automático das margens brancas",
+      "Margens exatas para cada lado, em pontos",
+      "Aplique em todas as páginas ou só nas selecionadas",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como recortar uma página de PDF?",
+        "a": "Envie o PDF, digite quanto cortar de cada lado (ou ative o corte automático) e clique em Recortar."
+      },
+      {
+        "q": "Posso remover margens brancas automaticamente?",
+        "a": "Sim. A opção de corte automático detecta as bordas brancas vazias e as remove."
+      },
+      {
+        "q": "Recortar apaga o conteúdo oculto?",
+        "a": "Recortar muda a área visível da página. O conteúdo fora dela fica oculto, mas não é tarjado, então use Tarjar PDF para remover informações sigilosas de forma definitiva."
+      }
+    ],
+    "keywords": [
+      "recortar pdf",
+      "cortar margens pdf",
+      "cortar pdf",
+      "remover margens brancas pdf"
+    ],
+    "related": [
+      "page-size",
+      "rotate",
+      "organize",
+      "redact"
+    ]
+  },
+  "page-size": {
+    "title": "Redimensionar PDF – A4, Carta ou Personalizado | AM PDF Editor",
+    "description": "Redimensione páginas de PDF para A4, Carta, Ofício, A3, A5 ou tamanho personalizado, em retrato ou paisagem, com o conteúdo ajustado. Incluído no plano Plus.",
+    "h1": "Redimensionar páginas de PDF",
+    "intro": "Redimensione as páginas de um PDF para que todas tenham o mesmo tamanho de papel. Converta um documento Carta para A4, deixe digitalizações de tamanhos variados uniformes ou defina largura e altura personalizadas em pontos. O conteúdo da página é ajustado ao novo tamanho, em orientação retrato ou paisagem.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha A4, Carta, Ofício (Legal), A3, A5 ou um tamanho personalizado.",
+      "Marque Paisagem se precisar de página na horizontal.",
+      "Clique em Redimensionar e baixe o PDF."
+    ],
+    "features": [
+      "Predefinições A4, Carta (US Letter), Ofício (US Legal), A3 e A5",
+      "Largura e altura personalizadas em pontos",
+      "Retrato ou paisagem",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como mudar um PDF de Carta para A4?",
+        "a": "Envie o PDF, escolha A4 como tamanho de página e clique em Redimensionar. Cada página é ajustada ao A4."
+      },
+      {
+        "q": "Posso deixar todas as páginas do mesmo tamanho?",
+        "a": "Sim. Todas as páginas são redimensionadas para o tamanho escolhido, o que é útil para digitalizações com tamanhos variados."
+      },
+      {
+        "q": "Redimensionar é o mesmo que comprimir?",
+        "a": "Não. Redimensionar muda as dimensões do papel. Para diminuir o tamanho do arquivo em megabytes, use Comprimir PDF."
+      }
+    ],
+    "keywords": [
+      "redimensionar pdf",
+      "mudar tamanho da página pdf",
+      "pdf para a4",
+      "converter carta para a4 pdf",
+      "ajustar páginas pdf"
+    ],
+    "related": [
+      "crop",
+      "compress",
+      "rotate",
+      "organize"
+    ]
+  },
+  "create-portfolio": {
+    "title": "Criar Portfólio PDF – Reunir Arquivos em um PDF | AM PDF Editor",
+    "description": "Crie um Portfólio PDF que reúne PDFs, imagens, arquivos do Office e mais em um só arquivo, com folha de rosto, pastas e descrições. Incluído no plano Plus.",
+    "h1": "Criar um Portfólio PDF",
+    "intro": "Um Portfólio PDF reúne muitos arquivos em um único PDF e mantém cada original intacto. Agrupe PDFs, imagens, arquivos do Word ou Excel e qualquer outro tipo, organize-os em pastas, adicione descrições e gere uma folha de rosto. É ideal para entregas de projetos, processos e propostas que precisam seguir como um único anexo.",
+    "steps": [
+      "Envie todos os arquivos que deseja reunir.",
+      "Organize-os em pastas e adicione descrições, se quiser.",
+      "Crie o portfólio e baixe o PDF único."
+    ],
+    "features": [
+      "Reúna qualquer tipo de arquivo em um PDF",
+      "Pastas e descrições por arquivo",
+      "Folha de rosto automática",
+      "Os arquivos originais ficam intactos, byte a byte"
+    ],
+    "faq": [
+      {
+        "q": "O que é um Portfólio PDF?",
+        "a": "É um PDF que contém outros arquivos como itens incorporados, com folha de rosto e pastas opcionais. Cada arquivo mantém o formato original e pode ser salvo de volta."
+      },
+      {
+        "q": "Qual a diferença entre portfólio e juntar PDF?",
+        "a": "Juntar transforma tudo em páginas de um único PDF. Um portfólio mantém cada arquivo separado e inalterado dentro de um único contêiner."
+      },
+      {
+        "q": "Qual plano inclui Portfólios PDF?",
+        "a": "As ferramentas de portfólio fazem parte do plano Plus, que tem teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "portfólio pdf",
+      "criar portfólio pdf",
+      "reunir arquivos em pdf",
+      "pacote pdf"
+    ],
+    "related": [
+      "portfolio-add",
+      "portfolio-to-pdf",
+      "extract-portfolio",
+      "merge"
+    ]
+  },
+  "extract-portfolio": {
+    "title": "Extrair Arquivos de um Portfólio PDF | AM PDF Editor",
+    "description": "Extraia os arquivos originais de um Portfólio PDF, byte a byte: salve-os um por um ou em um ZIP que mantém a estrutura de pastas. Incluído no plano Plus.",
+    "h1": "Extrair arquivos de um Portfólio PDF",
+    "intro": "Recupere os documentos originais de dentro de um Portfólio PDF. Cada arquivo incorporado é salvo exatamente como entrou, byte a byte, seja um PDF, uma planilha, uma imagem ou qualquer outro tipo. Baixe os arquivos individualmente ou pegue tudo de uma vez em um ZIP que mantém a estrutura de pastas do portfólio.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Escolha arquivos individuais ou o portfólio inteiro.",
+      "Baixe os arquivos ou um ZIP com todas as pastas."
+    ],
+    "features": [
+      "Os arquivos são extraídos byte a byte",
+      "Baixe um arquivo ou tudo em um ZIP",
+      "A estrutura de pastas é mantida no ZIP",
+      "Funciona com qualquer tipo de arquivo incorporado"
+    ],
+    "faq": [
+      {
+        "q": "Como tirar arquivos de um Portfólio PDF?",
+        "a": "Envie o portfólio e baixe os arquivos de que precisa ou o conjunto inteiro em um ZIP."
+      },
+      {
+        "q": "Os arquivos extraídos são alterados?",
+        "a": "Não. Eles são salvos byte a byte, exatamente como foram incorporados."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "As ferramentas de portfólio estão incluídas no Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "extrair portfólio pdf",
+      "portfólio pdf para zip",
+      "tirar arquivos de portfólio pdf"
+    ],
+    "related": [
+      "portfolio-details",
+      "portfolio-to-pdf",
+      "create-portfolio"
+    ]
+  },
+  "portfolio-add": {
+    "title": "Adicionar Arquivos a um Portfólio PDF | AM PDF Editor",
+    "description": "Adicione arquivos de qualquer tipo a um Portfólio PDF existente: envie primeiro o portfólio e depois os novos documentos, imagens ou planilhas. Incluído no Plus.",
+    "h1": "Adicionar arquivos a um Portfólio PDF",
+    "intro": "Mantenha um Portfólio PDF atualizado adicionando novos arquivos. Envie primeiro o portfólio existente e depois os documentos, imagens, planilhas ou outros arquivos que deseja incluir. Eles são incorporados sem alterações ao lado dos arquivos que já estão lá, então o pacote cresce sem precisar ser refeito do zero.",
+    "steps": [
+      "Envie primeiro o Portfólio PDF existente.",
+      "Adicione os novos arquivos que deseja incluir.",
+      "Salve e baixe o portfólio atualizado."
+    ],
+    "features": [
+      "Adicione qualquer tipo de arquivo",
+      "Arquivos e pastas existentes continuam como estão",
+      "Os novos arquivos são incorporados sem alterações",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Posso adicionar arquivos a um Portfólio PDF depois?",
+        "a": "Sim. Envie o portfólio e depois os novos arquivos, e eles serão adicionados a ele."
+      },
+      {
+        "q": "Que tipos de arquivo posso adicionar?",
+        "a": "Qualquer tipo: PDFs, imagens, documentos do Office, arquivos compactados e mais."
+      },
+      {
+        "q": "Preciso recriar o portfólio?",
+        "a": "Não. O conteúdo existente é mantido e os novos arquivos são adicionados ao lado dele."
+      }
+    ],
+    "keywords": [
+      "adicionar arquivos ao portfólio pdf",
+      "atualizar portfólio pdf",
+      "incluir arquivo em portfólio pdf"
+    ],
+    "related": [
+      "create-portfolio",
+      "portfolio-remove",
+      "portfolio-folders"
+    ]
+  },
+  "portfolio-details": {
+    "title": "Ver Portfólio PDF – Todos os Arquivos | AM PDF Editor",
+    "description": "Navegue por um Portfólio PDF: liste cada arquivo incorporado com pasta, tipo, tamanho, data e descrição e veja o layout do portfólio. Incluído no plano Plus.",
+    "h1": "Navegar por um Portfólio PDF",
+    "intro": "Veja o que há dentro de um Portfólio PDF antes de abrir ou extrair qualquer coisa. O navegador lista cada arquivo incorporado com pasta, tipo de arquivo, tamanho, data e descrição e mostra como o portfólio está configurado para abrir. É uma forma rápida de conferir um pacote que você recebeu ou planejar mudanças em um que você criou.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Confira a lista de arquivos, pastas e detalhes.",
+      "Extraia, edite ou remova arquivos com as ferramentas de portfólio relacionadas."
+    ],
+    "features": [
+      "Lista cada arquivo com pasta, tipo, tamanho e data",
+      "Mostra as descrições e o layout do portfólio",
+      "Somente leitura: o portfólio não é alterado",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como ver o que tem em um Portfólio PDF?",
+        "a": "Envie-o para Navegar no Portfólio e receba uma lista de cada arquivo incorporado com seus detalhes."
+      },
+      {
+        "q": "Navegar altera o arquivo?",
+        "a": "Não. A navegação apenas lê o portfólio."
+      },
+      {
+        "q": "Depois posso extrair um arquivo?",
+        "a": "Sim. Use Extrair Arquivos do Portfólio para salvar um arquivo ou todos em um ZIP."
+      }
+    ],
+    "keywords": [
+      "ver portfólio pdf",
+      "conteúdo do portfólio pdf",
+      "abrir portfólio pdf"
+    ],
+    "related": [
+      "extract-portfolio",
+      "portfolio-update",
+      "portfolio-view"
+    ]
+  },
+  "portfolio-folders": {
+    "title": "Gerenciar Pastas de Portfólio PDF | AM PDF Editor",
+    "description": "Crie, renomeie ou mova pastas dentro de um Portfólio PDF. Mover uma pasta leva tudo o que há nela, mantendo pacotes grandes organizados. Incluído no plano Plus.",
+    "h1": "Gerenciar pastas de Portfólio PDF",
+    "intro": "Organize um Portfólio PDF com pastas. Crie uma pasta nova, renomeie uma existente ou mova uma pasta com todos os seus arquivos para outro lugar do portfólio. Pastas claras tornam pacotes grandes, como arquivos de projeto, dossiês jurídicos ou documentação de candidaturas, muito mais fáceis de navegar para quem recebe.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Crie, renomeie ou mova uma pasta.",
+      "Baixe o portfólio reorganizado."
+    ],
+    "features": [
+      "Crie novas pastas",
+      "Renomeie pastas",
+      "Mova uma pasta com tudo o que há dentro",
+      "Os arquivos incorporados não são modificados"
+    ],
+    "faq": [
+      {
+        "q": "Um Portfólio PDF pode ter pastas?",
+        "a": "Sim. Os portfólios podem organizar seus arquivos em pastas, e esta ferramenta cria, renomeia e move essas pastas."
+      },
+      {
+        "q": "O que acontece com os arquivos quando movo uma pasta?",
+        "a": "Eles se movem junto com ela e mantêm o conteúdo inalterado."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "As ferramentas de portfólio fazem parte do plano Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pastas portfólio pdf",
+      "organizar portfólio pdf",
+      "renomear pasta do portfólio"
+    ],
+    "related": [
+      "portfolio-update",
+      "portfolio-add",
+      "portfolio-details"
+    ]
+  },
+  "portfolio-remove": {
+    "title": "Remover Arquivos de um Portfólio PDF | AM PDF Editor",
+    "description": "Remova arquivos ou pastas inteiras de um Portfólio PDF para tirar documentos desatualizados e reduzir o pacote. Os outros ficam intactos. Incluído no Plus.",
+    "h1": "Remover arquivos de um Portfólio PDF",
+    "intro": "Exclua arquivos desatualizados ou desnecessários de um Portfólio PDF sem refazê-lo. Selecione arquivos individuais ou pastas inteiras para remover, e todo o resto do portfólio continua exatamente como estava. Remover itens grandes também deixa o portfólio menor e mais rápido de enviar.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Selecione os arquivos ou pastas a remover.",
+      "Baixe o portfólio atualizado."
+    ],
+    "features": [
+      "Remova arquivos avulsos ou pastas inteiras",
+      "Os outros arquivos ficam intactos, byte a byte",
+      "Diminui o tamanho do portfólio",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como excluir um arquivo de um Portfólio PDF?",
+        "a": "Envie o portfólio, escolha o arquivo ou pasta a remover e baixe o portfólio atualizado."
+      },
+      {
+        "q": "Posso remover uma pasta inteira de uma vez?",
+        "a": "Sim. Remover uma pasta também remove os arquivos que estão dentro dela."
+      },
+      {
+        "q": "Os outros arquivos serão afetados?",
+        "a": "Não. Tudo o que você não selecionou é mantido sem alterações."
+      }
+    ],
+    "keywords": [
+      "remover arquivo do portfólio pdf",
+      "excluir arquivo de portfólio pdf",
+      "editar portfólio pdf"
+    ],
+    "related": [
+      "portfolio-add",
+      "portfolio-details",
+      "extract-portfolio"
+    ]
+  },
+  "portfolio-to-pdf": {
+    "title": "Converter Portfólio PDF em PDF Comum | AM PDF Editor",
+    "description": "Achate um Portfólio PDF em um PDF comum com um marcador por arquivo: PDFs e imagens viram páginas e os demais arquivos ficam anexados. Incluído no plano Plus.",
+    "h1": "Converter um Portfólio PDF em um único PDF",
+    "intro": "Transforme um Portfólio PDF em um PDF comum que qualquer leitor abre página por página. PDFs e imagens incorporados viram páginas, cada arquivo original ganha seu próprio marcador, e arquivos que não podem virar páginas, como planilhas ou arquivos compactados, ficam anexados para que nada se perca. Útil quando o leitor de quem recebe não suporta portfólios.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Execute a conversão.",
+      "Baixe o PDF único com um marcador por arquivo."
+    ],
+    "features": [
+      "PDFs e imagens viram páginas normais",
+      "Um marcador para cada arquivo original",
+      "Outros tipos de arquivo ficam anexados",
+      "Abre em qualquer leitor de PDF"
+    ],
+    "faq": [
+      {
+        "q": "Por que converter um portfólio em PDF normal?",
+        "a": "Alguns leitores de PDF e celulares não exibem portfólios. Um PDF achatado abre em qualquer lugar e pode ser impresso como um único documento."
+      },
+      {
+        "q": "O que acontece com arquivos do Word ou Excel no portfólio?",
+        "a": "Arquivos que não podem virar páginas são mantidos como anexos no novo PDF."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "As ferramentas de portfólio estão incluídas no Plus, que tem teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "portfólio pdf para pdf",
+      "achatar portfólio pdf",
+      "converter portfólio em pdf"
+    ],
+    "related": [
+      "extract-portfolio",
+      "merge",
+      "create-portfolio"
+    ]
+  },
+  "portfolio-update": {
+    "title": "Editar Arquivo em um Portfólio PDF | AM PDF Editor",
+    "description": "Edite a entrada de um arquivo em um Portfólio PDF: renomeie, altere a descrição ou o rótulo de tipo ou mova para outra pasta, sem mexer no conteúdo do arquivo.",
+    "h1": "Editar um arquivo de Portfólio PDF",
+    "intro": "Arrume os detalhes dos arquivos dentro de um Portfólio PDF. Renomeie um arquivo, reescreva sua descrição, altere o rótulo de tipo mostrado aos leitores ou mova-o para outra pasta. O conteúdo do arquivo não é tocado, então só mudam as informações que as pessoas veem ao navegar no portfólio. Faz parte do plano Plus.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Selecione o arquivo que deseja atualizar.",
+      "Altere o nome, a descrição, o rótulo de tipo ou a pasta.",
+      "Baixe o portfólio atualizado."
+    ],
+    "features": [
+      "Renomeie arquivos incorporados",
+      "Edite descrições e rótulos de tipo",
+      "Mova arquivos entre pastas",
+      "O conteúdo dos arquivos não muda"
+    ],
+    "faq": [
+      {
+        "q": "Posso renomear um arquivo dentro de um Portfólio PDF?",
+        "a": "Sim. Selecione o arquivo, digite o novo nome e salve o portfólio."
+      },
+      {
+        "q": "Editar altera o próprio arquivo?",
+        "a": "Não. Só mudam o nome, a descrição, o rótulo ou a pasta; o conteúdo não é modificado."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "As ferramentas de portfólio fazem parte do Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "editar portfólio pdf",
+      "renomear arquivo em portfólio pdf",
+      "descrição portfólio pdf"
+    ],
+    "related": [
+      "portfolio-folders",
+      "portfolio-details",
+      "portfolio-view"
+    ]
+  },
+  "portfolio-view": {
+    "title": "Layout e Folha de Rosto de Portfólio PDF | AM PDF Editor",
+    "description": "Defina como um Portfólio PDF abre: layout, ordem de classificação, primeiro documento exibido, título e uma nova folha de rosto gerada. Incluído no plano Plus.",
+    "h1": "Definir layout e capa de um Portfólio PDF",
+    "intro": "Controle a primeira impressão de um Portfólio PDF. Escolha o layout e a ordem de classificação, defina qual documento abre primeiro, configure o título do portfólio e gere de novo a folha de rosto para refletir o conteúdo atual. Assim, quem recebe vê um pacote limpo e bem organizado assim que o abre.",
+    "steps": [
+      "Envie o Portfólio PDF.",
+      "Escolha o layout, a ordem de classificação e o primeiro documento.",
+      "Defina o título e gere de novo a folha de rosto.",
+      "Baixe o portfólio atualizado."
+    ],
+    "features": [
+      "Escolha o layout e a ordem de classificação do portfólio",
+      "Defina o documento que abre primeiro",
+      "Configure o título do portfólio",
+      "Gere de novo a folha de rosto"
+    ],
+    "faq": [
+      {
+        "q": "Posso mudar o arquivo com que o portfólio abre?",
+        "a": "Sim. Escolha o primeiro documento, e ele será exibido quando o portfólio abrir em leitores compatíveis."
+      },
+      {
+        "q": "Como atualizar a folha de rosto?",
+        "a": "Gere-a de novo aqui depois de adicionar ou remover arquivos, para que ela liste o conteúdo atual."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "As ferramentas de portfólio estão incluídas no Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "layout portfólio pdf",
+      "folha de rosto portfólio pdf",
+      "ordem do portfólio pdf"
+    ],
+    "related": [
+      "portfolio-update",
+      "portfolio-folders",
+      "create-portfolio"
+    ]
+  },
+  "word-to-pdf": {
+    "title": "Word para PDF – Converter DOCX em PDF Online | AM PDF Editor",
+    "description": "Converta Word para PDF online. Transforme DOCX, DOC, ODT ou RTF em PDFs que mantêm fontes, tabelas e layout, com títulos como marcadores. Teste o Plus por 7 dias.",
+    "h1": "Converter Word para PDF",
+    "intro": "Converta documentos do Word em PDF para que fiquem iguais em qualquer dispositivo. Envie um arquivo DOCX, DOC, ODT ou RTF e receba um PDF que mantém suas fontes, imagens, tabelas e o layout das páginas. Os títulos viram marcadores, o PDF pode ter tags para leitores de tela e você pode salvá-lo como PDF/A para arquivamento de longo prazo.",
+    "steps": [
+      "Envie seu documento do Word (DOCX, DOC, ODT ou RTF).",
+      "Se quiser, escolha PDF com tags, marcadores, comentários ou um formato PDF/A.",
+      "Clique em Converter.",
+      "Baixe seu PDF."
+    ],
+    "features": [
+      "Mantém fontes, imagens, tabelas e layout das páginas",
+      "Os títulos viram marcadores do PDF",
+      "Opções de PDF acessível com tags e PDF/A",
+      "Sem marca d'água; incluído no Plus com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um documento do Word em PDF?",
+        "a": "Envie o arquivo .docx ou .doc, clique em Converter e baixe o PDF. Layout, fontes e imagens são mantidos."
+      },
+      {
+        "q": "Quais formatos do Word são suportados?",
+        "a": "Arquivos DOCX, DOC, ODT (OpenDocument) e RTF podem ser convertidos em PDF."
+      },
+      {
+        "q": "Os comentários do Word serão incluídos?",
+        "a": "Só se você quiser. Marque 'Exportar comentários como comentários do PDF' para levar os comentários do Word para o PDF."
+      },
+      {
+        "q": "O conversor de Word para PDF é grátis?",
+        "a": "Word para PDF faz parte do plano Plus. Todo plano pago começa com um teste grátis de 7 dias, e o PDF nunca recebe marca d'água."
+      },
+      {
+        "q": "Posso converter Word em PDF/A?",
+        "a": "Sim. Escolha PDF/A-1b, 2b ou 3b nas opções para criar um PDF pronto para arquivamento."
+      }
+    ],
+    "keywords": [
+      "word para pdf",
+      "converter word em pdf",
+      "docx para pdf",
+      "transformar word em pdf",
+      "salvar word como pdf"
+    ],
+    "related": [
+      "pdf-to-word",
+      "excel-to-pdf",
+      "powerpoint-to-pdf",
+      "merge",
+      "compress"
+    ]
+  },
+  "images-to-pdf": {
+    "title": "JPG para PDF – Converter Imagem em PDF Online | AM PDF Editor",
+    "description": "Converta JPG para PDF online. Transforme imagens JPG, PNG, WebP, TIFF e HEIC em um só PDF, uma por página, com tamanho e margens à sua escolha. Sem marca d'água.",
+    "h1": "Converter JPG e imagens para PDF",
+    "intro": "Converta imagens JPG em PDF com poucos cliques. Adicione fotos, capturas de tela ou digitalizações em JPG, PNG, WebP, TIFF, HEIC e outros formatos, coloque-as em ordem e junte tudo em um único PDF, com uma imagem por página. Ajuste cada página à imagem ou coloque as imagens em páginas A4 ou Carta com margem.",
+    "steps": [
+      "Envie seus arquivos JPG, PNG ou outras imagens.",
+      "Coloque as imagens na ordem desejada.",
+      "Escolha o tamanho da página (ajustar à imagem, A4 ou Carta) e uma margem opcional.",
+      "Clique em Converter e baixe o PDF."
+    ],
+    "features": [
+      "JPG, PNG, WebP, TIFF, HEIC e mais",
+      "Várias imagens em um PDF, uma por página",
+      "Páginas ajustadas à imagem, A4 ou Carta",
+      "Sem marca d'água; incluído no Plus com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como converter JPG em PDF?",
+        "a": "Envie o JPG, escolha o tamanho da página e clique em Converter. Baixe o PDF logo em seguida."
+      },
+      {
+        "q": "Posso juntar várias imagens em um PDF?",
+        "a": "Sim. Envie várias imagens, organize-as em ordem, e cada uma vira uma página do mesmo PDF."
+      },
+      {
+        "q": "Posso converter fotos HEIC do iPhone em PDF?",
+        "a": "Sim. Imagens HEIC são suportadas junto com JPG, PNG, WebP e TIFF."
+      },
+      {
+        "q": "JPG para PDF é grátis?",
+        "a": "Imagens para PDF faz parte do plano Plus, que você pode testar grátis por 7 dias. Os resultados nunca têm marca d'água."
+      }
+    ],
+    "keywords": [
+      "jpg para pdf",
+      "converter imagem em pdf",
+      "png para pdf",
+      "transformar foto em pdf",
+      "heic para pdf"
+    ],
+    "related": [
+      "pdf-to-jpg",
+      "scan-to-pdf",
+      "merge",
+      "compress",
+      "camera-scan"
+    ]
+  },
+  "excel-to-pdf": {
+    "title": "Excel para PDF – Converter XLSX em PDF | AM PDF Editor",
+    "description": "Converta Excel para PDF online. Transforme planilhas XLSX, XLS, ODS ou CSV em PDFs limpos, com nomes das planilhas como marcadores e saída PDF/A. Plano Plus.",
+    "h1": "Converter Excel para PDF",
+    "intro": "Converta planilhas do Excel em PDF para compartilhar relatórios, faturas e tabelas de preços que ninguém altera por engano. Envie um arquivo XLSX, XLS, ODS ou CSV e receba um PDF que mantém suas tabelas, formatos de número e gráficos como estão configurados para impressão. Cada nome de planilha vira um marcador para navegação rápida.",
+    "steps": [
+      "Envie sua planilha (XLSX, XLS, ODS ou CSV).",
+      "Se quiser, escolha PDF com tags, marcadores ou um formato PDF/A.",
+      "Clique em Converter e baixe o PDF."
+    ],
+    "features": [
+      "Suporta XLSX, XLS, ODS e CSV",
+      "Os nomes das planilhas viram marcadores",
+      "Opções de PDF com tags e arquivamento PDF/A",
+      "Sem marca d'água; incluído no Plus"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um arquivo do Excel em PDF?",
+        "a": "Envie a pasta de trabalho, clique em Converter e baixe o PDF. Todas as planilhas são incluídas."
+      },
+      {
+        "q": "Por que minha planilha fica dividida em várias páginas?",
+        "a": "A conversão segue as configurações de impressão salvas na pasta de trabalho. Defina a área de impressão e 'ajustar à largura da página' no Excel antes de converter para obter o melhor resultado."
+      },
+      {
+        "q": "Posso converter um arquivo CSV em PDF?",
+        "a": "Sim. Arquivos CSV são convertidos como planilhas em uma tabela PDF pronta para imprimir."
+      },
+      {
+        "q": "Excel para PDF é grátis?",
+        "a": "Faz parte do plano Plus, que vem com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "excel para pdf",
+      "converter excel em pdf",
+      "xlsx para pdf",
+      "planilha para pdf",
+      "csv para pdf"
+    ],
+    "related": [
+      "pdf-to-excel",
+      "word-to-pdf",
+      "powerpoint-to-pdf",
+      "merge"
+    ]
+  },
+  "powerpoint-to-pdf": {
+    "title": "PowerPoint para PDF – Converter PPTX em PDF | AM PDF Editor",
+    "description": "Converta PowerPoint para PDF online. Transforme slides PPTX, PPT ou ODP em PDF com títulos dos slides como marcadores e slides ocultos opcionais. Plano Plus.",
+    "h1": "Converter PowerPoint para PDF",
+    "intro": "Converta apresentações do PowerPoint em PDF para que seus slides abram do mesmo jeito em qualquer computador, tablet ou celular. Envie um arquivo PPTX, PPT ou ODP e receba um PDF com um slide por página, em que os títulos dos slides viram marcadores. Escolha se quer incluir slides ocultos e crie um arquivo com tags ou PDF/A, se precisar.",
+    "steps": [
+      "Envie sua apresentação (PPTX, PPT ou ODP).",
+      "Escolha se quer incluir slides ocultos e outras opções.",
+      "Clique em Converter e baixe o PDF."
+    ],
+    "features": [
+      "Um slide por página do PDF",
+      "Os títulos dos slides viram marcadores",
+      "Inclua slides ocultos, se quiser",
+      "Opções de PDF com tags e PDF/A"
+    ],
+    "faq": [
+      {
+        "q": "Como converter PowerPoint em PDF?",
+        "a": "Envie o arquivo PPTX ou PPT, clique em Converter e baixe o PDF com um slide por página."
+      },
+      {
+        "q": "As animações são mantidas no PDF?",
+        "a": "Não. As páginas de PDF são estáticas, então cada slide é salvo em seu estado final, sem animações ou transições."
+      },
+      {
+        "q": "Posso incluir slides ocultos?",
+        "a": "Sim. Marque 'Incluir slides ocultos' antes de converter."
+      },
+      {
+        "q": "PowerPoint para PDF é grátis?",
+        "a": "Está incluído no plano Plus, que você pode testar grátis por 7 dias."
+      }
+    ],
+    "keywords": [
+      "powerpoint para pdf",
+      "converter ppt em pdf",
+      "pptx para pdf",
+      "converter slides em pdf"
+    ],
+    "related": [
+      "pdf-to-powerpoint",
+      "word-to-pdf",
+      "excel-to-pdf",
+      "compress"
+    ]
+  },
+  "scan-to-pdf": {
+    "title": "Digitalizar para PDF – Fotos em PDF Pesquisável | AM PDF Editor",
+    "description": "Digitalize para PDF: transforme fotos de documentos em papel em um PDF limpo e alinhado, com texto pesquisável por OCR no seu idioma. Plano Pro, teste de 7 dias.",
+    "h1": "Digitalizar documentos para PDF",
+    "intro": "Transforme fotos de documentos em papel em um PDF de verdade. Envie fotos de recibos, contratos ou anotações, e as páginas são endireitadas e limpas e depois passam pelo OCR para que o texto possa ser pesquisado e copiado. Escolha um ou mais idiomas de OCR, por exemplo português e inglês, de acordo com seus documentos.",
+    "steps": [
+      "Envie fotos ou digitalizações das suas páginas.",
+      "Mantenha o endireitamento e o OCR ativados e defina o(s) idioma(s) do OCR.",
+      "Clique em Converter.",
+      "Baixe seu PDF pesquisável."
+    ],
+    "features": [
+      "Endireitamento e limpeza automáticos",
+      "O OCR deixa o texto pesquisável e copiável",
+      "Vários idiomas de OCR ao mesmo tempo",
+      "Muitas fotos em um único PDF de várias páginas"
+    ],
+    "faq": [
+      {
+        "q": "Como digitalizar um documento para PDF com o celular?",
+        "a": "Tire fotos das páginas, envie-as aqui e converta. Para captura ao vivo com detecção de bordas, use Digitalizar com a Câmera no celular."
+      },
+      {
+        "q": "O texto da minha digitalização ficará pesquisável?",
+        "a": "Sim, quando o OCR está ativado. O texto reconhecido é adicionado como uma camada invisível para você pesquisar, selecionar e copiar."
+      },
+      {
+        "q": "Quais idiomas o OCR suporta?",
+        "a": "Muitos, usando os códigos de idioma do Tesseract, como por, eng, ara ou deu. Combine-os com +, por exemplo por+eng."
+      },
+      {
+        "q": "Qual plano inclui Digitalizar para PDF?",
+        "a": "Digitalizar para PDF é uma ferramenta do Pro. O Pro começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "digitalizar para pdf",
+      "foto para pdf",
+      "escanear documento para pdf",
+      "imagem para pdf pesquisável"
+    ],
+    "related": [
+      "camera-scan",
+      "ocr",
+      "images-to-pdf",
+      "enhance-scan",
+      "compress"
+    ]
+  },
+  "html-to-pdf": {
+    "title": "HTML para PDF – Converter Página Web ou URL | AM PDF Editor",
+    "description": "Converta HTML para PDF online: envie um arquivo .html ou cole a URL de uma página web e salve como PDF para ler offline, arquivar ou compartilhar. Plano Plus.",
+    "h1": "Converter HTML ou página web para PDF",
+    "intro": "Converta HTML em PDF enviando um arquivo .html ou simplesmente colando o endereço de uma página web. A página é renderizada como um navegador a exibiria e salva como PDF, pronta para ler offline, anexar a um e-mail ou guardar como registro de como a página estava em determinado dia.",
+    "steps": [
+      "Envie um arquivo HTML ou cole a URL de uma página web.",
+      "Clique em Converter.",
+      "Baixe o PDF."
+    ],
+    "features": [
+      "Funciona com arquivos HTML e URLs ao vivo",
+      "Renderiza as páginas como um navegador",
+      "Guarde uma cópia datada de uma página web",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como salvar uma página web como PDF?",
+        "a": "Cole a URL da página em HTML para PDF, clique em Converter e baixe o PDF."
+      },
+      {
+        "q": "Posso capturar várias páginas com links de uma vez?",
+        "a": "Sim, com a Captura da Web, que segue links por alguns níveis e junta as páginas em um único PDF com marcadores."
+      },
+      {
+        "q": "Dá para converter páginas que exigem login?",
+        "a": "Não. Só páginas acessíveis publicamente podem ser buscadas. Salve a página como HTML você mesmo e envie o arquivo."
+      }
+    ],
+    "keywords": [
+      "html para pdf",
+      "url para pdf",
+      "página web para pdf",
+      "salvar site como pdf"
+    ],
+    "related": [
+      "web-capture",
+      "pdf-to-html",
+      "text-to-pdf",
+      "clipboard-to-pdf"
+    ]
+  },
+  "text-to-pdf": {
+    "title": "Texto para PDF – Converter TXT e Markdown Grátis | AM PDF Editor",
+    "description": "Converta texto para PDF grátis. Transforme um arquivo .txt ou Markdown em um PDF limpo, com títulos, listas, tabelas e código formatados. Sem marca d'água.",
+    "h1": "Converter texto ou Markdown para PDF",
+    "intro": "Converta arquivos de texto simples ou Markdown em PDF com um clique. Envie um arquivo .txt ou .md e receba um PDF limpo e paginado; títulos, listas, ênfases e blocos de código do Markdown são formatados para você. É uma forma rápida e grátis de transformar anotações, logs, arquivos README ou rascunhos em um documento que qualquer pessoa abre.",
+    "steps": [
+      "Envie um arquivo .txt ou .md.",
+      "Clique em Converter.",
+      "Baixe seu PDF."
+    ],
+    "features": [
+      "Texto simples e Markdown",
+      "Títulos e listas do Markdown são formatados",
+      "Grátis e sem marca d'água",
+      "Resultado limpo e paginado"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um arquivo TXT em PDF?",
+        "a": "Envie o arquivo .txt e clique em Converter. O PDF fica pronto para baixar em segundos."
+      },
+      {
+        "q": "Ele formata Markdown?",
+        "a": "Sim. Títulos, listas, ênfases e blocos de código do Markdown são exibidos como texto formatado."
+      },
+      {
+        "q": "Texto para PDF é grátis?",
+        "a": "Sim. Texto / Markdown para PDF está incluído no plano Free."
+      }
+    ],
+    "keywords": [
+      "texto para pdf",
+      "txt para pdf",
+      "markdown para pdf",
+      "converter txt em pdf"
+    ],
+    "related": [
+      "pdf-to-text",
+      "clipboard-to-pdf",
+      "word-to-pdf",
+      "blank-pdf"
+    ]
+  },
+  "blank-pdf": {
+    "title": "Criar PDF em Branco – Pautado, Quadriculado | AM PDF Editor",
+    "description": "Crie um PDF em branco grátis em qualquer tamanho de papel: páginas lisas, pautadas, quadriculadas, pontilhadas ou coloridas, com margens e numeração opcional.",
+    "h1": "Criar um PDF em branco",
+    "intro": "Crie um PDF em branco do zero em segundos. Escolha A4, Carta, Ofício, A3, A5, Tabloide ou um tamanho personalizado, defina retrato ou paisagem e quantas páginas precisa. Papel branco liso, pautado de caderno, quadriculado, pontilhado ou de cor sólida fica pronto para imprimir ou preencher no editor. Uso grátis.",
+    "steps": [
+      "Escolha o tamanho e a orientação do papel.",
+      "Escolha um estilo de papel e o número de páginas.",
+      "Se quiser, adicione margens, números de página e um título.",
+      "Crie e baixe o PDF."
+    ],
+    "features": [
+      "Qualquer tamanho de papel, inclusive personalizado em mm",
+      "Páginas lisas, pautadas, quadriculadas, pontilhadas ou coloridas",
+      "Até 2.000 páginas em um arquivo",
+      "Grátis e sem marca d'água"
+    ],
+    "faq": [
+      {
+        "q": "Como fazer um PDF em branco?",
+        "a": "Escolha o tamanho do papel, o estilo e o número de páginas e clique em Criar para baixar um PDF vazio."
+      },
+      {
+        "q": "Posso fazer papel pautado ou quadriculado?",
+        "a": "Sim. Escolha Pautado, Quadriculado ou Pontilhado como estilo de papel."
+      },
+      {
+        "q": "Criar um PDF em branco é grátis?",
+        "a": "Sim. PDF em Branco faz parte do plano Free."
+      }
+    ],
+    "keywords": [
+      "pdf em branco",
+      "criar pdf vazio",
+      "folha pautada pdf",
+      "papel quadriculado pdf",
+      "papel pontilhado pdf"
+    ],
+    "related": [
+      "edit",
+      "insert-pages",
+      "pdf-templates",
+      "text-to-pdf"
+    ]
+  },
+  "business-card": {
+    "title": "Digitalizar Cartão de Visita para vCard | AM PDF Editor",
+    "description": "Digitalize um cartão de visita com o celular e salve nos contatos como vCard: nome, cargo, empresa, telefones, e-mail, site e endereço. Faz parte do plano Pro.",
+    "h1": "Digitalizar um cartão de visita para os contatos",
+    "intro": "Pare de digitar cartões de visita à mão. Tire uma foto do cartão com o celular, e o texto é lido por OCR e organizado em nome, cargo, empresa, telefones, e-mail, site e endereço. Confira os campos e salve o resultado direto nos contatos do celular como um arquivo vCard.",
+    "steps": [
+      "Abra Digitalizar Cartão de Visita no celular.",
+      "Tire uma foto do cartão.",
+      "Confira e corrija os campos reconhecidos.",
+      "Salve o contato como vCard."
+    ],
+    "features": [
+      "Lê nome, cargo, empresa, telefones, e-mail, site e endereço",
+      "Salva um arquivo vCard padrão",
+      "Funciona no aplicativo instalável para celular",
+      "Escolha o idioma do OCR"
+    ],
+    "faq": [
+      {
+        "q": "Como digitalizar um cartão de visita para o celular?",
+        "a": "Fotografe o cartão com Digitalizar Cartão de Visita, revise os campos e salve como vCard para adicioná-lo aos seus contatos."
+      },
+      {
+        "q": "Quais dados são reconhecidos?",
+        "a": "Nome, cargo, empresa, telefones, e-mail, site e endereço."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "A digitalização de cartões de visita é um recurso do Pro, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "scanner de cartão de visita",
+      "digitalizar cartão de visita",
+      "cartão de visita para vcard"
+    ],
+    "related": [
+      "camera-scan",
+      "scan-to-pdf",
+      "ocr"
+    ]
+  },
+  "camera-scan": {
+    "title": "Digitalizar Documentos com a Câmera do Celular | AM PDF Editor",
+    "description": "Digitalize documentos com a câmera do celular: detecção automática de bordas, correção de perspectiva, filtros, PDFs de várias páginas e OCR. Plano Plus.",
+    "h1": "Digitalizar documentos com a câmera do celular",
+    "intro": "Use o celular como scanner de documentos. Aponte a câmera para uma página e as bordas são encontradas automaticamente, a perspectiva é corrigida e um filtro, como preto e branco ou quadro branco, deixa tudo limpo. Capture várias páginas em um único PDF e adicione OCR para que o texto fique pesquisável. Funciona no aplicativo web instalável.",
+    "steps": [
+      "Abra Digitalizar com a Câmera no celular.",
+      "Fotografe cada página; as bordas são detectadas automaticamente.",
+      "Escolha um filtro e ative o OCR se quiser texto pesquisável.",
+      "Salve o PDF de várias páginas."
+    ],
+    "features": [
+      "Detecção automática de bordas e correção de perspectiva",
+      "Filtros colorido, escala de cinza, preto e branco e quadro branco",
+      "Digitalização de várias páginas em um PDF",
+      "OCR opcional para texto pesquisável"
+    ],
+    "faq": [
+      {
+        "q": "Posso digitalizar documentos com o celular?",
+        "a": "Sim. Abra Digitalizar com a Câmera no navegador do celular ou no aplicativo instalado e fotografe suas páginas."
+      },
+      {
+        "q": "Preciso instalar um aplicativo?",
+        "a": "Não. Funciona no navegador do celular, e você pode adicioná-lo à tela inicial como um aplicativo."
+      },
+      {
+        "q": "Posso deixar a digitalização pesquisável?",
+        "a": "Sim. Ative o OCR e escolha o idioma do documento."
+      },
+      {
+        "q": "Qual plano inclui a digitalização com câmera?",
+        "a": "Digitalizar com a Câmera faz parte do Plus, que tem teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "escanear com celular",
+      "scanner de documentos no celular",
+      "câmera para pdf",
+      "digitalizar documento pelo celular"
+    ],
+    "related": [
+      "scan-to-pdf",
+      "enhance-scan",
+      "ocr",
+      "business-card"
+    ]
+  },
+  "clipboard-to-pdf": {
+    "title": "Área de Transferência para PDF – Colar Texto | AM PDF Editor",
+    "description": "Cole texto, Markdown, conteúdo web formatado ou uma captura de tela e receba um PDF paginado, ou adicione como novas páginas a um PDF. Grátis e sem marca d'água.",
+    "h1": "Colar da área de transferência em um PDF",
+    "intro": "Transforme o que você acabou de copiar em um PDF. Cole texto simples, Markdown ou conteúdo web formatado, adicione uma captura de tela ou imagem e receba um PDF bem paginado com o tamanho de fonte escolhido. Você também pode adicionar o conteúdo colado como novas páginas a um PDF existente. É grátis e nem precisa de arquivo para começar.",
+    "steps": [
+      "Cole seu texto ou adicione uma captura de tela ou imagem.",
+      "Escolha o formato do texto e o tamanho da fonte.",
+      "Se quiser, escolha um PDF existente para adicionar as páginas.",
+      "Crie e baixe o PDF."
+    ],
+    "features": [
+      "Cole texto simples, Markdown ou conteúdo formatado",
+      "Adicione capturas de tela e imagens",
+      "Crie um novo PDF ou adicione a um existente",
+      "Grátis e sem marca d'água"
+    ],
+    "faq": [
+      {
+        "q": "Como salvar um texto copiado como PDF?",
+        "a": "Cole o texto em Área de Transferência para PDF e clique em Criar. O PDF é paginado automaticamente."
+      },
+      {
+        "q": "Posso transformar uma captura de tela em PDF?",
+        "a": "Sim. Adicione a captura de tela como imagem e ela será colocada no PDF."
+      },
+      {
+        "q": "É grátis?",
+        "a": "Sim. Área de Transferência para PDF faz parte do plano Free."
+      }
+    ],
+    "keywords": [
+      "área de transferência para pdf",
+      "colar em pdf",
+      "print de tela para pdf",
+      "copiar texto para pdf"
+    ],
+    "related": [
+      "text-to-pdf",
+      "blank-pdf",
+      "images-to-pdf",
+      "html-to-pdf"
+    ]
+  },
+  "generate-document": {
+    "title": "Gerar Documentos – Mala Direta do Word em PDF | AM PDF Editor",
+    "description": "Faça mala direta com um modelo do Word e seus dados: campos, condições, repetições, tabelas e imagens, para um documento ou um lote, em PDF ou DOCX. Plano Pro.",
+    "h1": "Gerar documentos a partir de um modelo do Word",
+    "intro": "Gere faturas, certificados, cartas e contratos automaticamente a partir de um modelo do Word. Adicione campos, condições e repetições ao seu DOCX, forneça os dados em JSON e receba um documento pronto, ou um lote inteiro com um arquivo por registro. Gere em PDF, Word ou ambos, com nomes de arquivo criados a partir do seu próprio padrão.",
+    "steps": [
+      "Envie um modelo do Word com campos.",
+      "Digite os dados em JSON, ou uma lista JSON para um lote.",
+      "Escolha PDF, DOCX ou ambos e um padrão de nome de arquivo.",
+      "Gere e baixe os documentos."
+    ],
+    "features": [
+      "Campos, condições, repetições e tabelas",
+      "Imagens nos documentos gerados",
+      "Um documento ou um lote inteiro",
+      "Saída em PDF, DOCX ou ambos"
+    ],
+    "faq": [
+      {
+        "q": "Posso fazer mala direta de um modelo do Word em PDFs?",
+        "a": "Sim. Forneça uma lista JSON de registros, e cada registro gera seu próprio PDF (ou DOCX)."
+      },
+      {
+        "q": "O que um modelo pode conter?",
+        "a": "Campos para valores, seções condicionais, repetições que duplicam linhas ou blocos, tabelas e imagens."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Gerar Documentos faz parte do plano Pro, que começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "mala direta pdf",
+      "gerar pdf a partir de modelo",
+      "modelo docx para pdf",
+      "automação de documentos"
+    ],
+    "related": [
+      "pdf-templates",
+      "word-to-pdf",
+      "merge",
+      "run-action"
+    ]
+  },
+  "pdf-templates": {
+    "title": "Modelos de PDF – Faturas e Formulários | AM PDF Editor",
+    "description": "Crie PDFs a partir de modelos prontos, como faturas, papel timbrado, atas de reunião e formulários, ou reutilize seus modelos de PDF e Word. Faz parte do Plus.",
+    "h1": "Criar PDFs a partir de modelos",
+    "intro": "Comece novos documentos a partir de um modelo em vez de uma página em branco. Escolha uma fatura, papel timbrado, página de ata de reunião ou formulário prontos, preencha os campos e baixe um PDF finalizado. Você também pode salvar seus próprios arquivos PDF e Word como modelos e reutilizá-los sempre que precisar do mesmo layout.",
+    "steps": [
+      "Escolha um modelo pronto ou um dos seus modelos salvos.",
+      "Preencha os valores dos campos.",
+      "Escolha se quer achatar os campos preenchidos.",
+      "Crie e baixe o PDF."
+    ],
+    "features": [
+      "Modelos prontos de fatura, papel timbrado, anotações e formulário",
+      "Salve seus próprios modelos de PDF e Word",
+      "Preencha os campos antes de baixar",
+      "Achate os campos preenchidos, se quiser"
+    ],
+    "faq": [
+      {
+        "q": "Existe um modelo de fatura em PDF?",
+        "a": "Sim. Escolha o modelo de fatura pronto, preencha os dados e baixe o PDF."
+      },
+      {
+        "q": "Posso usar meus próprios modelos?",
+        "a": "Sim. Salve seus documentos PDF ou Word como modelos e crie novos arquivos a partir deles."
+      },
+      {
+        "q": "Qual plano inclui modelos?",
+        "a": "Os Modelos de PDF fazem parte do Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "modelos de pdf",
+      "modelo de fatura pdf",
+      "papel timbrado pdf",
+      "modelo de formulário pdf"
+    ],
+    "related": [
+      "generate-document",
+      "blank-pdf",
+      "fill-form",
+      "edit"
+    ]
+  },
+  "postscript-to-pdf": {
+    "title": "PostScript para PDF – Converter PS e EPS | AM PDF Editor",
+    "description": "Converta arquivos PostScript (.ps) e Encapsulated PostScript (.eps) em PDF, recortando o EPS na caixa delimitadora e ajustando ao papel. Faz parte do Plus.",
+    "h1": "Converter PostScript e EPS para PDF",
+    "intro": "Converta arquivos PostScript e EPS em PDF para que possam ser visualizados, compartilhados e impressos em qualquer lugar. Envie um arquivo .ps ou .eps e ele é destilado em PDF com o Ghostscript. Gráficos EPS podem ser recortados na caixa delimitadora, e as páginas podem ser ajustadas a A4, Carta ou outro tamanho de papel à sua escolha.",
+    "steps": [
+      "Envie um arquivo .ps ou .eps.",
+      "Escolha o tamanho do papel e se quer recortar o EPS na caixa delimitadora.",
+      "Clique em Converter e baixe o PDF."
+    ],
+    "features": [
+      "Suporta arquivos .ps e .eps",
+      "Recorte o EPS na caixa delimitadora",
+      "Ajuste a um tamanho de papel escolhido",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como abrir um arquivo PostScript?",
+        "a": "Converta-o em PDF aqui e depois abra o PDF em qualquer leitor."
+      },
+      {
+        "q": "Posso converter EPS em PDF?",
+        "a": "Sim. Arquivos EPS são suportados e podem ser recortados na caixa delimitadora."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "PostScript para PDF faz parte do plano Plus."
+      }
+    ],
+    "keywords": [
+      "ps para pdf",
+      "postscript para pdf",
+      "eps para pdf",
+      "converter eps em pdf"
+    ],
+    "related": [
+      "xps-to-pdf",
+      "pdf-to-pdfx",
+      "images-to-pdf"
+    ]
+  },
+  "web-capture": {
+    "title": "Captura da Web – Salvar Site como PDF | AM PDF Editor",
+    "description": "Capture uma página web, ou um site inteiro com alguns níveis de links, em um único PDF com um marcador por página e links funcionando entre elas. Plano Pro.",
+    "h1": "Capturar um site como PDF",
+    "intro": "Salve mais do que uma única página. A Captura da Web começa em uma URL e segue os links por até três níveis, depois junta tudo em um único PDF com um marcador para cada página capturada. Os links entre as páginas capturadas continuam funcionando dentro do PDF, então você tem uma cópia offline de documentação, de um blog ou de um site pequeno.",
+    "steps": [
+      "Digite o endereço web de onde começar.",
+      "Defina a profundidade de links, o máximo de páginas e quais links seguir ou ignorar.",
+      "Escolha estilos de tela ou de impressão e a orientação da página.",
+      "Capture e baixe o PDF."
+    ],
+    "features": [
+      "Segue links por até 3 níveis",
+      "Um marcador por página capturada",
+      "Os links entre páginas capturadas continuam funcionando",
+      "Padrões de links para incluir e excluir"
+    ],
+    "faq": [
+      {
+        "q": "Posso salvar um site inteiro como PDF?",
+        "a": "Você pode capturar um site com alguns níveis de links, até 50 páginas, em um único PDF."
+      },
+      {
+        "q": "Os links vão funcionar no PDF?",
+        "a": "Sim. Os links entre as páginas capturadas levam ao lugar certo dentro do PDF."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "A Captura da Web faz parte do plano Pro, que começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "salvar site como pdf",
+      "site para pdf",
+      "capturar página web em pdf",
+      "converter site em pdf"
+    ],
+    "related": [
+      "html-to-pdf",
+      "merge",
+      "bookmarks"
+    ]
+  },
+  "xps-to-pdf": {
+    "title": "XPS para PDF – Converter OXPS em PDF | AM PDF Editor",
+    "description": "Converta documentos XPS e OpenXPS (.oxps) em PDF, mantendo gráficos vetoriais, texto, links e marcadores para abrir em qualquer leitor de PDF. Faz parte do Plus.",
+    "h1": "Converter XPS para PDF",
+    "intro": "Converta documentos Microsoft XPS e OpenXPS em PDF para que qualquer pessoa consiga abri-los. Arquivos XPS costumam vir da opção 'Imprimir em XPS' do Windows, e muitos dispositivos não conseguem exibi-los. O conversor mantém gráficos vetoriais, texto real, links e marcadores, então o PDF fica nítido, pesquisável e fácil de navegar.",
+    "steps": [
+      "Envie um arquivo .xps ou .oxps.",
+      "Clique em Converter.",
+      "Baixe o PDF."
+    ],
+    "features": [
+      "Suporte a XPS e OpenXPS",
+      "Os gráficos vetoriais continuam nítidos",
+      "Texto, links e marcadores são mantidos",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um arquivo XPS em PDF?",
+        "a": "Envie o arquivo .xps ou .oxps, clique em Converter e baixe o PDF."
+      },
+      {
+        "q": "O texto ficará pesquisável?",
+        "a": "Sim. O texto é mantido como texto real, não transformado em imagem."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "XPS para PDF faz parte do plano Plus."
+      }
+    ],
+    "keywords": [
+      "xps para pdf",
+      "oxps para pdf",
+      "converter xps em pdf"
+    ],
+    "related": [
+      "postscript-to-pdf",
+      "word-to-pdf",
+      "images-to-pdf"
+    ]
+  },
+  "pdf-to-word": {
+    "title": "PDF para Word – Converter PDF em Word Editável | AM PDF Editor",
+    "description": "Converta PDF em Word online e receba um DOCX editável que mantém layout, fontes, tabelas e imagens. Todas as páginas ou um intervalo. Teste o Plus por 7 dias.",
+    "h1": "Converter PDF para Word",
+    "intro": "Converta PDF em Word quando precisar editar um documento que você só tem em PDF. O conversor reconstrói suas páginas como um arquivo DOCX editável, mantendo parágrafos, fontes, tabelas, imagens e o layout geral, para você alterar o texto no Microsoft Word, LibreOffice ou Google Docs em vez de digitar tudo de novo.",
+    "steps": [
+      "Envie o PDF que deseja editar no Word.",
+      "Escolha todas as páginas ou digite um intervalo.",
+      "Clique em Converter.",
+      "Baixe o arquivo DOCX editável."
+    ],
+    "features": [
+      "DOCX editável com o layout preservado",
+      "Mantém tabelas, imagens e fontes",
+      "Converta todas as páginas ou só um intervalo",
+      "Sem marca d'água; incluído no Plus com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um PDF em documento do Word editável?",
+        "a": "Envie o PDF, clique em Converter e baixe o DOCX. Abra no Word ou em qualquer editor compatível e altere o texto diretamente."
+      },
+      {
+        "q": "A formatação continua igual?",
+        "a": "O conversor mantém parágrafos, fontes, tabelas e imagens no lugar. Layouts muito complexos podem precisar de pequenos ajustes após a conversão."
+      },
+      {
+        "q": "Posso converter um PDF digitalizado em Word?",
+        "a": "Uma digitalização contém apenas imagens do texto. Use primeiro o OCR PDF para reconhecer o texto e depois converta o resultado para Word."
+      },
+      {
+        "q": "O conversor de PDF para Word é grátis?",
+        "a": "PDF para Word faz parte do plano Plus, que você pode testar grátis por 7 dias. Os arquivos convertidos nunca têm marca d'água."
+      },
+      {
+        "q": "Posso converter só algumas páginas?",
+        "a": "Sim. Digite um intervalo como 1-5 ou 2, 4, 6 no campo Páginas."
+      }
+    ],
+    "keywords": [
+      "pdf para word",
+      "converter pdf em word",
+      "pdf para docx",
+      "transformar pdf em word",
+      "pdf para word editável"
+    ],
+    "related": [
+      "word-to-pdf",
+      "ocr",
+      "edit",
+      "pdf-to-excel",
+      "pdf-to-text"
+    ]
+  },
+  "pdf-to-jpg": {
+    "title": "PDF para JPG – Converter Páginas PDF em Imagem | AM PDF Editor",
+    "description": "Converta PDF para JPG online: salve todas as páginas ou as escolhidas como imagens JPG, PNG, WebP ou TIFF de alta qualidade, até 600 DPI, ou extraia as imagens.",
+    "h1": "Converter PDF para JPG",
+    "intro": "Converta páginas de PDF em imagens JPG para publicar online, colocar em slides ou compartilhar uma única página em um chat. Escolha a resolução, até 600 DPI para imagens com qualidade de impressão, e converta todas as páginas ou só as que precisa. Você também pode extrair as fotos originais incorporadas no PDF em vez de renderizar páginas inteiras.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha JPG (ou PNG, WebP, TIFF) e uma resolução em DPI.",
+      "Selecione as páginas ou marque 'Extrair imagens incorporadas'.",
+      "Clique em Converter e baixe as imagens."
+    ],
+    "features": [
+      "Saída em JPG, PNG, WebP ou TIFF",
+      "Resolução de 36 a 600 DPI",
+      "Todas as páginas ou uma seleção",
+      "Extraia as imagens originais incorporadas"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um PDF em JPG?",
+        "a": "Envie o PDF, mantenha JPG como formato, escolha o DPI e clique em Converter. Cada página vira uma imagem JPG."
+      },
+      {
+        "q": "Como obter imagens de alta qualidade de um PDF?",
+        "a": "Aumente o DPI. 150 DPI serve para telas; 300 DPI ou mais é melhor para impressão."
+      },
+      {
+        "q": "Posso extrair as fotos que estão dentro de um PDF?",
+        "a": "Sim. Marque 'Extrair imagens incorporadas em vez de renderizar páginas' para salvar as imagens originais na resolução nativa."
+      },
+      {
+        "q": "PDF para JPG é grátis?",
+        "a": "PDF para JPG faz parte do plano Plus, que vem com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para jpg",
+      "converter pdf em jpg",
+      "pdf para imagem",
+      "pdf para jpeg",
+      "extrair imagens de pdf"
+    ],
+    "related": [
+      "images-to-pdf",
+      "pdf-to-png",
+      "pdf-to-powerpoint",
+      "compress"
+    ]
+  },
+  "pdf-to-excel": {
+    "title": "PDF para Excel – Converter Tabelas em XLSX | AM PDF Editor",
+    "description": "Converta PDF em Excel online: as tabelas são detectadas e postas em uma pasta XLSX, uma planilha por tabela, prontas para editar. Teste o Plus grátis por 7 dias.",
+    "h1": "Converter PDF para Excel",
+    "intro": "Converta tabelas de PDF em Excel em vez de copiar números à mão. O conversor detecta as tabelas de cada página e coloca cada uma em uma planilha própria de uma pasta de trabalho XLSX, então extratos bancários, tabelas de preços e relatórios viram dados que você pode classificar, filtrar e calcular. Páginas sem tabela são exportadas como linhas de texto.",
+    "steps": [
+      "Envie o PDF que contém tabelas.",
+      "Escolha todas as páginas ou um intervalo.",
+      "Clique em Converter.",
+      "Baixe a pasta de trabalho XLSX."
+    ],
+    "features": [
+      "Detecção automática de tabelas",
+      "Uma planilha por tabela",
+      "Páginas sem tabelas mantidas como texto",
+      "Sem marca d'água; incluído no Plus"
+    ],
+    "faq": [
+      {
+        "q": "Como converter uma tabela de PDF para Excel?",
+        "a": "Envie o PDF, clique em Converter e abra o XLSX baixado. Cada tabela detectada fica em uma planilha própria."
+      },
+      {
+        "q": "Funciona com PDFs digitalizados?",
+        "a": "As tabelas precisam conter texto real. Para digitalizações, use primeiro o OCR PDF e depois converta para Excel."
+      },
+      {
+        "q": "Posso converter só uma página?",
+        "a": "Sim. Digite o número da página ou um intervalo no campo Páginas."
+      },
+      {
+        "q": "PDF para Excel é grátis?",
+        "a": "Faz parte do plano Plus, que você pode testar grátis por 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para excel",
+      "converter pdf em excel",
+      "pdf para xlsx",
+      "tabela pdf para excel"
+    ],
+    "related": [
+      "excel-to-pdf",
+      "pdf-to-word",
+      "extract-tables",
+      "ocr"
+    ]
+  },
+  "pdf-to-powerpoint": {
+    "title": "PDF para PowerPoint – Converter PDF em PPTX | AM PDF Editor",
+    "description": "Converta PDF em PowerPoint online: cada página vira um slide PPTX, como imagem exata da página ou como texto editável. Plano Plus, com teste grátis de 7 dias.",
+    "h1": "Converter PDF para PowerPoint",
+    "intro": "Converta um PDF em apresentação do PowerPoint para apresentá-lo, reutilizar os slides ou adicionar suas próprias anotações. Cada página do PDF vira um slide PPTX. Escolha imagens das páginas para uma correspondência visual exata ou texto editável quando quiser reescrever o conteúdo. Funciona com apostilas, relatórios e apresentações que foram exportados para PDF.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha 'Imagem da página' para um visual exato ou 'Texto editável'.",
+      "Clique em Converter e baixe o PPTX."
+    ],
+    "features": [
+      "Um slide por página do PDF",
+      "Imagens exatas das páginas ou texto editável",
+      "Abre no PowerPoint, Keynote e Google Slides",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como transformar um PDF em PowerPoint?",
+        "a": "Envie o PDF, escolha o modo de conteúdo dos slides e clique em Converter. Cada página vira um slide."
+      },
+      {
+        "q": "Posso editar o texto nos slides?",
+        "a": "Sim, se escolher 'Texto editável'. 'Imagem da página' mantém o visual exato, mas o texto não pode ser editado."
+      },
+      {
+        "q": "PDF para PowerPoint é grátis?",
+        "a": "Faz parte do plano Plus, que começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para powerpoint",
+      "pdf para ppt",
+      "converter pdf em pptx",
+      "pdf para slides"
+    ],
+    "related": [
+      "powerpoint-to-pdf",
+      "pdf-to-jpg",
+      "ai-slides",
+      "pdf-to-word"
+    ]
+  },
+  "pdf-to-png": {
+    "title": "PDF para PNG – Converter Páginas PDF em PNG | AM PDF Editor",
+    "description": "Converta PDF para PNG online: exporte cada página como imagem PNG sem perdas, de 36 a 600 DPI, ideal para textos nítidos, diagramas e capturas. Incluído no Plus.",
+    "h1": "Converter PDF para PNG",
+    "intro": "Converta páginas de PDF em PNG quando precisar de imagens nítidas e sem perdas. O PNG mantém textos, desenhos e diagramas perfeitamente nítidos, sem artefatos de compressão, o que o torna melhor que o JPG para documentos, gráficos e slides. Defina a resolução de 36 a 600 DPI e exporte todas as páginas ou uma seleção.",
+    "steps": [
+      "Envie seu PDF.",
+      "Defina a resolução em DPI.",
+      "Selecione as páginas a exportar.",
+      "Clique em Converter e baixe as imagens PNG."
+    ],
+    "features": [
+      "Saída PNG sem perdas",
+      "De 36 a 600 DPI",
+      "Todas as páginas ou uma seleção",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como converter uma página de PDF em PNG?",
+        "a": "Envie o PDF, escolha a página e o DPI e clique em Converter para baixar o PNG."
+      },
+      {
+        "q": "PNG ou JPG: qual escolher?",
+        "a": "O PNG não tem perdas e é melhor para textos e diagramas. O JPG gera arquivos menores e é indicado para fotos."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "PDF para PNG faz parte do plano Plus, que tem teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para png",
+      "converter pdf em png",
+      "página pdf para png",
+      "pdf para png alta resolução"
+    ],
+    "related": [
+      "pdf-to-jpg",
+      "images-to-pdf",
+      "pdf-to-text"
+    ]
+  },
+  "pdf-to-text": {
+    "title": "PDF para Texto – Extrair Texto de PDF Grátis | AM PDF Editor",
+    "description": "Extraia o texto do PDF grátis e salve como texto simples, Markdown ou JSON com posições. Copie o conteúdo de qualquer PDF com texto em segundos, sem cadastro.",
+    "h1": "Converter PDF para texto",
+    "intro": "Extraia o texto de um PDF sem copiar página por página. Escolha texto simples para um arquivo .txt, Markdown para manter títulos e estrutura ou JSON com a posição de cada bloco de texto para trabalhar com dados. PDF para Texto é grátis, rápido e prático para citar, traduzir, indexar ou levar documentos para outras ferramentas.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha texto simples, Markdown ou JSON.",
+      "Clique em Converter e baixe o arquivo."
+    ],
+    "features": [
+      "Saída em texto simples, Markdown ou JSON",
+      "O JSON inclui as posições do texto",
+      "Grátis e sem cadastro",
+      "Funciona no navegador e no aplicativo para desktop offline"
+    ],
+    "faq": [
+      {
+        "q": "Como extrair o texto de um PDF?",
+        "a": "Envie o PDF, escolha texto simples e clique em Converter. Baixe o arquivo .txt com todo o texto."
+      },
+      {
+        "q": "Por que o texto extraído veio vazio?",
+        "a": "Provavelmente o PDF é uma digitalização, que contém imagens em vez de texto. Use primeiro o OCR PDF para reconhecer o texto."
+      },
+      {
+        "q": "PDF para Texto é grátis?",
+        "a": "Sim. PDF para Texto, incluindo a saída em Markdown, faz parte do plano Free."
+      }
+    ],
+    "keywords": [
+      "pdf para texto",
+      "extrair texto de pdf",
+      "pdf para txt",
+      "pdf para markdown",
+      "copiar texto de pdf"
+    ],
+    "related": [
+      "ocr",
+      "pdf-to-word",
+      "text-to-pdf",
+      "word-count"
+    ]
+  },
+  "pdf-to-html": {
+    "title": "PDF para HTML – Converter PDF em Página Web | AM PDF Editor",
+    "description": "Converta PDF em HTML online e transforme seu documento em uma página web para publicar, incorporar ou editar em qualquer editor HTML. Faz parte do plano Plus.",
+    "h1": "Converter PDF para HTML",
+    "intro": "Converta um PDF em página HTML para publicar o conteúdo em um site, colar em um CMS ou editar com ferramentas web. O conversor segue o layout das páginas originais e mantém o texto como texto real, então o resultado abre em qualquer navegador, pode ser pesquisado e é fácil de reestilizar com o seu próprio CSS.",
+    "steps": [
+      "Envie seu PDF.",
+      "Clique em Converter.",
+      "Baixe o arquivo HTML e abra-o em um navegador ou editor."
+    ],
+    "features": [
+      "Segue o layout original das páginas",
+      "Texto real e selecionável",
+      "Fácil de publicar ou editar",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como converter um PDF em página web?",
+        "a": "Envie o PDF, clique em Converter e baixe o arquivo HTML, pronto para abrir em um navegador ou editor."
+      },
+      {
+        "q": "O texto fica editável no HTML?",
+        "a": "Sim. O texto é exportado como texto HTML real, não como imagens, então você pode editá-lo e reestilizá-lo."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "PDF para HTML faz parte do Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para html",
+      "converter pdf em html",
+      "pdf para página web"
+    ],
+    "related": [
+      "html-to-pdf",
+      "pdf-to-text",
+      "pdf-to-word"
+    ]
+  },
+  "pdf-to-pdfa": {
+    "title": "PDF para PDF/A – Converter para Arquivamento | AM PDF Editor",
+    "description": "Converta PDF em PDF/A-1b, 2b ou 3b para arquivamento de longo prazo, com fontes incorporadas e cores definidas para abrir igual por anos. Plano Pro.",
+    "h1": "Converter PDF para PDF/A",
+    "intro": "Converta PDFs em PDF/A, o padrão ISO para arquivamento de longo prazo exigido por tribunais, órgãos públicos e muitas empresas. As fontes são incorporadas e as cores são fixadas para que o documento continue com a mesma aparência nos próximos anos. Escolha PDF/A-1b, PDF/A-2b ou PDF/A-3b; o PDF/A-2b é a recomendação mais comum.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha PDF/A-1b, 2b ou 3b.",
+      "Clique em Converter e baixe a cópia de arquivamento."
+    ],
+    "features": [
+      "PDF/A-1b, 2b e 3b",
+      "Fontes incorporadas para exibição a longo prazo",
+      "Aceito para arquivamento e protocolo eletrônico",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "O que é PDF/A?",
+        "a": "PDF/A é uma versão ISO do PDF criada para arquivamento de longo prazo. Ela incorpora tudo o que é preciso para exibir o arquivo e proíbe recursos como criptografia e scripts."
+      },
+      {
+        "q": "Qual versão de PDF/A devo escolher?",
+        "a": "Use a que o destinatário pedir. Se não houver regra, o PDF/A-2b é uma boa opção padrão."
+      },
+      {
+        "q": "Qual plano inclui a conversão para PDF/A?",
+        "a": "PDF para PDF/A é uma ferramenta do Pro. O Pro começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para pdf/a",
+      "converter pdf em pdfa",
+      "conversor pdf/a",
+      "pdf para arquivamento"
+    ],
+    "related": [
+      "pdf-to-pdfx",
+      "pdf-to-pdfe",
+      "check-standards",
+      "word-to-pdf"
+    ]
+  },
+  "pdf-to-pdfe": {
+    "title": "PDF para PDF/E – Arquivo de Engenharia | AM PDF Editor",
+    "description": "Converta PDF em PDF/E-1 para arquivos de engenharia: fontes incorporadas, scripts e ações de execução removidos, sem criptografia e multimídia em anexos.",
+    "h1": "Converter PDF para PDF/E",
+    "intro": "Crie uma cópia de arquivamento de desenhos, especificações e documentos técnicos no formato PDF/E-1. As fontes são incorporadas, scripts e ações de execução são removidos, a criptografia é retirada e a multimídia vai para anexos, para que o arquivo cumpra as regras de troca e armazenamento confiável de documentos de engenharia.",
+    "steps": [
+      "Envie seu PDF de engenharia.",
+      "Execute a conversão para PDF/E.",
+      "Baixe a cópia em PDF/E-1."
+    ],
+    "features": [
+      "Saída em PDF/E-1",
+      "Fontes incorporadas",
+      "Scripts, ações de execução e criptografia removidos",
+      "Multimídia movida para anexos"
+    ],
+    "faq": [
+      {
+        "q": "O que é PDF/E?",
+        "a": "PDF/E é um padrão ISO para documentos de engenharia, como desenhos e manuais técnicos, criado para troca e arquivamento confiáveis."
+      },
+      {
+        "q": "O que muda no meu arquivo?",
+        "a": "As fontes são incorporadas, scripts e ações de execução são removidos, a criptografia é retirada e a mídia é anexada em vez de incorporada nas páginas."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "PDF para PDF/E faz parte do plano Pro, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para pdf/e",
+      "conversor pdf/e",
+      "arquivo pdf de engenharia"
+    ],
+    "related": [
+      "pdf-to-pdfa",
+      "pdf-to-pdfx",
+      "check-standards"
+    ]
+  },
+  "pdf-to-pdfx": {
+    "title": "PDF para PDF/X – Pronto para Impressão X-1a, X-4 | AM PDF Editor",
+    "description": "Converta PDF em PDF/X-1a, PDF/X-3 ou PDF/X-4 pronto para impressão, com fontes incorporadas, intenção de saída ICC e caixas de corte para a gráfica. Plano Pro.",
+    "h1": "Converter PDF para PDF/X para impressão",
+    "intro": "Envie à gráfica um arquivo aceito de primeira. Converta qualquer PDF em PDF/X-1a, PDF/X-3 ou PDF/X-4, os padrões ISO para arquivos prontos para impressão. As fontes são incorporadas, uma intenção de saída ICC descreve a condição de impressão e as caixas de corte são definidas, para que cores e tamanhos de página saiam como esperado.",
+    "steps": [
+      "Envie seu PDF para impressão.",
+      "Escolha PDF/X-1a, X-3 ou X-4.",
+      "Converta e baixe o arquivo pronto para impressão."
+    ],
+    "features": [
+      "PDF/X-1a, PDF/X-3 e PDF/X-4",
+      "Fontes incorporadas e intenção de saída ICC",
+      "Caixas de corte definidas para impressão",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "O que é PDF/X?",
+        "a": "PDF/X é uma família de padrões ISO para troca de arquivos prontos para impressão. Exige fontes incorporadas, cores definidas e caixas de página."
+      },
+      {
+        "q": "Qual versão de PDF/X devo usar?",
+        "a": "Pergunte à sua gráfica. O PDF/X-4 mantém a transparência e é o padrão moderno; o PDF/X-1a é comum em fluxos mais antigos."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "PDF para PDF/X faz parte do plano Pro, que tem teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf para pdf/x",
+      "pdf/x-1a",
+      "pdf/x-4",
+      "pdf pronto para impressão",
+      "pdf para gráfica"
+    ],
+    "related": [
+      "preflight",
+      "pdf-to-pdfa",
+      "set-output-intent",
+      "page-boxes"
+    ]
+  },
+  "compress": {
+    "title": "Comprimir PDF – Diminuir Tamanho do PDF Online | AM PDF Editor",
+    "description": "Comprima PDF online para diminuir o tamanho do arquivo para e-mail e uploads. Quatro níveis, da melhor qualidade ao menor arquivo. Compressão leve grátis.",
+    "h1": "Comprimir PDF",
+    "intro": "Comprima um PDF para diminuir o tamanho do arquivo e caber nos limites de e-mail, formulários de envio e no armazenamento do celular. As imagens são recomprimidas e reduzidas e objetos não usados são removidos, enquanto o texto continua nítido. Escolha Baixa para a melhor qualidade, Média para um resultado equilibrado ou Alta e Extrema quando o menor arquivo possível for o mais importante.",
+    "steps": [
+      "Envie um ou mais arquivos PDF.",
+      "Escolha um nível de compressão: Baixa, Média, Alta ou Extrema.",
+      "Se quiser, remova também os metadados.",
+      "Clique em Comprimir e baixe o PDF menor."
+    ],
+    "features": [
+      "Quatro níveis, da melhor qualidade ao menor arquivo",
+      "Recompressão inteligente de imagens mantém o texto nítido",
+      "Comprima vários PDFs de uma vez",
+      "A compressão Baixa é grátis; níveis mais fortes estão no Plus"
+    ],
+    "faq": [
+      {
+        "q": "Como diminuir o tamanho de um PDF?",
+        "a": "Envie o PDF, escolha um nível de compressão e clique em Comprimir. Média oferece um bom equilíbrio; Alta e Extrema deixam o arquivo o menor possível."
+      },
+      {
+        "q": "Posso comprimir um PDF para 100 KB ou 1 MB?",
+        "a": "Não há uma opção de tamanho exato. Tente primeiro Alta e depois Extrema para o menor resultado. O quanto o arquivo diminui depende do conteúdo: PDFs digitalizados e com muitas fotos são os que mais encolhem."
+      },
+      {
+        "q": "Comprimir um PDF reduz a qualidade?",
+        "a": "A Baixa mantém as imagens próximas do original. Níveis mais altos reduzem a resolução e a qualidade das imagens; a Extrema também deixa as páginas em escala de cinza a 72 dpi. O texto continua nítido em todos os níveis."
+      },
+      {
+        "q": "Comprimir PDF é grátis?",
+        "a": "Sim, o nível Baixa está incluído no plano Free. Média, Alta e Extrema fazem parte do Plus, que você pode testar grátis por 7 dias."
+      },
+      {
+        "q": "Por que meu PDF quase não diminuiu?",
+        "a": "Arquivos que são quase só texto ou já otimizados têm pouco a remover. A compressão economiza mais em PDFs com imagens grandes ou digitalizações."
+      }
+    ],
+    "keywords": [
+      "comprimir pdf",
+      "diminuir tamanho pdf",
+      "reduzir tamanho pdf",
+      "compactar pdf",
+      "deixar pdf mais leve",
+      "comprimir pdf para email"
+    ],
+    "related": [
+      "pdf-optimizer",
+      "grayscale",
+      "merge",
+      "split",
+      "space-audit"
+    ]
+  },
+  "ocr": {
+    "title": "OCR PDF – Tornar PDF Digitalizado Pesquisável | AM PDF Editor",
+    "description": "OCR PDF online: reconheça o texto de PDFs digitalizados para pesquisar, selecionar e copiar. Vários idiomas, endireitamento e rotação automáticos. Plano Pro.",
+    "h1": "OCR PDF: torne digitalizações pesquisáveis",
+    "intro": "O OCR transforma PDFs digitalizados e páginas fotografadas em documentos que você pode pesquisar, selecionar e copiar. O texto é reconhecido com o Tesseract nos idiomas escolhidos e adicionado como uma camada invisível atrás da imagem da página, então o documento continua idêntico ao original. As páginas são endireitadas e giradas para a posição correta automaticamente.",
+    "steps": [
+      "Envie um ou mais PDFs digitalizados.",
+      "Defina o(s) idioma(s) do documento, por exemplo por ou por+eng.",
+      "Mantenha o endireitamento e a rotação automática ativados para digitalizações tortas.",
+      "Clique em OCR e baixe o PDF pesquisável."
+    ],
+    "features": [
+      "Texto pesquisável, selecionável e copiável",
+      "Vários idiomas, combináveis no mesmo documento",
+      "Endireitamento e rotação de páginas automáticos",
+      "A aparência original das páginas é mantida"
+    ],
+    "faq": [
+      {
+        "q": "Como deixar um PDF digitalizado pesquisável?",
+        "a": "Envie a digitalização, defina o idioma e execute o OCR. O PDF baixado tem uma camada de texto oculta da qual você pode pesquisar e copiar."
+      },
+      {
+        "q": "Quais idiomas o OCR reconhece?",
+        "a": "Muitos, usando os códigos de idioma do Tesseract, como por, eng, ara, deu, fra ou spa. Junte vários com + para documentos com mais de um idioma."
+      },
+      {
+        "q": "Posso editar o texto depois do OCR?",
+        "a": "O OCR deixa o texto pesquisável e copiável. Para editá-lo, converta o PDF com OCR para Word ou use o Editar PDF."
+      },
+      {
+        "q": "Qual plano inclui OCR?",
+        "a": "O OCR é um recurso do Pro. O Pro começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "ocr pdf",
+      "pdf pesquisável",
+      "pdf digitalizado para texto",
+      "reconhecimento de texto pdf",
+      "ocr online"
+    ],
+    "related": [
+      "scan-to-pdf",
+      "pdf-to-word",
+      "enhance-scan",
+      "fix-ocr-text",
+      "ocr-quality"
+    ]
+  },
+  "flatten": {
+    "title": "Achatar PDF – Mesclar Formulários e Anotações | AM PDF Editor",
+    "description": "Achate um PDF para fixar campos de formulário, comentários e anotações na página, para que não possam mais ser alterados e saiam iguais na impressão. Plano Plus.",
+    "h1": "Achatar PDF",
+    "intro": "Achate um PDF para tornar formulários preenchidos, comentários, carimbos e desenhos parte permanente da página. Depois de achatar, os campos não podem mais ser editados e as anotações não podem ser movidas nem excluídas, e o documento aparece e é impresso igual em qualquer leitor de PDF. Uma boa etapa final antes de enviar um formulário preenchido.",
+    "steps": [
+      "Envie seu PDF.",
+      "Clique em Achatar.",
+      "Baixe o PDF achatado."
+    ],
+    "features": [
+      "Fixa os campos de formulário na página",
+      "Torna comentários e carimbos permanentes",
+      "Aparece e é impresso igual em qualquer lugar",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "O que significa achatar um PDF?",
+        "a": "Transforma elementos interativos, como campos de formulário e anotações, em conteúdo comum da página, que não pode mais ser editado."
+      },
+      {
+        "q": "Por que achatar um formulário preenchido?",
+        "a": "Para que as respostas não possam ser alteradas e apareçam corretamente em leitores ou impressoras que lidam mal com campos de formulário."
+      },
+      {
+        "q": "Posso desfazer o achatamento?",
+        "a": "Não. Guarde uma cópia do original se talvez precisar editar os campos de novo."
+      }
+    ],
+    "keywords": [
+      "achatar pdf",
+      "achatar formulário pdf",
+      "nivelar pdf",
+      "deixar pdf não editável"
+    ],
+    "related": [
+      "fill-form",
+      "protect",
+      "compress",
+      "sign"
+    ]
+  },
+  "grayscale": {
+    "title": "PDF em Escala de Cinza – PDF em Preto e Branco | AM PDF Editor",
+    "description": "Converta PDF em escala de cinza online: transforme páginas, imagens e gráficos coloridos em preto e branco para economizar tinta colorida. Incluído no Plus.",
+    "h1": "Converter PDF para escala de cinza",
+    "intro": "Converta um PDF colorido em escala de cinza antes de imprimir em uma impressora preto e branco, para economizar tinta colorida ou para enviar a um órgão que pede documentos monocromáticos. Textos, gráficos vetoriais e imagens passam para tons de cinza enquanto o layout continua exatamente igual, para você ver como a impressão vai ficar.",
+    "steps": [
+      "Envie seu PDF.",
+      "Clique em Converter para escala de cinza.",
+      "Baixe o PDF em preto e branco."
+    ],
+    "features": [
+      "Textos, gráficos e imagens ficam em cinza",
+      "O layout continua exatamente igual",
+      "Economiza tinta colorida na impressão",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como deixar um PDF em preto e branco?",
+        "a": "Envie o PDF para PDF em Escala de Cinza e clique em Converter. Todas as páginas passam para tons de cinza."
+      },
+      {
+        "q": "A escala de cinza deixa meu PDF menor?",
+        "a": "Não necessariamente. Para diminuir o tamanho do arquivo, use Comprimir PDF; o nível Extrema também converte as páginas para escala de cinza."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "PDF em Escala de Cinza faz parte do Plus, que tem teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "pdf em escala de cinza",
+      "pdf preto e branco",
+      "converter pdf para preto e branco",
+      "tirar cor do pdf"
+    ],
+    "related": [
+      "compress",
+      "print-prep",
+      "flatten"
+    ]
+  },
+  "repair": {
+    "title": "Reparar PDF – Corrigir PDF Corrompido Online | AM PDF Editor",
+    "description": "Repare um PDF corrompido ou danificado online. Reconstrua a estrutura para que arquivos que não abrem ou dão erro voltem a ser lidos. Incluído no plano Plus.",
+    "h1": "Reparar um PDF danificado",
+    "intro": "Repare arquivos PDF que não abrem, mostram erros ou exibem páginas em branco. A ferramenta lê o máximo possível do arquivo danificado, reconstrói a estrutura interna e a tabela de referências cruzadas e salva um PDF limpo e válido. Muitas vezes ela recupera arquivos de downloads interrompidos, anexos de e-mail com falha ou ferramentas de exportação com bugs.",
+    "steps": [
+      "Envie o PDF danificado.",
+      "Clique em Reparar.",
+      "Baixe o PDF reparado."
+    ],
+    "features": [
+      "Reconstrói a estrutura quebrada do PDF",
+      "Recupera o máximo de conteúdo possível",
+      "Salva um PDF limpo e válido",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como consertar um PDF que não abre?",
+        "a": "Envie-o para Reparar PDF. A estrutura é reconstruída e uma cópia legível fica disponível para download."
+      },
+      {
+        "q": "Todo PDF pode ser reparado?",
+        "a": "Nem sempre. Se faltarem partes do arquivo, por exemplo depois de um download incompleto, só o conteúdo legível pode ser recuperado."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Reparar PDF faz parte do Plus, que você pode testar grátis por 7 dias."
+      }
+    ],
+    "keywords": [
+      "reparar pdf",
+      "corrigir pdf corrompido",
+      "recuperar pdf",
+      "consertar pdf danificado"
+    ],
+    "related": [
+      "compress",
+      "inspect",
+      "sanitize"
+    ]
+  },
+  "append-scan": {
+    "title": "Adicionar Páginas Digitalizadas a um PDF | AM PDF Editor",
+    "description": "Adicione digitalizações ou fotos do celular a um PDF existente no início, no fim ou após qualquer página, melhoradas para combinar com o documento. Plano Pro.",
+    "h1": "Adicionar páginas digitalizadas a um PDF",
+    "intro": "Adicione uma página assinada, um recibo ou um anexo atrasado a um PDF existente direto de uma digitalização ou foto do celular. As novas páginas são melhoradas para combinar com o documento, endireitadas e limpas, e depois inseridas no início, no fim ou após a página que você escolher, para que o arquivo inteiro fique uniforme.",
+    "steps": [
+      "Envie o PDF existente.",
+      "Adicione as digitalizações ou fotos do celular.",
+      "Escolha onde inseri-las: início, fim ou após uma página.",
+      "Baixe o PDF atualizado."
+    ],
+    "features": [
+      "Insira no início, no fim ou após qualquer página",
+      "As digitalizações são melhoradas para combinar",
+      "Funciona com fotos do celular e imagens de scanner",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como adicionar uma página digitalizada a um PDF?",
+        "a": "Envie o PDF, adicione a digitalização, escolha onde ela entra e baixe o documento atualizado."
+      },
+      {
+        "q": "As novas páginas vão ficar iguais às outras?",
+        "a": "Com 'Melhorar as digitalizações' ativado, as páginas são endireitadas e limpas para combinar."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Adicionar Páginas Digitalizadas faz parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "adicionar digitalização ao pdf",
+      "inserir página escaneada no pdf",
+      "adicionar foto ao pdf"
+    ],
+    "related": [
+      "insert-pages",
+      "enhance-scan",
+      "scan-to-pdf",
+      "camera-scan"
+    ]
+  },
+  "enhance-scan": {
+    "title": "Melhorar PDF Digitalizado – Limpar e Endireitar | AM PDF Editor",
+    "description": "Melhore digitalizações e fotos: endireite, recorte, clareie o papel, remova sombras e manchas e reduza páginas, mantendo o texto do OCR pesquisável. Plano Pro.",
+    "h1": "Melhorar páginas digitalizadas",
+    "intro": "Deixe documentos digitalizados e fotos do celular com aparência limpa e profissional. Melhorar Digitalizações endireita páginas tortas, corrige fotos tiradas em ângulo, recorta bordas escuras, clareia o papel, remove sombras e manchas e pode até remover furos de perfurador. Gere em cores, escala de cinza ou preto e branco compacto, mantendo pesquisável qualquer texto de OCR.",
+    "steps": [
+      "Envie PDFs digitalizados ou fotos.",
+      "Escolha as opções de saída, endireitamento, recorte e limpeza.",
+      "Execute a melhoria.",
+      "Baixe o PDF limpo."
+    ],
+    "features": [
+      "Endireitamento, correção de perspectiva e recorte automático",
+      "Clareia o papel e remove sombras",
+      "Remove manchas, aumenta a nitidez e apaga furos de perfurador",
+      "Mantém pesquisável a camada de texto do OCR"
+    ],
+    "faq": [
+      {
+        "q": "Como deixar um PDF digitalizado com melhor aparência?",
+        "a": "Use Melhorar Digitalizações com Clarear papel ou Remover sombras e contraste automático. Páginas tortas são endireitadas automaticamente."
+      },
+      {
+        "q": "Dá para deixar as digitalizações menores?",
+        "a": "Sim. A saída em preto e branco (1 bit) é muito compacta, e você pode reduzir a resolução ou a qualidade JPEG."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Melhorar Digitalizações faz parte do plano Pro, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "melhorar pdf digitalizado",
+      "limpar digitalização",
+      "endireitar pdf escaneado",
+      "remover sombras de digitalização"
+    ],
+    "related": [
+      "scan-to-pdf",
+      "ocr",
+      "compress",
+      "camera-scan"
+    ]
+  },
+  "fix-ocr-text": {
+    "title": "Corrigir Texto de OCR em PDF Pesquisável | AM PDF Editor",
+    "description": "Corrija o texto reconhecido em um PDF digitalizado: revise palavras suspeitas do OCR com a imagem da página e ajuste a camada de texto usada na busca. Plano Plus.",
+    "h1": "Corrigir texto de OCR",
+    "intro": "O OCR raramente é perfeito, e uma única letra errada pode impedir que a busca encontre um nome ou número. Esta ferramenta mostra as palavras suspeitas do OCR ao lado da imagem da página para você conferir e depois grava suas correções na camada de texto oculta. A página continua com a mesma aparência, mas a busca e a cópia passam a retornar as palavras certas.",
+    "steps": [
+      "Envie um PDF que já tenha texto de OCR.",
+      "Revise as palavras suspeitas comparando com a imagem da página.",
+      "Digite suas correções.",
+      "Baixe o PDF corrigido."
+    ],
+    "features": [
+      "Destaca palavras suspeitas do OCR",
+      "Compare com a imagem da página",
+      "Corrige o texto pesquisável oculto",
+      "A aparência da página não muda"
+    ],
+    "faq": [
+      {
+        "q": "Como corrigir erros de OCR em um PDF?",
+        "a": "Abra o PDF em Corrigir Texto Reconhecido, revise as palavras sinalizadas e digite as correções."
+      },
+      {
+        "q": "Isso muda a aparência da página?",
+        "a": "Não. Só a camada de texto invisível usada para busca e cópia é atualizada."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Corrigir Texto Reconhecido faz parte do Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "corrigir erros de ocr",
+      "corrigir texto ocr pdf",
+      "editar camada de texto ocr"
+    ],
+    "related": [
+      "ocr",
+      "ocr-quality",
+      "find-replace"
+    ]
+  },
+  "ocr-quality": {
+    "title": "Relatório de Qualidade do OCR – Verificar | AM PDF Editor",
+    "description": "Veja se um PDF digitalizado foi bem reconhecido: nota de qualidade por página e contagem de palavras que parecem erros de OCR, com dicionário no seu idioma.",
+    "h1": "Relatório de qualidade do OCR",
+    "intro": "Descubra se um PDF pesquisável é confiável antes de depender dele. O Relatório de Qualidade do OCR dá uma nota ao reconhecimento de cada página e conta as palavras que parecem erros de OCR, usando um dicionário em inglês, alemão, francês, espanhol, italiano, português, holandês ou russo. Assim fica fácil encontrar e corrigir as páginas fracas.",
+    "steps": [
+      "Envie um PDF com texto de OCR.",
+      "Escolha as páginas e o idioma do dicionário.",
+      "Gere o relatório e confira as notas por página."
+    ],
+    "features": [
+      "Nota de qualidade para cada página",
+      "Conta prováveis erros de OCR",
+      "Dicionários para 8 idiomas",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como saber se o OCR funcionou bem?",
+        "a": "Gere o Relatório de Qualidade do OCR. Páginas com nota baixa ou muitas palavras suspeitas precisam de novo OCR ou de correção."
+      },
+      {
+        "q": "O que fazer com páginas de nota baixa?",
+        "a": "Melhore a digitalização e execute o OCR de novo, ou corrija as palavras com Corrigir Texto Reconhecido."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "O Relatório de Qualidade do OCR faz parte do Plus."
+      }
+    ],
+    "keywords": [
+      "qualidade do ocr",
+      "verificar precisão do ocr",
+      "relatório ocr pdf"
+    ],
+    "related": [
+      "fix-ocr-text",
+      "ocr",
+      "enhance-scan"
+    ]
+  },
+  "pdf-optimizer": {
+    "title": "Otimizador de PDF – Compressão Avançada | AM PDF Editor",
+    "description": "Otimizador de PDF avançado: ajuste redução e compressão de imagens, fontes, transparência e limpeza, ou comece por predefinições para web, impressão ou arquivo.",
+    "h1": "Otimizador de PDF",
+    "intro": "Tenha controle total de como um PDF é otimizado. Comece por uma predefinição como Padrão, Celular, Impressão, Arquivo seguro ou Tamanho mínimo e depois ajuste a resolução das imagens, compressão JPEG, JPEG 2000 ou sem perdas, codificação monocromática, redução de amostragem, fontes, transparência e os objetos e dados de usuário a descartar. Ideal quando a compressão de um clique não é precisa o bastante.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha uma predefinição: Padrão, Celular, Impressão, Arquivo seguro ou Mínimo.",
+      "Ajuste as configurações de imagens, fontes e limpeza conforme necessário.",
+      "Otimize e baixe o PDF."
+    ],
+    "features": [
+      "Predefinições para web, celular, impressão e arquivo",
+      "Compressão e redução de imagens por tipo",
+      "Descarte objetos e dados de usuário desnecessários",
+      "Escolha a versão do PDF de saída"
+    ],
+    "faq": [
+      {
+        "q": "Qual a diferença entre o Otimizador de PDF e o Comprimir PDF?",
+        "a": "O Comprimir PDF oferece quatro níveis simples. O Otimizador permite definir cada opção você mesmo, do ppi e codecs das imagens ao que é removido."
+      },
+      {
+        "q": "Qual predefinição devo usar?",
+        "a": "Padrão para compartilhar no dia a dia, Celular para celulares e web, Impressão para alta qualidade, Arquivo seguro para saída sem perdas e Mínimo para o menor arquivo."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "O Otimizador de PDF faz parte do plano Pro, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "otimizar pdf",
+      "otimizador de pdf",
+      "compressão avançada de pdf",
+      "reduzir tamanho do arquivo pdf"
+    ],
+    "related": [
+      "compress",
+      "space-audit",
+      "grayscale",
+      "pdf-to-pdfa"
+    ]
+  },
+  "space-audit": {
+    "title": "Auditoria de Espaço do PDF – Por Que É Grande? | AM PDF Editor",
+    "description": "Descubra por que seu PDF está tão grande. Veja quantos bytes usam imagens, fontes, conteúdo, anotações, tags e metadados, além dos 20 maiores objetos. Grátis.",
+    "h1": "Auditar o uso de espaço do PDF",
+    "intro": "Descubra o que deixa um PDF tão grande antes de tentar reduzi-lo. A auditoria de espaço divide o tamanho do arquivo entre imagens, fontes, conteúdo das páginas, anotações, tags, metadados e outros objetos e lista os 20 maiores objetos do arquivo. Assim você sabe se deve comprimir imagens, remover fontes ou eliminar extras.",
+    "steps": [
+      "Envie seu PDF (e a senha, se for protegido).",
+      "Execute a auditoria.",
+      "Confira a divisão do tamanho e os maiores objetos."
+    ],
+    "features": [
+      "Divisão do tamanho por tipo de objeto",
+      "Lista os 20 maiores objetos",
+      "Somente leitura: seu arquivo não é alterado",
+      "Uso grátis"
+    ],
+    "faq": [
+      {
+        "q": "Por que meu arquivo PDF está tão grande?",
+        "a": "Geralmente por causa de imagens grandes ou fontes incorporadas. Faça a auditoria de espaço para ver exatamente quais objetos ocupam mais espaço."
+      },
+      {
+        "q": "A auditoria altera meu PDF?",
+        "a": "Não. Ela só lê o arquivo e informa o que encontra."
+      },
+      {
+        "q": "A auditoria de espaço é grátis?",
+        "a": "Sim. Auditoria de Espaço faz parte do plano Free."
+      }
+    ],
+    "keywords": [
+      "por que meu pdf está tão grande",
+      "análise de tamanho de pdf",
+      "auditoria de espaço pdf"
+    ],
+    "related": [
+      "compress",
+      "pdf-optimizer",
+      "inspect"
+    ]
+  },
+  "protect": {
+    "title": "Proteger PDF com Senha – Criptografar PDF Online | AM PDF Editor",
+    "description": "Proteja PDF com senha e criptografia AES-256. Defina uma senha de abertura e controle impressão, cópia e edição. Sem marca d'água. Teste o Plus grátis.",
+    "h1": "Proteger um PDF com senha",
+    "intro": "Proteja um PDF com senha antes de enviá-lo por e-mail ou fazer upload, para que só quem tem a senha consiga abri-lo. Os arquivos são criptografados com AES-256, e você também pode restringir o que os leitores podem fazer: permitir ou bloquear impressão, cópia de texto, edição e comentários. Proteja um PDF ou vários de uma vez, sem marca d'água no resultado.",
+    "steps": [
+      "Envie um ou mais PDFs.",
+      "Digite uma senha de abertura, uma senha de permissões ou ambas.",
+      "Escolha se quer permitir impressão, cópia, edição e comentários.",
+      "Clique em Proteger e baixe o PDF criptografado."
+    ],
+    "features": [
+      "Criptografia forte AES-256",
+      "Senhas separadas de abertura e de permissões",
+      "Permita ou bloqueie impressão, cópia e edição",
+      "Proteja vários PDFs de uma vez"
+    ],
+    "faq": [
+      {
+        "q": "Como colocar senha em um PDF?",
+        "a": "Envie o PDF, digite uma senha de abertura e clique em Proteger. Quem abrir o arquivo baixado precisará digitar essa senha."
+      },
+      {
+        "q": "Posso impedir que imprimam ou copiem meu PDF?",
+        "a": "Sim. Desmarque 'Permitir impressão' ou 'Permitir cópia de texto' e defina uma senha de permissões. Leitores que respeitam as permissões do PDF bloquearão essas ações."
+      },
+      {
+        "q": "Qual é a força da criptografia?",
+        "a": "Os arquivos são criptografados com AES-256, a criptografia padrão de PDF mais forte, compatível com todos os leitores de PDF modernos."
+      },
+      {
+        "q": "E se eu esquecer a senha?",
+        "a": "Guarde-a em um lugar seguro. Uma senha de abertura forte não pode ser recuperada, e nós não a armazenamos."
+      },
+      {
+        "q": "Proteger um PDF é grátis?",
+        "a": "Proteger PDF faz parte do plano Plus, que vem com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "proteger pdf com senha",
+      "colocar senha em pdf",
+      "criptografar pdf",
+      "bloquear pdf",
+      "pdf com senha"
+    ],
+    "related": [
+      "unlock",
+      "redact",
+      "sanitize",
+      "encrypt-certificate",
+      "flatten"
+    ]
+  },
+  "unlock": {
+    "title": "Desbloquear PDF – Remover Senha do PDF Online | AM PDF Editor",
+    "description": "Desbloqueie um PDF seu: remova a senha e as restrições de impressão, cópia ou edição em uma etapa. Digite a senha uma vez e receba uma cópia desbloqueada.",
+    "h1": "Desbloquear um PDF",
+    "intro": "Desbloqueie um PDF para não precisar mais digitar a senha toda vez, ou para poder imprimir, copiar ou editar um documento que é seu. Digite a senha atual uma vez e baixe uma cópia sem criptografia. Se o arquivo só tiver restrições de impressão ou edição e abrir sem senha, normalmente ele pode ser desbloqueado sem digitar nenhuma.",
+    "steps": [
+      "Envie o PDF protegido.",
+      "Digite a senha atual, se ele precisar de uma para abrir.",
+      "Clique em Desbloquear.",
+      "Baixe o PDF desbloqueado."
+    ],
+    "features": [
+      "Remove senhas de abertura que você conhece",
+      "Remove restrições de impressão, cópia e edição",
+      "Desbloqueie vários PDFs de uma vez",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como tirar a senha de um PDF?",
+        "a": "Envie o PDF, digite a senha que você usa para abri-lo e clique em Desbloquear. A cópia baixada abre sem senha."
+      },
+      {
+        "q": "Posso desbloquear um PDF sem a senha?",
+        "a": "Só se o arquivo abrir sem senha e tiver apenas restrições de impressão ou edição. Senhas de abertura não são quebradas nem contornadas."
+      },
+      {
+        "q": "É legal desbloquear um PDF?",
+        "a": "Desbloqueie apenas PDFs que são seus ou que você tem permissão para alterar. A ferramenta serve para remover suas próprias senhas."
+      },
+      {
+        "q": "Desbloquear PDF é grátis?",
+        "a": "Desbloquear PDF faz parte do plano Plus, que você pode testar grátis por 7 dias."
+      }
+    ],
+    "keywords": [
+      "desbloquear pdf",
+      "tirar senha de pdf",
+      "remover senha pdf",
+      "descriptografar pdf",
+      "remover restrições pdf"
+    ],
+    "related": [
+      "protect",
+      "encryption-report",
+      "edit",
+      "pdf-to-word"
+    ]
+  },
+  "redact": {
+    "title": "Tarjar PDF – Ocultar Texto de Forma Definitiva | AM PDF Editor",
+    "description": "Tarje um PDF de forma definitiva: cubra palavras, e-mails, telefones, números de cartão ou qualquer área para que o conteúdo seja removido de verdade. Plano Pro.",
+    "h1": "Tarjar (redigir) um PDF",
+    "intro": "Remova de vez informações sigilosas de um PDF. Pesquise palavras ou frases, detecte endereços de e-mail, telefones, números de Seguro Social dos EUA e de cartão de crédito, use um padrão personalizado ou desenhe caixas sobre qualquer área. O texto e as imagens por baixo são removidos do arquivo, e não apenas escondidos sob um retângulo preto.",
+    "steps": [
+      "Abra o PDF na ferramenta de tarja.",
+      "Digite palavras a encontrar, marque padrões como e-mails ou telefones ou desenhe caixas.",
+      "Revise as áreas marcadas.",
+      "Aplique as tarjas e baixe o PDF."
+    ],
+    "features": [
+      "Tarja de verdade: o conteúdo por baixo é removido",
+      "Encontre palavras, e-mails, telefones, SSNs e números de cartão",
+      "Expressões regulares personalizadas",
+      "Tarje qualquer área desenhando uma caixa"
+    ],
+    "faq": [
+      {
+        "q": "Como tarjar um PDF de forma definitiva?",
+        "a": "Marque o texto ou as áreas a remover e aplique as tarjas. O conteúdo sob as caixas pretas é excluído do arquivo."
+      },
+      {
+        "q": "Uma caixa preta é o mesmo que tarjar?",
+        "a": "Não. Desenhar uma forma só cobre o conteúdo, que ainda pode ser copiado. A tarja remove o texto e as imagens que estão por baixo."
+      },
+      {
+        "q": "Posso tarjar todos os e-mails automaticamente?",
+        "a": "Sim. Marque 'Endereços de e-mail' (ou telefones, SSN e números de cartão de crédito) e todas as ocorrências são tarjadas."
+      },
+      {
+        "q": "Qual plano inclui a tarja?",
+        "a": "Tarjar PDF é um recurso do Pro. O Pro começa com um teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "tarjar pdf",
+      "ocultar texto em pdf",
+      "redigir pdf",
+      "remover informações confidenciais de pdf",
+      "tarja preta pdf"
+    ],
+    "related": [
+      "redaction-codes",
+      "ai-redact",
+      "sanitize",
+      "protect",
+      "mark-for-redaction"
+    ]
+  },
+  "sanitize": {
+    "title": "Limpar PDF – Remover Dados Ocultos e Metadados | AM PDF Editor",
+    "description": "Limpe um PDF antes de compartilhar: remova metadados, JavaScript, arquivos incorporados, comentários, dados de formulário e links que podem vazar informações.",
+    "h1": "Limpar dados ocultos de um PDF",
+    "intro": "PDFs muitas vezes carregam mais do que você vê: nomes de autores e histórico de edição nos metadados, JavaScript oculto, arquivos anexados, comentários antigos e dados de formulário. Limpar PDF remove o conteúdo oculto que você selecionar, para que o documento compartilhado contenha só o que está visível nas páginas. Uma boa medida antes de publicar ou enviar arquivos para fora da sua organização.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha o que remover: metadados, JavaScript, arquivos incorporados, comentários, campos de formulário ou links.",
+      "Clique em Limpar e baixe o PDF limpo."
+    ],
+    "features": [
+      "Remove metadados e JavaScript",
+      "Elimina arquivos incorporados e anexos",
+      "Remove comentários, campos de formulário e links, se quiser",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como remover os metadados de um PDF?",
+        "a": "Envie o PDF para Limpar PDF, mantenha 'Metadados' marcado e baixe o arquivo limpo."
+      },
+      {
+        "q": "Que dados ocultos um PDF pode conter?",
+        "a": "Nomes de autor e de software, datas, scripts, arquivos incorporados, comentários, valores de formulário e links. Limpar PDF permite remover cada um deles."
+      },
+      {
+        "q": "Limpar remove o texto visível?",
+        "a": "Não. Para remover texto que aparece na página, use Tarjar PDF."
+      }
+    ],
+    "keywords": [
+      "limpar pdf",
+      "remover metadados de pdf",
+      "remover dados ocultos pdf",
+      "sanitizar pdf"
+    ],
+    "related": [
+      "redact",
+      "metadata",
+      "protect",
+      "inspect"
+    ]
+  },
+  "ai-redact": {
+    "title": "Tarja com IA – Encontrar Dados Sigilosos em PDF | AM PDF Editor",
+    "description": "Descreva em palavras simples o que ocultar, como nomes de pacientes ou dados bancários, e a IA encontra no PDF. Revise cada ocorrência e tarje de vez.",
+    "h1": "Localizador de tarjas com IA",
+    "intro": "Encontrar cada informação sigilosa em um documento longo é lento e fácil de errar. Com o localizador de tarjas com IA, você descreve em palavras simples o que remover, como nomes de clientes, dados de saúde ou números de conta, e ele sugere os trechos correspondentes. Você revisa cada ocorrência, e só as aprovadas são tarjadas de forma definitiva.",
+    "steps": [
+      "Envie seu PDF.",
+      "Descreva o conteúdo sigiloso em palavras simples.",
+      "Revise as ocorrências sugeridas e mantenha as corretas.",
+      "Aplique as tarjas e baixe o PDF."
+    ],
+    "features": [
+      "Descreva o que encontrar em linguagem do dia a dia",
+      "Revise cada ocorrência antes de qualquer remoção",
+      "Tarja definitiva das ocorrências aprovadas",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "A IA consegue encontrar dados pessoais em um PDF?",
+        "a": "Sim. Descreva o tipo de informação que deseja remover, e a IA sugere trechos correspondentes para você revisar."
+      },
+      {
+        "q": "Algo é tarjado sem a minha aprovação?",
+        "a": "Não. Você revisa cada sugestão, e só as que mantiver são tarjadas."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "O localizador de tarjas com IA faz parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "tarja com ia",
+      "encontrar dados pessoais em pdf",
+      "tarja automática pdf",
+      "anonimizar pdf"
+    ],
+    "related": [
+      "redact",
+      "find-redaction-occurrences",
+      "redaction-codes",
+      "ai-assistant"
+    ]
+  },
+  "apply-redaction-marks": {
+    "title": "Aplicar Marcações de Tarja – Finalizar Tarjas | AM PDF Editor",
+    "description": "Aplique todas as marcações de tarja pendentes em um PDF, removendo de vez o conteúdo por baixo, e gere um registro das tarjas. A etapa final da tarja revisada.",
+    "h1": "Aplicar marcações de tarja",
+    "intro": "Conclua um trabalho de tarja revisado em uma etapa. Aplicar Marcações de Tarja pega cada marcação pendente no PDF, remove de forma definitiva o texto e as imagens sob cada uma, desenha as caixas finais com seus rótulos e gera um registro das tarjas. Use depois que os colegas conferirem as marcações adicionadas com Marcar para Tarja.",
+    "steps": [
+      "Envie o PDF que contém marcações de tarja.",
+      "Escolha as opções de registro, como uma página de registro ou exportação CSV.",
+      "Aplique as marcações.",
+      "Baixe o PDF tarjado e o registro."
+    ],
+    "features": [
+      "Aplica todas as marcações pendentes de uma vez",
+      "O conteúdo por baixo é removido de forma definitiva",
+      "Registro das tarjas como página ou CSV",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Qual a diferença entre marcar e aplicar?",
+        "a": "As marcações podem ser revisadas e não removem nada. Aplicá-las exclui de vez o conteúdo que está por baixo."
+      },
+      {
+        "q": "Posso obter uma lista do que foi tarjado?",
+        "a": "Sim. Adicione uma página de registro das tarjas ao PDF ou exporte o registro como arquivo CSV."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Aplicar Marcações de Tarja faz parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "aplicar tarjas pdf",
+      "finalizar tarja em pdf",
+      "registro de tarjas"
+    ],
+    "related": [
+      "mark-for-redaction",
+      "redaction-codes",
+      "redact"
+    ]
+  },
+  "apply-security-policy": {
+    "title": "Aplicar Política de Segurança a PDFs | AM PDF Editor",
+    "description": "Proteja um ou vários PDFs com uma política de segurança salva: aplique senhas, permissões ou certificados de destinatários em uma etapa, sempre do mesmo jeito.",
+    "h1": "Aplicar uma política de segurança",
+    "intro": "Proteja documentos de forma consistente sem configurar cada opção à mão. Escolha uma política pronta, como Restringir edição e impressão, Somente visualização ou Criptografar para destinatários, ou uma das suas políticas salvas, e aplique a um PDF ou a um conjunto inteiro. Senhas, permissões e destinatários de certificado são definidos exatamente como configurado.",
+    "steps": [
+      "Envie um ou mais PDFs.",
+      "Escolha uma política de segurança pronta ou salva.",
+      "Adicione senhas ou um certificado de destinatário, se a política exigir.",
+      "Aplique e baixe os PDFs protegidos."
+    ],
+    "features": [
+      "Políticas prontas e salvas",
+      "Senhas, permissões ou criptografia por certificado",
+      "A mesma proteção em todos os arquivos",
+      "Incluído no Plus, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "O que é uma política de segurança de PDF?",
+        "a": "Um conjunto salvo de configurações de proteção, como criptografia, permissões e destinatários, que você aplica a qualquer documento em uma etapa."
+      },
+      {
+        "q": "Posso proteger muitos PDFs de uma vez?",
+        "a": "Sim. Envie vários arquivos, e a política é aplicada a cada um deles."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Aplicar políticas de segurança faz parte do Plus. A criptografia por certificado em si exige o Pro."
+      }
+    ],
+    "keywords": [
+      "política de segurança pdf",
+      "proteger vários pdfs",
+      "aplicar permissões pdf"
+    ],
+    "related": [
+      "security-policies",
+      "protect",
+      "encrypt-certificate"
+    ]
+  },
+  "decrypt-certificate": {
+    "title": "Abrir PDF Criptografado com Certificado | AM PDF Editor",
+    "description": "Remova a criptografia por certificado de um PDF com sua Identidade Digital (.p12 ou .pfx) e receba um PDF normal que você pode abrir e compartilhar. Plano Pro.",
+    "h1": "Abrir um PDF criptografado com certificado",
+    "intro": "Alguns PDFs são criptografados para os certificados de pessoas específicas em vez de uma senha. Se o arquivo foi criptografado para você, envie-o junto com sua Identidade Digital (.p12 ou .pfx) e a senha dela e receba de volta um PDF normal, que abre em qualquer lugar. Sua Identidade Digital é usada apenas para descriptografar este documento.",
+    "steps": [
+      "Envie o PDF criptografado com certificado.",
+      "Adicione sua Identidade Digital (.p12 ou .pfx) e a senha dela.",
+      "Descriptografe e baixe o PDF legível."
+    ],
+    "features": [
+      "Funciona com Identidades Digitais .p12 e .pfx",
+      "Gera um PDF normal, sem criptografia",
+      "Sem senha compartilhada",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como abrir um PDF criptografado com certificado?",
+        "a": "Envie o PDF com a Identidade Digital para a qual ele foi criptografado, digite a senha da Identidade Digital e baixe o arquivo descriptografado."
+      },
+      {
+        "q": "Posso abri-lo sem minha Identidade Digital?",
+        "a": "Não. Só uma Identidade Digital cujo certificado foi adicionado como destinatário pode descriptografar o arquivo."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "A descriptografia por certificado faz parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "pdf criptografado com certificado",
+      "descriptografar pdf com certificado",
+      "abrir pdf com certificado digital"
+    ],
+    "related": [
+      "encrypt-certificate",
+      "unlock",
+      "encryption-report"
+    ]
+  },
+  "encrypt-certificate": {
+    "title": "Criptografar PDF com Certificado – Sem Senha | AM PDF Editor",
+    "description": "Criptografe um PDF para pessoas específicas com os certificados delas: só as Identidades Digitais delas o abrem, sem senha para compartilhar ou vazar. Plano Pro.",
+    "h1": "Criptografar um PDF com certificados",
+    "intro": "Compartilhe PDFs confidenciais sem enviar senha nenhuma. Adicione os certificados das pessoas que devem ler o documento, e ele é criptografado para que só as Identidades Digitais delas consigam abri-lo. Você ainda pode definir permissões, como cópia ou acesso por leitores de tela, e escolher se os metadados continuam pesquisáveis.",
+    "steps": [
+      "Envie seu PDF.",
+      "Adicione os certificados dos destinatários (.cer, .crt, .pem, .der ou .p7b).",
+      "Defina permissões como cópia e acesso por leitores de tela.",
+      "Criptografe e baixe o PDF protegido."
+    ],
+    "features": [
+      "Só os destinatários escolhidos abrem o arquivo",
+      "Sem senha para compartilhar",
+      "Suporta .cer, .crt, .pem, .der e .p7b",
+      "Opções de permissões e metadados"
+    ],
+    "faq": [
+      {
+        "q": "O que é criptografia por certificado?",
+        "a": "O PDF é criptografado com os certificados públicos dos destinatários. Cada pessoa o abre com sua própria Identidade Digital, em vez de uma senha compartilhada."
+      },
+      {
+        "q": "Posso adicionar vários destinatários?",
+        "a": "Sim. Envie vários certificados ou um pacote .p7b, e cada destinatário poderá abrir o arquivo."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "A criptografia por certificado faz parte do plano Pro, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "criptografar pdf com certificado",
+      "criptografia por certificado pdf",
+      "pdf com chave pública"
+    ],
+    "related": [
+      "decrypt-certificate",
+      "protect",
+      "security-policies"
+    ]
+  },
+  "encryption-report": {
+    "title": "Relatório de Criptografia – Verificar Segurança | AM PDF Editor",
+    "description": "Veja como um PDF está protegido: método de criptografia, tamanho da chave, permissões, metadados e destinatários de certificado em um relatório claro.",
+    "h1": "Relatório de criptografia do PDF",
+    "intro": "Verifique como um PDF está protegido antes de enviá-lo ou quando um arquivo se comporta de forma estranha. O relatório de criptografia mostra o método e o tamanho da chave, quais ações são permitidas ou bloqueadas, se os metadados estão criptografados e quais destinatários de certificado podem abri-lo. É um jeito rápido de confirmar que a proteção foi aplicada corretamente.",
+    "steps": [
+      "Envie o PDF.",
+      "Digite a senha, se ele precisar de uma para abrir.",
+      "Leia o relatório de criptografia."
+    ],
+    "features": [
+      "Método de criptografia e tamanho da chave",
+      "Permissões permitidas e bloqueadas",
+      "Status da criptografia dos metadados",
+      "Lista de destinatários de certificado"
+    ],
+    "faq": [
+      {
+        "q": "Como saber se um PDF está criptografado?",
+        "a": "Gere o relatório de criptografia. Ele mostra se o arquivo está criptografado e com qual método."
+      },
+      {
+        "q": "O relatório altera meu arquivo?",
+        "a": "Não. Ele apenas lê o PDF."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "O relatório de criptografia faz parte do Plus, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "verificar criptografia pdf",
+      "relatório de segurança pdf",
+      "verificar permissões pdf"
+    ],
+    "related": [
+      "protect",
+      "unlock",
+      "inspect"
+    ]
+  },
+  "find-redaction-occurrences": {
+    "title": "Encontrar Texto para Tarjar em PDF | AM PDF Editor",
+    "description": "Liste cada ocorrência de palavras ou padrões em um PDF com página e contexto e escolha exatamente quais marcar para tarja. Revise primeiro, tarje depois.",
+    "h1": "Encontrar texto para tarjar",
+    "intro": "Antes de tarjar, veja cada lugar em que um nome, número ou padrão aparece. Esta ferramenta lista cada ocorrência com o número da página e o contexto ao redor, além de um identificador que você pode escolher, para marcar só o que realmente precisa ser removido. Pesquise palavras e frases, e-mails, telefones, IBANs, números de cartão ou seu próprio padrão.",
+    "steps": [
+      "Envie seu PDF.",
+      "Digite palavras ou marque padrões como e-mails, IBANs ou telefones.",
+      "Revise cada ocorrência com sua página e contexto.",
+      "Escolha as que serão marcadas para tarja."
+    ],
+    "features": [
+      "Cada ocorrência com página e contexto",
+      "Palavras, e-mails, telefones, IBANs, números de cartão e regex",
+      "Escolha exatamente quais ocorrências marcar",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Como encontrar todas as menções de um nome em um PDF?",
+        "a": "Digite o nome e execute a busca. Cada ocorrência é listada com sua página e contexto."
+      },
+      {
+        "q": "A busca tarja alguma coisa?",
+        "a": "Não. Ela só lista as ocorrências; você escolhe quais marcar e aplicar depois."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Encontrar Texto para Tarjar faz parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "encontrar texto para tarjar",
+      "buscar dados pessoais em pdf",
+      "pesquisa para tarja"
+    ],
+    "related": [
+      "mark-for-redaction",
+      "redact",
+      "ai-redact"
+    ]
+  },
+  "mark-for-redaction": {
+    "title": "Marcar para Tarja – Revisar Antes de Tarjar | AM PDF Editor",
+    "description": "Adicione a um PDF marcações de tarja revisáveis, com códigos de isenção. Nada é removido até as marcações serem aplicadas, para que outros confiram antes.",
+    "h1": "Marcar conteúdo para tarja",
+    "intro": "A tarja muitas vezes precisa de um segundo olhar. Marcar para Tarja adiciona marcações sobre palavras, padrões ou áreas e as identifica com códigos, como isenções da FOIA, mas ainda não remove nada. Os colegas podem revisar e ajustar as marcações e, quando todos concordarem, Aplicar Marcações de Tarja remove o conteúdo de forma definitiva.",
+    "steps": [
+      "Envie seu PDF.",
+      "Escolha palavras, padrões ou áreas a marcar e os códigos a usar.",
+      "Salve o PDF marcado para revisão.",
+      "Aplique as marcações depois de aprovadas."
+    ],
+    "features": [
+      "Marcações revisáveis que ainda não removem nada",
+      "Rótulos com códigos FOIA, Privacy Act, UK FOIA ou GDPR",
+      "Palavras, padrões e áreas",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "Posso revisar as tarjas antes de aplicá-las?",
+        "a": "Sim. As marcações ficam visíveis e editáveis, e nada é removido até você executar Aplicar Marcações de Tarja."
+      },
+      {
+        "q": "Posso identificar as tarjas com códigos de isenção?",
+        "a": "Sim. Use códigos FOIA, Privacy Act, UK FOIA ou GDPR, ou seu próprio conjunto de códigos."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Marcar para Tarja faz parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "marcar para tarja",
+      "revisão de tarjas",
+      "marcações de tarja pdf"
+    ],
+    "related": [
+      "apply-redaction-marks",
+      "find-redaction-occurrences",
+      "redaction-codes"
+    ]
+  },
+  "redaction-code-sets": {
+    "title": "Conjuntos de Códigos de Tarja – FOIA e GDPR | AM PDF Editor",
+    "description": "Consulte códigos de isenção FOIA, Privacy Act, UK FOIA e GDPR e crie seus conjuntos de códigos de tarja com descrições, importação e exportação. Plano Pro.",
+    "h1": "Conjuntos de códigos de tarja",
+    "intro": "Mantenha os rótulos de tarja consistentes em toda a equipe. Consulte os códigos de isenção prontos da FOIA dos EUA, do Privacy Act, da Lei de Liberdade de Informação do Reino Unido e das categorias especiais do GDPR, ou crie seus próprios conjuntos de códigos com descrições. Importe e exporte conjuntos para compartilhá-los e use-os ao tarjar com códigos.",
+    "steps": [
+      "Abra Conjuntos de Códigos de Tarja.",
+      "Consulte os códigos prontos ou crie um novo conjunto.",
+      "Adicione códigos com descrições ou importe um conjunto.",
+      "Use o conjunto ao tarjar com códigos."
+    ],
+    "features": [
+      "Códigos prontos FOIA, Privacy Act, UK FOIA e GDPR",
+      "Conjuntos personalizados com descrições",
+      "Importe e exporte conjuntos",
+      "Faz parte do Pro, com teste grátis de 7 dias"
+    ],
+    "faq": [
+      {
+        "q": "O que são códigos de tarja?",
+        "a": "Rótulos curtos, como o número de uma isenção da FOIA, impressos na caixa de tarja para explicar por que o conteúdo foi retido."
+      },
+      {
+        "q": "Posso criar meus próprios códigos?",
+        "a": "Sim. Monte conjuntos personalizados com seus próprios códigos e descrições e exporte-os para compartilhar."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Os conjuntos de códigos de tarja fazem parte do plano Pro."
+      }
+    ],
+    "keywords": [
+      "códigos de tarja foia",
+      "códigos de isenção para tarja",
+      "tarja gdpr"
+    ],
+    "related": [
+      "redaction-codes",
+      "mark-for-redaction",
+      "security-policies"
+    ]
+  },
+  "redaction-codes": {
+    "title": "Tarjar com Códigos de Isenção FOIA e GDPR | AM PDF Editor",
+    "description": "Tarje de vez nomes, números ou áreas e identifique cada caixa com códigos FOIA, Privacy Act, UK FOIA ou GDPR, com registro de tarjas opcional. Plano Pro.",
+    "h1": "Tarjar com códigos de isenção",
+    "intro": "Tarje documentos para pedidos de acesso à informação e respostas de proteção de dados do jeito que os revisores esperam. Cada caixa de tarja recebe o código de isenção que a justifica, da FOIA dos EUA, do Privacy Act, da UK FOIA ou do GDPR, ou um texto seu. O conteúdo por baixo é removido de forma definitiva, e um registro das tarjas pode ser adicionado como página ou CSV.",
+    "steps": [
+      "Envie seu PDF.",
+      "Digite palavras, padrões ou áreas a tarjar.",
+      "Escolha o conjunto e os códigos, além das cores da caixa e do texto.",
+      "Aplique e baixe o PDF tarjado e o registro."
+    ],
+    "features": [
+      "Caixas identificadas com códigos de isenção",
+      "Conjuntos de códigos FOIA, Privacy Act, UK FOIA e GDPR",
+      "O conteúdo por baixo é removido de forma definitiva",
+      "Registro das tarjas como página ou CSV"
+    ],
+    "faq": [
+      {
+        "q": "Como adicionar códigos de isenção FOIA às tarjas?",
+        "a": "Escolha o conjunto de códigos FOIA dos EUA, selecione os códigos, e cada caixa de tarja mostra seu código."
+      },
+      {
+        "q": "Posso usar um texto próprio em vez de códigos?",
+        "a": "Sim. Use um texto sobreposto personalizado, como RETIDO, ou caixas simples sem texto."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "Tarjar com Códigos faz parte do plano Pro, com teste grátis de 7 dias."
+      }
+    ],
+    "keywords": [
+      "tarja foia",
+      "tarjar com códigos de isenção",
+      "tarja gdpr pdf",
+      "registro de tarjas"
+    ],
+    "related": [
+      "redact",
+      "redaction-code-sets",
+      "mark-for-redaction",
+      "apply-redaction-marks"
+    ]
+  },
+  "security-policies": {
+    "title": "Políticas de Segurança de PDF Reutilizáveis | AM PDF Editor",
+    "description": "Crie, edite, compartilhe e audite políticas de segurança de PDF: senhas, permissões e destinatários de certificado salvos uma vez e aplicados sempre que precisar.",
+    "h1": "Políticas de segurança de PDF",
+    "intro": "Pare de digitar as mesmas configurações de proteção. Salve políticas de segurança que reúnem força da criptografia, senhas, permissões de impressão e edição ou destinatários de certificado e aplique-as a qualquer PDF em uma etapa. As políticas podem ser editadas, compartilhadas com a equipe e auditadas, para que todos protejam documentos do mesmo jeito. Faz parte do plano Plus.",
+    "steps": [
+      "Abra Políticas de Segurança.",
+      "Crie uma política com criptografia, permissões ou destinatários.",
+      "Salve e, se quiser, compartilhe com sua equipe.",
+      "Aplique a PDFs com Aplicar Política de Segurança."
+    ],
+    "features": [
+      "Configurações reutilizáveis de criptografia e permissões",
+      "Criptografia AES-256, AES-128 ou RC4",
+      "Compartilhe políticas com sua equipe",
+      "Audite como as políticas são usadas"
+    ],
+    "faq": [
+      {
+        "q": "Por que usar políticas de segurança?",
+        "a": "Elas garantem que todo documento seja protegido com as mesmas configurações aprovadas, sem digitá-las toda vez."
+      },
+      {
+        "q": "Minha equipe pode usar as mesmas políticas?",
+        "a": "Sim. As políticas podem ser compartilhadas com a sua equipe."
+      },
+      {
+        "q": "Qual plano é necessário?",
+        "a": "As políticas de segurança fazem parte do Plus, com teste grátis de 7 dias. A criptografia por certificado exige o Pro."
+      }
+    ],
+    "keywords": [
+      "política de segurança pdf",
+      "proteção pdf reutilizável",
+      "política de permissões pdf"
+    ],
+    "related": [
+      "apply-security-policy",
+      "protect",
+      "encrypt-certificate"
+    ]
+  }
+}

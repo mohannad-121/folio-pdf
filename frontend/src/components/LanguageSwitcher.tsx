@@ -2,6 +2,7 @@ import { Check, Globe } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { LANGUAGES, detectLanguage, useLang, useT, type LangPref } from '../lib/i18n'
+import { navigateToLang } from '../lib/langPath'
 import { Tooltip } from './ui'
 
 /** Header language menu (globe). "Match browser" follows navigator.language. Remembered locally. */
@@ -31,6 +32,8 @@ export default function LanguageSwitcher({ className }: { className?: string }) 
 
   const choose = (v: LangPref) => {
     setPref(v)
+    // Public pages have one URL per language (/ar/tools/merge); move the address bar along.
+    navigateToLang(v === 'auto' ? detectLanguage() : v)
     setOpen(false)
     btn.current?.focus()
   }

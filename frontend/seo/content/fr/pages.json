@@ -1,0 +1,366 @@
+{
+  "home": {
+    "title": "Éditeur PDF en ligne et convertisseur | AM PDF Editor",
+    "description": "Tous les outils PDF : fusionner, diviser, compresser, convertir, modifier, signer, OCR et protéger vos PDF, en ligne ou hors ligne. Démarrez gratuitement.",
+    "h1": "Tous vos outils PDF au même endroit",
+    "intro": "AM PDF Editor réunit plus de 200 outils PDF dans une seule application. Fusionnez, divisez et compressez vos PDF, convertissez-les depuis et vers Word, Excel, PowerPoint et images, modifiez le texte, remplissez et signez des formulaires, lancez l'OCR sur vos scans et protégez vos documents sensibles. Utilisez-le dans votre navigateur ou installez l'application de bureau pour Windows, macOS et Linux, qui fonctionne aussi hors ligne.",
+    "sections": [
+      {
+        "heading": "Commencez gratuitement, passez à la vitesse supérieure si besoin",
+        "body": "Les fonctions du quotidien, comme fusionner, diviser, pivoter, réorganiser les pages, la compression légère ou PDF en texte, sont gratuites et sans compte. Les offres Plus, Pro et Max débloquent les convertisseurs, l'éditeur complet, l'OCR, le caviardage, les signatures numériques, les fichiers plus volumineux et le traitement par lots, et chaque offre payante commence par un essai gratuit de 7 jours."
+      },
+      {
+        "heading": "Vos fichiers restent privés",
+        "body": "Sur le site hébergé, les fichiers sont traités uniquement pour exécuter l'outil choisi, ne sont jamais partagés ni utilisés pour l'entraînement, et sont supprimés automatiquement sous 24 heures. L'application de bureau exécute le moteur PDF sur votre propre ordinateur : vos documents ne le quittent jamais."
+      },
+      {
+        "heading": "Sans filigrane, dans votre langue",
+        "body": "Les résultats ne portent jamais de filigrane ni de marque. L'interface est disponible en anglais, arabe, espagnol, français, allemand et portugais, avec une prise en charge complète de l'écriture de droite à gauche pour l'arabe."
+      },
+      {
+        "heading": "Des retouches rapides au travail professionnel",
+        "body": "Au-delà de l'essentiel, vous trouverez les demandes de signature électronique, la création de formulaires, la comparaison de versions, la vérification et la correction de l'accessibilité, le contrôle en amont pour l'impression, la conversion PDF/A et PDF/X, la numérotation Bates, une bibliothèque de documents, le partage et des outils d'IA qui résument, traduisent et répondent à vos questions sur vos PDF."
+      }
+    ],
+    "faq": [
+      {
+        "q": "AM PDF Editor est-il gratuit ?",
+        "a": "Oui, l'offre Free comprend les outils du quotidien comme fusionner, diviser, pivoter, organiser les pages, la compression légère et PDF en texte, avec 5 tâches par jour et des fichiers jusqu'à 10 Mo. Les offres payantes commencent à 5 $/mois et incluent un essai gratuit de 7 jours."
+      },
+      {
+        "q": "Dois-je créer un compte ?",
+        "a": "Pas pour les outils gratuits. Un compte est nécessaire pour démarrer un essai ou une offre payante, et pour utiliser des fonctions comme la bibliothèque de documents."
+      },
+      {
+        "q": "Mes fichiers sont-ils en sécurité ?",
+        "a": "Les fichiers sont traités uniquement pour exécuter l'outil choisi, ne sont jamais partagés ni utilisés pour l'entraînement, et sont supprimés automatiquement sous 24 heures. Vous pouvez aussi les supprimer vous-même plus tôt."
+      },
+      {
+        "q": "AM PDF Editor ajoute-t-il un filigrane ?",
+        "a": "Non. Vos documents ne reçoivent jamais de filigrane, quelle que soit l'offre."
+      },
+      {
+        "q": "Puis-je l'utiliser hors ligne ?",
+        "a": "Oui. L'application de bureau pour Windows, macOS et Linux intègre le moteur PDF et fonctionne sans connexion Internet."
+      },
+      {
+        "q": "Puis-je modifier le texte d'un PDF ?",
+        "a": "Oui. Modifier un PDF vous permet de changer le texte existant, d'ajouter du texte et des images, de dessiner, de surligner et d'ajouter des liens. Annoter est gratuit ; la modification du contenu fait partie de l'offre Plus."
+      },
+      {
+        "q": "Quelles langues l'application prend-elle en charge ?",
+        "a": "L'interface est disponible en anglais, arabe, espagnol, français, allemand et portugais."
+      }
+    ]
+  },
+  "pricing": {
+    "title": "Tarifs – Offres Free, Plus, Pro et Max | AM PDF Editor",
+    "description": "Comparez les offres AM PDF Editor : Free à 0 $, Plus à 5 $/mois, Pro à 12 $/mois et Max à 24 $/mois, moins cher à l'année, avec essai gratuit de 7 jours.",
+    "h1": "Des tarifs simples pour chaque besoin PDF",
+    "intro": "Commencez gratuitement avec l'essentiel et ne passez à une offre supérieure que lorsque vous avez besoin des convertisseurs, de l'OCR, du caviardage ou de fichiers plus volumineux. Plus coûte 5 $/mois ou 48 $/an, Pro 12 $/mois ou 108 $/an, et Max 24 $/mois ou 216 $/an. Chaque offre payante commence par un essai gratuit de 7 jours, résiliable à tout moment en deux clics.",
+    "sections": [
+      {
+        "heading": "Free – 0 $",
+        "body": "Afficher, annoter et surligner des PDF ; fusionner, diviser, pivoter, réorganiser, extraire et supprimer des pages ; convertir un PDF en texte et Markdown ou du texte en PDF ; compression légère, comptage de mots et inspecteur de documents. Comprend 5 tâches par jour, des fichiers jusqu'à 10 Mo et jusqu'à 3 fichiers par fusion. Aucune carte bancaire requise."
+      },
+      {
+        "heading": "Plus – 5 $/mois ou 48 $/an",
+        "body": "Tout ce qu'offre Free, avec des tâches quotidiennes illimitées. L'éditeur complet, la conversion de Word, Excel, PowerPoint, HTML et images en PDF et inversement, la compression forte, la réparation, l'aplatissement et les niveaux de gris, les filigranes, la numérotation des pages, les en-têtes et pieds de page, la protection par mot de passe, le déverrouillage et le nettoyage, le remplissage de formulaires et les signatures. Fichiers jusqu'à 50 Mo."
+      },
+      {
+        "heading": "Pro – 12 $/mois ou 108 $/an",
+        "body": "Tout ce qu'offre Plus, avec en plus l'OCR dans des dizaines de langues, un véritable caviardage, les signatures numériques par certificat, l'archivage PDF/A, la comparaison de documents, les vérifications d'accessibilité, la création de formulaires avec export et import des données, et le traitement par lots. Fichiers jusqu'à 200 Mo."
+      },
+      {
+        "heading": "Max – 24 $/mois ou 216 $/an",
+        "body": "Tout ce qu'offre Pro, avec en plus l'accès à l'API REST avec des clés API personnelles, des fichiers jusqu'à 1 Go, une file de traitement prioritaire, une assistance prioritaire par e-mail et 5 places d'équipe."
+      }
+    ],
+    "faq": [
+      {
+        "q": "Comment fonctionne l'essai gratuit de 7 jours ?",
+        "a": "Choisissez Plus, Pro ou Max et ajoutez un moyen de paiement lors du règlement. Vous accédez immédiatement à l'offre complète et n'êtes pas débité pendant 7 jours. Résiliez à tout moment pendant l'essai et vous ne payez rien."
+      },
+      {
+        "q": "Que se passe-t-il à la fin de l'essai ?",
+        "a": "Si vous conservez l'offre, le premier paiement est prélevé le 8e jour, puis l'abonnement se renouvelle chaque mois ou chaque année. Si vous résiliez, votre compte repasse à l'offre Free et rien n'est supprimé de votre compte."
+      },
+      {
+        "q": "Puis-je résilier ou changer d'offre plus tard ?",
+        "a": "Oui, à tout moment depuis Compte, Offre et facturation. Les passages à une offre supérieure s'appliquent immédiatement, au prorata. En cas de résiliation, vous gardez votre offre jusqu'à la fin de la période déjà payée."
+      },
+      {
+        "q": "Combien puis-je économiser avec la facturation annuelle ?",
+        "a": "La facturation annuelle permet d'économiser 20 % sur Plus et 25 % sur Pro et Max par rapport au paiement mensuel."
+      },
+      {
+        "q": "Quelles sont les limites de l'offre Free ?",
+        "a": "L'offre Free permet 5 tâches par jour, des fichiers jusqu'à 10 Mo et jusqu'à 3 fichiers par fusion. Les offres payantes suppriment la limite quotidienne et relèvent la taille maximale des fichiers à 50 Mo, 200 Mo ou 1 Go."
+      },
+      {
+        "q": "Quels moyens de paiement acceptez-vous ?",
+        "a": "Le paiement est géré par Paddle et accepte les principales cartes de crédit et de débit, PayPal, Apple Pay et Google Pay, ainsi que des moyens de paiement locaux dans de nombreux pays. Paddle gère aussi la TVA et les taxes de vente, et envoie une facture par e-mail pour chaque paiement."
+      },
+      {
+        "q": "Proposez-vous des remboursements ?",
+        "a": "Oui. Si quelque chose ne vous convient pas, contactez-nous dans les 14 jours suivant un prélèvement et nous vous rembourserons. Les essais sont gratuits : vous n'êtes jamais débité avant le 8e jour."
+      },
+      {
+        "q": "Que deviennent mes fichiers ?",
+        "a": "Les fichiers sont traités uniquement pour exécuter l'outil choisi, ne sont jamais partagés ni utilisés pour l'entraînement, et sont supprimés automatiquement sous 24 heures."
+      }
+    ]
+  },
+  "tools": {
+    "title": "Tous les outils PDF – Convertir, signer | AM PDF Editor",
+    "description": "Tous les outils AM PDF Editor par catégorie : organiser, convertir, modifier, signer, optimiser, sécuriser, imprimer, automatiser. Plus de 200 outils PDF.",
+    "h1": "Tous les outils PDF",
+    "intro": "Trouvez le bon outil pour chaque tâche PDF. Plus de 200 outils sont répartis en onze catégories, des tâches courantes comme fusionner, compresser ou convertir en Word jusqu'au travail professionnel : caviardage, signatures numériques, correction de l'accessibilité et contrôle en amont pour l'impression. Chaque outil fonctionne dans votre navigateur et dans l'application de bureau, sans jamais ajouter de filigrane.",
+    "sections": [
+      {
+        "heading": "Les outils les plus utilisés",
+        "body": "Fusionner PDF, Diviser PDF, Compresser PDF, PDF en Word, Word en PDF, JPG en PDF, PDF en JPG, Modifier PDF, Signer PDF, Protéger PDF et OCR PDF couvrent la plupart des besoins du quotidien."
+      },
+      {
+        "heading": "Outils gratuits et offres payantes",
+        "body": "Fusionner, diviser, pivoter, organiser, extraire et supprimer des pages, la compression légère, PDF en texte et texte en PDF sont gratuits. Les autres outils font partie des offres Plus, Pro ou Max, chacune avec un essai gratuit de 7 jours."
+      },
+      {
+        "heading": "Conçu pour la confidentialité",
+        "body": "Les fichiers importés sur le site hébergé sont supprimés automatiquement sous 24 heures. L'application de bureau pour Windows, macOS et Linux traite tout localement et fonctionne hors ligne."
+      }
+    ]
+  },
+  "category": {
+    "organize": {
+      "title": "Organiser PDF – Fusionner, diviser, pivoter | AM PDF Editor",
+      "description": "Organisez vos PDF : fusionner, diviser, pivoter, réorganiser, extraire, insérer ou supprimer des pages, recadrer, redimensionner et créer des portfolios PDF.",
+      "h1": "Organiser vos fichiers et pages PDF",
+      "intro": "Mettez de l'ordre dans vos PDF. Assemblez plusieurs fichiers en un seul, divisez un long document en plusieurs parties, faites pivoter les pages à l'envers, glissez les pages dans un nouvel ordre, extrayez celles dont vous avez besoin ou supprimez les autres. Vous pouvez aussi recadrer les marges, redimensionner les pages au format A4 ou Letter et regrouper différents fichiers dans un portfolio PDF.",
+      "sections": [
+        {
+          "heading": "Outils de pages gratuits",
+          "body": "Fusionner, Diviser, Organiser les pages, Pivoter, Extraire des pages et Supprimer des pages sont tous inclus dans l'offre Free, sans filigrane et sans compte."
+        },
+        {
+          "heading": "Plus de contrôle avec Plus",
+          "body": "Insérez des pages ou des pages blanches à n'importe quelle position, recadrez et rognez automatiquement les marges, redimensionnez les pages, et créez et gérez des portfolios PDF avec dossiers, descriptions et page de couverture."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Comment assembler des fichiers PDF ?",
+          "a": "Utilisez Fusionner PDF : importez les fichiers, glissez-les dans l'ordre voulu et cliquez sur Fusionner. C'est gratuit jusqu'à 3 fichiers à la fois."
+        },
+        {
+          "q": "Comment séparer les pages d'un PDF ?",
+          "a": "Utilisez Diviser PDF pour découper par plages, toutes les N pages ou selon les signets, ou Extraire des pages pour enregistrer les pages choisies dans un nouveau PDF."
+        }
+      ]
+    },
+    "convert-to": {
+      "title": "Convertir en PDF – Word, Excel, JPG en PDF | AM PDF Editor",
+      "description": "Convertissez vos fichiers en PDF : Word, Excel, PowerPoint, JPG et autres images, HTML et pages web, texte, XPS et PostScript, scans au téléphone et modèles.",
+      "h1": "Convertir des fichiers en PDF",
+      "intro": "Transformez presque n'importe quel fichier en PDF qui s'affiche de la même façon partout. Convertissez documents Word, feuilles de calcul Excel et diapositives PowerPoint, réunissez des photos JPG, PNG ou HEIC dans un seul PDF, enregistrez des pages web et transformez vos documents papier en PDF consultables grâce à l'appareil photo de votre téléphone. Vous pouvez aussi partir d'une page vierge, d'un modèle ou du presse-papiers.",
+      "sections": [
+        {
+          "heading": "Documents Office et images",
+          "body": "Les conversions Word, Excel et PowerPoint conservent les polices, les tableaux et la mise en page, transforment les titres, les feuilles ou les titres de diapositives en signets, et peuvent produire des fichiers balisés ou PDF/A. Chaque image devient une page."
+        },
+        {
+          "heading": "Scans, pages web et plus encore",
+          "body": "Numérisez avec l'appareil photo de votre téléphone, capturez un site web sur quelques niveaux de liens, convertissez des fichiers XPS et PostScript, ou générez une série de documents à partir d'un modèle Word et de vos données."
+        },
+        {
+          "heading": "Ce qui est gratuit",
+          "body": "Texte et Markdown en PDF, PDF vierge et Presse-papiers en PDF sont gratuits. Les conversions Office, images et web font partie de l'offre Plus, et la numérisation avec OCR ainsi que la génération de documents font partie de l'offre Pro, chacune avec un essai gratuit de 7 jours."
+        }
+      ]
+    },
+    "convert-from": {
+      "title": "Convertir un PDF – PDF en Word, Excel, JPG | AM PDF Editor",
+      "description": "Convertissez vos PDF en Word, Excel et PowerPoint modifiables, en images JPG et PNG, en HTML, texte brut ou Markdown, et aux normes PDF/A, PDF/X et PDF/E.",
+      "h1": "Convertir un PDF dans d'autres formats",
+      "intro": "Récupérez le contenu d'un PDF dans le format dont vous avez besoin. Convertissez un PDF en document Word modifiable, transférez les tableaux dans Excel, transformez les pages en diapositives PowerPoint, exportez des images JPG ou PNG ou extrayez le texte brut. Pour l'archivage et l'impression, convertissez aux normes PDF/A, PDF/X et PDF/E.",
+      "sections": [
+        {
+          "heading": "Documents modifiables",
+          "body": "PDF en Word conserve les paragraphes, les tableaux et les images pour que vous puissiez modifier au lieu de tout retaper. PDF en Excel place chaque tableau détecté sur sa propre feuille, et PDF en PowerPoint crée une diapositive par page."
+        },
+        {
+          "heading": "Images, texte et web",
+          "body": "Exportez les pages en JPG, PNG, WebP ou TIFF jusqu'à 600 DPI, ou extrayez les images d'origine intégrées. PDF en texte est gratuit et produit aussi du Markdown ou du JSON avec les positions."
+        },
+        {
+          "heading": "Normes d'archivage et d'impression",
+          "body": "Créez des PDF/A pour l'archivage à long terme, des PDF/X pour les imprimeurs ou des PDF/E pour les documents d'ingénierie."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Puis-je convertir un PDF scanné en Word ?",
+          "a": "Lancez d'abord OCR PDF pour reconnaître le texte, puis convertissez le résultat en Word."
+        }
+      ]
+    },
+    "edit": {
+      "title": "Modifier PDF en ligne – Texte, images | AM PDF Editor",
+      "description": "Modifiez vos PDF en ligne : changez le texte, ajoutez images et liens, surlignez, commentez, ajoutez filigrane, numéros de page, en-têtes, signets et métadonnées.",
+      "h1": "Modifier des fichiers PDF",
+      "intro": "Modifiez un PDF sans revenir au fichier d'origine. Changez le texte existant, ajoutez du texte et des images, dessinez et surlignez, insérez des liens, et recherchez et remplacez des mots dans tout le document. Ajoutez filigranes, numéros de page, en-têtes et pieds de page ou arrière-plans sur chaque page, et gérez signets, métadonnées, pièces jointes, calques et contenus multimédias.",
+      "sections": [
+        {
+          "heading": "Annotez gratuitement, modifiez avec Plus",
+          "body": "Surligner, souligner, dessiner, ajouter des formes et des notes est gratuit dans la visionneuse. La modification du texte existant, l'ajout d'images et de liens, et les outils appliqués à toutes les pages comme les filigranes et la numérotation font partie de l'offre Plus, avec un essai gratuit de 7 jours."
+        },
+        {
+          "heading": "Structure du document",
+          "body": "Modifiez les signets, les étiquettes de page et les destinations nommées, changez le titre et l'auteur, joignez des fichiers, ajoutez de la vidéo ou du son, lancez une vérification orthographique et travaillez avec les calques."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Puis-je modifier le texte existant d'un PDF ?",
+          "a": "Oui. Modifier un PDF vous permet de changer le texte existant en conservant si possible la police du document, et de modifier des paragraphes entiers."
+        },
+        {
+          "q": "Comment ajouter un filigrane à un PDF ?",
+          "a": "Utilisez Ajouter un filigrane pour placer un texte ou une image au-dessus ou en dessous du contenu de chaque page."
+        }
+      ]
+    },
+    "forms-sign": {
+      "title": "Remplir et signer PDF – Formulaires | AM PDF Editor",
+      "description": "Remplissez et créez des formulaires PDF, signez avec une signature dessinée, saisie ou importée, ajoutez une signature numérique ou demandez une e-signature.",
+      "h1": "Remplir, créer et signer des formulaires PDF",
+      "intro": "Remplissez vos documents administratifs sans les imprimer. Complétez des formulaires interactifs ou transformez n'importe quel PDF en formulaire à remplir avec champs de texte, cases à cocher, listes déroulantes et champs de signature. Signez avec une signature dessinée, saisie ou importée, tamponnez des pages, ajoutez des signatures numériques par certificat et des horodatages, ou envoyez des documents à signer électroniquement.",
+      "sections": [
+        {
+          "heading": "Formulaires",
+          "body": "Remplissez des formulaires, ajoutez des champs, détectez automatiquement les champs des formulaires scannés, définissez formats, calculs et ordre de tabulation, et exportez ou importez les données en JSON, CSV, FDF, XFDF ou XML."
+        },
+        {
+          "heading": "Signatures",
+          "body": "Signer PDF et Tamponner PDF font partie de l'offre Plus. L'offre Pro ajoute les signatures numériques PKCS#12, la certification, l'horodatage, la validation à long terme et le détail de la vérification des signatures."
+        },
+        {
+          "heading": "Demandes de signature électronique",
+          "body": "Envoyez des documents à signer avec ordre de signature, rôles, relances et piste d'audit, et réutilisez des modèles de signature, l'envoi groupé et des formulaires web de signature publics."
+        }
+      ]
+    },
+    "optimize": {
+      "title": "Optimiser PDF – Compresser, OCR, réparer | AM PDF Editor",
+      "description": "Optimisez vos PDF : compressez pour réduire la taille, rendez les scans consultables par OCR, réparez les PDF endommagés, aplatissez, passez en niveaux de gris.",
+      "h1": "Optimiser des fichiers PDF",
+      "intro": "Rendez vos PDF plus légers, consultables et fiables. Compressez les fichiers pour l'e-mail et les envois en ligne, lancez l'OCR pour pouvoir rechercher et copier le texte des pages scannées, réparez les documents qui ne s'ouvrent pas, aplatissez formulaires et annotations, et convertissez en niveaux de gris pour l'impression. Les outils de nettoyage redressent, recadrent et blanchissent les scans et contrôlent la qualité de l'OCR.",
+      "sections": [
+        {
+          "heading": "Compresser un PDF",
+          "body": "Quatre niveaux de compression vont de la meilleure qualité au fichier le plus léger. La compression faible est gratuite ; les niveaux moyen, élevé et extrême font partie de l'offre Plus. Pour un contrôle total, l'optimiseur PDF de l'offre Pro permet de régler chaque paramètre."
+        },
+        {
+          "heading": "OCR et scans",
+          "body": "OCR PDF reconnaît le texte dans de nombreuses langues tout en conservant l'aspect d'origine. Améliorer les scans supprime les ombres et les taches, et le rapport de qualité OCR indique les pages à vérifier."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Comment réduire la taille d'un PDF ?",
+          "a": "Utilisez Compresser PDF et choisissez un niveau. Utilisez l'audit de l'espace occupé, gratuit, pour voir ce qui alourdit le fichier."
+        }
+      ]
+    },
+    "security": {
+      "title": "Sécurité PDF – Protéger, caviarder | AM PDF Editor",
+      "description": "Sécurisez vos PDF : mot de passe AES-256 et autorisations, déverrouillage de vos propres fichiers, caviardage définitif et suppression des métadonnées cachées.",
+      "h1": "Protéger et sécuriser vos PDF",
+      "intro": "Gardez le contrôle de vos documents confidentiels. Protégez vos PDF par mot de passe avec un chiffrement AES-256 et limitez l'impression, la copie et la modification, ou chiffrez-les pour les certificats de destinataires précis. Retirez le mot de passe de vos propres fichiers, caviardez définitivement noms, numéros et zones, et supprimez métadonnées cachées, scripts et pièces jointes avant de partager.",
+      "sections": [
+        {
+          "heading": "Mots de passe et autorisations",
+          "body": "Protéger PDF, Déverrouiller PDF et Nettoyer PDF font partie de l'offre Plus. Enregistrez des stratégies de sécurité réutilisables pour protéger chaque document de la même façon."
+        },
+        {
+          "heading": "Un vrai caviardage",
+          "body": "Les outils de caviardage de l'offre Pro suppriment le contenu sous-jacent au lieu de simplement le masquer. Recherchez des mots et des motifs, vérifiez les marques avant de les appliquer, étiquetez les zones avec des codes FOIA ou RGPD, tenez un journal de caviardage, ou laissez l'IA repérer les passages sensibles que vous validez ensuite."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Puis-je enlever le mot de passe d'un PDF ?",
+          "a": "Oui, pour les PDF qui vous appartiennent. Saisissez le mot de passe actuel dans Déverrouiller PDF pour obtenir une copie non chiffrée."
+        }
+      ]
+    },
+    "review": {
+      "title": "Réviser des PDF – Lire, annoter, comparer | AM PDF Editor",
+      "description": "Révisez vos PDF : lisez, annotez, commentez, comparez deux versions, inspectez polices et contenu caché, comptez les mots et corrigez l'accessibilité.",
+      "h1": "Réviser et comparer des PDF",
+      "intro": "Lisez, vérifiez et commentez vos documents au même endroit. Affichez et annotez n'importe quel PDF avec surlignages, dessins et commentaires, comparez deux versions pour repérer les modifications de texte et visuelles, et inspectez polices, images et contenu caché. Les outils d'accessibilité contrôlent et corrigent balises, ordre de lecture, texte alternatif et tableaux, et vérifient la conformité PDF/A, PDF/UA et à d'autres normes.",
+      "sections": [
+        {
+          "heading": "Outils de révision gratuits",
+          "body": "Afficher et annoter, Inspecter un PDF et Compter les mots sont inclus dans l'offre Free."
+        },
+        {
+          "heading": "Comparaison et commentaires",
+          "body": "Comparer des PDF repère les différences de texte et visuelles entre deux versions. Les outils de commentaires permettent de lister, résumer, exporter, importer et migrer les commentaires de révision."
+        },
+        {
+          "heading": "Accessibilité",
+          "body": "Lancez une vérification d'accessibilité, balisez automatiquement les documents, corrigez l'ordre de lecture, ajoutez texte alternatif et en-têtes de tableau, et déclarez la conformité PDF/UA."
+        }
+      ]
+    },
+    "production": {
+      "title": "Impression PDF – Contrôle en amont, PDF/X | AM PDF Editor",
+      "description": "Production d'impression PDF : contrôle en amont avec corrections, aperçu des séparations, gestion des encres, zones de page, repères et numérotation Bates.",
+      "h1": "Outils de production d'impression",
+      "intro": "Préparez vos PDF pour l'impression professionnelle et la production de pièces juridiques. Contrôlez les fichiers en amont selon des profils et appliquez des corrections, prévisualisez les séparations et la couverture d'encre, gérez et convertissez les tons directs, définissez les zones de rognage et de fond perdu, ajoutez des repères d'impression, aplatissez la transparence et corrigez les filets trop fins. Les équipes juridiques peuvent ajouter, rechercher et supprimer des numéros Bates.",
+      "sections": [
+        {
+          "heading": "Contrôle en amont et couleur",
+          "body": "Lancez un contrôle en amont avec des profils intégrés ou personnalisés, corrigez automatiquement les problèmes, convertissez les couleurs, définissez un mode de sortie (output intent) et créez des fichiers PDF/X."
+        },
+        {
+          "heading": "Préparer l'impression",
+          "body": "Définissez les zones de page, ajoutez traits de coupe et repères de fond perdu, découpez les grandes pages en mosaïque pour imprimer des affiches, imprimez les séparations et imprimez avec les commentaires."
+        }
+      ]
+    },
+    "collaborate": {
+      "title": "Partager PDF et collaborer en équipe | AM PDF Editor",
+      "description": "Partagez vos PDF par liens sécurisés, organisez des révisions partagées, rangez vos fichiers dans une bibliothèque, utilisez le cloud et gérez votre équipe.",
+      "h1": "Partager des PDF et collaborer",
+      "intro": "Travaillez à plusieurs sur vos documents. Partagez un PDF par un lien protégé par mot de passe, avec date d'expiration et réviseurs invités, rassemblez les commentaires dans une révision partagée et conservez les versions dans votre bibliothèque de documents. Ouvrez et enregistrez vos fichiers sur Google Drive, Dropbox, OneDrive ou Box, et gérez les membres, les rôles et la connexion de votre équipe.",
+      "sections": [
+        {
+          "heading": "Partager et réviser",
+          "body": "Les liens de partage peuvent exiger un mot de passe et expirer automatiquement. Les révisions partagées réunissent les commentaires de chacun sur le même document."
+        },
+        {
+          "heading": "Bibliothèque et cloud",
+          "body": "La bibliothèque de documents gère dossiers, étiquettes et versions. Les connecteurs cloud vous permettent d'importer depuis votre stockage en ligne et d'y enregistrer vos fichiers."
+        }
+      ]
+    },
+    "automate": {
+      "title": "Automatiser PDF et IA – Résumer, traduire | AM PDF Editor",
+      "description": "Automatisez vos PDF avec l'IA : résumez, traduisez et interrogez vos PDF, lancez des actions en plusieurs étapes, extrayez tableaux et structure.",
+      "h1": "Automatiser le travail PDF avec l'IA et les actions",
+      "intro": "Laissez le logiciel s'occuper des tâches répétitives. Posez des questions à l'Assistant IA sur un document et obtenez des réponses avec citations, résumez ou traduisez des PDF, et transformez-les en diapositives ou en résumés audio. Créez des actions en plusieurs étapes qui s'exécutent sur de nombreux fichiers, extrayez tableaux, figures et structure sous forme de données, et gérez le JavaScript des documents.",
+      "sections": [
+        {
+          "heading": "Outils d'IA",
+          "body": "L'Assistant IA, les résumés, l'aide à la rédaction, la traduction, la conversion PDF en présentation et les résumés audio font partie de l'offre Pro, avec un essai gratuit de 7 jours."
+        },
+        {
+          "heading": "Actions et extraction",
+          "body": "L'assistant d'actions enchaîne les outils dans des flux de travail réutilisables. Les outils d'extraction exportent tableaux, figures, texte avec positions et structure du document vers d'autres programmes."
+        }
+      ]
+    }
+  }
+}

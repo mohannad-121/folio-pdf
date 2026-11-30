@@ -1,0 +1,2929 @@
+{
+  "edit": {
+    "title": "Edit PDF Online – Add Text, Images & Notes | AM PDF Editor",
+    "description": "Edit PDF text, add text boxes and images, draw, highlight and add links right in your browser. Highlights and notes are free; no watermark on your files.",
+    "h1": "Edit PDF online",
+    "intro": "AM PDF Editor lets you edit a PDF without installing anything: change existing text, add new text and images, draw, highlight, underline and add links directly on the page. It suits anyone fixing a typo in a contract, marking up a report or adding a logo. Annotations are free, and full text and image editing comes with a 7-day free trial.",
+    "steps": [
+      "Upload or drop the PDF you want to edit.",
+      "Pick a tool: edit text, add text or an image, draw, highlight or add a link.",
+      "Click on the page to make your changes.",
+      "Save and download the edited PDF."
+    ],
+    "features": [
+      "Edit existing text and add new text, images and links",
+      "Highlight, underline, draw shapes and add sticky notes for free",
+      "Works in the browser and as a desktop app that also runs offline",
+      "No watermark, and uploaded files are deleted after 24 hours"
+    ],
+    "faq": [
+      {
+        "q": "Can I edit the text in a PDF?",
+        "a": "Yes. Open the PDF in the editor, choose the text tool and click the text you want to change. You can also add new text anywhere on the page."
+      },
+      {
+        "q": "Is this PDF editor free?",
+        "a": "Highlighting, drawing, shapes and sticky notes are free. Editing existing text, adding images, links and signatures are part of the paid plans, which you can try with a 7-day free trial."
+      },
+      {
+        "q": "Can I add an image to a PDF?",
+        "a": "Yes. Choose the image tool, upload a PNG or JPG and place it on the page, then resize it before you save."
+      },
+      {
+        "q": "Do I need to install software to edit a PDF?",
+        "a": "No. The editor runs in your web browser. A desktop app for Windows, macOS and Linux is also available if you prefer to work offline."
+      }
+    ],
+    "keywords": [
+      "edit pdf online",
+      "pdf editor",
+      "add text to pdf",
+      "insert image into pdf",
+      "edit pdf text"
+    ],
+    "related": [
+      "sign",
+      "fill-form",
+      "find-replace",
+      "watermark",
+      "fonts"
+    ]
+  },
+  "watermark": {
+    "title": "Add Watermark to PDF – Text or Image | AM PDF Editor",
+    "description": "Add a text or image watermark to PDF pages. Set opacity, rotation, font, colour and position, tile it, or place it under the content. Try it free for 7 days.",
+    "h1": "Add a watermark to a PDF",
+    "intro": "Stamp CONFIDENTIAL, DRAFT or your logo across a PDF in a few clicks. This tool adds a text or image watermark to every page or only the pages you pick, with control over opacity, rotation, size, font, colour and position. It is handy for protecting drafts, branding documents and marking copies before you share them.",
+    "steps": [
+      "Upload one or more PDF files.",
+      "Type your watermark text or choose an image.",
+      "Set opacity, rotation, colour, position and the pages to watermark.",
+      "Click Apply and download the watermarked PDF."
+    ],
+    "features": [
+      "Text or image watermarks, centred, tiled, top or bottom",
+      "Adjustable opacity, rotation, font size, font and colour",
+      "Place the watermark over or under the page content",
+      "Watermark several PDFs at once and choose which pages"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a watermark to a PDF?",
+        "a": "Upload your PDF, enter the watermark text or pick an image, adjust the style and position, then click Apply and download the result."
+      },
+      {
+        "q": "Can I use my logo as a watermark?",
+        "a": "Yes. Upload a PNG or JPG image instead of text and set its opacity and position."
+      },
+      {
+        "q": "Can the watermark go behind the text?",
+        "a": "Yes. Tick 'Place under content' so the watermark sits behind the text and images on the page."
+      },
+      {
+        "q": "Is the watermark tool free?",
+        "a": "Watermarking is part of the Plus plan. You can try it with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "add watermark to pdf",
+      "pdf watermark",
+      "watermark pdf online",
+      "confidential watermark pdf",
+      "logo watermark pdf"
+    ],
+    "related": [
+      "header-footer",
+      "background",
+      "stamp-library",
+      "protect",
+      "page-numbers"
+    ]
+  },
+  "page-numbers": {
+    "title": "Add Page Numbers to PDF Online | AM PDF Editor",
+    "description": "Add page numbers to a PDF in seconds. Choose the position, font, size, start number and a format like 'Page 1 of 10'. No watermark, with a 7-day free trial.",
+    "h1": "Add page numbers to a PDF",
+    "intro": "Number the pages of a PDF without opening a word processor. Pick where the numbers go, which number to start from and a format such as 'Page {n} of {total}', then apply it to all pages or just a range. It is the quickest way to paginate reports, theses, manuals and merged documents.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose a position, such as bottom centre or top right.",
+      "Set the format, starting number, font and size.",
+      "Click Apply and download the numbered PDF."
+    ],
+    "features": [
+      "Six positions at the top or bottom of the page",
+      "Custom formats like 'Page 3 of 12' with {n} and {total}",
+      "Start from any number and skip pages you don't want numbered",
+      "Standard fonts or fonts from the built-in font library"
+    ],
+    "faq": [
+      {
+        "q": "How do I add page numbers to a PDF?",
+        "a": "Upload the PDF, choose a position and format, then click Apply. The numbered PDF is ready to download in seconds."
+      },
+      {
+        "q": "Can I write 'Page 1 of 10'?",
+        "a": "Yes. Use the format 'Page {n} of {total}'; {n} becomes the page number and {total} the page count."
+      },
+      {
+        "q": "Can I start numbering from a different page or number?",
+        "a": "Yes. Set the starting number and choose the page range that should be numbered, for example 3-20."
+      },
+      {
+        "q": "Is adding page numbers free?",
+        "a": "Page numbering is included in the Plus plan, which you can try free for 7 days."
+      }
+    ],
+    "keywords": [
+      "add page numbers to pdf",
+      "number pdf pages",
+      "pdf page numbering",
+      "insert page numbers pdf"
+    ],
+    "related": [
+      "header-footer",
+      "page-labels",
+      "bates-numbering",
+      "merge",
+      "watermark"
+    ]
+  },
+  "header-footer": {
+    "title": "Add Header and Footer to PDF | AM PDF Editor",
+    "description": "Add headers and footers to PDF pages: left, centre and right text with page numbers, page count, date and Bates numbers. Fast, no watermark, 7-day free trial.",
+    "h1": "Add a header and footer to a PDF",
+    "intro": "Put the same text at the top or bottom of every PDF page, like a company name, document title, date or page number. You get six slots (left, centre and right in the header and footer) and placeholders for the page number, page count, date and Bates numbers, which makes it useful for legal files, reports and client documents.",
+    "steps": [
+      "Upload your PDF.",
+      "Type text into any of the six header and footer slots.",
+      "Add placeholders such as {n}, {total}, {date} or {bates} if needed.",
+      "Click Apply and download the PDF."
+    ],
+    "features": [
+      "Left, centre and right slots in both header and footer",
+      "Placeholders for page number, page count, date and Bates number",
+      "Choose the font and font size",
+      "No watermark added to your document"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a header to a PDF?",
+        "a": "Upload the PDF, type your text into a header slot (left, centre or right) and click Apply."
+      },
+      {
+        "q": "Can I add Bates numbering in the footer?",
+        "a": "Yes. Enter a Bates start number and put {bates} in any header or footer slot."
+      },
+      {
+        "q": "Can the footer show the page number and total?",
+        "a": "Yes. For example, type 'Page {n} of {total}' in the footer centre slot."
+      },
+      {
+        "q": "Is it free?",
+        "a": "Headers and footers are part of the Plus plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "add header to pdf",
+      "add footer to pdf",
+      "pdf header and footer",
+      "bates numbering pdf"
+    ],
+    "related": [
+      "page-numbers",
+      "bates-numbering",
+      "watermark",
+      "background",
+      "metadata"
+    ]
+  },
+  "background": {
+    "title": "Add Background to PDF – Colour or Image | AM PDF Editor",
+    "description": "Add a background colour or image behind every page of a PDF and set its opacity. Ideal for letterheads, branded handouts and tinted pages. 7-day free trial.",
+    "h1": "Add a background to a PDF",
+    "intro": "Give a PDF a solid colour or an image background without touching its content. The background sits behind the text and graphics on every page, so you can add a letterhead, a paper texture or a soft tint for easier reading. Adjust the opacity to keep the content readable.",
+    "steps": [
+      "Upload your PDF.",
+      "Pick a background colour or upload an image.",
+      "Set the opacity.",
+      "Click Apply and download the PDF."
+    ],
+    "features": [
+      "Solid colour or image backgrounds",
+      "Placed behind existing content on every page",
+      "Adjustable opacity from subtle to solid",
+      "Works in the browser or the offline desktop app"
+    ],
+    "faq": [
+      {
+        "q": "How do I change the background colour of a PDF?",
+        "a": "Upload the PDF, choose a colour, set the opacity and click Apply. The colour is added behind every page."
+      },
+      {
+        "q": "Can I use an image as a PDF background?",
+        "a": "Yes. Upload a PNG or JPG; it is placed behind the content of each page."
+      },
+      {
+        "q": "Will the background cover my text?",
+        "a": "No. The background is drawn underneath the existing page content."
+      }
+    ],
+    "keywords": [
+      "add background to pdf",
+      "pdf background color",
+      "change pdf background",
+      "pdf letterhead background"
+    ],
+    "related": [
+      "watermark",
+      "header-footer",
+      "edit",
+      "grayscale"
+    ]
+  },
+  "metadata": {
+    "title": "Edit PDF Metadata – Title, Author, Keywords | AM PDF Editor",
+    "description": "Change a PDF's title, author, subject and keywords, or strip hidden metadata before you share it. Better search listings and cleaner files. 7-day free trial.",
+    "h1": "Edit PDF metadata",
+    "intro": "PDF metadata is the title, author, subject and keywords stored inside the file. Viewers and search engines show it, and it often contains old or private details. This tool lets you rewrite those properties or remove the existing metadata entirely, so the document properties match what you want people to see.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter a new title, author, subject or keywords.",
+      "Tick 'Remove all existing metadata first' if you want a clean start.",
+      "Click Apply and download the updated PDF."
+    ],
+    "features": [
+      "Edit title, author, subject and keywords",
+      "Strip all existing metadata in one step",
+      "Fix the title shown in browser tabs and search results",
+      "Files are deleted from the server after 24 hours"
+    ],
+    "faq": [
+      {
+        "q": "How do I change the title of a PDF?",
+        "a": "Upload the PDF, type the new title and click Apply. The title stored in the document properties is replaced."
+      },
+      {
+        "q": "Can I remove the author name from a PDF?",
+        "a": "Yes. Tick 'Remove all existing metadata first' and leave the author field empty, or type a different name."
+      },
+      {
+        "q": "Does editing metadata change the pages?",
+        "a": "No. Only the document properties change; the page content stays the same."
+      }
+    ],
+    "keywords": [
+      "edit pdf metadata",
+      "change pdf title",
+      "remove pdf metadata",
+      "pdf properties editor",
+      "change pdf author"
+    ],
+    "related": [
+      "sanitize",
+      "bookmarks",
+      "pdf-info",
+      "protect"
+    ]
+  },
+  "bookmarks": {
+    "title": "Add Bookmarks to PDF – Table of Contents | AM PDF Editor",
+    "description": "Add bookmarks to a PDF or edit its outline. Type a nested list of titles and pages, or auto-detect headings to build a clickable table of contents in seconds.",
+    "h1": "Add and edit PDF bookmarks",
+    "intro": "Bookmarks are the clickable outline shown in the side panel of a PDF viewer. This tool creates or replaces that outline: write one line per entry with a title and page number, indent to nest sections, or let it detect headings automatically. Long reports, manuals and e-books become far easier to navigate.",
+    "steps": [
+      "Upload your PDF.",
+      "Type the outline as 'Title|page', indenting sub-sections with two spaces.",
+      "Or tick 'Auto-detect headings' to generate it.",
+      "Click Apply and download the bookmarked PDF."
+    ],
+    "features": [
+      "Create a nested outline from a simple text list",
+      "Auto-generate bookmarks from document headings",
+      "Replace a messy or missing table of contents",
+      "Included in paid plans with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I add bookmarks to a PDF?",
+        "a": "Upload the PDF and enter one bookmark per line as 'Title|page'. Indent with two spaces to make a sub-bookmark, then click Apply."
+      },
+      {
+        "q": "Can bookmarks be created automatically?",
+        "a": "Yes. Tick 'Auto-detect headings' or leave the outline empty and the tool builds bookmarks from the document's headings."
+      },
+      {
+        "q": "Will this replace existing bookmarks?",
+        "a": "Yes. The outline you enter becomes the document's new bookmark list."
+      }
+    ],
+    "keywords": [
+      "add bookmarks to pdf",
+      "edit pdf bookmarks",
+      "pdf table of contents",
+      "pdf outline"
+    ],
+    "related": [
+      "named-destinations",
+      "page-labels",
+      "metadata",
+      "split"
+    ]
+  },
+  "sign": {
+    "title": "Sign PDF Online – Draw, Type or Upload | AM PDF Editor",
+    "description": "Sign a PDF online: draw, type or upload your signature and place it anywhere on the page. Add a digital certificate if you need one. Start a 7-day free trial.",
+    "h1": "Sign a PDF online",
+    "intro": "Add your signature to a PDF without printing or scanning. Draw it with your mouse or touchpad, type your name, or upload a picture of your handwritten signature, then drag it into place on any page. It is the fastest way to sign contracts, forms and letters, and you can add a digital certificate when a document needs one.",
+    "steps": [
+      "Upload the PDF you need to sign.",
+      "Draw, type or upload your signature.",
+      "Place and resize it on the page.",
+      "Save and download the signed PDF."
+    ],
+    "features": [
+      "Draw, type or upload a signature image",
+      "Place signatures anywhere on any page",
+      "Optional digital certificate for extra assurance",
+      "Works in the browser or the offline desktop app, no watermark"
+    ],
+    "faq": [
+      {
+        "q": "How do I sign a PDF online?",
+        "a": "Upload the PDF, create your signature by drawing, typing or uploading an image, place it on the page and download the signed file."
+      },
+      {
+        "q": "Is signing a PDF free?",
+        "a": "Signing is part of the Plus plan. You can sign documents during the 7-day free trial."
+      },
+      {
+        "q": "Is an electronic signature legally valid?",
+        "a": "In many countries electronic signatures are legally accepted for most everyday agreements, but rules differ by country and document type. Check the requirements that apply to you."
+      },
+      {
+        "q": "How do I get someone else to sign a PDF?",
+        "a": "Use Request signatures to email the document to other people, track progress and get an audit trail."
+      }
+    ],
+    "keywords": [
+      "sign pdf online",
+      "electronic signature",
+      "add signature to pdf",
+      "e-sign pdf",
+      "sign pdf"
+    ],
+    "related": [
+      "esign-send",
+      "fill-form",
+      "digital-sign",
+      "stamp-library",
+      "edit"
+    ]
+  },
+  "stamp": {
+    "title": "Stamp PDF Online – Approved & Paid Stamps | AM PDF Editor",
+    "description": "Stamp PDF pages with APPROVED, PAID, RECEIVED or your own text, plus the date and your name. Place each stamp exactly where you want it. 7-day free trial.",
+    "h1": "Stamp a PDF online",
+    "intro": "Mark invoices as PAID, approve purchase orders or log incoming mail with a quick stamp. Open the PDF in the viewer, choose a stamp such as APPROVED, PAID or RECEIVED or type your own text, and add the date and your name. Then click to place it on the page. It replaces the rubber stamp for digital paperwork.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose a preset stamp or type your own text.",
+      "Add the date and your name if you want.",
+      "Click on the page to place it, then download the PDF."
+    ],
+    "features": [
+      "Ready-made APPROVED, PAID and RECEIVED stamps",
+      "Custom text stamps for any workflow",
+      "Optional date and name on the stamp",
+      "Place stamps visually on any page"
+    ],
+    "faq": [
+      {
+        "q": "How do I add an approved stamp to a PDF?",
+        "a": "Open the PDF with the Stamp tool, pick APPROVED, add the date and your name if needed, and click on the page where it should go."
+      },
+      {
+        "q": "Can I create my own stamp text?",
+        "a": "Yes. Type any text, such as 'CHECKED' or 'COPY', and use it as a stamp."
+      },
+      {
+        "q": "Is the stamp tool free?",
+        "a": "Stamping is included in the Plus plan, which comes with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "stamp pdf",
+      "approved stamp pdf",
+      "paid stamp pdf",
+      "add stamp to pdf",
+      "date stamp pdf"
+    ],
+    "related": [
+      "stamp-library",
+      "stamp-custom",
+      "sign",
+      "watermark"
+    ]
+  },
+  "digital-sign": {
+    "title": "Digital Signature for PDF – Certificate | AM PDF Editor",
+    "description": "Digitally sign a PDF with your .p12 or .pfx certificate, or a generated self-signed one. Add a reason, location and visible signature. 7-day free trial on Pro.",
+    "h1": "Add a digital signature to a PDF",
+    "intro": "A digital signature uses a certificate to prove who signed a PDF and that it hasn't changed since. Upload your PKCS#12 certificate (.p12 or .pfx) and its password, add a reason and location, and choose whether the signature is visible. If you only need a test signature, the tool can generate a self-signed certificate for you.",
+    "steps": [
+      "Upload the PDF to sign.",
+      "Add your .p12 or .pfx certificate and password, or leave it empty for a self-signed one.",
+      "Enter a reason and location and choose a visible or invisible signature.",
+      "Click Sign and download the signed PDF."
+    ],
+    "features": [
+      "Sign with your own PKCS#12 (.p12 / .pfx) certificate",
+      "Self-signed certificate generated when you don't have one",
+      "Reason and location recorded in the signature",
+      "Optional visible signature on the last page"
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between an electronic and a digital signature?",
+        "a": "An electronic signature is an image or typed name on the page. A digital signature is cryptographic: it is tied to a certificate and shows if the file was changed after signing."
+      },
+      {
+        "q": "Do I need a certificate to digitally sign a PDF?",
+        "a": "It is best to use a certificate from a trusted provider. Without one, the tool can create a self-signed certificate, which proves integrity but is not trusted by default."
+      },
+      {
+        "q": "Is digital signing free?",
+        "a": "Digital signatures are part of the Pro plan, which you can try with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "digital signature pdf",
+      "sign pdf with certificate",
+      "pfx pdf signature",
+      "p12 sign pdf",
+      "cryptographic pdf signature"
+    ],
+    "related": [
+      "sign-pro",
+      "verify-signatures",
+      "certify-pdf",
+      "digital-ids",
+      "sign"
+    ]
+  },
+  "verify-signatures": {
+    "title": "Verify PDF Signature Online – Check Validity | AM PDF Editor",
+    "description": "Check the digital signatures in a PDF online. See who signed, when, and whether the document has changed since signing. Quick results with a 7-day free trial.",
+    "h1": "Verify PDF signatures",
+    "intro": "Received a signed PDF and want to know if the signature holds up? Upload it and this tool checks each digital signature in the file, telling you who signed, when, and whether the content was modified after signing. It is a quick first check for contracts, invoices and official documents.",
+    "steps": [
+      "Upload the signed PDF.",
+      "Wait a moment while every signature is checked.",
+      "Read the report for each signature."
+    ],
+    "features": [
+      "Lists every digital signature in the PDF",
+      "Shows the signer and signing time",
+      "Detects changes made after signing",
+      "Nothing to install: runs in your browser"
+    ],
+    "faq": [
+      {
+        "q": "How can I check if a PDF signature is valid?",
+        "a": "Upload the PDF and the tool reports on each digital signature, including whether the document changed after it was signed."
+      },
+      {
+        "q": "Can it verify a signature that is only an image?",
+        "a": "No. Image or drawn signatures carry no cryptographic data. Only digital (certificate-based) signatures can be verified."
+      },
+      {
+        "q": "Need a more detailed check?",
+        "a": "Validate Signatures checks signatures against your trusted certificates, including certification level, timestamps and long-term validation."
+      }
+    ],
+    "keywords": [
+      "verify pdf signature",
+      "check pdf signature",
+      "validate digital signature pdf",
+      "pdf signature checker"
+    ],
+    "related": [
+      "verify-pro",
+      "digital-sign",
+      "trust-store",
+      "signature-revisions"
+    ]
+  },
+  "fill-form": {
+    "title": "Fill PDF Form Online & Create Fillable PDFs | AM PDF Editor",
+    "description": "Fill in PDF forms online or turn any PDF into a fillable form with text fields, checkboxes, dropdowns and signature fields. No printing. 7-day free trial.",
+    "h1": "Fill and create PDF forms",
+    "intro": "Type straight into a PDF form instead of printing it out. Open the file, click into the fields and fill them in, then download the completed form. You can also build your own fillable PDF form by adding text fields, checkboxes, dropdowns and signature fields, ready to send to customers, staff or students.",
+    "steps": [
+      "Upload the PDF form.",
+      "Click a field to fill it in, or add new fields from the toolbar.",
+      "Place text fields, checkboxes, dropdowns or signature fields.",
+      "Save and download the completed or fillable PDF."
+    ],
+    "features": [
+      "Fill interactive PDF forms in the browser",
+      "Add text fields, checkboxes, dropdowns and signature fields",
+      "Turn a scanned or flat PDF into a fillable form",
+      "No printing or scanning, and no watermark"
+    ],
+    "faq": [
+      {
+        "q": "How do I fill out a PDF form online?",
+        "a": "Upload the form, click each field and type your answer, then download the filled PDF."
+      },
+      {
+        "q": "How do I create a fillable PDF form?",
+        "a": "Open your PDF with this tool and add text fields, checkboxes, dropdowns or signature fields where people should enter information."
+      },
+      {
+        "q": "What if my PDF has no form fields?",
+        "a": "You can add fields yourself, or use Auto-Detect Form Fields to find blanks, boxes and signature lines automatically."
+      },
+      {
+        "q": "Is filling PDF forms free?",
+        "a": "Filling forms is part of the Plus plan and adding new form fields is part of Pro. Both plans come with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "fill pdf form",
+      "fill pdf online",
+      "create fillable pdf form",
+      "fillable pdf",
+      "pdf form filler"
+    ],
+    "related": [
+      "auto-detect-fields",
+      "sign",
+      "form-data",
+      "flatten",
+      "esign-send"
+    ]
+  },
+  "form-data": {
+    "title": "Export PDF Form Data to JSON, CSV or FDF | AM PDF Editor",
+    "description": "Export the values from a filled PDF form to JSON, CSV or FDF, ready for spreadsheets, databases or other tools. Skip retyping answers. Try Pro free for 7 days.",
+    "h1": "Export PDF form data",
+    "intro": "Pull the answers out of a filled PDF form without copying them by hand. Upload the form and choose JSON, CSV or FDF, and you get a file with every field name and value. Use it to load survey replies into a spreadsheet, feed an application into a database or move data into another system.",
+    "steps": [
+      "Upload a filled PDF form.",
+      "Choose JSON, CSV or FDF.",
+      "Click Export and download the data file."
+    ],
+    "features": [
+      "Export every field name and value",
+      "JSON, CSV or FDF output",
+      "Open CSV results directly in a spreadsheet",
+      "Part of the Pro plan with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I extract data from a PDF form?",
+        "a": "Upload the filled form, pick an output format such as CSV, and download the file containing each field and its value."
+      },
+      {
+        "q": "Can I export many filled forms at once?",
+        "a": "Yes. Use Merge Form Responses to collect many filled forms into one spreadsheet with a row per response."
+      },
+      {
+        "q": "Which formats are supported?",
+        "a": "This tool exports JSON, CSV and FDF. Export Form Data (FDF/XFDF/XML) adds XFDF, XML and tab-delimited text."
+      }
+    ],
+    "keywords": [
+      "export pdf form data",
+      "pdf form to csv",
+      "pdf form to json",
+      "extract form data from pdf"
+    ],
+    "related": [
+      "export-form-data-pro",
+      "import-form-data-pro",
+      "form-responses",
+      "fill-form"
+    ]
+  },
+  "attach-files": {
+    "title": "Attach Files to PDF – Embed Attachments | AM PDF Editor",
+    "description": "Attach files to a PDF so they travel with it: spreadsheets, images, source files and more. Add descriptions and replace same-name files. 7-day free trial.",
+    "h1": "Attach files to a PDF",
+    "intro": "Embed supporting files inside a PDF so they never get separated from it. Add the PDF first, then the spreadsheets, images or other documents you want attached. Each one can get a short description and appears in the Attachments panel of PDF viewers. It is ideal for invoices with data files, reports with source material and project handovers.",
+    "steps": [
+      "Upload the PDF first.",
+      "Add every file you want to attach.",
+      "Optionally write a description for each attachment.",
+      "Click Apply and download the PDF with its attachments."
+    ],
+    "features": [
+      "Embed files of any type inside a PDF",
+      "Optional description for each attachment",
+      "Choose to replace attachments with the same name",
+      "Attachments stay with the PDF wherever it goes"
+    ],
+    "faq": [
+      {
+        "q": "Can you attach a file to a PDF?",
+        "a": "Yes. Upload the PDF, then the files to attach, and download a single PDF with the files embedded inside."
+      },
+      {
+        "q": "Where do I see the attached files?",
+        "a": "Most PDF viewers show them in an Attachments or paperclip panel. You can also list them with the List Attachments tool."
+      },
+      {
+        "q": "Can I attach a file to a specific page?",
+        "a": "Yes. Use Attach File to Page to pin a file to a page as an attachment icon with a note."
+      }
+    ],
+    "keywords": [
+      "attach file to pdf",
+      "embed file in pdf",
+      "pdf attachments",
+      "add attachment to pdf"
+    ],
+    "related": [
+      "attach-to-page",
+      "list-attachments",
+      "extract-attachment",
+      "remove-attachments",
+      "create-portfolio"
+    ]
+  },
+  "extract-attachment": {
+    "title": "Extract Attachments from PDF Files | AM PDF Editor",
+    "description": "Extract an embedded file from a PDF by its attachment name, or a page attachment by its object number, and save it exactly as it was attached. 7-day free trial.",
+    "h1": "Extract an attachment from a PDF",
+    "intro": "PDFs can carry other files inside them, such as spreadsheets, images or source documents. This tool saves one of those embedded files back out of the PDF. Enter the attachment name, or the object number for a file pinned to a page, and download the original file. Use List Attachments first to see what the PDF contains.",
+    "steps": [
+      "Upload the PDF that contains attachments.",
+      "Enter the attachment name, or the xref of a page attachment.",
+      "Click Extract and download the file."
+    ],
+    "features": [
+      "Save a single embedded file from a PDF",
+      "Works with document-level and page attachments",
+      "Get the file back exactly as it was embedded",
+      "Pairs with List Attachments to find names"
+    ],
+    "faq": [
+      {
+        "q": "How do I get an embedded file out of a PDF?",
+        "a": "Upload the PDF, type the attachment name as shown by List Attachments, and download the extracted file."
+      },
+      {
+        "q": "What is an xref?",
+        "a": "It is the internal object number of a file pinned to a page. List Attachments shows it; use it when the attachment has no name in the document list."
+      },
+      {
+        "q": "Does extracting remove the attachment?",
+        "a": "No. The PDF is not changed. Use Remove Attachments if you want to delete it."
+      }
+    ],
+    "keywords": [
+      "extract attachment from pdf",
+      "save embedded file pdf",
+      "pdf attachment extractor",
+      "get file out of pdf"
+    ],
+    "related": [
+      "list-attachments",
+      "attach-files",
+      "remove-attachments",
+      "replace-attachment"
+    ]
+  },
+  "remove-attachments": {
+    "title": "Remove Attachments from PDF | AM PDF Editor",
+    "description": "Remove attachments from a PDF by name and keep every page exactly as it was. Shrink the file and avoid sharing hidden embedded files. 7-day free trial.",
+    "h1": "Remove attachments from a PDF",
+    "intro": "Embedded files can make a PDF large and may contain data you don't want to share. This tool deletes the attachments you name while leaving the pages untouched. List the attachment names one per line or separated by commas, apply, and download a lighter, cleaner PDF.",
+    "steps": [
+      "Upload the PDF.",
+      "Enter the names of the attachments to delete.",
+      "Click Apply and download the cleaned PDF."
+    ],
+    "features": [
+      "Delete one or many embedded files by name",
+      "Pages and content stay unchanged",
+      "Reduce file size by dropping large attachments",
+      "Avoid leaking files hidden inside a PDF"
+    ],
+    "faq": [
+      {
+        "q": "How do I delete an attachment from a PDF?",
+        "a": "Upload the PDF, enter the attachment name as shown by List Attachments, and click Apply."
+      },
+      {
+        "q": "Will removing attachments change my pages?",
+        "a": "No. Only the embedded files are removed; the visible pages remain the same."
+      },
+      {
+        "q": "How do I remove attachment icons on pages?",
+        "a": "Use Remove Page Attachments to delete file-attachment icons and their files from selected pages."
+      }
+    ],
+    "keywords": [
+      "remove attachments from pdf",
+      "delete pdf attachment",
+      "remove embedded files pdf",
+      "strip pdf attachments"
+    ],
+    "related": [
+      "remove-file-annotations",
+      "list-attachments",
+      "sanitize",
+      "compress"
+    ]
+  },
+  "replace-attachment": {
+    "title": "Replace an Attachment in a PDF | AM PDF Editor",
+    "description": "Replace an attachment in a PDF with a newer file while keeping its name and description, or rename it to match the new upload. Fast and easy. Free trial.",
+    "h1": "Replace an attachment in a PDF",
+    "intro": "When the spreadsheet or document attached to a PDF goes out of date, you don't need to rebuild the PDF. Pick the attachment by name, upload the new file and the old one is swapped out. You can keep the existing name and description or take the new file's name and add a fresh description.",
+    "steps": [
+      "Upload the PDF.",
+      "Enter the name of the attachment to replace.",
+      "Upload the new file and optionally a new description.",
+      "Click Apply and download the updated PDF."
+    ],
+    "features": [
+      "Swap an attachment for a new file in one step",
+      "Keep the existing attachment name, or use the new one",
+      "Keep or update the description",
+      "No need to rebuild or re-export the PDF"
+    ],
+    "faq": [
+      {
+        "q": "Can I update a file attached to a PDF?",
+        "a": "Yes. Enter the attachment name, upload the new version and download the PDF with the replaced attachment."
+      },
+      {
+        "q": "Will the attachment name change?",
+        "a": "Not by default. Untick 'Keep the existing attachment name' if you want it to take the new file's name."
+      },
+      {
+        "q": "Can I just rename an attachment?",
+        "a": "Yes. Use Rename Attachment to change the name, description or relationship without replacing the file."
+      }
+    ],
+    "keywords": [
+      "replace pdf attachment",
+      "update attached file pdf",
+      "swap embedded file pdf"
+    ],
+    "related": [
+      "update-attachment",
+      "attach-files",
+      "extract-attachment",
+      "list-attachments"
+    ]
+  },
+  "update-attachment": {
+    "title": "Rename PDF Attachment – Edit Description | AM PDF Editor",
+    "description": "Rename a PDF attachment or edit its description and relationship without changing the embedded file. Tidy attachments in seconds. 7-day free trial.",
+    "h1": "Rename a PDF attachment",
+    "intro": "Attachment names like 'export(3).csv' don't help anyone. This tool lets you rename an embedded file, rewrite its description and set its relationship to the document (for example source or data) while the file itself stays exactly the same. It keeps attachment lists clear for reviewers and archives.",
+    "steps": [
+      "Upload the PDF.",
+      "Enter the current attachment name.",
+      "Type a new name, description or choose a relationship.",
+      "Click Apply and download the PDF."
+    ],
+    "features": [
+      "Rename embedded files without re-attaching them",
+      "Edit the description shown in the Attachments panel",
+      "Set the attachment's relationship to the document",
+      "The attached file's content is not changed"
+    ],
+    "faq": [
+      {
+        "q": "How do I rename an attachment in a PDF?",
+        "a": "Upload the PDF, enter the current attachment name and the new name, then click Apply."
+      },
+      {
+        "q": "Does renaming change the file inside?",
+        "a": "No. Only the name, description or relationship change; the embedded file stays identical."
+      },
+      {
+        "q": "What is the attachment relationship?",
+        "a": "It tells software how the file relates to the PDF, such as source, data or supplement. It matters for archiving standards like PDF/A-3."
+      }
+    ],
+    "keywords": [
+      "rename pdf attachment",
+      "edit attachment description pdf",
+      "pdf attachment properties"
+    ],
+    "related": [
+      "replace-attachment",
+      "attach-files",
+      "list-attachments",
+      "pdf-to-pdfa"
+    ]
+  },
+  "attach-to-page": {
+    "title": "Attach File to PDF Page – Pin with a Note | AM PDF Editor",
+    "description": "Attach a file to a specific PDF page as a pin, paperclip, graph or tag icon, with an author and a note, placed exactly where you want. Try it free for 7 days.",
+    "h1": "Attach a file to a PDF page",
+    "intro": "Sometimes a file belongs next to a particular table or paragraph, not just somewhere in the document. This tool pins a file to a page as a comment-style icon. Choose the page, icon, size and position, and add your name and a note that appears when someone opens the comment. Reviewers can open the file right from the page.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose the file to attach and the page number.",
+      "Pick an icon and set its position and size.",
+      "Add an author and a note, then download the PDF."
+    ],
+    "features": [
+      "Pin a file to an exact spot on a page",
+      "Push pin, paperclip, graph or tag icons",
+      "Author name and note shown in the comment popup",
+      "Optional file description"
+    ],
+    "faq": [
+      {
+        "q": "Can I attach a file to a specific page of a PDF?",
+        "a": "Yes. Choose the page and position and the file is pinned there as an attachment icon."
+      },
+      {
+        "q": "How do readers open the attached file?",
+        "a": "In most PDF viewers they double-click or right-click the icon to open or save the file."
+      },
+      {
+        "q": "How do I remove page attachments later?",
+        "a": "Use Remove Page Attachments to delete the icons and their files from the pages you choose."
+      }
+    ],
+    "keywords": [
+      "attach file to pdf page",
+      "pdf file attachment annotation",
+      "pin file to pdf",
+      "add attachment icon pdf"
+    ],
+    "related": [
+      "attach-files",
+      "remove-file-annotations",
+      "add-comment",
+      "list-attachments"
+    ]
+  },
+  "remove-file-annotations": {
+    "title": "Remove Page Attachments from PDF | AM PDF Editor",
+    "description": "Remove file-attachment icons and the files they hold from selected PDF pages, leaving the rest of each page intact. Clean up before sharing. 7-day free trial.",
+    "h1": "Remove page attachments from a PDF",
+    "intro": "File-attachment icons pinned to pages can clutter a document and carry files you may not want to send on. This tool deletes those icons, together with their embedded files, from all pages or only the pages you select. Everything else on the page stays as it is.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose all pages or a page range.",
+      "Click Apply and download the cleaned PDF."
+    ],
+    "features": [
+      "Deletes attachment icons and their embedded files",
+      "Apply to all pages or a page range",
+      "Leaves text, images and other comments in place",
+      "Helps reduce file size before sharing"
+    ],
+    "faq": [
+      {
+        "q": "How do I remove a paperclip icon from a PDF page?",
+        "a": "Upload the PDF, choose the pages and click Apply. The attachment icons and their files are removed."
+      },
+      {
+        "q": "Does this remove document-level attachments too?",
+        "a": "No. It only removes files pinned to pages. Use Remove Attachments for files in the Attachments panel."
+      },
+      {
+        "q": "Are other comments removed?",
+        "a": "No. Only file-attachment annotations are deleted."
+      }
+    ],
+    "keywords": [
+      "remove page attachments pdf",
+      "delete attachment icon pdf",
+      "remove file annotation pdf"
+    ],
+    "related": [
+      "remove-attachments",
+      "attach-to-page",
+      "list-attachments",
+      "sanitize"
+    ]
+  },
+  "certify-pdf": {
+    "title": "Certify PDF – Certifying Signature & Lock | AM PDF Editor",
+    "description": "Certify a PDF with a certifying signature that locks it and sets which later changes are allowed, like form filling or comments. Try Pro free for 7 days.",
+    "h1": "Certify a PDF",
+    "intro": "A certified PDF tells every reader that you are the author and that the document is protected against unauthorised edits. This tool adds a certifying digital signature and lets you allow no changes, form filling and signing, or form filling, signing and commenting. You can also prepare named signature fields for people who sign later.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose your digital ID and enter its password.",
+      "Select which changes are allowed after certifying.",
+      "Optionally add signature fields for later signers, then download."
+    ],
+    "features": [
+      "Three permission levels for changes after certifying",
+      "Prepare named signature fields for later signers",
+      "PAdES signature formats with optional timestamp and LTV",
+      "Use an uploaded or stored digital ID"
+    ],
+    "faq": [
+      {
+        "q": "What does it mean to certify a PDF?",
+        "a": "Certifying adds a special author signature that records which changes are allowed. Viewers flag the document if someone makes a change that isn't permitted."
+      },
+      {
+        "q": "What is the difference between certifying and signing?",
+        "a": "A certifying signature is the first signature on a document and sets the rules for later changes. Approval signatures can be added afterwards in prepared fields."
+      },
+      {
+        "q": "Do I need a digital ID?",
+        "a": "Yes. Upload a .p12 or .pfx file or use one stored with Add Digital ID."
+      }
+    ],
+    "keywords": [
+      "certify pdf",
+      "certified pdf",
+      "pdf certifying signature",
+      "lock pdf after signing"
+    ],
+    "related": [
+      "sign-pro",
+      "digital-ids",
+      "timestamp-pdf",
+      "verify-pro",
+      "protect"
+    ]
+  },
+  "sign-pro": {
+    "title": "Sign PDF with Certificate – PAdES & LTV | AM PDF Editor",
+    "description": "Sign a PDF with your digital ID using PAdES B-B to B-LTA, trusted timestamps and long-term validation, without breaking earlier signatures. 7-day free trial.",
+    "h1": "Sign a PDF with a certificate",
+    "intro": "For contracts and official documents that need a strong, standards-based signature, this tool applies a certificate signature in PAdES format. Choose a visible or invisible signature, sign an existing field or create one, add a trusted timestamp and long-term validation, and customise the appearance with your name, date, reason and logo. Earlier signatures stay valid.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose your digital ID and enter its password.",
+      "Pick the signature format, placement and appearance.",
+      "Click Sign and download the signed PDF."
+    ],
+    "features": [
+      "PAdES B-B, B-T, B-LT and B-LTA, or legacy Adobe PKCS#7",
+      "RFC 3161 timestamps and long-term validation (LTV)",
+      "Visible or invisible signatures, in new or existing fields",
+      "Adds signatures incrementally so earlier ones remain valid"
+    ],
+    "faq": [
+      {
+        "q": "What is PAdES?",
+        "a": "PAdES is the European standard for advanced electronic signatures in PDF. Higher levels add timestamps and validation data so signatures can be checked for years."
+      },
+      {
+        "q": "Will signing break existing signatures?",
+        "a": "No. Each new signature is added as an incremental update, so earlier signatures remain valid."
+      },
+      {
+        "q": "Can I sign an existing signature field?",
+        "a": "Yes. Enter the field name to sign an empty field already in the PDF."
+      }
+    ],
+    "keywords": [
+      "sign pdf with certificate",
+      "pades signature",
+      "ltv signature pdf",
+      "advanced electronic signature pdf",
+      "certificate signature"
+    ],
+    "related": [
+      "digital-sign",
+      "certify-pdf",
+      "timestamp-pdf",
+      "ltv-update",
+      "digital-ids"
+    ]
+  },
+  "electronic-seal": {
+    "title": "Electronic Seal for PDF – Seal in Bulk | AM PDF Editor",
+    "description": "Apply an electronic seal to many PDFs at once with your organisation's digital ID. Choose a visible seal, PAdES level, timestamp and LTV. 7-day free trial.",
+    "h1": "Apply an electronic seal to PDFs",
+    "intro": "An electronic seal is a digital signature that belongs to an organisation rather than a person. Use it to show that invoices, certificates or statements really come from your company and haven't been altered. Upload a batch of PDFs, pick your organisation's digital ID and seal them all in one run, with optional timestamps and long-term validation.",
+    "steps": [
+      "Upload one or many PDFs.",
+      "Choose your organisation's digital ID and enter its password.",
+      "Set visibility, placement, signature format and timestamp.",
+      "Click Seal and download the sealed files."
+    ],
+    "features": [
+      "Seal many PDFs in one batch",
+      "Visible or invisible seal with logo and text",
+      "PAdES signature levels with timestamp and LTV",
+      "Use an uploaded or stored organisation digital ID"
+    ],
+    "faq": [
+      {
+        "q": "What is an electronic seal?",
+        "a": "It is a certificate-based signature issued to an organisation. It proves where a document came from and that it hasn't changed."
+      },
+      {
+        "q": "Can I seal several PDFs at once?",
+        "a": "Yes. Upload multiple files and they are all sealed with the same digital ID."
+      },
+      {
+        "q": "Which plan includes electronic seals?",
+        "a": "Electronic seals are part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "electronic seal pdf",
+      "eseal pdf",
+      "company seal pdf",
+      "bulk sign pdf"
+    ],
+    "related": [
+      "sign-pro",
+      "digital-ids",
+      "timestamp-pdf",
+      "certify-pdf"
+    ]
+  },
+  "timestamp-pdf": {
+    "title": "Timestamp PDF – Trusted RFC 3161 Timestamp | AM PDF Editor",
+    "description": "Add a trusted RFC 3161 timestamp proving a PDF existed unchanged at a specific moment. Use the default or your own timestamp authority. 7-day free trial.",
+    "h1": "Add a trusted timestamp to a PDF",
+    "intro": "A document timestamp proves that a PDF existed in exactly this form at a given time, signed by an independent timestamp authority. It is useful for intellectual property records, submissions with deadlines and long-term archives. Upload the PDF, use the default authority or enter your own TSA address, and download the timestamped file.",
+    "steps": [
+      "Upload the PDF.",
+      "Keep the default timestamp authority or enter your own TSA URL.",
+      "Click Apply and download the timestamped PDF."
+    ],
+    "features": [
+      "RFC 3161 document timestamp from a timestamp authority",
+      "Default TSA or your own, with optional login",
+      "Proves the file hasn't changed since the timestamp",
+      "Keeps existing signatures valid"
+    ],
+    "faq": [
+      {
+        "q": "What is a PDF timestamp?",
+        "a": "It is a signature from a trusted timestamp authority that records the exact time a document existed in its current form."
+      },
+      {
+        "q": "Do I need a certificate to timestamp a PDF?",
+        "a": "No personal digital ID is needed for a document timestamp; the timestamp authority signs it."
+      },
+      {
+        "q": "Can I use my own timestamp server?",
+        "a": "Yes. Enter its URL and, if required, a username and password."
+      }
+    ],
+    "keywords": [
+      "timestamp pdf",
+      "rfc 3161 timestamp",
+      "trusted timestamp pdf",
+      "pdf document timestamp"
+    ],
+    "related": [
+      "ltv-update",
+      "sign-pro",
+      "certify-pdf",
+      "verify-pro"
+    ]
+  },
+  "ltv-update": {
+    "title": "Add LTV to PDF Signatures – Long-Term | AM PDF Editor",
+    "description": "Make PDF signatures LTV-enabled by embedding certificates and OCSP/CRL revocation data, so they stay verifiable after certificates expire. 7-day free trial.",
+    "h1": "Add long-term validation to signatures",
+    "intro": "Signing certificates expire and revocation servers go offline, which can make old signatures impossible to check. Long-term validation (LTV) fixes that by embedding the certificate chain and revocation data in the PDF. Upload a signed document and this tool adds the validation information for its existing signatures, keeping them verifiable for years.",
+    "steps": [
+      "Upload a signed PDF.",
+      "Run the LTV update.",
+      "Download the LTV-enabled PDF."
+    ],
+    "features": [
+      "Embeds certificates for existing signatures",
+      "Adds OCSP and CRL revocation data",
+      "Keeps signatures verifiable after certificates expire",
+      "Does not change the signed content"
+    ],
+    "faq": [
+      {
+        "q": "What does LTV-enabled mean?",
+        "a": "It means the PDF contains everything needed to verify its signatures later, even when the original certificates or revocation servers are no longer available."
+      },
+      {
+        "q": "Why does my PDF signature say it is not LTV enabled?",
+        "a": "The revocation data for the signing certificate isn't embedded. Running this tool adds it."
+      },
+      {
+        "q": "Can I sign with LTV from the start?",
+        "a": "Yes. Sign with Certificate offers LTV and PAdES B-LT or B-LTA formats."
+      }
+    ],
+    "keywords": [
+      "ltv pdf signature",
+      "enable ltv pdf",
+      "long term validation pdf",
+      "pdf signature not ltv enabled"
+    ],
+    "related": [
+      "timestamp-pdf",
+      "sign-pro",
+      "verify-pro",
+      "pdf-to-pdfa"
+    ]
+  },
+  "verify-pro": {
+    "title": "Validate PDF Signatures – Detailed Report | AM PDF Editor",
+    "description": "Validate every PDF signature against your trusted identities: integrity, certification level, changes after signing, timestamps and LTV. 7-day free trial.",
+    "h1": "Validate PDF signatures in detail",
+    "intro": "When you need more than a yes or no, this tool runs a full validation of each signature in a PDF. It checks integrity, whether the signer is in your trusted identities, the certification level, any changes made after signing, timestamps and long-term validation. Use it to review contracts, audits and documents from external partners.",
+    "steps": [
+      "Upload the signed PDF.",
+      "Add trusted certificates first if the signer isn't trusted yet.",
+      "Run the validation and read the detailed report."
+    ],
+    "features": [
+      "Checks signatures against your trusted identities",
+      "Reports certification level and changes after signing",
+      "Validates timestamps and long-term validation data",
+      "One report covering every signature in the file"
+    ],
+    "faq": [
+      {
+        "q": "Why does a signature show as untrusted?",
+        "a": "The signer's certificate isn't in your trusted list. Add it with Add Trusted Certificate and validate again."
+      },
+      {
+        "q": "Can it tell if a PDF was changed after signing?",
+        "a": "Yes. The report shows whether changes were made after each signature and whether they were allowed."
+      },
+      {
+        "q": "How is this different from Verify Signatures?",
+        "a": "Verify Signatures is a quick check. Validate Signatures adds trust, certification, timestamp and LTV details."
+      }
+    ],
+    "keywords": [
+      "validate pdf signature",
+      "pdf signature validation",
+      "check signed pdf",
+      "pdf signature report"
+    ],
+    "related": [
+      "verify-signatures",
+      "trust-store",
+      "ltv-update",
+      "signature-revisions"
+    ]
+  },
+  "digital-ids": {
+    "title": "Add Digital ID – Store .p12 / .pfx | AM PDF Editor",
+    "description": "Store your .p12 or .pfx digital ID, encrypted on the server, and sign or certify PDFs without uploading it each time. The password is never stored. Free trial.",
+    "h1": "Add a digital ID",
+    "intro": "If you sign PDFs regularly, uploading your certificate each time gets old fast. Save your .p12 or .pfx digital ID once and it is stored encrypted on the server. After that, the signing, certifying and sealing tools can use it as your default ID, and you only enter its password when you sign.",
+    "steps": [
+      "Upload your .p12 or .pfx digital ID file.",
+      "Give it a name and save it.",
+      "Choose it in any signing tool and enter its password to sign."
+    ],
+    "features": [
+      "Stores your digital ID encrypted on the server",
+      "Use it in signing, certifying and sealing tools",
+      "Set a default ID for faster signing",
+      "The ID password is only used to sign, never stored"
+    ],
+    "faq": [
+      {
+        "q": "What is a digital ID?",
+        "a": "A digital ID is a certificate plus private key, usually a .p12 or .pfx file, that lets you create digital signatures."
+      },
+      {
+        "q": "Is my digital ID safe?",
+        "a": "It is stored encrypted, and its password is only used to unlock the key for each signature; it is not saved."
+      },
+      {
+        "q": "Where do I get a digital ID?",
+        "a": "From a certificate authority or your organisation's IT team. For testing, Digital Signature can create a self-signed certificate."
+      }
+    ],
+    "keywords": [
+      "digital id pdf",
+      "store p12 certificate",
+      "pfx digital id",
+      "pdf signing certificate"
+    ],
+    "related": [
+      "sign-pro",
+      "certify-pdf",
+      "electronic-seal",
+      "trust-store"
+    ]
+  },
+  "trust-store": {
+    "title": "Add Trusted Certificate for PDF Signatures | AM PDF Editor",
+    "description": "Trust a certificate (.cer, .pem, .p7b) or the signers of a signed PDF so their signatures validate as trusted. Manage your trusted identities. 7-day free trial.",
+    "h1": "Add a trusted certificate",
+    "intro": "Signatures from colleagues, partners or your own company CA show as untrusted until you trust the certificate behind them. Upload a .cer, .pem or .p7b file, or a PDF signed by the person, and the certificate is added to your trusted identities. Signature validation then reports those signatures as trusted.",
+    "steps": [
+      "Upload a certificate file or a signed PDF.",
+      "Confirm the certificate to trust.",
+      "Validate signed PDFs against your trusted identities."
+    ],
+    "features": [
+      "Accepts .cer, .pem and .p7b certificate files",
+      "Trust the signers of a signed PDF directly",
+      "Builds your own list of trusted identities",
+      "Used by Validate Signatures"
+    ],
+    "faq": [
+      {
+        "q": "Why is a valid signature shown as unknown or untrusted?",
+        "a": "Your trusted list doesn't include the signer's certificate or its issuer. Add it here to fix that."
+      },
+      {
+        "q": "Can I trust a signer from a signed PDF?",
+        "a": "Yes. Upload the signed PDF and trust the certificates of its signers."
+      },
+      {
+        "q": "Which file types can I upload?",
+        "a": ".cer, .pem and .p7b certificate files, or a signed PDF."
+      }
+    ],
+    "keywords": [
+      "trust certificate pdf",
+      "add trusted identity",
+      "pdf signature untrusted",
+      "import certificate pdf"
+    ],
+    "related": [
+      "verify-pro",
+      "digital-ids",
+      "verify-signatures",
+      "sign-pro"
+    ]
+  },
+  "esign-send": {
+    "title": "Request Signatures – Send PDF to Sign | AM PDF Editor",
+    "description": "Send a PDF for electronic signature. Recipients sign, approve or fill in from an emailed link, in order or in parallel, with reminders and an audit trail.",
+    "h1": "Request electronic signatures",
+    "intro": "Get contracts, offers and forms signed by other people without printing anything. Upload a PDF, add your recipients and the fields they need to sign or fill in, and send. Recipients sign from a secure emailed link, in order or all at once, while you track progress, send reminders and receive a completed copy with an audit trail.",
+    "steps": [
+      "Upload the PDF to be signed.",
+      "Add recipients and choose sign, approve or fill in for each.",
+      "Place signature and form fields, set the order, and send.",
+      "Track progress and download the completed PDF with its audit trail."
+    ],
+    "features": [
+      "Sequential or parallel signing order",
+      "Automatic reminders and live status tracking",
+      "Tamper-evident audit trail for every agreement",
+      "Plus includes 5 agreements a month; Pro and Max are unlimited"
+    ],
+    "faq": [
+      {
+        "q": "How do I send a PDF for signature?",
+        "a": "Upload the PDF, add recipients and place the fields they need, then send. Each person gets an email link to sign."
+      },
+      {
+        "q": "Do signers need an account?",
+        "a": "No. Recipients open the document from the secure link in their email and sign there."
+      },
+      {
+        "q": "How many documents can I send?",
+        "a": "The Plus plan includes 5 agreements a month; Pro and Max are unlimited. Every paid plan has a 7-day free trial."
+      },
+      {
+        "q": "Will I get proof of who signed?",
+        "a": "Yes. Each agreement has an audit trail that records the events of the signing process."
+      }
+    ],
+    "keywords": [
+      "request signature",
+      "send pdf for signature",
+      "electronic signature",
+      "esign pdf",
+      "get documents signed online"
+    ],
+    "related": [
+      "esign-templates",
+      "esign-bulk",
+      "sign",
+      "fill-form",
+      "esign-webforms"
+    ]
+  },
+  "esign-templates": {
+    "title": "E-Signature Templates for Reuse | AM PDF Editor",
+    "description": "Save a document with its signer roles and fields as an e-signature template, then send it again in seconds. Ideal for NDAs and offers. 7-day free trial.",
+    "h1": "Create e-signature templates",
+    "intro": "If you send the same NDA, offer letter or onboarding pack again and again, set it up once as a template. Save the document with its signer roles and signature fields, and next time just enter the recipients and send. Templates also power bulk sending and signing web forms.",
+    "steps": [
+      "Upload the document you send often.",
+      "Define signer roles and place their fields.",
+      "Save it as a template.",
+      "Pick the template, add recipients and send."
+    ],
+    "features": [
+      "Reusable signer roles and fields",
+      "Send a prepared document in seconds",
+      "Base for bulk sends and web forms",
+      "Part of the Pro plan with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What is an e-signature template?",
+        "a": "It is a saved document with signer roles and fields already placed, so you only add names and emails when sending."
+      },
+      {
+        "q": "Can I send a template to many people at once?",
+        "a": "Yes. Use Bulk send for signature to send one template to a list from a CSV file."
+      },
+      {
+        "q": "Which plan includes templates?",
+        "a": "Signing templates are part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "esignature template",
+      "reusable signing template",
+      "signature template pdf",
+      "nda signing template"
+    ],
+    "related": [
+      "esign-send",
+      "esign-bulk",
+      "esign-webforms",
+      "pdf-templates"
+    ]
+  },
+  "esign-bulk": {
+    "title": "Bulk Send for Signature from a CSV | AM PDF Editor",
+    "description": "Bulk send one template for signature to hundreds of people from a CSV. Each recipient gets their own copy with pre-filled fields to sign. 7-day free trial.",
+    "h1": "Bulk send documents for signature",
+    "intro": "Need the same policy acknowledgement, consent form or contract signed by a whole team or customer list? Upload a CSV with names, emails and field values, choose a signing template, and every person receives their own copy with their details already filled in. You track each agreement separately.",
+    "steps": [
+      "Prepare a signing template.",
+      "Upload a CSV with recipients and pre-fill values.",
+      "Review and send.",
+      "Track each person's copy as it is signed."
+    ],
+    "features": [
+      "Send one template to hundreds of recipients",
+      "Each person gets an individual agreement",
+      "Pre-fill fields from CSV columns",
+      "Track every copy separately"
+    ],
+    "faq": [
+      {
+        "q": "How do I send a document to many people for signature?",
+        "a": "Create a template, upload a CSV with one row per recipient, and send. Each person gets their own copy."
+      },
+      {
+        "q": "Can fields be pre-filled for each person?",
+        "a": "Yes. Columns in the CSV can fill fields such as name, address or amount."
+      },
+      {
+        "q": "Which plan includes bulk send?",
+        "a": "Bulk send is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "bulk send for signature",
+      "mass esignature",
+      "send document to multiple signers",
+      "bulk esign csv"
+    ],
+    "related": [
+      "esign-templates",
+      "esign-send",
+      "esign-webforms",
+      "form-distribution"
+    ]
+  },
+  "esign-webforms": {
+    "title": "Signing Web Form – Public Fill & Sign | AM PDF Editor",
+    "description": "Publish a signing web form as a public link or website embed. Anyone can fill in and sign, then it routes to your counter-signers. Max plan, 7-day free trial.",
+    "h1": "Publish a signing web form",
+    "intro": "Turn a document into a form anyone can fill in and sign from a public link or an embed on your website. It works well for registrations, waivers, consent forms and applications. Each submission becomes its own agreement and can be routed to your team for counter-signature, so you don't have to send documents one by one.",
+    "steps": [
+      "Start from a document or template with signer fields.",
+      "Publish it as a web form.",
+      "Share the link or embed it on your website.",
+      "Counter-sign and collect each completed agreement."
+    ],
+    "features": [
+      "Public link or website embed",
+      "Anyone can fill in and sign without being invited",
+      "Routes submissions to your counter-signers",
+      "Every submission is tracked as its own agreement"
+    ],
+    "faq": [
+      {
+        "q": "What is a signing web form?",
+        "a": "It is a public page where anyone can fill in and sign a document, instead of you sending it to each person."
+      },
+      {
+        "q": "Can I embed the form on my website?",
+        "a": "Yes. Use the embed option to place the form on your own site."
+      },
+      {
+        "q": "Which plan includes web forms?",
+        "a": "Signing web forms are part of the Max plan, which you can try with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "signing web form",
+      "online waiver signature",
+      "embed sign form website",
+      "public esign link"
+    ],
+    "related": [
+      "esign-templates",
+      "esign-send",
+      "form-distribution",
+      "fill-form"
+    ]
+  },
+  "fonts": {
+    "title": "Free Fonts for PDF Editing – 2,000+ Families | AM PDF Editor",
+    "description": "Download 2,000+ free fonts, including Arabic, CJK and Cyrillic, and use them when you edit PDF text, add watermarks or page numbers. Fonts embed in your PDF.",
+    "h1": "Font library for PDF editing",
+    "intro": "Missing the right typeface when editing a PDF? Browse a library of over 2,000 open-source font families covering Latin, Arabic, Chinese, Japanese, Korean, Cyrillic and more. Download the ones you need for free and they appear under 'My fonts' in the editor's font picker, and are embedded in the PDFs you save.",
+    "steps": [
+      "Open the font library.",
+      "Search or browse and download the fonts you need.",
+      "Pick them under 'My fonts' when you edit text or add a watermark."
+    ],
+    "features": [
+      "Over 2,000 open-source font families",
+      "Arabic, CJK, Cyrillic and many other scripts",
+      "Downloaded fonts are embedded in saved PDFs",
+      "Free to use in the browser and desktop app"
+    ],
+    "faq": [
+      {
+        "q": "Are the fonts free?",
+        "a": "Yes. The library contains open-source fonts and downloading them is free."
+      },
+      {
+        "q": "Can I add Arabic or Chinese text to a PDF?",
+        "a": "Yes. Download a font that supports the script and choose it when you add or edit text."
+      },
+      {
+        "q": "Will the font show on other computers?",
+        "a": "Yes. Fonts are embedded in the PDF you save, so it looks the same everywhere."
+      }
+    ],
+    "keywords": [
+      "free fonts for pdf",
+      "add font to pdf",
+      "arabic font pdf",
+      "pdf font library"
+    ],
+    "related": [
+      "edit",
+      "find-replace",
+      "watermark",
+      "page-numbers"
+    ]
+  },
+  "auto-detect-fields": {
+    "title": "Make PDF Fillable – Auto-Detect Form Fields | AM PDF Editor",
+    "description": "Make a PDF fillable automatically: detect blanks, underlines, boxes, checkboxes, date and signature lines and turn them into form fields. 7-day free trial.",
+    "h1": "Auto-detect form fields in a PDF",
+    "intro": "Turning a flat or scanned form into a fillable PDF by hand takes ages. This tool scans the pages for blanks, underlines, boxes, checkboxes, date lines and signature lines, and creates matching form fields in one go. You get a fillable PDF form you can fine-tune, send for signature or share online.",
+    "steps": [
+      "Upload a flat PDF form.",
+      "Let the tool detect blanks, boxes and signature lines.",
+      "Apply the detected fields.",
+      "Download the fillable PDF or adjust fields in the form editor."
+    ],
+    "features": [
+      "Detects text blanks, underlines and boxes",
+      "Creates checkboxes, date and signature fields",
+      "Turns flat PDFs into fillable forms in one step",
+      "Refine fields afterwards in Fill & Create Forms"
+    ],
+    "faq": [
+      {
+        "q": "How do I make a PDF fillable?",
+        "a": "Upload the PDF and run auto-detect. Blanks, boxes and signature lines become fillable fields you can download straight away."
+      },
+      {
+        "q": "Does it work on scanned forms?",
+        "a": "Detection looks for lines and boxes on the page. For best results with scans, run OCR first so the labels are readable."
+      },
+      {
+        "q": "Can I edit the detected fields?",
+        "a": "Yes. Open the result in Fill & Create Forms to move, add or delete fields."
+      }
+    ],
+    "keywords": [
+      "make pdf fillable",
+      "create fillable pdf form",
+      "convert pdf to fillable form",
+      "auto detect form fields"
+    ],
+    "related": [
+      "fill-form",
+      "field-formats",
+      "form-calculations",
+      "ocr",
+      "form-distribution"
+    ]
+  },
+  "form-responses": {
+    "title": "Merge PDF Form Responses into a Spreadsheet | AM PDF Editor",
+    "description": "Collect many filled PDF forms, FDF or XFDF files into one spreadsheet with a row per response. Analyse survey and application data quickly. 7-day free trial.",
+    "h1": "Merge form responses into a spreadsheet",
+    "intro": "When dozens of people return the same PDF form, copying answers into a spreadsheet is tedious. Upload all the filled forms (PDF, FDF or XFDF) and this tool combines them into a single spreadsheet, one row per response and one column per field, ready for sorting, filtering and analysis.",
+    "steps": [
+      "Upload all the filled forms.",
+      "Click Merge.",
+      "Download the spreadsheet with one row per response."
+    ],
+    "features": [
+      "Accepts filled PDF, FDF and XFDF files",
+      "One row per response, one column per field",
+      "Ready for spreadsheet analysis",
+      "Saves hours of manual data entry"
+    ],
+    "faq": [
+      {
+        "q": "How do I combine data from multiple PDF forms?",
+        "a": "Upload all the filled forms together and download one spreadsheet that contains every response."
+      },
+      {
+        "q": "Do all forms need to be the same?",
+        "a": "Best results come from forms built from the same template, so the field names match."
+      },
+      {
+        "q": "Which plan includes this?",
+        "a": "Merging form responses is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "merge pdf form data",
+      "combine pdf form responses",
+      "pdf forms to excel",
+      "collect pdf form data"
+    ],
+    "related": [
+      "export-form-data-pro",
+      "form-distribution",
+      "form-data",
+      "fill-form"
+    ]
+  },
+  "barcode-field": {
+    "title": "Add Barcode Field to PDF Form – QR & PDF417 | AM PDF Editor",
+    "description": "Add a QR code, PDF417 or DataMatrix barcode field to a PDF form that encodes the values of other fields, so returned forms can be scanned in. 7-day free trial.",
+    "h1": "Add a barcode field to a PDF form",
+    "intro": "Barcode fields make paper-returned forms easy to process. Add a QR code, PDF417 or DataMatrix barcode that encodes the values of the other fields in the form. When someone fills in the form and prints or faxes it back, you can scan the barcode instead of retyping their answers.",
+    "steps": [
+      "Upload your fillable PDF form.",
+      "Choose QR, PDF417 or DataMatrix.",
+      "Pick the fields to encode and place the barcode.",
+      "Download the form with its barcode field."
+    ],
+    "features": [
+      "QR code, PDF417 and DataMatrix symbologies",
+      "Encodes the values of other form fields",
+      "Speeds up processing of printed or faxed forms",
+      "Regenerate barcodes after the form is filled"
+    ],
+    "faq": [
+      {
+        "q": "What does a barcode form field do?",
+        "a": "It turns the data typed into the form into a barcode, so you can read all answers with a scanner."
+      },
+      {
+        "q": "Which barcode types are supported?",
+        "a": "QR code, PDF417 and DataMatrix."
+      },
+      {
+        "q": "What if the barcode doesn't update after filling?",
+        "a": "Run Regenerate Barcodes to redraw every barcode from the current field values."
+      }
+    ],
+    "keywords": [
+      "barcode field pdf form",
+      "qr code pdf form",
+      "pdf417 form field",
+      "add barcode to pdf form"
+    ],
+    "related": [
+      "regenerate-barcodes",
+      "fill-form",
+      "form-buttons",
+      "field-formats"
+    ]
+  },
+  "regenerate-barcodes": {
+    "title": "Regenerate Barcodes in PDF Forms | AM PDF Editor",
+    "description": "Redraw every barcode field in a PDF form from its current values after it has been filled, so the printed barcode matches the answers exactly. 7-day free trial.",
+    "h1": "Regenerate form barcodes",
+    "intro": "Some PDF viewers don't refresh barcode fields when a form is filled, leaving the barcode out of date. This tool redraws every barcode field from the values currently in the form, so what gets printed, faxed or scanned matches what the person actually typed.",
+    "steps": [
+      "Upload the filled PDF form.",
+      "Click Regenerate.",
+      "Download the PDF with updated barcodes."
+    ],
+    "features": [
+      "Updates all barcode fields in one step",
+      "Uses the current form field values",
+      "Fixes stale barcodes from other viewers",
+      "Keeps the rest of the form unchanged"
+    ],
+    "faq": [
+      {
+        "q": "Why is my form barcode not updating?",
+        "a": "Not every PDF viewer recalculates barcode fields. Regenerating them here rebuilds each barcode from the filled values."
+      },
+      {
+        "q": "Does it change the form values?",
+        "a": "No. It only redraws the barcodes from the existing values."
+      },
+      {
+        "q": "How do I add a barcode field?",
+        "a": "Use Barcode Field to add a QR, PDF417 or DataMatrix barcode to a form."
+      }
+    ],
+    "keywords": [
+      "regenerate barcode pdf form",
+      "update barcode field pdf",
+      "pdf form barcode not updating"
+    ],
+    "related": [
+      "barcode-field",
+      "fill-form",
+      "import-form-data-pro",
+      "flatten"
+    ]
+  },
+  "form-buttons": {
+    "title": "Add Buttons to PDF Form – Submit & Reset | AM PDF Editor",
+    "description": "Add submit, reset, JavaScript, go-to-page, web link and image picker buttons to a PDF form to make it interactive and easier to use. 7-day free trial on Pro.",
+    "h1": "Add buttons to a PDF form",
+    "intro": "Buttons turn a static PDF form into something people can act on. Add a submit button that sends the answers, a reset button to clear the form, buttons that jump to a page or open a website, image pickers for photos or logos, and buttons that run JavaScript actions for custom behaviour.",
+    "steps": [
+      "Upload your PDF form.",
+      "Choose a button type and its action.",
+      "Set the label and position on the page.",
+      "Download the form with its new buttons."
+    ],
+    "features": [
+      "Submit and reset form buttons",
+      "Go-to-page and web link buttons",
+      "Image picker buttons for photos or logos",
+      "JavaScript buttons for custom actions"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a submit button to a PDF form?",
+        "a": "Upload the form, add a Submit button, set where the data should be sent, and place it on the page."
+      },
+      {
+        "q": "Can a button clear the form?",
+        "a": "Yes. Add a Reset button to clear all fields."
+      },
+      {
+        "q": "Can I add a button that opens a website?",
+        "a": "Yes. Use a web-link button and enter the address."
+      }
+    ],
+    "keywords": [
+      "add button to pdf form",
+      "pdf submit button",
+      "pdf reset button",
+      "pdf form button"
+    ],
+    "related": [
+      "fill-form",
+      "field-formats",
+      "form-calculations",
+      "javascript-manager"
+    ]
+  },
+  "field-formats": {
+    "title": "PDF Form Field Formats – Dates & Masks | AM PDF Editor",
+    "description": "Format PDF form fields as numbers, currency, percentages, dates, times, phone, ZIP or SSN, or apply a custom input mask for cleaner answers. 7-day free trial.",
+    "h1": "Set formats and masks for form fields",
+    "intro": "Free-form text fields invite messy answers. This tool sets the format of a PDF form field so values are entered and shown consistently: numbers, currency, percentages, dates, times, phone numbers, ZIP codes and SSNs, or your own custom mask. Fewer errors means less time cleaning up returned forms.",
+    "steps": [
+      "Upload your PDF form.",
+      "Select the fields to format.",
+      "Choose a format or enter a custom mask.",
+      "Download the updated form."
+    ],
+    "features": [
+      "Number, currency and percentage formats",
+      "Date and time formats",
+      "Phone, ZIP code and SSN special formats",
+      "Custom masks for your own patterns"
+    ],
+    "faq": [
+      {
+        "q": "How do I format a PDF field as a date?",
+        "a": "Upload the form, select the field, choose the date format you want and apply it."
+      },
+      {
+        "q": "Can I make a field show currency?",
+        "a": "Yes. Choose the currency format to show values with a currency symbol and decimals."
+      },
+      {
+        "q": "What is a custom mask?",
+        "a": "A pattern that restricts what can be typed, for example a fixed number of digits for an ID number."
+      }
+    ],
+    "keywords": [
+      "pdf form field format",
+      "pdf date field format",
+      "pdf currency field",
+      "pdf field input mask"
+    ],
+    "related": [
+      "form-calculations",
+      "fill-form",
+      "form-field-appearance",
+      "auto-detect-fields"
+    ]
+  },
+  "form-calculations": {
+    "title": "PDF Form Calculations – Auto Sum Fields | AM PDF Editor",
+    "description": "Calculate PDF form fields automatically with sum, product, average, min, max or a custom formula, and validate value ranges. Build smart forms. Free trial.",
+    "h1": "Add calculations to PDF form fields",
+    "intro": "Order forms, expense claims and quotes need totals that add themselves up. This tool makes a field calculate its value from other fields using sum, product, average, minimum, maximum or a formula you write. You can also set validation ranges so people can't enter impossible values.",
+    "steps": [
+      "Upload your PDF form.",
+      "Choose the field that should show the result.",
+      "Select the source fields and the calculation or formula.",
+      "Download the calculating form."
+    ],
+    "features": [
+      "Sum, product, average, minimum and maximum",
+      "Custom formulas across multiple fields",
+      "Value range validation",
+      "Works in standard PDF viewers that support form scripts"
+    ],
+    "faq": [
+      {
+        "q": "How do I add up fields in a PDF form?",
+        "a": "Pick the total field, select the fields to add and choose Sum. The total updates as people type."
+      },
+      {
+        "q": "Can I use my own formula?",
+        "a": "Yes. Enter a formula that combines other fields, for example quantity times price."
+      },
+      {
+        "q": "Can I stop people entering wrong values?",
+        "a": "Yes. Set a minimum and maximum so out-of-range values are rejected."
+      }
+    ],
+    "keywords": [
+      "pdf form calculation",
+      "sum fields in pdf form",
+      "calculated field pdf",
+      "pdf form formula"
+    ],
+    "related": [
+      "field-formats",
+      "form-buttons",
+      "fill-form",
+      "form-tab-order"
+    ]
+  },
+  "form-tab-order": {
+    "title": "Set PDF Form Tab Order – Fix Field Order | AM PDF Editor",
+    "description": "Set the tab order of a PDF form by rows, columns, document structure or a custom list, so the Tab key moves through fields in a logical order. 7-day free trial.",
+    "h1": "Set the tab order of a PDF form",
+    "intro": "Nothing frustrates form users more than the Tab key jumping all over the page. This tool sets the order in which fields are visited: row by row, column by column, following the document structure, or in a custom order you list. It also helps keyboard and screen reader users fill in forms.",
+    "steps": [
+      "Upload your PDF form.",
+      "Choose rows, columns, structure or a custom order.",
+      "Apply and download the form."
+    ],
+    "features": [
+      "Order fields by rows or columns",
+      "Follow the document structure",
+      "Custom field order from a list",
+      "Better keyboard and screen reader experience"
+    ],
+    "faq": [
+      {
+        "q": "How do I change the tab order in a PDF form?",
+        "a": "Upload the form, choose an ordering method or list the fields in order, then apply."
+      },
+      {
+        "q": "Why does tab jump around my form?",
+        "a": "The fields were created in a different order than they appear. Setting the order by rows usually fixes it."
+      },
+      {
+        "q": "Does tab order affect accessibility?",
+        "a": "Yes. A logical order helps people who use a keyboard or screen reader."
+      }
+    ],
+    "keywords": [
+      "pdf form tab order",
+      "change tab order pdf",
+      "fix pdf field order"
+    ],
+    "related": [
+      "form-arrange",
+      "fill-form",
+      "accessibility",
+      "form-field-appearance"
+    ]
+  },
+  "form-arrange": {
+    "title": "Align & Distribute PDF Form Fields | AM PDF Editor",
+    "description": "Align PDF form fields, space them evenly or make them the same size in one step, for a tidy, professional fillable form. Try the Pro plan free for 7 days.",
+    "h1": "Align and distribute form fields",
+    "intro": "A form with fields slightly out of line looks unprofessional. This tool lines up selected PDF form fields along an edge or centre, spaces them evenly, or makes them the same width and height. It is the fastest way to tidy a fillable form after adding or auto-detecting fields.",
+    "steps": [
+      "Upload your PDF form.",
+      "Select the fields to arrange.",
+      "Choose align, distribute or match size.",
+      "Download the tidied form."
+    ],
+    "features": [
+      "Align fields left, right, top, bottom or centre",
+      "Distribute fields with even spacing",
+      "Match width and height across fields",
+      "Ideal after auto-detecting fields"
+    ],
+    "faq": [
+      {
+        "q": "How do I align fields in a PDF form?",
+        "a": "Upload the form, select the fields, choose an alignment and apply."
+      },
+      {
+        "q": "Can I make fields the same size?",
+        "a": "Yes. Use match size to give fields the same width, height or both."
+      },
+      {
+        "q": "Which plan includes this?",
+        "a": "Field arrangement is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "align pdf form fields",
+      "distribute form fields pdf",
+      "resize pdf form fields"
+    ],
+    "related": [
+      "form-duplicate-field",
+      "form-field-appearance",
+      "auto-detect-fields",
+      "fill-form"
+    ]
+  },
+  "form-duplicate-field": {
+    "title": "Duplicate PDF Form Fields Across Pages | AM PDF Editor",
+    "description": "Duplicate a PDF form field to other pages or repeat it down or across the page, keeping its formats and scripts. Build table rows and repeated forms quickly.",
+    "h1": "Duplicate form fields",
+    "intro": "Building a form with twenty identical rows or the same initials box on every page? Create one field, then copy it to other pages or repeat it down or across the page. Each copy keeps the original's formats and scripts, so tables, line items and per-page initials take seconds instead of minutes.",
+    "steps": [
+      "Upload your PDF form.",
+      "Pick the field to duplicate.",
+      "Choose pages to copy to, or repeat it down or across.",
+      "Download the form with the new fields."
+    ],
+    "features": [
+      "Copy a field to selected pages",
+      "Repeat a field down or across the page",
+      "Keeps formats, calculations and scripts",
+      "Pro plan, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I copy a field to every page of a PDF?",
+        "a": "Choose the field and the pages to copy it to, then apply. Each page gets a copy in the same place."
+      },
+      {
+        "q": "Can I make a table of fields?",
+        "a": "Yes. Repeat a field down or across the page to build rows and columns."
+      },
+      {
+        "q": "Are formats kept?",
+        "a": "Yes. Copies keep the original field's formats and scripts."
+      }
+    ],
+    "keywords": [
+      "duplicate pdf form field",
+      "copy field to all pages pdf",
+      "repeat form field pdf"
+    ],
+    "related": [
+      "form-arrange",
+      "field-formats",
+      "fill-form",
+      "form-field-appearance"
+    ]
+  },
+  "form-field-appearance": {
+    "title": "Change PDF Form Field Appearance in Bulk | AM PDF Editor",
+    "description": "Change font size, colours, borders, tooltips and read-only or required settings for many PDF form fields at once. Restyle a whole form fast. 7-day free trial.",
+    "h1": "Change form field appearance",
+    "intro": "Restyling form fields one by one is slow. This tool updates many PDF form fields in a single pass: font size, text and background colours, borders, tooltips, and whether fields are read-only or required. Use it to match your brand, make required fields obvious, or lock fields you have pre-filled.",
+    "steps": [
+      "Upload your PDF form.",
+      "Select the fields to change.",
+      "Set font size, colours, borders, tooltips and flags.",
+      "Download the updated form."
+    ],
+    "features": [
+      "Bulk edit font size and colours",
+      "Borders and tooltips for many fields",
+      "Mark fields read-only or required",
+      "Restyle a whole form at once"
+    ],
+    "faq": [
+      {
+        "q": "How do I make PDF form fields required?",
+        "a": "Select the fields and turn on Required, then download the form."
+      },
+      {
+        "q": "Can I make a field read-only?",
+        "a": "Yes. Turn on Read-only so the field can't be changed."
+      },
+      {
+        "q": "Can I add tooltips to fields?",
+        "a": "Yes. Add a tooltip that appears when someone hovers over the field."
+      }
+    ],
+    "keywords": [
+      "pdf form field properties",
+      "make pdf field required",
+      "read only pdf field",
+      "pdf form field style"
+    ],
+    "related": [
+      "form-arrange",
+      "field-formats",
+      "form-tab-order",
+      "fill-form"
+    ]
+  },
+  "export-form-data-pro": {
+    "title": "Export PDF Form Data – FDF, XFDF, XML & CSV | AM PDF Editor",
+    "description": "Export the values of a filled PDF form as FDF, XFDF, XML, CSV, JSON or tab-delimited text, ready for other systems and spreadsheets. 7-day free trial on Pro.",
+    "h1": "Export form data as FDF, XFDF or XML",
+    "intro": "Move form answers into the system that needs them. This tool saves the values of a filled PDF form in the format you choose: FDF and XFDF for PDF workflows, XML for integrations, CSV or tab-delimited text for spreadsheets, or JSON for developers. The form itself stays unchanged.",
+    "steps": [
+      "Upload the filled PDF form.",
+      "Choose FDF, XFDF, XML, CSV, JSON or tab-delimited text.",
+      "Download the data file."
+    ],
+    "features": [
+      "Six export formats including FDF and XFDF",
+      "XML for integrations, CSV for spreadsheets",
+      "Exports every field name and value",
+      "Import the same data into another form later"
+    ],
+    "faq": [
+      {
+        "q": "What is an FDF or XFDF file?",
+        "a": "They are standard files that hold PDF form data without the pages. XFDF is the XML version of FDF."
+      },
+      {
+        "q": "Can I export a PDF form to Excel?",
+        "a": "Yes. Export as CSV or tab-delimited text and open it in a spreadsheet."
+      },
+      {
+        "q": "Can I load the exported data back into a form?",
+        "a": "Yes. Use Import Form Data to fill a form from the exported file."
+      }
+    ],
+    "keywords": [
+      "export pdf form data",
+      "pdf to xfdf",
+      "pdf form to xml",
+      "export fdf"
+    ],
+    "related": [
+      "import-form-data-pro",
+      "form-data",
+      "form-responses",
+      "fill-form"
+    ]
+  },
+  "import-form-data-pro": {
+    "title": "Import Data into PDF Form – FDF, XFDF, CSV | AM PDF Editor",
+    "description": "Fill a PDF form automatically from an FDF, XFDF, XML, CSV, JSON or tab-delimited text file. Pre-fill forms without typing every answer. 7-day free trial on Pro.",
+    "h1": "Import data into a PDF form",
+    "intro": "Pre-fill a PDF form from data you already have instead of typing it in. Upload the form and a data file in FDF, XFDF, XML, CSV, JSON or tab-delimited text, and the matching fields are filled automatically. It is ideal for populating applications, certificates and contracts from a database or spreadsheet export.",
+    "steps": [
+      "Upload the PDF form.",
+      "Add the data file (FDF, XFDF, XML, CSV, JSON or text).",
+      "Click Import and download the filled form."
+    ],
+    "features": [
+      "Fills forms from six data formats",
+      "Matches values to fields by name",
+      "Ideal for pre-filling from spreadsheets",
+      "Works with data exported from other PDF forms"
+    ],
+    "faq": [
+      {
+        "q": "How do I fill a PDF form from Excel data?",
+        "a": "Save the sheet as CSV, then import it here. Columns are matched to form fields by name."
+      },
+      {
+        "q": "Can I import an FDF file?",
+        "a": "Yes. FDF, XFDF and XML form data files are all supported."
+      },
+      {
+        "q": "What if field names don't match?",
+        "a": "Only fields whose names match the data are filled; rename columns or keys to match the form."
+      }
+    ],
+    "keywords": [
+      "import data into pdf form",
+      "fill pdf from csv",
+      "import fdf",
+      "prefill pdf form"
+    ],
+    "related": [
+      "export-form-data-pro",
+      "fill-form",
+      "generate-document",
+      "form-data"
+    ]
+  },
+  "reader-enable": {
+    "title": "Enable Saving PDF Forms in Reader | AM PDF Editor",
+    "description": "Make a PDF form fillable and savable in Adobe Reader and other viewers by removing stale usage rights and building missing field appearances. 7-day free trial.",
+    "h1": "Enable form saving in PDF readers",
+    "intro": "Some PDF forms refuse to save in free readers, or show empty fields in certain viewers. Often the cause is outdated usage rights or missing field appearances. This tool removes stale usage rights and builds the missing appearances, so people can fill in and save the form in Adobe Reader and other viewers.",
+    "steps": [
+      "Upload the PDF form.",
+      "Click Apply.",
+      "Download the form and share it."
+    ],
+    "features": [
+      "Removes stale usage rights that block saving",
+      "Builds missing field appearances",
+      "Works across common PDF viewers",
+      "Leaves form fields and values intact"
+    ],
+    "faq": [
+      {
+        "q": "Why can't I save my filled PDF form in Adobe Reader?",
+        "a": "The form may carry outdated usage rights or broken fields. Running this tool usually makes it savable again."
+      },
+      {
+        "q": "Why are form fields blank in some viewers?",
+        "a": "The fields may lack appearance streams. This tool generates them so values display everywhere."
+      },
+      {
+        "q": "Does it change my form's fields?",
+        "a": "No. Fields and values stay the same; only the rights and appearances are fixed."
+      }
+    ],
+    "keywords": [
+      "enable saving in adobe reader",
+      "pdf form cannot be saved",
+      "reader extend pdf",
+      "fix fillable pdf"
+    ],
+    "related": [
+      "fill-form",
+      "repair",
+      "flatten",
+      "form-field-appearance"
+    ]
+  },
+  "form-distribution": {
+    "title": "Distribute PDF Form & Collect Replies | AM PDF Editor",
+    "description": "Email a fillable PDF form to people, collect their responses online and track who has replied. Merge answers into a spreadsheet. 7-day free trial on Pro.",
+    "h1": "Distribute a form and collect responses",
+    "intro": "Send a fillable PDF form to a list of people and gather their answers in one place. Recipients get the form by email and submit it online, while you see who has responded and who hasn't. It suits surveys, registrations, staff forms and data collection where you need replies from many people.",
+    "steps": [
+      "Upload your fillable PDF form.",
+      "Enter recipient email addresses.",
+      "Send the form.",
+      "Track replies and collect the responses."
+    ],
+    "features": [
+      "Email a form to many recipients",
+      "Online submission of responses",
+      "Tracks who has and hasn't replied",
+      "Combine answers with Merge Form Responses"
+    ],
+    "faq": [
+      {
+        "q": "How do I send a PDF form to many people?",
+        "a": "Upload the form, enter the recipients' email addresses and send. Their responses are collected online."
+      },
+      {
+        "q": "Can I see who has filled in the form?",
+        "a": "Yes. The tracker shows who has responded."
+      },
+      {
+        "q": "Which plan includes form distribution?",
+        "a": "Form distribution is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "distribute pdf form",
+      "collect pdf form responses",
+      "send fillable pdf form",
+      "pdf form tracker"
+    ],
+    "related": [
+      "form-responses",
+      "fill-form",
+      "esign-webforms",
+      "auto-detect-fields"
+    ]
+  },
+  "layers": {
+    "title": "PDF Layers – Show, Hide, Flatten or Import | AM PDF Editor",
+    "description": "List, show, hide or flatten PDF layers (optional content), or import a PDF or image as a new layer. Handy for CAD drawings, maps and print files. Free trial.",
+    "h1": "Manage PDF layers",
+    "intro": "Layered PDFs from CAD, GIS and design tools can hide or show content depending on which layers are on. This tool lists the layers in a PDF, shows or hides them all, flattens the document to keep only visible content, or imports another PDF or image as a new layer, placed on new or existing pages.",
+    "steps": [
+      "Upload the layered PDF.",
+      "Choose an action: list, show, hide, flatten or import.",
+      "Set import options such as layer name and placement if needed.",
+      "Download the result."
+    ],
+    "features": [
+      "List all optional content layers",
+      "Show or hide every layer at once",
+      "Flatten to keep visible layers only",
+      "Import a PDF or image as a new layer"
+    ],
+    "faq": [
+      {
+        "q": "How do I remove hidden layers from a PDF?",
+        "a": "Choose 'Flatten: keep visible layers only'. Hidden content is permanently removed along with the layer structure."
+      },
+      {
+        "q": "Can I add a new layer to a PDF?",
+        "a": "Yes. Import a PDF or image as a layer and choose its name, pages and position."
+      },
+      {
+        "q": "Which plan includes layers?",
+        "a": "Layer tools are part of the Pro plan, which you can try free for 7 days."
+      }
+    ],
+    "keywords": [
+      "pdf layers",
+      "flatten pdf layers",
+      "hide layers in pdf",
+      "add layer to pdf"
+    ],
+    "related": [
+      "flatten",
+      "flatten-transparency",
+      "background",
+      "watermark"
+    ]
+  },
+  "embed-media": {
+    "title": "Add Video or Audio to PDF – Embed MP4 & MP3 | AM PDF Editor",
+    "description": "Embed an MP4, MOV, WebM, MP3, M4A or WAV file in a PDF page with a poster image and playback settings. Make interactive PDFs. 7-day free trial on Pro.",
+    "h1": "Add video or sound to a PDF",
+    "intro": "Bring training material, product demos and presentations to life by putting video or audio right inside the PDF. Upload an MP4, MOV, WebM, MP3, M4A or WAV file, choose the page and position, pick a poster image, and set when it plays, whether it loops and whether controls are shown.",
+    "steps": [
+      "Upload the PDF.",
+      "Add the video or audio file.",
+      "Choose the page, position, poster and playback options.",
+      "Download the PDF with embedded media."
+    ],
+    "features": [
+      "MP4, MOV, WebM, MP3, M4A and WAV support",
+      "Poster from a video frame or your own image",
+      "Autoplay, loop, controls, volume and floating window",
+      "Media travels inside the PDF"
+    ],
+    "faq": [
+      {
+        "q": "Can you put a video in a PDF?",
+        "a": "Yes. Upload the video, pick where it goes and download a PDF with the video embedded."
+      },
+      {
+        "q": "Will the video play in every PDF viewer?",
+        "a": "Playback depends on the viewer. Desktop readers with multimedia support play embedded media; many browser viewers don't."
+      },
+      {
+        "q": "Will embedding video make the PDF bigger?",
+        "a": "Yes, the file grows by the size of the media. Use Add Streaming Media to keep the PDF small."
+      }
+    ],
+    "keywords": [
+      "add video to pdf",
+      "embed video in pdf",
+      "add audio to pdf",
+      "interactive pdf video"
+    ],
+    "related": [
+      "link-media",
+      "media-settings",
+      "media-poster",
+      "list-media"
+    ]
+  },
+  "link-media": {
+    "title": "Add Streaming Video or Audio to PDF | AM PDF Editor",
+    "description": "Add video or audio to a PDF that streams from a web address, so the file stays small. Set poster and playback options for interactive PDFs. 7-day free trial.",
+    "h1": "Add streaming media to a PDF",
+    "intro": "Want a video in your PDF without a huge file? Link to media hosted online instead of embedding it. The PDF shows a poster on the page and streams the video or audio from the web address when played, which keeps documents light enough to email while still offering rich content.",
+    "steps": [
+      "Upload the PDF.",
+      "Enter the web address of the video or audio.",
+      "Choose the page, position, poster and playback options.",
+      "Download the PDF."
+    ],
+    "features": [
+      "Streams media from a URL",
+      "Keeps the PDF file size small",
+      "Poster image and playback settings",
+      "Place media on any page"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a video to a PDF without increasing its size?",
+        "a": "Link to the video's web address. The PDF stores only the link and a poster image."
+      },
+      {
+        "q": "Does streaming media need an internet connection?",
+        "a": "Yes. The reader must be online and their viewer must support multimedia."
+      },
+      {
+        "q": "Can I embed the file instead?",
+        "a": "Yes. Use Add Video or Sound to embed the media inside the PDF."
+      }
+    ],
+    "keywords": [
+      "add streaming video to pdf",
+      "link video in pdf",
+      "pdf video url",
+      "online video in pdf"
+    ],
+    "related": [
+      "embed-media",
+      "media-settings",
+      "media-poster",
+      "compress"
+    ]
+  },
+  "list-media": {
+    "title": "List Video & Audio in a PDF – Media Report | AM PDF Editor",
+    "description": "See every video, sound, RichMedia and Screen annotation in a PDF, with its file, size, type and playback settings. Audit multimedia PDFs fast. 7-day free trial.",
+    "h1": "List multimedia in a PDF",
+    "intro": "Find out exactly what media a PDF contains before you edit, compress or publish it. This tool lists every video, sound, RichMedia and Screen annotation, with the page, embedded file, size, type and playback settings. It helps explain large file sizes and plan updates.",
+    "steps": [
+      "Upload the PDF.",
+      "Run the media report.",
+      "Review each media item and its settings."
+    ],
+    "features": [
+      "Finds video, sound, RichMedia and Screen annotations",
+      "Shows file name, size and type",
+      "Shows playback settings",
+      "Read-only: the PDF isn't changed"
+    ],
+    "faq": [
+      {
+        "q": "How can I tell if a PDF contains video?",
+        "a": "Upload it here and every media annotation is listed with its page and file details."
+      },
+      {
+        "q": "Why is my PDF so large?",
+        "a": "Embedded video and audio are a common cause. The report shows the size of each media file."
+      },
+      {
+        "q": "Can I remove media after listing it?",
+        "a": "Yes. Use Remove Multimedia to delete media annotations and their files."
+      }
+    ],
+    "keywords": [
+      "list media in pdf",
+      "find video in pdf",
+      "pdf multimedia report"
+    ],
+    "related": [
+      "extract-media",
+      "remove-media",
+      "media-settings",
+      "space-audit"
+    ]
+  },
+  "extract-media": {
+    "title": "Extract Video or Audio from PDF | AM PDF Editor",
+    "description": "Extract the video or audio file embedded in a PDF media annotation and save it byte for byte, exactly as it was embedded. Get your media back. 7-day free trial.",
+    "h1": "Extract video or audio from a PDF",
+    "intro": "Need the original video or sound clip from a PDF? This tool saves the media file embedded in a media annotation, byte for byte, so you get exactly what was put in. Use List Multimedia first to see which media the PDF holds, then extract the one you want.",
+    "steps": [
+      "Upload the PDF.",
+      "Select the media annotation to extract.",
+      "Download the original video or audio file."
+    ],
+    "features": [
+      "Saves embedded video and audio files",
+      "Byte-for-byte copy of the original",
+      "Leaves the PDF unchanged",
+      "Pairs with List Multimedia"
+    ],
+    "faq": [
+      {
+        "q": "How do I get a video out of a PDF?",
+        "a": "Upload the PDF, choose the media item and download the embedded file."
+      },
+      {
+        "q": "Is the quality reduced?",
+        "a": "No. The file is extracted exactly as it was embedded."
+      },
+      {
+        "q": "Can I extract streaming media?",
+        "a": "No. Streaming media isn't stored inside the PDF; only its web address is."
+      }
+    ],
+    "keywords": [
+      "extract video from pdf",
+      "extract audio from pdf",
+      "save embedded media pdf"
+    ],
+    "related": [
+      "list-media",
+      "remove-media",
+      "extract-attachment",
+      "embed-media"
+    ]
+  },
+  "media-settings": {
+    "title": "PDF Video Settings – Autoplay & Loop | AM PDF Editor",
+    "description": "Change how embedded PDF video or sound plays: start and stop triggers, controls, looping, volume, floating window, trim points and chapters. 7-day free trial.",
+    "h1": "Change media playback settings",
+    "intro": "Fine-tune how video and audio behave in a PDF without re-embedding them. Choose whether media starts on click, when the page opens or when it becomes visible, when it stops, whether controls show, whether it loops, the volume, a floating window size, trim points and chapters.",
+    "steps": [
+      "Upload the PDF with media.",
+      "Select the media item.",
+      "Adjust start, stop, controls, loop, volume and more.",
+      "Download the updated PDF."
+    ],
+    "features": [
+      "Play on click, page open or when visible",
+      "Controls, loop and volume",
+      "Floating window size",
+      "Trim start and end, and chapters"
+    ],
+    "faq": [
+      {
+        "q": "Can a PDF video play automatically?",
+        "a": "Yes. Set it to start when the page opens or becomes visible. Whether it actually autoplays depends on the viewer."
+      },
+      {
+        "q": "Can I loop a video in a PDF?",
+        "a": "Yes. Turn on Loop in the playback settings."
+      },
+      {
+        "q": "Can I play only part of a video?",
+        "a": "Yes. Set start and end trim points."
+      }
+    ],
+    "keywords": [
+      "pdf video autoplay",
+      "pdf video settings",
+      "loop video in pdf",
+      "pdf media playback"
+    ],
+    "related": [
+      "embed-media",
+      "media-poster",
+      "list-media",
+      "link-media"
+    ]
+  },
+  "media-poster": {
+    "title": "Change Video Poster Image in PDF | AM PDF Editor",
+    "description": "Replace the poster image shown for a PDF video or sound before it plays. Use a video frame, a play button or your own image. Try it with a 7-day free trial.",
+    "h1": "Change the media poster in a PDF",
+    "intro": "The poster is the still image readers see on the page before a video or sound plays. A blank or random frame looks unfinished. This tool replaces it with a frame from the video at a time you choose, a play-button placeholder, or your own image, such as a branded thumbnail.",
+    "steps": [
+      "Upload the PDF with media.",
+      "Pick the media item.",
+      "Choose a video frame, placeholder or your own image.",
+      "Download the updated PDF."
+    ],
+    "features": [
+      "Use a frame from the video at a chosen time",
+      "Play-button placeholder option",
+      "Upload your own poster image",
+      "Media itself stays unchanged"
+    ],
+    "faq": [
+      {
+        "q": "What is a media poster?",
+        "a": "It is the image shown on the page in place of the video or audio until it plays."
+      },
+      {
+        "q": "Can I use my own thumbnail?",
+        "a": "Yes. Upload an image to use as the poster."
+      },
+      {
+        "q": "Does this change the video?",
+        "a": "No. Only the poster image is replaced."
+      }
+    ],
+    "keywords": [
+      "pdf video poster",
+      "change video thumbnail pdf",
+      "pdf media poster image"
+    ],
+    "related": [
+      "media-settings",
+      "embed-media",
+      "list-media",
+      "link-media"
+    ]
+  },
+  "remove-media": {
+    "title": "Remove Video & Audio from PDF – Reduce Size | AM PDF Editor",
+    "description": "Remove video and sound annotations and the media files they embed from a PDF, leaving everything else untouched. Shrink heavy PDFs. 7-day free trial on Pro.",
+    "h1": "Remove multimedia from a PDF",
+    "intro": "Embedded video and audio can make a PDF too large to email, and many viewers can't play it anyway. This tool deletes video and sound annotations together with the media files they embed, while leaving the text, images and other content of the PDF exactly as it was.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose the media to remove, or remove all.",
+      "Download the lighter PDF."
+    ],
+    "features": [
+      "Deletes media annotations and their files",
+      "Can dramatically reduce file size",
+      "Leaves other content untouched",
+      "Pairs with List Multimedia"
+    ],
+    "faq": [
+      {
+        "q": "How do I remove a video from a PDF?",
+        "a": "Upload the PDF and remove the media annotations. The video files are deleted too."
+      },
+      {
+        "q": "Will removing media make my PDF smaller?",
+        "a": "Usually yes, often by a lot, since video files are large."
+      },
+      {
+        "q": "Is anything else removed?",
+        "a": "No. Only video and sound annotations and their files are deleted."
+      }
+    ],
+    "keywords": [
+      "remove video from pdf",
+      "delete audio from pdf",
+      "remove multimedia pdf"
+    ],
+    "related": [
+      "list-media",
+      "compress",
+      "extract-media",
+      "remove-attachments"
+    ]
+  },
+  "page-labels": {
+    "title": "PDF Page Labels – Roman Numerals & Prefixes | AM PDF Editor",
+    "description": "Set PDF page labels so viewers show i, ii, iii for front matter, A-1 for appendices, prefixes and restarts, matching your printed numbers. 7-day free trial.",
+    "h1": "Set PDF page labels",
+    "intro": "Page labels control the page numbers a PDF viewer displays, so the viewer's page box can match the numbers printed on the page. Use roman numerals for front matter then restart at 1, add prefixes like 'A-' for appendices, or define custom ranges. You can also remove all labels.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose roman front matter, custom ranges or remove labels.",
+      "Enter the ranges, styles and prefixes.",
+      "Download the PDF."
+    ],
+    "features": [
+      "Roman numerals for front matter, then 1, 2, 3",
+      "Custom ranges with styles, prefixes and restarts",
+      "Remove all page labels",
+      "Doesn't change the printed page content"
+    ],
+    "faq": [
+      {
+        "q": "What are PDF page labels?",
+        "a": "They are the page numbers shown in the viewer's page box and thumbnails, which can differ from the physical page order."
+      },
+      {
+        "q": "How do I make the PDF page number match the printed number?",
+        "a": "Set a range so labels start at the right number, for example roman numerals for the preface and 1 from the first chapter."
+      },
+      {
+        "q": "Do page labels add numbers to the page?",
+        "a": "No. To print numbers on the pages, use Add Page Numbers."
+      }
+    ],
+    "keywords": [
+      "pdf page labels",
+      "roman numerals pdf pages",
+      "change pdf page numbering",
+      "pdf logical page numbers"
+    ],
+    "related": [
+      "page-numbers",
+      "bookmarks",
+      "named-destinations",
+      "header-footer"
+    ]
+  },
+  "named-destinations": {
+    "title": "PDF Named Destinations – Add, Rename, Remove | AM PDF Editor",
+    "description": "Add, rename or remove PDF named destinations that links and bookmarks jump to, set the view and zoom, and find unused ones. Try it with a 7-day free trial.",
+    "h1": "Manage named destinations",
+    "intro": "Named destinations are labelled jump points inside a PDF that links, bookmarks and URLs like file.pdf#intro can target. This tool adds or updates them with the page, view and zoom, renames them while updating the links and bookmarks that use them, removes the ones you no longer need and helps you find unused destinations.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose add, rename or remove.",
+      "Enter the name, page, view and zoom.",
+      "Download the updated PDF."
+    ],
+    "features": [
+      "Add destinations with page, view and zoom",
+      "Rename and update links that use them",
+      "Remove destinations you no longer need",
+      "Find unused destinations"
+    ],
+    "faq": [
+      {
+        "q": "What is a named destination in a PDF?",
+        "a": "A named point in the document, such as 'intro', that links and bookmarks can jump to, even after pages move."
+      },
+      {
+        "q": "Can I link to a destination from a website?",
+        "a": "Yes. Many viewers open file.pdf#name at that destination."
+      },
+      {
+        "q": "Will renaming break my links?",
+        "a": "No. Links and bookmarks that use the old name are updated too."
+      }
+    ],
+    "keywords": [
+      "pdf named destinations",
+      "link to section in pdf",
+      "pdf anchor link"
+    ],
+    "related": [
+      "bookmarks",
+      "auto-link",
+      "page-labels",
+      "edit"
+    ]
+  },
+  "auto-link": {
+    "title": "Auto-Link URLs in PDF – Make Links Clickable | AM PDF Editor",
+    "description": "Make web addresses and email addresses in a PDF clickable automatically. Choose pages, underline style and colour for the new links. Try it free for 7 days.",
+    "h1": "Make URLs in a PDF clickable",
+    "intro": "PDFs exported from some apps show web addresses as plain text that can't be clicked. This tool finds web and email addresses in the text and turns them into working links, on all pages or the ones you choose. You can underline new links, pick a colour and choose how they highlight when clicked.",
+    "steps": [
+      "Upload the PDF.",
+      "Choose pages and whether to link URLs, emails or both.",
+      "Pick underline, colour and click highlight.",
+      "Download the PDF with clickable links."
+    ],
+    "features": [
+      "Detects http, https, ftp and www addresses",
+      "Turns email addresses into mailto links",
+      "Optional underline in a colour you choose",
+      "Apply to all pages or selected pages"
+    ],
+    "faq": [
+      {
+        "q": "How do I make links clickable in a PDF?",
+        "a": "Upload the PDF and run Auto-link. Web and email addresses in the text become clickable links."
+      },
+      {
+        "q": "Will it work on scanned PDFs?",
+        "a": "Only if the PDF has real text. Run OCR on scanned documents first."
+      },
+      {
+        "q": "Can I add a link to any text manually?",
+        "a": "Yes. Use Edit PDF to add a link to any area of a page."
+      }
+    ],
+    "keywords": [
+      "make links clickable in pdf",
+      "add hyperlinks to pdf",
+      "auto link urls pdf",
+      "pdf clickable email"
+    ],
+    "related": [
+      "edit",
+      "named-destinations",
+      "ocr",
+      "bookmarks"
+    ]
+  },
+  "stamp-library": {
+    "title": "PDF Stamps – Approved, Sign Here & More | AM PDF Editor",
+    "description": "Add Approved, Confidential, Sign Here, dynamic name-and-date or custom stamps to PDF pages. Pick a stamp, click to place, drag to adjust. 7-day free trial.",
+    "h1": "PDF stamp library",
+    "intro": "Choose from a full library of stamps: standard ones like Approved, Draft, Final, Confidential, Paid and Void; Sign Here and Initial Here arrows; and dynamic stamps that show your name, the date and the time. Click to place, drag to adjust, and keep them as movable comments or make them part of the page.",
+    "steps": [
+      "Open the PDF in the stamp library.",
+      "Pick a standard, Sign Here, dynamic or custom stamp.",
+      "Click on the page to place it and drag to adjust.",
+      "Download the stamped PDF."
+    ],
+    "features": [
+      "Standard business stamps from Approved to Void",
+      "Sign Here, Initial Here and Witness arrows",
+      "Dynamic stamps with name, date and time",
+      "Your own custom stamps, organised in categories"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a Sign Here stamp to a PDF?",
+        "a": "Pick a Sign Here stamp, choose the arrow direction and click on the page where the signer should sign."
+      },
+      {
+        "q": "What is a dynamic stamp?",
+        "a": "It fills in your name, title, organisation, date and time automatically when you place it."
+      },
+      {
+        "q": "Can stamps be moved later?",
+        "a": "Yes, if you keep them as comments. Use Flatten Stamps to make them permanent."
+      }
+    ],
+    "keywords": [
+      "pdf stamp",
+      "sign here stamp pdf",
+      "confidential stamp pdf",
+      "dynamic date stamp pdf",
+      "approved stamp"
+    ],
+    "related": [
+      "stamp-custom",
+      "stamp-flatten",
+      "stamp",
+      "sign"
+    ]
+  },
+  "stamp-custom": {
+    "title": "Create Custom PDF Stamp from Logo or Seal | AM PDF Editor",
+    "description": "Create a custom PDF stamp from your logo, a scanned company seal or a PDF page. Trim margins, make white transparent and reuse it from your stamp library.",
+    "h1": "Create a custom stamp",
+    "intro": "Turn your company seal, signature block or logo into a reusable PDF stamp. Upload an image or a PDF page, trim the empty margins, make the white background transparent and save it to a category in your stamp library. From then on you can place it on any document in a couple of clicks.",
+    "steps": [
+      "Upload an image or a PDF.",
+      "Name the stamp and choose a category.",
+      "Trim margins and make the white background transparent.",
+      "Save it, then place it from the stamp library."
+    ],
+    "features": [
+      "Create stamps from images or PDF pages",
+      "Automatic margin trimming",
+      "Transparent background from white",
+      "Organise stamps into categories"
+    ],
+    "faq": [
+      {
+        "q": "How do I make a stamp from my company seal?",
+        "a": "Scan or photograph the seal, upload it, turn on transparent background, and save it as a stamp."
+      },
+      {
+        "q": "Can I use a PDF as a stamp?",
+        "a": "Yes. Upload the PDF and choose which page to use."
+      },
+      {
+        "q": "Where do my custom stamps appear?",
+        "a": "They are saved to the category you choose in the stamp library."
+      }
+    ],
+    "keywords": [
+      "create custom stamp pdf",
+      "company seal pdf",
+      "logo stamp pdf",
+      "custom pdf stamp"
+    ],
+    "related": [
+      "stamp-library",
+      "stamp-flatten",
+      "sign",
+      "watermark"
+    ]
+  },
+  "stamp-flatten": {
+    "title": "Flatten Stamps in PDF – Make Permanent | AM PDF Editor",
+    "description": "Flatten stamp comments into the PDF page so they can no longer be moved or deleted. Flatten every stamp or just the ones you choose. 7-day free trial.",
+    "h1": "Flatten stamps in a PDF",
+    "intro": "Stamps added as comments can be moved or deleted by anyone with a PDF editor. Flattening merges them into the page content so they become a permanent part of the document. Flatten every stamp on selected pages, or only specific stamps, before you archive or send the file.",
+    "steps": [
+      "Upload the stamped PDF.",
+      "Choose the pages and, optionally, specific stamps.",
+      "Click Flatten and download the PDF."
+    ],
+    "features": [
+      "Makes stamp comments permanent page content",
+      "Flatten all stamps or only selected ones",
+      "Choose which pages to process",
+      "Other comments remain editable"
+    ],
+    "faq": [
+      {
+        "q": "Why flatten stamps?",
+        "a": "Flattened stamps can't be moved or deleted, so an APPROVED or PAID mark stays with the document."
+      },
+      {
+        "q": "Can I flatten just one stamp?",
+        "a": "Yes. Enter the object numbers of the stamps to flatten, or leave it empty to flatten them all."
+      },
+      {
+        "q": "How do I flatten everything in a PDF?",
+        "a": "Use Flatten PDF to flatten form fields and annotations together."
+      }
+    ],
+    "keywords": [
+      "flatten stamps pdf",
+      "make stamp permanent pdf",
+      "flatten stamp annotation"
+    ],
+    "related": [
+      "stamp-library",
+      "stamp-custom",
+      "flatten",
+      "stamp"
+    ]
+  },
+  "find-replace": {
+    "title": "Find and Replace Text in PDF Online | AM PDF Editor",
+    "description": "Find and replace text in a PDF and keep the original font, size and colour. Match case, whole words or regex, on every page or a range. 7-day free trial.",
+    "h1": "Find and replace text in a PDF",
+    "intro": "Change a name, price or date everywhere in a PDF without editing each page by hand. Enter the text to find and its replacement, and the tool swaps every match while keeping the original font, size and colour. Match case, whole words or regular expressions give you precise control, and you can delete text by leaving the replacement empty.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter the text to find and the replacement.",
+      "Set options like match case, whole words and pages.",
+      "Click Replace and download the PDF."
+    ],
+    "features": [
+      "Keeps the original font, size and colour",
+      "Match case, whole words or regular expressions",
+      "Shrinks longer replacements to fit",
+      "Limit to a page range or number of replacements"
+    ],
+    "faq": [
+      {
+        "q": "Can I replace text in a PDF?",
+        "a": "Yes. Enter the word or phrase and its replacement, and every match is changed in the PDF."
+      },
+      {
+        "q": "Will the font stay the same?",
+        "a": "The tool uses the embedded typeface or an installed copy of the same family, with the original size and colour."
+      },
+      {
+        "q": "Can I delete words from a PDF?",
+        "a": "Yes. Leave the replacement empty to remove every match."
+      },
+      {
+        "q": "Does it work on scanned PDFs?",
+        "a": "Only on PDFs with real text. Run OCR on scanned documents first."
+      }
+    ],
+    "keywords": [
+      "find and replace pdf",
+      "replace text in pdf",
+      "change text in pdf",
+      "pdf text replace"
+    ],
+    "related": [
+      "find",
+      "edit",
+      "spell-check",
+      "redact",
+      "fonts"
+    ]
+  },
+  "find": {
+    "title": "Search Text in PDF – Find Words Free | AM PDF Editor",
+    "description": "Search a PDF for words, phrases or regex patterns and list every match with its page and position. Free, fast and nothing to install. Files deleted in 24h.",
+    "h1": "Find text in a PDF",
+    "intro": "Locate every mention of a word, phrase or pattern in a long PDF. Enter what you're looking for and get a list of all matches with the page and position of each. Match case, whole words and regular expressions help with names, invoice numbers and codes. This search tool is free to use.",
+    "steps": [
+      "Upload your PDF.",
+      "Type a word, phrase or pattern.",
+      "Choose match case, whole words or regex if needed.",
+      "View every match with its page and position."
+    ],
+    "features": [
+      "Lists every match with page and position",
+      "Match case, whole words or regular expressions",
+      "Search all pages or a page range",
+      "Free, with no watermark or sign-up needed to try"
+    ],
+    "faq": [
+      {
+        "q": "How do I search for a word in a PDF?",
+        "a": "Upload the PDF, type the word and run the search. Every match is listed with its page."
+      },
+      {
+        "q": "Is PDF search free?",
+        "a": "Yes. Find Text is included in the free plan."
+      },
+      {
+        "q": "Can I search with patterns?",
+        "a": "Yes. Turn on regular expressions to search for patterns like dates or ID numbers."
+      },
+      {
+        "q": "Why are no results found in my scanned PDF?",
+        "a": "Scanned pages are images. Run OCR first to make the text searchable."
+      }
+    ],
+    "keywords": [
+      "search pdf",
+      "find text in pdf",
+      "search word in pdf",
+      "pdf text search"
+    ],
+    "related": [
+      "find-replace",
+      "ocr",
+      "word-count",
+      "redact"
+    ]
+  },
+  "spell-check": {
+    "title": "Spell Check PDF Online – Find Typos | AM PDF Editor",
+    "description": "Spell check a PDF online in 12 languages and get suggested corrections for every misspelled word. Ignore names and ALL-CAPS words. 7-day free trial.",
+    "h1": "Spell check a PDF",
+    "intro": "Catch typos in a PDF before it goes out. This tool checks every word in the document and lists the misspelled ones with suggested corrections. It supports English, Spanish, French, German, Italian, Portuguese, Dutch, Russian, Arabic, Persian, Latvian and Basque, and you can ignore product names, people, places and words in capitals.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose the language and pages.",
+      "Add words to ignore, such as names.",
+      "Review the misspelled words and suggestions."
+    ],
+    "features": [
+      "12 spell-check languages",
+      "Suggested corrections for every error",
+      "Ignore list, ALL-CAPS and capitalised words",
+      "Fix errors in place with Fix Spelling"
+    ],
+    "faq": [
+      {
+        "q": "Can I spell check a PDF?",
+        "a": "Yes. Upload it, pick the language and get a list of misspelled words with suggestions."
+      },
+      {
+        "q": "Which languages are supported?",
+        "a": "English, Spanish, French, German, Italian, Portuguese, Dutch, Russian, Arabic, Persian, Latvian and Basque."
+      },
+      {
+        "q": "Can I correct the mistakes automatically?",
+        "a": "Yes. Use Fix Spelling to apply corrections in the PDF while matching the original font."
+      }
+    ],
+    "keywords": [
+      "spell check pdf",
+      "pdf spelling checker",
+      "check spelling in pdf",
+      "pdf proofreading"
+    ],
+    "related": [
+      "spell-check-fix",
+      "find-replace",
+      "find",
+      "ai-rewrite"
+    ]
+  },
+  "spell-check-fix": {
+    "title": "Fix Spelling in PDF – Correct Typos in Place | AM PDF Editor",
+    "description": "Fix spelling mistakes in a PDF in place. Corrections match the font, size and colour of the original words, so the page still looks right. 7-day free trial.",
+    "h1": "Fix spelling mistakes in a PDF",
+    "intro": "Found typos with Spell Check? Fix them directly in the PDF instead of going back to the source file. Choose the corrections to apply and each word is replaced in place, matching the font, size and colour of the original text, so the document looks as if it was never wrong.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter or confirm the corrections to apply.",
+      "Click Fix and download the corrected PDF."
+    ],
+    "features": [
+      "Corrects words directly in the PDF",
+      "Matches original font, size and colour",
+      "Apply only the corrections you choose",
+      "No need for the original Word file"
+    ],
+    "faq": [
+      {
+        "q": "Can I fix a typo in a PDF without the original file?",
+        "a": "Yes. Apply the correction here and the word is replaced in the PDF itself."
+      },
+      {
+        "q": "Will the corrected word look different?",
+        "a": "It uses the same font, size and colour as the original word."
+      },
+      {
+        "q": "How do I find the mistakes first?",
+        "a": "Run Spell Check to get a list of misspelled words and suggestions."
+      }
+    ],
+    "keywords": [
+      "fix spelling in pdf",
+      "correct typo in pdf",
+      "pdf spelling correction"
+    ],
+    "related": [
+      "spell-check",
+      "find-replace",
+      "edit",
+      "fonts"
+    ]
+  }
+}

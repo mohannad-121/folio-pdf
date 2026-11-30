@@ -4,7 +4,7 @@
  * shade variables. Motion: staggered reveals; skipped under prefers-reduced-motion.
  */
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, ArrowUpRight, Check, Search, Star, WandSparkles, X } from 'lucide-react'
 import clsx from 'clsx'
@@ -31,6 +31,8 @@ function catLabel(t: TFunction, c: ToolCategory): string {
 
 type Filter = ToolCategory | 'all'
 
+const categoryPath = (f: Filter) => (f === 'all' ? '/' : `/category/${f}`)
+
 const POPULAR = ['merge', 'compress', 'pdf-to-word', 'edit', 'sign', 'ocr']
 
 const pal = (cat: ToolCategory): Palette => `cat-${cat}`
@@ -38,15 +40,17 @@ const pal = (cat: ToolCategory): Palette => `cat-${cat}`
 export default function Home() {
   const [q, setQ] = useState('')
   const reduce = useReducedMotion()
-  const [params, setParams] = useSearchParams()
-  const catParam = params.get('cat')
+  const [params] = useSearchParams()
+  // /category/:categoryId (crawlable) or the older /?cat=<id>.
+  const { categoryId } = useParams()
+  const catParam = categoryId ?? params.get('cat')
   const filter: Filter = CATEGORY_ORDER.includes(catParam as ToolCategory) ? (catParam as ToolCategory) : 'all'
   const catalogRef = useRef<HTMLDivElement>(null)
   const results = useMemo(() => searchTools(q), [q])
   const t = useT()
 
-  const setFilter = (f: Filter, scroll = false) => {
-    setParams(f === 'all' ? {} : { cat: f }, { replace: true, preventScrollReset: true })
+  /** Called as a category link is followed (the links navigate): bring the catalog into view. */
+  const setFilter = (_f: Filter, scroll = false) => {
     const el = catalogRef.current
     if (el && (scroll || el.getBoundingClientRect().top < 0)) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: reduce ? 'auto' : 'smooth' })
   }
@@ -192,8 +196,8 @@ function CategoryTile({ cat, onPick }: { cat: ToolCategory; onPick: () => void }
   const t = useT()
   return (
     <motion.li variants={reduce ? undefined : staggerItem} className="w-[calc(50%-0.375rem)] sm:w-[calc(25%-0.5625rem)] lg:w-[calc((100%-5*0.75rem)/6)] xl:w-[calc((100%-10*0.75rem)/11)]">
-      <button
-        type="button"
+      <Link
+        to={categoryPath(cat)}
         onClick={onPick}
         style={acc.style as CSSProperties}
         className={clsx(
@@ -206,7 +210,7 @@ function CategoryTile({ cat, onPick }: { cat: ToolCategory; onPick: () => void }
           <span className="block text-[13px] leading-tight font-semibold text-fg">{catLabel(t, cat)}</span>
           <span className={clsx('mt-1 block text-[11px] font-medium', acc.text)}>{t('home.toolsCount', { count })}</span>
         </span>
-      </button>
+      </Link>
     </motion.li>
   )
 }
@@ -228,9 +232,11 @@ function FilterBar({ filter, setFilter }: { filter: Filter; setFilter: (f: Filte
           const acc = it.id === 'all' ? null : categoryAccent(it.id)
           const palette: Palette = it.id === 'all' ? 'brand' : pal(it.id)
           return (
-            <button
+            <Link
               key={it.id}
-              type="button"
+              to={categoryPath(it.id)}
+              replace
+              preventScrollReset
               role="tab"
               aria-selected={active}
               onClick={(e) => {
@@ -244,7 +250,7 @@ function FilterBar({ filter, setFilter }: { filter: Filter; setFilter: (f: Filte
               <Icon3D icon={it.icon} palette={palette} size={24} className="relative" />
               <span className="relative">{it.label}</span>
               <span className={clsx('relative rounded-full px-1.5 text-[11px] tabular transition-colors', active ? 'bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]' : 'bg-surface-2 text-muted-2')}>{it.count}</span>
-            </button>
+            </Link>
           )
         })}
       </div>

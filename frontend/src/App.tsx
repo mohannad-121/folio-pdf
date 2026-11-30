@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import NotFound from './pages/NotFound'
 import { PLUGIN_ROUTES } from './lib/plugins'
 import { useLang } from './lib/i18n'
+import { useSeo } from './lib/seo'
 
 // Account / billing pages are split out of the main bundle.
 const Pricing = lazy(() => import('./pages/Pricing'))
@@ -30,11 +31,15 @@ function Lazy({ children }: { children: ReactNode }) {
 export default function App() {
   // Non-English dictionaries are separate chunks; hold the first paint until the active one is in.
   const ready = useLang((s) => s.ready)
+  // Title, description, canonical and robots follow the route (lib/seo).
+  useSeo()
   if (!ready) return null
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        {/* /category/:categoryId is the home catalog filtered to one category (crawlable per category). */}
+        <Route path="category/:categoryId" element={<Home />} />
         {/* /view/:fileId opens the full viewer/editor for an uploaded file */}
         <Route path="view/:fileId?" element={<Lazy><ViewerPage /></Lazy>} />
         {/* /tools/:toolId renders a tool page driven by the catalog in lib/tools.ts */}

@@ -1,0 +1,366 @@
+{
+  "home": {
+    "title": "Online PDF Editor, Converter & Tools | AM PDF Editor",
+    "description": "Every PDF tool in one place: merge, split, compress, convert, edit, sign, OCR and protect PDFs online or offline on desktop. Start free, no watermark.",
+    "h1": "Every PDF tool in one place",
+    "intro": "AM PDF Editor brings more than 200 PDF tools together in one app. Merge, split and compress PDFs, convert them to and from Word, Excel, PowerPoint and images, edit text, fill and sign forms, run OCR on scans and protect sensitive documents. Use it in your browser or install the desktop app for Windows, macOS and Linux that also works offline.",
+    "sections": [
+      {
+        "heading": "Start free, upgrade when you need more",
+        "body": "Everyday essentials such as merging, splitting, rotating, reordering pages, light compression and PDF to text are free, with no account needed. Plus, Pro and Max unlock the converters, the full editor, OCR, redaction, digital signatures, bigger files and batch processing, and every paid plan starts with a 7-day free trial."
+      },
+      {
+        "heading": "Your files stay private",
+        "body": "On the hosted site, files are processed only to run the tool you choose, are never shared or used for training, and are deleted automatically within 24 hours. The desktop app runs the PDF engine on your own computer, so documents never leave it."
+      },
+      {
+        "heading": "No watermarks, in your language",
+        "body": "Results never carry a watermark or branding. The interface is available in English, Arabic, Spanish, French, German and Portuguese, including full right-to-left support for Arabic."
+      },
+      {
+        "heading": "From quick fixes to professional work",
+        "body": "Beyond the basics you will find e-signature requests, form design, comparison of document versions, accessibility checks and fixes, print-production preflight, PDF/A and PDF/X conversion, Bates numbering, a document library, sharing and AI tools that summarise, translate and answer questions about your PDFs."
+      }
+    ],
+    "faq": [
+      {
+        "q": "Is AM PDF Editor free?",
+        "a": "Yes, the Free plan includes everyday tools like merge, split, rotate, organize pages, light compression and PDF to text, with 5 tasks a day and files up to 10 MB. Paid plans start at $5 a month and include a 7-day free trial."
+      },
+      {
+        "q": "Do I need to create an account?",
+        "a": "Not for the free tools. You need an account to start a trial or a paid plan, and to use features such as the document library."
+      },
+      {
+        "q": "Are my files safe?",
+        "a": "Files are processed only to run the tool you chose, never shared or used for training, and deleted automatically within 24 hours. You can delete them sooner yourself."
+      },
+      {
+        "q": "Does AM PDF Editor add a watermark?",
+        "a": "No. Your documents never get a watermark, on any plan."
+      },
+      {
+        "q": "Can I use it offline?",
+        "a": "Yes. The desktop app for Windows, macOS and Linux includes the PDF engine and works without an internet connection."
+      },
+      {
+        "q": "Can I edit the text in a PDF?",
+        "a": "Yes. Edit PDF lets you change existing text, add text and images, draw, highlight and add links. Annotating is free; editing content is part of Plus."
+      },
+      {
+        "q": "Which languages does the app support?",
+        "a": "The interface is available in English, Arabic, Spanish, French, German and Portuguese."
+      }
+    ]
+  },
+  "pricing": {
+    "title": "Pricing – Free, Plus, Pro & Max Plans | AM PDF Editor",
+    "description": "Compare AM PDF Editor plans: Free at $0, Plus at $5/month, Pro at $12/month and Max at $24/month, with lower yearly prices and a 7-day free trial on paid plans.",
+    "h1": "Simple pricing for every PDF need",
+    "intro": "Start with the essentials for free and upgrade only when you need converters, OCR, redaction or bigger files. Plus costs $5 a month or $48 a year, Pro $12 a month or $108 a year, and Max $24 a month or $216 a year. Every paid plan starts with a 7-day free trial, and you can cancel anytime in two clicks.",
+    "sections": [
+      {
+        "heading": "Free – $0",
+        "body": "View, annotate and highlight PDFs; merge, split, rotate, reorder, extract and delete pages; convert PDF to text and Markdown or text to PDF; light compression, word count and the document inspector. Includes 5 tasks a day, files up to 10 MB and up to 3 files per merge. No credit card required."
+      },
+      {
+        "heading": "Plus – $5/month or $48/year",
+        "body": "Everything in Free with unlimited daily tasks. The full editor, Word, Excel, PowerPoint, HTML and images to PDF and back, strong compression, repair, flatten and grayscale, watermarks, page numbers, headers and footers, password protection, unlock and sanitize, form filling and signatures. Files up to 50 MB."
+      },
+      {
+        "heading": "Pro – $12/month or $108/year",
+        "body": "Everything in Plus, plus OCR in dozens of languages, true redaction, certificate-based digital signatures, PDF/A archiving, document comparison, accessibility checks, form building with data export and import, and batch processing. Files up to 200 MB."
+      },
+      {
+        "heading": "Max – $24/month or $216/year",
+        "body": "Everything in Pro, plus REST API access with personal API keys, files up to 1 GB, a priority processing queue, priority email support and 5 team seats."
+      }
+    ],
+    "faq": [
+      {
+        "q": "How does the 7-day free trial work?",
+        "a": "Pick Plus, Pro or Max and add a payment method at checkout. You get the full plan right away and are not charged for 7 days. Cancel at any time during the trial and you pay nothing."
+      },
+      {
+        "q": "What happens when the trial ends?",
+        "a": "If you keep the plan, your first payment is taken on day 8 and then renews monthly or yearly. If you cancel, your account moves back to the Free plan and nothing in your account is deleted."
+      },
+      {
+        "q": "Can I cancel or switch plans later?",
+        "a": "Yes, anytime from Account, Plan & billing. Upgrades apply immediately and are prorated. Cancelling keeps your plan until the end of the period you already paid for."
+      },
+      {
+        "q": "How much do I save with yearly billing?",
+        "a": "Yearly billing saves 20% on Plus and 25% on Pro and Max compared with paying monthly."
+      },
+      {
+        "q": "What are the limits of the Free plan?",
+        "a": "The Free plan allows 5 tasks a day, files up to 10 MB and up to 3 files per merge. Paid plans remove the daily cap and raise the file size limit to 50 MB, 200 MB or 1 GB."
+      },
+      {
+        "q": "Which payment methods do you accept?",
+        "a": "Checkout is run by Paddle and supports major credit and debit cards, PayPal, Apple Pay and Google Pay, plus local methods in many countries. Paddle also handles VAT and sales tax and emails an invoice for every payment."
+      },
+      {
+        "q": "Do you offer refunds?",
+        "a": "Yes. If something is not right, contact us within 14 days of a charge and we will refund it. Trials are free, so you are never charged before day 8."
+      },
+      {
+        "q": "What happens to my files?",
+        "a": "Files are processed only to run the tool you chose, never shared or used for training, and deleted automatically within 24 hours."
+      }
+    ]
+  },
+  "tools": {
+    "title": "All PDF Tools – Convert, Edit, Sign & More | AM PDF Editor",
+    "description": "Browse every AM PDF Editor tool by category: organize, convert, edit, sign, optimize, secure, review, print and automate PDFs. Over 200 tools in one place.",
+    "h1": "All PDF tools",
+    "intro": "Find the right tool for any PDF task. More than 200 tools are grouped into eleven categories, from everyday jobs like merging, compressing and converting to Word, to professional work such as redaction, digital signatures, accessibility fixes and print preflight. Each tool runs in your browser and in the desktop app, and never adds a watermark.",
+    "sections": [
+      {
+        "heading": "The most popular tools",
+        "body": "Merge PDF, Split PDF, Compress PDF, PDF to Word, Word to PDF, JPG to PDF, PDF to JPG, Edit PDF, Sign PDF, Protect PDF and OCR PDF cover most everyday needs."
+      },
+      {
+        "heading": "Free tools and paid plans",
+        "body": "Merging, splitting, rotating, organizing, extracting and deleting pages, light compression, PDF to text and text to PDF are free. Other tools are part of Plus, Pro or Max, each with a 7-day free trial."
+      },
+      {
+        "heading": "Built for privacy",
+        "body": "Files uploaded to the hosted site are deleted automatically within 24 hours. The desktop app for Windows, macOS and Linux processes everything locally and works offline."
+      }
+    ]
+  },
+  "category": {
+    "organize": {
+      "title": "Organize PDF – Merge, Split, Rotate Pages | AM PDF Editor",
+      "description": "Organize PDF files and pages: merge PDFs, split documents, rotate, reorder, extract, insert or delete pages, crop and resize, and build PDF Portfolios.",
+      "h1": "Organize PDF files and pages",
+      "intro": "Put your PDFs in order. Combine several files into one, split a long document into parts, rotate sideways pages, drag pages into a new order, pull out the pages you need or delete the ones you do not. You can also crop margins, resize pages to A4 or Letter and bundle different files into a PDF Portfolio.",
+      "sections": [
+        {
+          "heading": "Free page tools",
+          "body": "Merge, Split, Organize Pages, Rotate, Extract Pages and Delete Pages are all included in the Free plan, with no watermark and no account needed."
+        },
+        {
+          "heading": "More control on Plus",
+          "body": "Insert pages or blanks at any position, crop and auto-trim margins, resize pages, and create and manage PDF Portfolios with folders, descriptions and a cover sheet."
+        }
+      ],
+      "faq": [
+        {
+          "q": "How do I combine PDF files?",
+          "a": "Use Merge PDF: upload the files, drag them into order and click Merge. It is free for up to 3 files at a time."
+        },
+        {
+          "q": "How do I separate pages of a PDF?",
+          "a": "Use Split PDF to cut by ranges, every N pages or by bookmarks, or Extract Pages to save selected pages as a new PDF."
+        }
+      ]
+    },
+    "convert-to": {
+      "title": "Convert to PDF – Word, Excel, JPG to PDF | AM PDF Editor",
+      "description": "Convert files to PDF: Word, Excel, PowerPoint, JPG and other images, HTML and web pages, text, XPS and PostScript, plus phone scans and ready-made templates.",
+      "h1": "Convert files to PDF",
+      "intro": "Turn almost any file into a PDF that looks the same everywhere. Convert Word documents, Excel spreadsheets and PowerPoint slides, combine JPG, PNG or HEIC photos into one PDF, save web pages, and turn paper documents into searchable PDFs with your phone camera. You can also start from a blank page, a template or your clipboard.",
+      "sections": [
+        {
+          "heading": "Office documents and images",
+          "body": "Word, Excel and PowerPoint conversions keep fonts, tables and layout, turn headings, sheets or slide titles into bookmarks, and can produce tagged or PDF/A files. Images become one page each."
+        },
+        {
+          "heading": "Scans, web pages and more",
+          "body": "Scan with your phone camera, capture a website a few links deep, convert XPS and PostScript files, or generate a batch of documents from a Word template and your data."
+        },
+        {
+          "heading": "What is free",
+          "body": "Text and Markdown to PDF, Blank PDF and Clipboard to PDF are free. Office, image and web conversions are part of Plus, and scanning with OCR and document generation are part of Pro, each with a 7-day free trial."
+        }
+      ]
+    },
+    "convert-from": {
+      "title": "Convert from PDF – PDF to Word, Excel, JPG | AM PDF Editor",
+      "description": "Convert PDFs to editable Word, Excel and PowerPoint files, JPG and PNG images, HTML, plain text or Markdown, and the PDF/A, PDF/X and PDF/E standards.",
+      "h1": "Convert PDF to other formats",
+      "intro": "Get your content out of a PDF in the format you need. Convert a PDF to an editable Word document, pull tables into Excel, turn pages into PowerPoint slides, export JPG or PNG images, or extract plain text. For archiving and printing, convert to the PDF/A, PDF/X and PDF/E standards.",
+      "sections": [
+        {
+          "heading": "Editable documents",
+          "body": "PDF to Word keeps paragraphs, tables and images so you can edit instead of retyping. PDF to Excel puts each detected table on its own sheet, and PDF to PowerPoint makes one slide per page."
+        },
+        {
+          "heading": "Images, text and web",
+          "body": "Export pages as JPG, PNG, WebP or TIFF at up to 600 DPI, or extract the original embedded images. PDF to Text is free and also outputs Markdown or JSON with positions."
+        },
+        {
+          "heading": "Archive and print standards",
+          "body": "Create PDF/A for long-term archiving, PDF/X for print shops, or PDF/E for engineering documents."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Can I convert a scanned PDF to Word?",
+          "a": "Run OCR PDF first to recognize the text, then convert the result to Word."
+        }
+      ]
+    },
+    "edit": {
+      "title": "Edit PDF Online – Text, Images & Watermarks | AM PDF Editor",
+      "description": "Edit PDF files online: change text, add images and links, highlight and comment, add watermarks, page numbers, headers and footers, bookmarks and metadata.",
+      "h1": "Edit PDF files",
+      "intro": "Change a PDF without going back to the original file. Edit existing text, add new text and images, draw and highlight, insert links, and find and replace words across the document. Add watermarks, page numbers, headers and footers or backgrounds to every page, and manage bookmarks, metadata, attachments, layers and multimedia.",
+      "sections": [
+        {
+          "heading": "Annotate for free, edit on Plus",
+          "body": "Highlighting, underlining, drawing, shapes and sticky notes are free in the viewer. Editing existing text, adding images and links, and page-wide tools such as watermarks and page numbers are part of Plus, with a 7-day free trial."
+        },
+        {
+          "heading": "Document structure",
+          "body": "Edit bookmarks, page labels and named destinations, change the title and author, attach files, add video or sound, run a spell check and work with layers."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Can I edit the existing text in a PDF?",
+          "a": "Yes. Edit PDF lets you change existing text, keeping the document's font where possible, and edit whole paragraphs."
+        },
+        {
+          "q": "How do I add a watermark to a PDF?",
+          "a": "Use Add Watermark to place text or an image over or under every page."
+        }
+      ]
+    },
+    "forms-sign": {
+      "title": "Fill & Sign PDF – Forms and E-Signatures | AM PDF Editor",
+      "description": "Fill in and create PDF forms, sign PDFs with a drawn, typed or uploaded signature, add certificate-based digital signatures and send documents for e-signature.",
+      "h1": "Fill, create and sign PDF forms",
+      "intro": "Complete paperwork without printing it. Fill in interactive forms, or turn any PDF into a fillable form with text fields, checkboxes, dropdowns and signature fields. Sign with a drawn, typed or uploaded signature, stamp pages, add certificate-based digital signatures and timestamps, or send documents to others for electronic signature.",
+      "sections": [
+        {
+          "heading": "Forms",
+          "body": "Fill forms, add fields, auto-detect fields on scanned forms, set formats, calculations and tab order, and export or import form data as JSON, CSV, FDF, XFDF or XML."
+        },
+        {
+          "heading": "Signatures",
+          "body": "Sign PDF and Stamp PDF are part of Plus. Pro adds PKCS#12 digital signatures, certification, timestamps, long-term validation and signature verification details."
+        },
+        {
+          "heading": "E-signature requests",
+          "body": "Send documents for signature with signing order, roles, reminders and an audit trail, and reuse signing templates, bulk send and public signing web forms."
+        }
+      ]
+    },
+    "optimize": {
+      "title": "Optimize PDF – Compress, OCR, Repair PDFs | AM PDF Editor",
+      "description": "Optimize PDF files: compress to reduce file size, make scans searchable with OCR, repair damaged PDFs, flatten forms, convert to grayscale and clean up scans.",
+      "h1": "Optimize PDF files",
+      "intro": "Make PDFs smaller, searchable and reliable. Compress files for email and uploads, run OCR so scanned pages can be searched and copied, repair documents that will not open, flatten forms and annotations, and convert to grayscale for printing. Scan clean-up tools straighten, crop and whiten pages and check OCR quality.",
+      "sections": [
+        {
+          "heading": "Compress PDF",
+          "body": "Four compression levels range from best quality to smallest file. Low compression is free; Medium, High and Extreme are part of Plus. For full control, the Pro PDF Optimizer lets you tune every setting."
+        },
+        {
+          "heading": "OCR and scans",
+          "body": "OCR PDF recognizes text in many languages and keeps the original look. Enhance Scans removes shadows and specks, and the OCR Quality Report shows which pages need attention."
+        }
+      ],
+      "faq": [
+        {
+          "q": "How do I make a PDF smaller?",
+          "a": "Use Compress PDF and choose a level. Use Audit Space Usage, which is free, to see what makes the file large."
+        }
+      ]
+    },
+    "security": {
+      "title": "PDF Security – Protect, Unlock & Redact PDF | AM PDF Editor",
+      "description": "Secure your PDFs: add AES-256 password protection and permissions, unlock your own files, permanently redact sensitive data and remove hidden metadata.",
+      "h1": "Protect and secure PDFs",
+      "intro": "Keep confidential documents under control. Password protect PDFs with AES-256 encryption and restrict printing, copying and editing, or encrypt them for specific people's certificates. Remove passwords from your own files, permanently redact names, numbers and regions, and strip hidden metadata, scripts and attachments before sharing.",
+      "sections": [
+        {
+          "heading": "Passwords and permissions",
+          "body": "Protect PDF, Unlock PDF and Sanitize PDF are part of Plus. Save reusable security policies so every document is protected the same way."
+        },
+        {
+          "heading": "True redaction",
+          "body": "Redaction tools in Pro remove the content underneath, not just cover it. Search words and patterns, review marks before applying them, label boxes with FOIA or GDPR codes, keep a redaction log, or let AI find sensitive passages for you to review."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Can I remove a password from a PDF?",
+          "a": "Yes, from PDFs you own. Enter the current password in Unlock PDF to get an unencrypted copy."
+        }
+      ]
+    },
+    "review": {
+      "title": "Review PDFs – View, Annotate & Compare | AM PDF Editor",
+      "description": "Review PDFs: view, annotate and comment, compare two versions, inspect fonts and hidden content, count words, and check and fix accessibility issues.",
+      "h1": "Review and compare PDFs",
+      "intro": "Read, check and discuss documents in one place. View and annotate any PDF with highlights, drawings and comments, compare two versions to find text and visual changes, and inspect fonts, images and hidden content. Accessibility tools audit and fix tags, reading order, alt text and tables, and check PDF/A, PDF/UA and other standards.",
+      "sections": [
+        {
+          "heading": "Free review tools",
+          "body": "View & Annotate, Inspect PDF and Word Count are included in the Free plan."
+        },
+        {
+          "heading": "Compare and comments",
+          "body": "Compare PDFs finds text and visual differences between versions. Comment tools list, summarize, export, import and migrate review comments."
+        },
+        {
+          "heading": "Accessibility",
+          "body": "Run an accessibility check, auto-tag documents, fix reading order, add alt text and table headers, and declare PDF/UA conformance."
+        }
+      ]
+    },
+    "production": {
+      "title": "PDF Print Production – Preflight & PDF/X | AM PDF Editor",
+      "description": "Print production tools for PDF: preflight with fixups, output preview and separations, ink manager, page boxes, printer's marks, PDF/X and Bates numbering.",
+      "h1": "Print production tools",
+      "intro": "Prepare PDFs for professional printing and legal production. Preflight files against profiles and apply fixups, preview separations and ink coverage, manage and convert spot colours, set trim and bleed boxes, add printer's marks, flatten transparency and fix hairlines. Legal teams can add, search and remove Bates numbers.",
+      "sections": [
+        {
+          "heading": "Preflight and colour",
+          "body": "Run preflight with built-in or custom profiles, fix problems automatically, convert colours, set an output intent and create PDF/X files."
+        },
+        {
+          "heading": "Prepare for press",
+          "body": "Set page boxes, add crop and bleed marks, tile large pages for poster printing, print separations and print with comments."
+        }
+      ]
+    },
+    "collaborate": {
+      "title": "Share & Collaborate on PDFs | AM PDF Editor",
+      "description": "Share PDFs with secure links, run shared reviews, keep files in a document library, open and save to cloud storage, and manage your team in one admin console.",
+      "h1": "Share and collaborate on PDFs",
+      "intro": "Work on documents together. Share a PDF through a link with a password, expiry date and invited reviewers, collect comments in a shared review, and keep versions in your document library. Open files from and save them to Google Drive, Dropbox, OneDrive or Box, and manage members, roles and sign-in for your team.",
+      "sections": [
+        {
+          "heading": "Share and review",
+          "body": "Share links can require a password and expire automatically. Shared reviews gather everyone's comments on the same document."
+        },
+        {
+          "heading": "Library and cloud",
+          "body": "The document library keeps folders, tags and versions. Cloud connectors let you import from and save back to your cloud storage."
+        }
+      ]
+    },
+    "automate": {
+      "title": "Automate PDFs & AI – Summarize, Translate | AM PDF Editor",
+      "description": "Automate PDF work and use AI: summarize, translate and ask questions about PDFs, run multi-step actions, extract tables and structure, and search your library.",
+      "h1": "Automate PDF work with AI and actions",
+      "intro": "Let the software do the repetitive parts. Ask the AI Assistant questions about a document and get answers with citations, summarize or translate PDFs, and turn them into slides or audio overviews. Build multi-step actions that run on many files, extract tables, figures and structure as data, and manage document JavaScript.",
+      "sections": [
+        {
+          "heading": "AI tools",
+          "body": "The AI Assistant, summaries, writing help, translation, PDF to presentation and audio overviews are part of the Pro plan, with a 7-day free trial."
+        },
+        {
+          "heading": "Actions and extraction",
+          "body": "The Action Wizard chains tools into reusable workflows. Extraction tools export tables, figures, text with positions and document structure for other programs."
+        }
+      ]
+    }
+  }
+}

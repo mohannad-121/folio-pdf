@@ -6,6 +6,10 @@ import tailwindcss from '@tailwindcss/vite'
 
 const SRC = join(import.meta.dirname, 'src')
 
+// The public site origin (canonical URLs) is configured once, as SITE_URL; the app reads it as
+// VITE_SITE_URL (lib/seo.ts) and falls back to its own origin when unset.
+if (process.env.SITE_URL && !process.env.VITE_SITE_URL) process.env.VITE_SITE_URL = process.env.SITE_URL
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name)

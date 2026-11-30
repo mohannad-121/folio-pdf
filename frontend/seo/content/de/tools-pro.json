@@ -1,0 +1,3681 @@
+{
+  "compare": {
+    "title": "PDF vergleichen – Unterschiede finden | AM PDF Editor",
+    "description": "Zwei PDF-Dateien vergleichen und jeden Text- und visuellen Unterschied im Bericht sehen: Gelöschtes rot, Eingefügtes grün. 7 Tage kostenlos testen.",
+    "h1": "Zwei PDF-Dateien vergleichen",
+    "intro": "Vergleichen Sie zwei PDF-Dateien, um genau zu sehen, was sich zwischen Versionen eines Vertrags, Berichts oder einer Zeichnung geändert hat. Das Tool prüft den Text Wort für Wort, kann die Seiten auch visuell vergleichen und erstellt einen Bericht nebeneinander, der entfernten Text rot und hinzugefügten grün markiert – so prüfen Sie einen neuen Entwurf in Minuten, statt ihn zweimal zu lesen.",
+    "steps": [
+      "Laden Sie das Original-PDF und das überarbeitete PDF hoch.",
+      "Wählen Sie einen Textvergleich, einen visuellen Vergleich oder beides.",
+      "Klicken Sie auf „Vergleichen“ und sehen Sie sich die Übersicht der geänderten Seiten an.",
+      "Laden Sie den Unterschiedsbericht herunter."
+    ],
+    "features": [
+      "Textvergleich auf Wortebene: eingefügt, gelöscht, ersetzt",
+      "Optionaler visueller Vergleich, der geänderte Bereiche markiert",
+      "PDF-Bericht nebeneinander mit roten und grünen Markierungen",
+      "Übersicht geänderter Seiten und zusätzlicher Seiten in beiden Dateien"
+    ],
+    "faq": [
+      {
+        "q": "Wie vergleiche ich zwei PDF-Dateien auf Unterschiede?",
+        "a": "Laden Sie alte und neue Version hoch, wählen Sie Text, visuell oder beides und klicken Sie auf „Vergleichen“. Sie erhalten eine Übersicht der Änderungen und einen PDF-Bericht mit Markierungen."
+      },
+      {
+        "q": "Findet es Änderungen in gescannten PDFs?",
+        "a": "Der visuelle Vergleich vergleicht gerenderte Seiten und markiert geänderte Bereiche auch ohne Textebene. Für Ergebnisse auf Wortebene führen Sie bei Scans zuerst OCR für beide Dateien aus."
+      },
+      {
+        "q": "Ist das Vergleichen von PDFs kostenlos?",
+        "a": "Der PDF-Vergleich gehört zum Pro-Tarif. Sie können ihn während der 7-tägigen kostenlosen Testphase nutzen."
+      }
+    ],
+    "keywords": [
+      "pdf vergleichen",
+      "zwei pdf dateien vergleichen",
+      "pdf unterschiede finden",
+      "pdf vergleich online",
+      "pdf diff"
+    ],
+    "related": [
+      "compare-pro",
+      "compare-annotate",
+      "revision-diff",
+      "ocr"
+    ]
+  },
+  "view": {
+    "title": "PDF Viewer online kostenlos – ansehen & kommentieren",
+    "description": "Öffnen Sie jedes PDF im Browser zum Lesen, Durchsuchen, Markieren, Kommentieren und Zeichnen. Kostenlos, ohne Wasserzeichen und ohne Installation.",
+    "h1": "PDF online ansehen und kommentieren",
+    "intro": "Öffnen Sie ein PDF im Browser, um es zu lesen, seinen Text zu durchsuchen und es zu kommentieren. Markieren Sie Passagen, fügen Sie Notizen hinzu und zeichnen Sie frei auf jeder Seite, dann speichern Sie das kommentierte PDF. Dieser kostenlose PDF-Viewer eignet sich für schnelle Durchsichten, zum Lernen und für Feedback und läuft auch in der Desktop-App für Windows, macOS und Linux.",
+    "steps": [
+      "Laden Sie Ihr PDF hoch oder ziehen Sie es hinein, um es im Viewer zu öffnen.",
+      "Suchen, markieren, kommentieren oder zeichnen Sie, wo nötig.",
+      "Speichern Sie das kommentierte PDF und laden Sie es herunter."
+    ],
+    "features": [
+      "PDFs direkt im Browser lesen und durchsuchen",
+      "Text markieren, Kommentare hinzufügen und auf Seiten zeichnen",
+      "Kostenlos, ohne Wasserzeichen in Ihrer Datei",
+      "Auch als Desktop-App verfügbar, die offline funktioniert"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich ein PDF online kostenlos kommentieren?",
+        "a": "Ja. Der Viewer ist kostenlos: Sie können markieren, kommentieren und zeichnen und das Ergebnis ohne Wasserzeichen herunterladen."
+      },
+      {
+        "q": "Muss ich etwas installieren, um ein PDF anzusehen?",
+        "a": "Nein. Der Viewer läuft im Browser. Wenn Sie lieber offline arbeiten, gibt es auch eine Desktop-App für Windows, macOS und Linux."
+      },
+      {
+        "q": "Was passiert mit meiner hochgeladenen Datei?",
+        "a": "Auf der Website werden hochgeladene Dateien nach 24 Stunden automatisch gelöscht."
+      }
+    ],
+    "keywords": [
+      "pdf viewer online",
+      "pdf kommentieren",
+      "pdf markieren",
+      "pdf online ansehen",
+      "pdf reader kostenlos"
+    ],
+    "related": [
+      "edit",
+      "add-comment",
+      "list-comments",
+      "share"
+    ]
+  },
+  "accessibility": {
+    "title": "PDF Barrierefreiheit prüfen – online | AM PDF Editor",
+    "description": "Prüfen Sie die Barrierefreiheit eines PDFs: Tags, Sprache, Titel, Alternativtext, Lesereihenfolge und Scans – mit Bewertung und Ergebnisliste.",
+    "h1": "PDF-Barrierefreiheit prüfen",
+    "intro": "Prüfen Sie vor der Veröffentlichung, ob ein PDF für Screenreader-Nutzer zugänglich ist. Die Prüfung umfasst Tags, Dokumentsprache und Titel, Alternativtext für Bilder, Lesereihenfolge, Linktexte, Beschreibungen von Formularfeldern, Lesezeichen und gescannte Seiten ohne Text und liefert eine Bewertung sowie für jeden Punkt „bestanden“, „Warnung“ oder „nicht bestanden“ – so wissen Sie, was zu beheben ist.",
+    "steps": [
+      "Laden Sie das zu prüfende PDF hoch.",
+      "Starten Sie die Barrierefreiheitsprüfung.",
+      "Sehen Sie sich die Bewertung und jedes Ergebnis an.",
+      "Beheben Sie die Probleme mit den Barrierefreiheits-Tools und prüfen Sie erneut."
+    ],
+    "features": [
+      "Prüft Tags, Sprache, Titel, Alternativtext und Lesereihenfolge",
+      "Markiert gescannte Seiten ohne Textebene",
+      "Gesamtbewertung plus klares Ergebnis für jede Prüfung",
+      "Ergänzt Auto-Tagging und Alternativtext-Tools zur Behebung"
+    ],
+    "faq": [
+      {
+        "q": "Wie prüfe ich, ob ein PDF barrierefrei ist?",
+        "a": "Laden Sie es hoch und starten Sie die Prüfung. Sie erhalten eine Bewertung und eine Liste von Prüfungen wie getaggtes PDF, Dokumentsprache, Alternativtext und Lesereihenfolge, jeweils als bestanden, Warnung oder nicht bestanden."
+      },
+      {
+        "q": "Wird der Farbkontrast geprüft?",
+        "a": "Nein. Der Farbkontrast wird als nicht automatisch geprüft aufgeführt; prüfen Sie ihn visuell oder mit einem speziellen Kontrast-Tool."
+      },
+      {
+        "q": "Kann es die gefundenen Probleme beheben?",
+        "a": "Die Prüfung meldet Probleme. Zum Beheben nutzen Sie Auto-Tagging, Alternativtext hinzufügen, Lesereihenfolge korrigieren und Barrierefreiheits-Eigenschaften."
+      },
+      {
+        "q": "Ist die Barrierefreiheitsprüfung kostenlos?",
+        "a": "Sie gehört zum Pro-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf barrierefreiheit prüfen",
+      "barrierefreies pdf",
+      "pdf/ua prüfen",
+      "pdf barrierefreiheit test",
+      "bitv pdf prüfen"
+    ],
+    "related": [
+      "a11y-autotag",
+      "a11y-alt-text",
+      "check-standards",
+      "declare-pdfua"
+    ]
+  },
+  "inspect": {
+    "title": "PDF untersuchen – Schriften, Bilder & Metadaten | AM PDF Editor",
+    "description": "PDF kostenlos untersuchen: Schriften (eingebettet oder nicht), Bilder, Metadaten, Seitengrößen, Anhänge, JavaScript und Verschlüsselung in einem Bericht.",
+    "h1": "Eine PDF-Datei untersuchen",
+    "intro": "Schauen Sie in ein PDF hinein und sehen Sie, woraus es besteht. Der Inspektor listet jede Schrift und ob sie eingebettet oder als Teilmenge vorliegt, jedes Bild mit Größe und Farbraum, Metadaten, Seitengrößen, Anhänge, Links und Formularfelder und markiert versteckte Risiken wie JavaScript oder Verschlüsselung. Ein kostenloser, schneller Weg, eine Datei vor dem Drucken oder Teilen zu prüfen.",
+    "steps": [
+      "Laden Sie das zu untersuchende PDF hoch.",
+      "Starten Sie die Untersuchung.",
+      "Sehen Sie sich Schriften, Bilder, Seiten, Metadaten und Berechtigungen an."
+    ],
+    "features": [
+      "Schriftliste mit Status eingebettet und Teilmenge",
+      "Bilder mit Abmessungen, Farbraum und Größe",
+      "Metadaten, PDF-Version, Berechtigungen und Verschlüsselung",
+      "Erkennt JavaScript, Anhänge und Formularfelder"
+    ],
+    "faq": [
+      {
+        "q": "Wie sehe ich, welche Schriften in einem PDF verwendet werden?",
+        "a": "Laden Sie das PDF in „PDF untersuchen“ hoch. Es listet jede Schrift mit Typ, Kodierung und ob sie eingebettet oder als Teilmenge vorliegt."
+      },
+      {
+        "q": "Ist „PDF untersuchen“ kostenlos?",
+        "a": "Ja, das Untersuchen eines PDFs ist kostenlos und verändert Ihre Datei nicht, ein Wasserzeichen wird nicht hinzugefügt."
+      },
+      {
+        "q": "Zeigt es, ob ein PDF JavaScript enthält?",
+        "a": "Ja. Der Bericht zeigt, ob das Dokument JavaScript enthält, sowie Verschlüsselung und Berechtigungen."
+      }
+    ],
+    "keywords": [
+      "pdf untersuchen",
+      "pdf schriften prüfen",
+      "schriften in pdf anzeigen",
+      "pdf metadaten anzeigen",
+      "pdf bilder prüfen"
+    ],
+    "related": [
+      "pdf-info",
+      "object-inspector",
+      "metadata",
+      "sanitize"
+    ]
+  },
+  "word-count": {
+    "title": "Wörter im PDF zählen – kostenlos | AM PDF Editor",
+    "description": "Zählen Sie Wörter in einem PDF kostenlos: Wörter, Zeichen mit und ohne Leerzeichen, Zeilen und Seiten, dazu eine Aufschlüsselung pro Seite. Ohne Anmeldung.",
+    "h1": "Wörter in einem PDF zählen",
+    "intro": "Finden Sie heraus, wie viele Wörter ein PDF enthält, ohne den Text in ein anderes Programm zu kopieren. Der Wortzähler liest den Text jeder Seite und liefert die Gesamtzahl der Wörter, Zeichen mit und ohne Leerzeichen, Zeilen und Seiten sowie eine Aufschlüsselung pro Seite. Praktisch für Übersetzer, Studierende und Autoren, die eine genaue Zählung für ein Angebot oder eine Vorgabe brauchen.",
+    "steps": [
+      "Laden Sie Ihr PDF hoch.",
+      "Starten Sie die Wortzählung.",
+      "Lesen Sie die Summen und die Aufschlüsselung pro Seite."
+    ],
+    "features": [
+      "Gesamtzahl der Wörter, Zeichen und Zeilen",
+      "Zeichen mit und ohne Leerzeichen",
+      "Aufschlüsselung jeder Zählung pro Seite",
+      "Kostenlos, Ihre Datei bleibt unverändert"
+    ],
+    "faq": [
+      {
+        "q": "Wie zähle ich die Wörter in einem PDF?",
+        "a": "Laden Sie das PDF hoch und starten Sie die Wortzählung. Sie erhalten die Summen für Wörter, Zeichen, Zeilen und Seiten sowie die Werte für jede Seite."
+      },
+      {
+        "q": "Werden Wörter in gescannten PDFs gezählt?",
+        "a": "Gezählt wird der Text, der in der Datei vorhanden ist. Führen Sie bei einem gescannten PDF zuerst OCR aus, damit die Seiten eine Textebene haben."
+      },
+      {
+        "q": "Ist der PDF-Wortzähler kostenlos?",
+        "a": "Ja, die Wortzählung ist ein kostenloses Tool."
+      }
+    ],
+    "keywords": [
+      "wörter in pdf zählen",
+      "pdf wortzähler",
+      "pdf zeichen zählen",
+      "wortanzahl pdf"
+    ],
+    "related": [
+      "ocr",
+      "pdf-to-text",
+      "inspect",
+      "find"
+    ]
+  },
+  "a11y-autotag": {
+    "title": "PDF automatisch taggen – barrierefrei machen | AM PDF Editor",
+    "description": "PDF automatisch für Barrierefreiheit taggen: Überschriften, Absätze, Listen, Tabellen, Abbildungen und Links für Screenreader – Layout bleibt unverändert.",
+    "h1": "PDF für Barrierefreiheit automatisch taggen",
+    "intro": "Machen Sie ein PDF ohne Tags für Screenreader lesbar. Das Auto-Tagging fügt einen Strukturbaum mit Überschriften, Absätzen, Listen, Tabellen, Abbildungen und Links hinzu, leitet die Lesereihenfolge aus dem Layout ab und kann wiederkehrende Kopf- und Fußzeilen als Artefakte kennzeichnen. Die Seite sieht danach genau gleich aus – der schnellste erste Schritt zu einem barrierefreien, PDF/UA-tauglichen Dokument.",
+    "steps": [
+      "Laden Sie das PDF ohne Tags hoch.",
+      "Legen Sie Sprache, Titel und Strategie für die Lesereihenfolge fest.",
+      "Wählen Sie, welche Elemente erkannt werden: Listen, Tabellen, Abbildungen.",
+      "Starten Sie das Auto-Tagging und laden Sie das getaggte PDF herunter."
+    ],
+    "features": [
+      "Erkennt Überschriften anhand der Schriftgröße sowie Listen und Tabellen",
+      "Lesereihenfolge nach Spalten, Zeilen oder Textfluss",
+      "Kennzeichnet Kopf- und Fußzeilen als Artefakte",
+      "Das visuelle Erscheinungsbild bleibt unberührt"
+    ],
+    "faq": [
+      {
+        "q": "Wie füge ich einem PDF Tags hinzu?",
+        "a": "Laden Sie das PDF hoch, wählen Sie Sprache und Lesereihenfolge und starten Sie das Auto-Tagging. Das Tool schreibt einen Tag-Baum mit Überschriften, Absätzen, Listen, Tabellen und Abbildungen."
+      },
+      {
+        "q": "Verändert das Auto-Tagging das Aussehen meines PDFs?",
+        "a": "Nein. Tags werden nur der Struktur hinzugefügt; der sichtbare Inhalt bleibt gleich."
+      },
+      {
+        "q": "Funktioniert das Auto-Tagging bei gescannten PDFs?",
+        "a": "Tags brauchen echten Text. Führen Sie bei einem gescannten PDF zuerst OCR aus und taggen Sie es dann."
+      },
+      {
+        "q": "Gibt es eine kostenlose Testphase?",
+        "a": "Auto-Tagging ist ein Pro-Tool und in der 7-tägigen kostenlosen Testphase enthalten."
+      }
+    ],
+    "keywords": [
+      "pdf automatisch taggen",
+      "pdf tags hinzufügen",
+      "pdf barrierefrei machen",
+      "pdf für screenreader",
+      "pdf/ua tagging"
+    ],
+    "related": [
+      "accessibility",
+      "a11y-alt-text",
+      "a11y-reading-order",
+      "ocr"
+    ]
+  },
+  "a11y-tags": {
+    "title": "PDF-Tag-Bericht – Tag-Baum anzeigen | AM PDF Editor",
+    "description": "Tag-Baum eines PDFs mit Typen, Alternativtext und Sprache anzeigen und sehen, wie viel Inhalt pro Seite noch ungetaggt ist – für gezielte Barrierefreiheit.",
+    "h1": "Den PDF-Tag-Baum anzeigen",
+    "intro": "Prüfen Sie, wie ein PDF getaggt ist, bevor Sie es korrigieren. Der Tag-Bericht zeigt den vollständigen Strukturbaum mit jedem Elementtyp, seinem Alternativtext und seiner Sprache und misst, wie viel Inhalt auf jeder Seite noch ungetaggt ist. Barrierefreiheits-Fachleute finden damit fehlende Abbildungen, fehlerhafte Überschriften und Lücken im Tagging, ohne einen schweren Desktop-Editor zu öffnen.",
+    "steps": [
+      "Laden Sie ein getaggtes oder teilweise getaggtes PDF hoch.",
+      "Wählen Sie, ob der Text jedes Tags einbezogen wird.",
+      "Erstellen Sie den Bericht und prüfen Sie Tag-Baum und ungetaggte Inhalte pro Seite."
+    ],
+    "features": [
+      "Vollständiger Tag-Baum mit Strukturtypen",
+      "Zeigt Alternativtext und Sprache jedes Tags",
+      "Ungetaggter Inhalt Seite für Seite gemessen",
+      "Optionale Textvorschau für jedes Tag"
+    ],
+    "faq": [
+      {
+        "q": "Wie sehe ich die Tags in einem PDF?",
+        "a": "Laden Sie das PDF in den Barrierefreiheits-Tag-Bericht hoch. Er listet den Tag-Baum mit Typen, Alternativtext und Sprache."
+      },
+      {
+        "q": "Wie finde ich ungetaggte Inhalte?",
+        "a": "Der Bericht zeigt für jede Seite, wie viel Inhalt von keinem Tag erfasst ist, sodass Sie wissen, wo Sie taggen oder Artefakte kennzeichnen müssen."
+      },
+      {
+        "q": "Welcher Tarif enthält den Tag-Bericht?",
+        "a": "Er gehört zum Pro-Tarif. Testen Sie ihn 7 Tage kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf tag baum",
+      "pdf tags anzeigen",
+      "pdf strukturtags",
+      "ungetaggter inhalt pdf"
+    ],
+    "related": [
+      "a11y-tags-edit",
+      "a11y-autotag",
+      "accessibility",
+      "a11y-artifacts"
+    ]
+  },
+  "a11y-alt-text": {
+    "title": "Alternativtext zu PDF-Bildern hinzufügen | AM PDF Editor",
+    "description": "Fügen Sie Bildern im PDF Alternativtext hinzu oder kennzeichnen Sie sie als dekorativ, damit Screenreader jede Abbildung beschreiben. 7 Tage kostenlos testen.",
+    "h1": "Alternativtext zu PDF-Bildern hinzufügen",
+    "intro": "Geben Sie jedem Bild in Ihrem PDF eine Textalternative, damit Screenreader-Nutzer wissen, was es zeigt. Geben Sie pro Abbildung eine Beschreibung ein oder kennzeichnen Sie rein dekorative Bilder, damit sie übersprungen werden. Das Tool kann auch Bilder taggen, die noch nicht im Strukturbaum sind. Fehlender Alternativtext ist einer der häufigsten Barrierefreiheitsfehler – hier beheben Sie ihn ohne erneuten Export.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Listen Sie bei Bedarf die Abbildungen mit dem Tool „Abbildungen auflisten“ auf.",
+      "Geben Sie pro Abbildung eine Zeile Alternativtext ein oder kennzeichnen Sie sie als dekorativ.",
+      "Wenden Sie die Änderungen an und laden Sie das aktualisierte PDF herunter."
+    ],
+    "features": [
+      "Alternativtext für alle Abbildungen in einem Durchgang",
+      "Dekorative Bilder kennzeichnen, damit sie übersprungen werden",
+      "Optional noch ungetaggte Bilder taggen",
+      "Arbeitet am vorhandenen PDF, kein erneuter Export nötig"
+    ],
+    "faq": [
+      {
+        "q": "Wie füge ich einem Bild im PDF Alternativtext hinzu?",
+        "a": "Laden Sie das PDF hoch, geben Sie der Reihe nach für jede Abbildung eine Zeile Alternativtext ein und wenden Sie sie an. Jedes Figure-Tag erhält seine Beschreibung."
+      },
+      {
+        "q": "Wie kennzeichne ich ein Bild als dekorativ?",
+        "a": "Kennzeichnen Sie die Abbildung als dekorativ, statt eine Beschreibung einzugeben, damit Screenreader sie überspringen."
+      },
+      {
+        "q": "Ist das Hinzufügen von Alternativtext kostenlos?",
+        "a": "Es ist ein Pro-Tool. Sie können es während der 7-tägigen kostenlosen Testphase nutzen."
+      }
+    ],
+    "keywords": [
+      "alternativtext pdf hinzufügen",
+      "pdf alt text",
+      "alternativtext pdf bilder",
+      "dekoratives bild pdf"
+    ],
+    "related": [
+      "a11y-figures",
+      "a11y-autotag",
+      "accessibility",
+      "a11y-link-alt"
+    ]
+  },
+  "a11y-figures": {
+    "title": "PDF-Abbildungen und Alternativtext auflisten | AM PDF Editor",
+    "description": "Alle Bilder und Figure-Tags eines PDFs mit Nummer, Seite, Position und aktuellem Alternativtext auflisten, optional mit Miniaturen – bereit zum Ergänzen.",
+    "h1": "Abbildungen und Alternativtext in einem PDF auflisten",
+    "intro": "Verschaffen Sie sich einen Überblick über alle Bilder in einem PDF, bevor Sie Alternativtext schreiben. Die Abbildungsliste nummeriert jedes Bild und Figure-Tag und zeigt Seite, Position und aktuellen Alternativtext – optional mit Miniaturen, damit Sie erkennen, was jedes Bild zeigt. Mit der Nummerierung füllen Sie die Beschreibungen anschließend im Tool „Alternativtext hinzufügen“ aus.",
+    "steps": [
+      "Laden Sie Ihr PDF hoch.",
+      "Wählen Sie, ob Miniaturen einbezogen werden.",
+      "Prüfen Sie die nummerierte Liste der Abbildungen und ihres Alternativtexts."
+    ],
+    "features": [
+      "Nummerierte Liste aller Abbildungen und Bilder",
+      "Seite und Position jeder Abbildung",
+      "Zeigt vorhandenen Alternativtext oder dass er fehlt",
+      "Optionale Miniaturen zur schnellen Zuordnung"
+    ],
+    "faq": [
+      {
+        "q": "Wie finde ich Bilder ohne Alternativtext in einem PDF?",
+        "a": "Erstellen Sie die Abbildungsliste. Jede Abbildung zeigt ihren aktuellen Alternativtext, sodass Bilder ohne Beschreibung sofort auffallen."
+      },
+      {
+        "q": "Kann ich eine Vorschau jedes Bildes sehen?",
+        "a": "Ja, aktivieren Sie Miniaturen, um eine kleine Vorschau jeder Abbildung einzublenden."
+      },
+      {
+        "q": "Ist das in einem kostenlosen Tarif enthalten?",
+        "a": "Die Abbildungsliste ist ein Pro-Tool und in der 7-tägigen kostenlosen Testphase verfügbar."
+      }
+    ],
+    "keywords": [
+      "pdf abbildungen auflisten",
+      "bilder ohne alternativtext finden",
+      "pdf alternativtext prüfen",
+      "bilder in pdf auflisten"
+    ],
+    "related": [
+      "a11y-alt-text",
+      "a11y-tags",
+      "accessibility",
+      "extract-figures"
+    ]
+  },
+  "a11y-reading-order": {
+    "title": "PDF-Lesereihenfolge für Screenreader korrigieren | AM PDF Editor",
+    "description": "Lesereihenfolge eines getaggten PDFs korrigieren, damit Screenreader dem Layout folgen – nach Spalten, Zeilen oder von links oben nach rechts unten.",
+    "h1": "PDF-Lesereihenfolge korrigieren",
+    "intro": "Mehrspaltige Layouts und Randspalten lassen Screenreader oft über die Seite springen. Dieses Tool leitet die Lesereihenfolge jeder Seite neu aus dem Layout ab – nach Spalten, Zeilen oder einfach von links nach rechts und oben nach unten – und schreibt die Tag-Reihenfolge entsprechend neu. Wenden Sie es auf das gesamte Dokument oder nur auf Seiten an, die in falscher Reihenfolge gelesen werden.",
+    "steps": [
+      "Laden Sie das getaggte PDF hoch.",
+      "Wählen Sie eine Strategie: Spalten, Zeilen oder von links oben nach rechts unten.",
+      "Wählen Sie die zu korrigierenden Seiten oder lassen Sie alle Seiten ausgewählt.",
+      "Wenden Sie die Korrektur an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Spaltenbewusste Reihenfolge für mehrspaltige Layouts",
+      "Strategien nach Zeilen und von links oben nach rechts unten",
+      "Ausgewählte Seiten oder das ganze Dokument korrigieren",
+      "Aktualisiert die Tag-Reihenfolge, ohne Inhalte zu verschieben"
+    ],
+    "faq": [
+      {
+        "q": "Wie ändere ich die Lesereihenfolge eines PDFs?",
+        "a": "Laden Sie das getaggte PDF hoch, wählen Sie Spalten-, Zeilen- oder Links-nach-rechts-Reihenfolge und wenden Sie sie an. Die Tag-Reihenfolge wird aus dem Seitenlayout neu aufgebaut."
+      },
+      {
+        "q": "Was, wenn mein PDF keine Tags hat?",
+        "a": "Die Lesereihenfolge steckt in den Tags – führen Sie daher zuerst das Auto-Tagging aus."
+      },
+      {
+        "q": "Brauche ich einen kostenpflichtigen Tarif?",
+        "a": "„Lesereihenfolge korrigieren“ gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf lesereihenfolge",
+      "lesereihenfolge pdf korrigieren",
+      "screenreader reihenfolge pdf",
+      "barrierefreies pdf spalten"
+    ],
+    "related": [
+      "a11y-autotag",
+      "a11y-tags",
+      "accessibility",
+      "a11y-artifacts"
+    ]
+  },
+  "a11y-table-headers": {
+    "title": "Barrierefreie Tabellenüberschriften im PDF | AM PDF Editor",
+    "description": "PDF-Tabellen barrierefrei machen: erste Zeilen oder Spalten einer getaggten Tabelle zu Kopfzellen machen und mit jeder Datenzelle verknüpfen – mit Scope.",
+    "h1": "Barrierefreie Tabellenüberschriften in einem PDF festlegen",
+    "intro": "Screenreader können Tabellenüberschriften nur ansagen, wenn Kopfzellen gekennzeichnet und mit den Daten verknüpft sind. Dieses Tool macht die ersten Zeilen oder Spalten einer getaggten Tabelle zu TH-Kopfzellen, setzt ihren Scope auf Spalte, Zeile oder beides und verknüpft jede Datenzelle mit ihren Überschriften. Wählen Sie die Tabelle per Nummer oder ID und korrigieren Sie auch komplexe Tabellen in einem Schritt.",
+    "steps": [
+      "Laden Sie das getaggte PDF hoch.",
+      "Wählen Sie die Tabelle per Index oder ID.",
+      "Legen Sie Anzahl der Kopfzeilen und -spalten sowie den Scope fest.",
+      "Wenden Sie die Änderungen an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Macht die ersten Zeilen oder Spalten zu Kopfzellen",
+      "Scope: Spalte, Zeile, beides oder automatisch",
+      "Verknüpft jede Datenzelle mit ihren Überschriften",
+      "Gezielt eine Tabelle per Index oder ID bearbeiten"
+    ],
+    "faq": [
+      {
+        "q": "Wie mache ich eine Tabelle im PDF barrierefrei?",
+        "a": "Taggen Sie zuerst das PDF und kennzeichnen Sie dann mit diesem Tool Kopfzeilen oder -spalten und ihren Scope, damit jede Datenzelle mit ihren Überschriften verknüpft ist."
+      },
+      {
+        "q": "Kann ich Zeilen- und Spaltenüberschriften gleichzeitig festlegen?",
+        "a": "Ja. Legen Sie die Anzahl der Kopfzeilen und -spalten fest und wählen Sie den Scope „beides“."
+      },
+      {
+        "q": "Ist dieses Tool kostenlos?",
+        "a": "Es gehört zum Pro-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf tabellenüberschriften barrierefrei",
+      "barrierefreie pdf tabellen",
+      "tabellenkopf taggen pdf",
+      "th scope pdf"
+    ],
+    "related": [
+      "a11y-table-spans",
+      "a11y-autotag",
+      "a11y-tags",
+      "accessibility"
+    ]
+  },
+  "a11y-table-spans": {
+    "title": "Zellverbindungen in getaggten PDF-Tabellen | AM PDF Editor",
+    "description": "Zeilen- und Spaltenspannen für Zellen getaggter PDF-Tabellen festlegen, damit Screenreader verbundene Zellen richtig ansagen. Zelle per ID wählen.",
+    "h1": "Zellspannen in einer PDF-Tabelle festlegen",
+    "intro": "Verbundene Zellen verwirren Screenreader, wenn die Tabellen-Tags nicht angeben, wie weit sich eine Zelle erstreckt. Dieses Tool setzt RowSpan und ColSpan einer per ID gewählten Tabellenzelle, damit Hilfstechnologien die Tabellenstruktur korrekt ansagen. Nutzen Sie es nach dem Auto-Tagging oder dem Festlegen von Überschriften, wenn eine Tabelle Zellen über mehrere Zeilen oder Spalten enthält.",
+    "steps": [
+      "Laden Sie das getaggte PDF hoch.",
+      "Suchen Sie die Zell-ID im Tag-Bericht.",
+      "Geben Sie RowSpan und ColSpan für diese Zelle ein.",
+      "Wenden Sie die Änderung an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Setzt RowSpan und ColSpan einer getaggten Zelle",
+      "Korrigiert verbundene Zellen für Screenreader",
+      "Ergänzt das Tool für Tabellenüberschriften",
+      "Ändert nur Tags, nicht den Seiteninhalt"
+    ],
+    "faq": [
+      {
+        "q": "Wie korrigiere ich verbundene Zellen in einer barrierefreien PDF-Tabelle?",
+        "a": "Wählen Sie die Zelle per ID und legen Sie fest, über wie viele Zeilen und Spalten sie reicht. Das Tag erhält die passenden Attribute RowSpan und ColSpan."
+      },
+      {
+        "q": "Wo finde ich die Zell-ID?",
+        "a": "Im Barrierefreiheits-Tag-Bericht sehen Sie den Tag-Baum und die IDs der Tabellenzellen."
+      },
+      {
+        "q": "In welchem Tarif ist das enthalten?",
+        "a": "Zellspannen ist ein Pro-Tool und in der 7-tägigen kostenlosen Testphase enthalten."
+      }
+    ],
+    "keywords": [
+      "pdf tabelle zellen verbinden",
+      "verbundene zellen barrierefreiheit pdf",
+      "rowspan colspan pdf tags"
+    ],
+    "related": [
+      "a11y-table-headers",
+      "a11y-tags",
+      "a11y-tags-edit"
+    ]
+  },
+  "a11y-link-alt": {
+    "title": "Linkbeschreibungen zu einem PDF hinzufügen | AM PDF Editor",
+    "description": "Geben Sie PDF-Links eine Beschreibung für Screenreader – aus Linktext, Ziel oder eigener Eingabe. Behebt den Prüffehler „Link ohne Alternativtext“.",
+    "h1": "Links in einem PDF beschreiben",
+    "intro": "Ein Screenreader, der nur „Link“ vorliest, hilft niemandem. Dieses Tool gibt jedem Link in einem PDF eine barrierefreie Beschreibung – automatisch aus dem sichtbaren Linktext oder dem Ziel oder von Hand für einen bestimmten Link. Vorhandene Beschreibungen können Sie behalten oder überschreiben; so beheben Sie einen häufigen Fehler der Barrierefreiheitsprüfung in einem Durchgang.",
+    "steps": [
+      "Laden Sie Ihr PDF hoch.",
+      "Wählen Sie automatische Beschreibungen oder geben Sie eine für einen bestimmten Link ein.",
+      "Legen Sie fest, ob vorhandene Beschreibungen überschrieben werden.",
+      "Wenden Sie die Änderungen an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Automatische Beschreibungen aus Linktext oder Ziel",
+      "Manuelle Beschreibung für einen einzelnen Link",
+      "Vorhandene Beschreibungen behalten oder überschreiben",
+      "Behebt einen häufigen Fehler der Barrierefreiheitsprüfung"
+    ],
+    "faq": [
+      {
+        "q": "Wie füge ich Links in einem PDF Alternativtext hinzu?",
+        "a": "Starten Sie „Links beschreiben“ im automatischen Modus. Jeder Link erhält eine Beschreibung aus seinem Text oder Ziel."
+      },
+      {
+        "q": "Kann ich eine eigene Linkbeschreibung schreiben?",
+        "a": "Ja, wählen Sie einen bestimmten Link und geben Sie die gewünschte Beschreibung ein."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "„Links beschreiben“ ist ein Pro-Tool. Nutzen Sie es kostenlos während der 7-tägigen Testphase."
+      }
+    ],
+    "keywords": [
+      "pdf link alternativtext",
+      "barrierefreie links pdf",
+      "links beschreiben pdf",
+      "linkbeschreibung screenreader"
+    ],
+    "related": [
+      "a11y-alt-text",
+      "accessibility",
+      "a11y-autotag",
+      "auto-link"
+    ]
+  },
+  "a11y-artifacts": {
+    "title": "Kopf- & Fußzeilen im PDF als Artefakte kennzeichnen",
+    "description": "Kopf- und Fußzeilen sowie Seitenzahlen im PDF als Artefakte kennzeichnen, damit Screenreader sie nicht auf jeder Seite vorlesen. Rand, Typ und Seiten wählen.",
+    "h1": "Kopf- und Fußzeilen als Artefakte kennzeichnen",
+    "intro": "Wiederholte Kopf- und Fußzeilen und Seitenzahlen sind für Screenreader-Nutzer störend, wenn sie auf jeder Seite vorgelesen werden. Dieses Tool findet Inhalte im oberen und unteren Rand und kennzeichnet sie als Artefakt, sodass Hilfstechnologien sie überspringen. Legen Sie den Rand fest, wählen Sie den Artefakttyp wie Paginierung oder Layout und beschränken Sie es bei Bedarf auf bestimmte Seiten.",
+    "steps": [
+      "Laden Sie Ihr PDF hoch.",
+      "Legen Sie den Rand fest, der als Kopf- und Fußzeile gilt.",
+      "Wählen Sie Artefakttyp und Seiten.",
+      "Wenden Sie die Änderungen an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Erkennt Inhalte in Kopf- und Fußzeilenrändern",
+      "Artefakttypen: Paginierung, Layout, Seite, Hintergrund",
+      "Auf alle Seiten oder eine Auswahl anwenden",
+      "Inhalte bleiben sichtbar und werden gedruckt"
+    ],
+    "faq": [
+      {
+        "q": "Was ist ein Artefakt in einem barrierefreien PDF?",
+        "a": "Ein Artefakt ist Inhalt, der nicht zum Lesefluss gehört, etwa Seitenzahlen oder dekorative Linien. Screenreader überspringen ihn."
+      },
+      {
+        "q": "Verschwinden Kopf- und Fußzeilen?",
+        "a": "Nein. Sie bleiben sichtbar und werden normal gedruckt; sie werden nur vor Screenreadern verborgen."
+      },
+      {
+        "q": "Welcher Tarif enthält diese Funktion?",
+        "a": "Sie gehört zu Pro und ist in der 7-tägigen kostenlosen Testphase verfügbar."
+      }
+    ],
+    "keywords": [
+      "pdf artefakte",
+      "kopfzeile fußzeile artefakt",
+      "barrierefreie pdf seitenzahlen",
+      "pdf artefakt kennzeichnen"
+    ],
+    "related": [
+      "a11y-autotag",
+      "a11y-tags",
+      "accessibility",
+      "header-footer"
+    ]
+  },
+  "a11y-document": {
+    "title": "PDF-Titel & Sprache für Barrierefreiheit festlegen",
+    "description": "Titel, Sprache, Autor, Tab-Reihenfolge und „Dokumenttitel anzeigen“ eines PDFs festlegen, damit Screenreader es richtig ansagen. Behebt häufige Prüffehler.",
+    "h1": "Barrierefreiheits-Eigenschaften eines PDFs festlegen",
+    "intro": "Barrierefreiheitsprüfungen scheitern oft an einfachen Dingen: kein Dokumenttitel, keine Sprache oder der Dateiname statt des Titels. Dieses Tool legt Titel, Sprache, Autor, Thema und Stichwörter fest, lässt Viewer den Titel statt des Dateinamens anzeigen und richtet die Tab-Reihenfolge nach der Dokumentstruktur aus. Das dauert Sekunden und behebt mehrere Fehler auf einmal.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Geben Sie Titel, Sprache und weitere Eigenschaften ein.",
+      "Wählen Sie die Tab-Reihenfolge und aktivieren Sie „Dokumenttitel anzeigen“.",
+      "Wenden Sie die Änderungen an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Legt Dokumenttitel und Sprache fest",
+      "Zeigt den Titel statt des Dateinamens",
+      "Tab-Reihenfolge nach Struktur, Zeile oder Spalte",
+      "Autor, Thema und Stichwörter an einem Ort"
+    ],
+    "faq": [
+      {
+        "q": "Wie lege ich die Sprache eines PDFs fest?",
+        "a": "Geben Sie den Sprachcode, zum Beispiel de-DE, in das Sprachfeld ein und wenden Sie ihn an. Screenreader wählen damit die Aussprache."
+      },
+      {
+        "q": "Warum zeigt mein PDF den Dateinamen statt des Titels?",
+        "a": "Die Einstellung „Dokumenttitel anzeigen“ ist aus. Aktivieren Sie sie hier und legen Sie einen Titel fest."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Barrierefreiheits-Eigenschaften ist ein Pro-Tool, das Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf sprache festlegen",
+      "pdf dokumenttitel barrierefreiheit",
+      "pdf tab reihenfolge",
+      "dokumenttitel anzeigen pdf"
+    ],
+    "related": [
+      "accessibility",
+      "metadata",
+      "declare-pdfua",
+      "a11y-autotag"
+    ]
+  },
+  "a11y-tags-edit": {
+    "title": "PDF-Tags für Barrierefreiheit online bearbeiten | AM PDF Editor",
+    "description": "PDF-Barrierefreiheits-Tags bearbeiten: Typ ändern, verschieben, auflösen sowie Alternativtext, ActualText, Sprache und Erweiterungen setzen – ohne Desktop-App.",
+    "h1": "PDF-Barrierefreiheits-Tags bearbeiten",
+    "intro": "Wenn das Auto-Tagging den Großteil eines Dokuments richtig erfasst, aber nicht alles, korrigieren Sie die restlichen Tags gezielt. Dieses Tool wendet eine Liste von Operationen auf den Tag-Baum an: Tag-Typ ändern, verschieben, auflösen oder Alternativtext, ActualText, Sprache oder Abkürzungserweiterung setzen. Es richtet sich an Barrierefreiheits-Fachleute, die die gewünschte PDF-Struktur kennen.",
+    "steps": [
+      "Laden Sie das getaggte PDF hoch.",
+      "Suchen Sie die Tag-IDs im Barrierefreiheits-Tag-Bericht.",
+      "Schreiben Sie die Liste der anzuwendenden Operationen.",
+      "Wenden Sie sie an und laden Sie das aktualisierte PDF herunter."
+    ],
+    "features": [
+      "Tag-Typ ändern, z. B. P zu H2",
+      "Tags im Baum verschieben oder auflösen",
+      "Alternativtext, ActualText, Sprache und Erweiterungen setzen",
+      "Viele Änderungen in einer Operationsliste bündeln"
+    ],
+    "faq": [
+      {
+        "q": "Wie ändere ich einen Tag-Typ in einem PDF?",
+        "a": "Fügen Sie für die Tag-ID eine Typänderung mit dem neuen Typ wie H1 oder P hinzu und wenden Sie die Liste an."
+      },
+      {
+        "q": "Kann ich mehrere Tags gleichzeitig bearbeiten?",
+        "a": "Ja. Die Operationen bilden eine Liste, sodass Sie viele Tags in einem Durchgang umtypisieren, verschieben und ergänzen können."
+      },
+      {
+        "q": "Welchen Tarif brauche ich?",
+        "a": "„Barrierefreiheits-Tags bearbeiten“ gehört zu Pro und ist in der 7-tägigen kostenlosen Testphase enthalten."
+      }
+    ],
+    "keywords": [
+      "pdf tags bearbeiten",
+      "pdf tag editor",
+      "pdf tag typ ändern",
+      "pdf actualtext"
+    ],
+    "related": [
+      "a11y-tags",
+      "a11y-autotag",
+      "a11y-remove-tags",
+      "accessibility"
+    ]
+  },
+  "a11y-remove-tags": {
+    "title": "Tags aus PDF entfernen – Tag-Baum löschen | AM PDF Editor",
+    "description": "Alle Barrierefreiheits-Tags aus einem PDF entfernen: Tag-Baum und Strukturmarker löschen, Artefakte optional behalten und schlecht getaggte Dateien neu taggen.",
+    "h1": "Tags aus einem PDF entfernen",
+    "intro": "Ein schlecht getaggtes PDF ist oft schwerer zu korrigieren als eines ohne Tags. Dieses Tool entfernt den gesamten Tag-Baum und die Strukturmarker im Seiteninhalt – auf Wunsch mit Beibehaltung der Artefakt-Kennzeichnungen –, damit Sie mit dem Auto-Tagging sauber neu beginnen können. Die sichtbaren Seiten bleiben unverändert.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie, ob Artefakte erhalten bleiben.",
+      "Entfernen Sie die Tags und laden Sie die Datei herunter.",
+      "Führen Sie bei Bedarf das Auto-Tagging auf der bereinigten Datei aus."
+    ],
+    "features": [
+      "Entfernt den vollständigen Strukturbaum",
+      "Entfernt Strukturmarker aus dem Seiteninhalt",
+      "Option zum Beibehalten von Artefakt-Kennzeichnungen",
+      "Das Seitenbild bleibt gleich"
+    ],
+    "faq": [
+      {
+        "q": "Wie entferne ich Tags aus einem PDF?",
+        "a": "Laden Sie das PDF hoch und starten Sie „Barrierefreiheits-Tags entfernen“. Tag-Baum und Inhaltsmarker werden gelöscht."
+      },
+      {
+        "q": "Warum sollte ich Tags entfernen?",
+        "a": "Wenn vorhandene Tags falsch oder unordentlich sind, geht Entfernen und erneutes Auto-Tagging oft schneller als Reparieren."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es ist ein Pro-Tool. Testen Sie es 7 Tage kostenlos."
+      }
+    ],
+    "keywords": [
+      "tags aus pdf entfernen",
+      "pdf tags löschen",
+      "pdf strukturbaum löschen",
+      "pdf enttaggen"
+    ],
+    "related": [
+      "a11y-autotag",
+      "a11y-tags",
+      "a11y-tags-edit"
+    ]
+  },
+  "run-action": {
+    "title": "PDF-Stapelverarbeitung – Aktionsassistent | AM PDF Editor",
+    "description": "PDFs stapelweise verarbeiten: OCR, Komprimieren, Wasserzeichen, Schützen und mehr zu einer wiederverwendbaren Aktion verknüpfen und auf viele Dateien anwenden.",
+    "h1": "PDFs mit Aktionen stapelweise verarbeiten",
+    "intro": "Schluss damit, dieselben Tools Datei für Datei auszuführen. Mit dem Aktionsassistenten erstellen Sie eine wiederverwendbare Schrittfolge – etwa OCR, Komprimieren, Wasserzeichen und Passwortschutz – und wenden sie auf einen ganzen Stapel PDFs an. Schritte können Optionen bei der Ausführung abfragen oder für Hinweise pausieren, Ergebnisse lassen sich als ZIP bündeln, und in der Desktop- oder selbst gehosteten App kann eine Aktion einen Ordner überwachen.",
+    "steps": [
+      "Fügen Sie die Schritte Ihrer Aktion hinzu, z. B. OCR, dann Komprimieren, dann Wasserzeichen.",
+      "Legen Sie Optionen für jeden Schritt fest oder lassen Sie sie bei der Ausführung abfragen.",
+      "Laden Sie die zu verarbeitenden PDFs hoch.",
+      "Führen Sie die Aktion aus und laden Sie die Ergebnisse herunter, optional als ZIP."
+    ],
+    "features": [
+      "Viele Tools zu einer wiederverwendbaren Aktion verknüpfen",
+      "In einem Stapel auf viele Dateien anwenden",
+      "Optionen abfragen oder für Hinweise pausieren",
+      "Überwachte Ordner in Desktop- und selbst gehosteten Installationen"
+    ],
+    "faq": [
+      {
+        "q": "Wie verarbeite ich mehrere PDFs stapelweise?",
+        "a": "Erstellen Sie eine Aktion mit den benötigten Schritten, laden Sie alle Dateien hoch und führen Sie sie aus. Jede Datei durchläuft jeden Schritt."
+      },
+      {
+        "q": "Kann ich eine Aktion speichern und wiederverwenden?",
+        "a": "Ja. Gespeicherte Aktionen lassen sich im Tool oder im Viewer erneut ausführen und mit Ihrem Team teilen."
+      },
+      {
+        "q": "Kann es Dateien in einem Ordner automatisch verarbeiten?",
+        "a": "Überwachte Ordner gibt es in der Desktop- und der selbst gehosteten Version: Neu abgelegte Dateien werden von der Aktion verarbeitet."
+      },
+      {
+        "q": "Ist die Stapelverarbeitung kostenlos?",
+        "a": "Der Aktionsassistent gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf stapelverarbeitung",
+      "pdf aktionsassistent",
+      "pdf aufgaben automatisieren",
+      "ocr stapelverarbeitung pdf",
+      "pdf workflow automatisierung"
+    ],
+    "related": [
+      "ocr",
+      "compress",
+      "watermark",
+      "ai-actions"
+    ]
+  },
+  "ai-assistant": {
+    "title": "Mit PDF chatten – KI-Assistent mit Quellen | AM PDF Editor",
+    "description": "Chatten Sie mit PDF-Dateien: Stellen Sie einem KI-Assistenten Fragen zu einem oder vielen Dokumenten und erhalten Sie Antworten mit Seitenverweisen.",
+    "h1": "Mit Ihrem PDF chatten",
+    "intro": "Stellen Sie Fragen zu einem PDF und erhalten Sie Antworten, die Sie überprüfen können. Der KI-Assistent liest ein oder mehrere Dokumente und antwortet mit klickbaren Quellenangaben, die direkt zur richtigen Seite springen, sodass Sie jede Aussage nachprüfen können. Finden Sie Klauseln in einem Vertrag, vergleichen Sie Berichte oder ziehen Sie Fakten aus einem langen Handbuch, ohne es komplett zu lesen.",
+    "steps": [
+      "Laden Sie ein oder mehrere PDFs hoch.",
+      "Stellen Sie Ihre Frage in normaler Sprache.",
+      "Lesen Sie die Antwort und klicken Sie auf eine Quellenangabe, um zur Seite zu springen.",
+      "Stellen Sie Folgefragen im selben Gespräch."
+    ],
+    "features": [
+      "Fragen zu einem oder vielen PDFs stellen",
+      "Antworten mit klickbaren Seitenverweisen",
+      "Folgefragen behalten den Gesprächskontext",
+      "Antworten bewerten, um gute und schlechte zu kennzeichnen"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich mit einem PDF chatten?",
+        "a": "Ja. Laden Sie das PDF hoch, stellen Sie eine Frage, und der Assistent antwortet mit Quellenangaben, die auf die relevanten Seiten verlinken."
+      },
+      {
+        "q": "Kann ich Fragen zu mehreren PDFs stellen?",
+        "a": "Ja, Sie können mit vielen Dokumenten gleichzeitig chatten; die Quellenangaben zeigen, aus welcher Datei und Seite jede Antwort stammt."
+      },
+      {
+        "q": "Ist der KI-PDF-Chat kostenlos?",
+        "a": "KI-Tools gehören zum Pro-Tarif mit monatlichem KI-Kontingent. Testen Sie ihn 7 Tage kostenlos."
+      }
+    ],
+    "keywords": [
+      "mit pdf chatten",
+      "fragen an pdf stellen",
+      "ki pdf assistent",
+      "pdf ki chat",
+      "chat pdf"
+    ],
+    "related": [
+      "ai-summary",
+      "pdf-spaces",
+      "ai-translate",
+      "ocr"
+    ]
+  },
+  "ai-summary": {
+    "title": "PDF mit KI zusammenfassen – online | AM PDF Editor",
+    "description": "PDF mit KI zusammenfassen: Überblick, Management- oder Stichpunkt-Zusammenfassung, Pflichten und Fristen oder Aufgaben aus Transkripten – Export als PDF/Word.",
+    "h1": "PDF mit KI zusammenfassen",
+    "intro": "Machen Sie aus einem langen PDF eine Zusammenfassung, die Sie in einer Minute lesen. Die KI schreibt einen Überblick, eine Management-Zusammenfassung oder Stichpunkte, extrahiert Vertragspflichten und Fristen oder listet Beschlüsse und Aufgaben aus Besprechungstranskripten im Format VTT, SRT oder DOCX. Wählen Sie kurz, mittel oder lang und exportieren Sie das Ergebnis als PDF oder Word.",
+    "steps": [
+      "Laden Sie ein PDF oder ein Besprechungstranskript hoch.",
+      "Wählen Sie Art und Länge der Zusammenfassung.",
+      "Erstellen Sie die Zusammenfassung.",
+      "Kopieren Sie sie oder exportieren Sie sie als PDF oder DOCX."
+    ],
+    "features": [
+      "Überblick, Management-, Stichpunkt- oder eigene Zusammenfassungen",
+      "Vertragspflichten und wichtige Fristen",
+      "Aufgaben aus Transkripten im Format VTT, SRT oder DOCX",
+      "Zusammenfassung als PDF oder Word exportieren"
+    ],
+    "faq": [
+      {
+        "q": "Wie fasse ich ein PDF mit KI zusammen?",
+        "a": "Laden Sie das PDF hoch, wählen Sie eine Art wie Management-Zusammenfassung oder Stichpunkte, legen Sie die Länge fest und erstellen Sie sie."
+      },
+      {
+        "q": "Kann es Besprechungstranskripte zusammenfassen?",
+        "a": "Ja. Laden Sie ein .vtt-, .srt- oder .docx-Transkript hoch und wählen Sie die Besprechungszusammenfassung, um Beschlüsse und Aufgaben zu erhalten."
+      },
+      {
+        "q": "Kann ich eigene Anweisungen für die Zusammenfassung schreiben?",
+        "a": "Ja, wählen Sie die benutzerdefinierte Zusammenfassung und beschreiben Sie, was Sie möchten."
+      },
+      {
+        "q": "Ist die KI-Zusammenfassung kostenlos?",
+        "a": "Sie gehört zum KI-Kontingent des Pro-Tarifs. Sie können sie 7 Tage kostenlos testen."
+      }
+    ],
+    "keywords": [
+      "pdf zusammenfassen",
+      "pdf zusammenfassen ki",
+      "pdf zusammenfassung erstellen",
+      "vertrag zusammenfassen",
+      "transkript zusammenfassen"
+    ],
+    "related": [
+      "ai-assistant",
+      "ai-audio-overview",
+      "ai-slides",
+      "extract-structure"
+    ]
+  },
+  "ai-rewrite": {
+    "title": "KI-Schreibhilfe für PDF – Text umformulieren | AM PDF Editor",
+    "description": "PDF-Text mit KI umschreiben: Passagen vereinfachen, kürzen, im Ton anpassen oder übersetzen und im Dokument weiterverwenden. Pro 7 Tage kostenlos testen.",
+    "h1": "PDF-Text mit KI umschreiben",
+    "intro": "Verbessern Sie eine Passage, ohne Ihr PDF zu verlassen. Markieren Sie Text und lassen Sie die KI ihn umformulieren, Fachjargon vereinfachen, einen langen Absatz kürzen, den Ton formeller oder freundlicher machen oder ihn in eine andere Sprache übersetzen. Nützlich zum Überarbeiten von Berichten, zum Anpassen von Inhalten für ein anderes Publikum und zum Entwerfen von Antworten auf Basis eines Dokuments.",
+    "steps": [
+      "Laden Sie Ihr PDF hoch.",
+      "Markieren Sie die Passage, die Sie ändern möchten.",
+      "Wählen Sie Umformulieren, Vereinfachen, Kürzen, Ton oder Übersetzen.",
+      "Kopieren Sie den neuen Text oder übernehmen Sie ihn mit dem PDF-Editor."
+    ],
+    "features": [
+      "Jede Passage umformulieren oder vereinfachen",
+      "Lange Texte kürzen",
+      "Den Tonfall ändern",
+      "Eine Passage in eine andere Sprache übersetzen"
+    ],
+    "faq": [
+      {
+        "q": "Kann KI Text aus einem PDF umschreiben?",
+        "a": "Ja. Markieren Sie eine Passage und wählen Sie Umformulieren, Vereinfachen, Kürzen, Ton ändern oder Übersetzen."
+      },
+      {
+        "q": "Kann ich nur einen Absatz übersetzen?",
+        "a": "Ja, nutzen Sie den Übersetzungsmodus für eine markierte Passage. Für das ganze Dokument verwenden Sie „PDF mit KI übersetzen“."
+      },
+      {
+        "q": "Welcher Tarif enthält die KI-Schreibhilfe?",
+        "a": "Die KI-Schreibhilfe gehört zu Pro mit monatlichem KI-Kontingent und lässt sich 7 Tage kostenlos testen."
+      }
+    ],
+    "keywords": [
+      "pdf text umformulieren ki",
+      "pdf text vereinfachen",
+      "pdf paraphrasieren",
+      "tonfall ändern ki"
+    ],
+    "related": [
+      "ai-translate",
+      "edit",
+      "ai-summary",
+      "find-replace"
+    ]
+  },
+  "ai-translate": {
+    "title": "PDF übersetzen mit KI – Layout bleibt erhalten | AM PDF Editor",
+    "description": "PDF mit KI übersetzen und das Layout behalten: Jeder Textblock wird an Ort und Stelle übersetzt, oder Sie erhalten ein zweisprachiges PDF nebeneinander.",
+    "h1": "PDF mit KI übersetzen",
+    "intro": "Übersetzen Sie ein ganzes PDF, ohne die Formatierung zu verlieren. Die KI übersetzt jeden Textblock an Ort und Stelle, sodass Überschriften, Spalten und Bilder bleiben, wo sie waren, oder erstellt ein zweisprachiges PDF mit Original und Übersetzung nebeneinander. Wählen Sie Zielsprache und Seiten und laden Sie ein fertiges Dokument zum Teilen herunter.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Zielsprache und Seiten.",
+      "Wählen Sie Übersetzung an Ort und Stelle oder ein zweisprachiges PDF nebeneinander.",
+      "Übersetzen Sie und laden Sie das Ergebnis herunter."
+    ],
+    "features": [
+      "Übersetzt Textblöcke an Ort und Stelle, Layout bleibt",
+      "Optional zweisprachiges PDF nebeneinander",
+      "Alle oder ausgewählte Seiten übersetzen",
+      "Beliebige Zielsprache wählen"
+    ],
+    "faq": [
+      {
+        "q": "Wie übersetze ich ein PDF und behalte die Formatierung?",
+        "a": "Laden Sie es hoch, wählen Sie die Zielsprache und starten Sie „PDF mit KI übersetzen“. Jeder Textblock wird an derselben Stelle durch seine Übersetzung ersetzt."
+      },
+      {
+        "q": "Kann ich Original und Übersetzung zusammen erhalten?",
+        "a": "Ja, aktivieren Sie die zweisprachige Option für ein PDF mit beiden Fassungen nebeneinander."
+      },
+      {
+        "q": "Werden gescannte PDFs übersetzt?",
+        "a": "Übersetzt werden Textblöcke – führen Sie bei einem gescannten PDF daher zuerst OCR aus."
+      },
+      {
+        "q": "Ist die PDF-Übersetzung kostenlos?",
+        "a": "Sie gehört zum KI-Kontingent des Pro-Tarifs. Testen Sie sie 7 Tage kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf übersetzen",
+      "pdf übersetzer",
+      "pdf übersetzen formatierung behalten",
+      "pdf übersetzen ki",
+      "zweisprachiges pdf"
+    ],
+    "related": [
+      "ai-rewrite",
+      "ocr",
+      "ai-assistant",
+      "pdf-to-word"
+    ]
+  },
+  "ai-actions": {
+    "title": "PDF mit KI-Befehlen bearbeiten | AM PDF Editor",
+    "description": "Beschreiben Sie PDF-Änderungen in Alltagssprache – Seitenzahlen, Wasserzeichen, OCR, Schwärzen, Umwandeln – für eine oder viele Dateien. Plan prüfen, ausführen.",
+    "h1": "Sagen Sie der KI, was sie mit Ihrem PDF tun soll",
+    "intro": "Sparen Sie sich die Suche nach dem richtigen Tool. Beschreiben Sie in Alltagssprache, was Sie möchten, etwa „Seitenzahlen und ein Entwurf-Wasserzeichen hinzufügen, dann komprimieren“, und die KI erstellt einen Plan aus den echten Tools des Editors. Sie prüfen jeden Schritt, bevor etwas passiert – für ein PDF oder mehrere zugleich, vom Ersetzen von Text und Hinzufügen von Lesezeichen bis zu OCR, Schwärzen und Umwandeln.",
+    "steps": [
+      "Laden Sie ein oder mehrere PDFs hoch.",
+      "Beschreiben Sie die Änderungen in Alltagssprache.",
+      "Prüfen und passen Sie den vorgeschlagenen Plan an.",
+      "Führen Sie ihn aus und laden Sie die Ergebnisse herunter."
+    ],
+    "features": [
+      "Anweisungen in Alltagssprache werden zu Tool-Schritten",
+      "Plan prüfen, bevor sich etwas ändert",
+      "Für ein oder mehrere PDFs",
+      "Nutzt echte Tools: Wasserzeichen, Seitenzahlen, OCR, Schwärzen, Umwandeln"
+    ],
+    "faq": [
+      {
+        "q": "Kann KI ein PDF für mich bearbeiten?",
+        "a": "Ja. Beschreiben Sie die Änderungen, und die KI plant sie mit den Tools des Editors. Sie bestätigen den Plan, dann wird er ausgeführt."
+      },
+      {
+        "q": "Ändert es meine Datei ohne Nachfrage?",
+        "a": "Nein. Sie sehen immer zuerst den Plan und entscheiden, ob er ausgeführt wird."
+      },
+      {
+        "q": "Ist das im Free-Tarif enthalten?",
+        "a": "Es ist ein Pro-KI-Tool. Testen Sie es 7 Tage kostenlos."
+      }
+    ],
+    "keywords": [
+      "ki pdf editor",
+      "pdf mit ki bearbeiten",
+      "pdf ki befehle",
+      "pdf bearbeitung automatisieren"
+    ],
+    "related": [
+      "run-action",
+      "ai-assistant",
+      "watermark",
+      "page-numbers"
+    ]
+  },
+  "ai-audio-overview": {
+    "title": "PDF als Podcast – KI-Audio-Übersicht | AM PDF Editor",
+    "description": "Machen Sie aus einem PDF eine KI-Audio-Übersicht: Podcast mit zwei Sprechern oder kurzes Briefing, mit Kapiteln und Transkript. 7 Tage kostenlos testen.",
+    "h1": "Ein PDF in eine Audio-Übersicht verwandeln",
+    "intro": "Hören Sie ein Dokument, statt es zu lesen. Die Audio-Übersicht macht aus einem PDF ein Gespräch zweier Sprecher wie einen kurzen Podcast oder ein knappes gesprochenes Briefing. Dazu gibt es Kapitel, um direkt zu einem Thema zu springen, und ein vollständiges Transkript zum Mitlesen. Wählen Sie kurz, mittel oder lang – passend zu Ihrem Arbeitsweg.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Podcast oder Briefing und die Länge.",
+      "Erstellen Sie die Übersicht.",
+      "Hören Sie mit Kapiteln und lesen Sie das Transkript."
+    ],
+    "features": [
+      "Podcast mit zwei Sprechern oder Briefing mit einer Stimme",
+      "Kapitel zum Springen zwischen Themen",
+      "Vollständiges Transkript inklusive",
+      "Kurze, mittlere oder lange Fassung"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich ein PDF in einen Podcast verwandeln?",
+        "a": "Ja. Wählen Sie den Podcast-Stil, und die KI schreibt ein Gespräch zweier Sprecher über das Dokument, mit Kapiteln und Transkript."
+      },
+      {
+        "q": "Wie lang ist die Audio-Übersicht?",
+        "a": "Sie wählen kurz, mittel oder lang."
+      },
+      {
+        "q": "Welcher Tarif enthält Audio-Übersichten?",
+        "a": "Es ist ein Pro-KI-Tool, das Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf als podcast",
+      "pdf in audio umwandeln",
+      "ki audio übersicht",
+      "pdf anhören"
+    ],
+    "related": [
+      "ai-summary",
+      "ai-slides",
+      "ai-assistant"
+    ]
+  },
+  "ai-slides": {
+    "title": "PDF in PowerPoint-Präsentation mit KI | AM PDF Editor",
+    "description": "Machen Sie aus einem PDF mit KI eine PowerPoint-Präsentation mit Sprechernotizen, Diagrammen und PDF-Handout. Stile: Business, Pitch, Vorlesung, minimal.",
+    "h1": "Ein PDF mit KI in eine Präsentation verwandeln",
+    "intro": "Vom Bericht zur Foliensammlung in Minuten. Die KI liest Ihr PDF, wählt die Kernaussagen aus und erstellt eine PowerPoint-Präsentation mit Sprechernotizen und Diagrammen sowie ein PDF-Handout. Wählen Sie den Stil Business, Pitch, Vorlesung oder minimal und überarbeiten Sie einzelne Folien, bevor Sie die .pptx-Datei herunterladen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie einen Folienstil.",
+      "Erstellen Sie die Präsentation und überarbeiten Sie einzelne Folien.",
+      "Laden Sie die PowerPoint-Datei und das PDF-Handout herunter."
+    ],
+    "features": [
+      "Von der KI geschriebene Folien aus Ihrem Dokument",
+      "Mit Sprechernotizen und Diagrammen",
+      "Stile Business, Pitch, Vorlesung oder minimal",
+      "PowerPoint (.pptx) plus PDF-Handout"
+    ],
+    "faq": [
+      {
+        "q": "Kann KI aus einem PDF eine Präsentation erstellen?",
+        "a": "Ja. Laden Sie das PDF hoch, und die KI erstellt aus dem Inhalt eine PowerPoint-Präsentation mit Sprechernotizen."
+      },
+      {
+        "q": "Kann ich die erzeugten Folien bearbeiten?",
+        "a": "Ja. Sie können einzelne Folien überarbeiten und die Präsentation vor dem Download neu erzeugen."
+      },
+      {
+        "q": "Was ist der Unterschied zu „PDF in PowerPoint“?",
+        "a": "„PDF in PowerPoint“ wandelt die Seiten unverändert um. Dieses Tool schreibt aus dem Inhalt eine neue, zusammengefasste Präsentation."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es ist ein Pro-KI-Tool. Testen Sie es während der 7-tägigen kostenlosen Testphase."
+      }
+    ],
+    "keywords": [
+      "pdf in präsentation ki",
+      "ki folien aus pdf",
+      "pdf in ppt mit ki",
+      "präsentation aus dokument erstellen"
+    ],
+    "related": [
+      "pdf-to-powerpoint",
+      "ai-summary",
+      "ai-audio-overview"
+    ]
+  },
+  "pdf-spaces": {
+    "title": "PDF Spaces – KI-Arbeitsbereich für Recherche | AM PDF Editor",
+    "description": "Sammeln Sie PDFs, Webseiten und Notizen in einem PDF Space und stellen Sie der KI Fragen über alle Quellen – mit Quellenangaben. Ein gemeinsamer Arbeitsbereich.",
+    "h1": "PDF Spaces: Fragen über alle Ihre Quellen stellen",
+    "intro": "Bewahren Sie alles für ein Projekt an einem Ort auf und lassen Sie sich von der KI helfen. Ein PDF Space sammelt PDFs, Webseiten und eigene Notizen, und Sie können Fragen über alle gleichzeitig stellen – mit Antworten, die auf die Quelle verweisen. Ideal für Recherche, Due Diligence und Teamprojekte, bei denen die Antwort über viele Dokumente verteilt ist.",
+    "steps": [
+      "Erstellen Sie einen Space und geben Sie ihm einen Namen.",
+      "Fügen Sie PDFs, Webseiten und Notizen hinzu.",
+      "Stellen Sie Fragen über alle Quellen.",
+      "Folgen Sie den Quellenangaben zu jeder Quelle."
+    ],
+    "features": [
+      "PDFs, Webseiten und Notizen kombinieren",
+      "Fragen über alle Quellen gleichzeitig stellen",
+      "Antworten nennen die Quelle, aus der sie stammen",
+      "Gemeinsamer Arbeitsbereich für ein Projekt"
+    ],
+    "faq": [
+      {
+        "q": "Was ist ein PDF Space?",
+        "a": "Ein Arbeitsbereich, der PDFs, Webseiten und Notizen bündelt, damit Sie der KI Fragen über alle stellen können."
+      },
+      {
+        "q": "Kann ich Webseiten hinzufügen?",
+        "a": "Ja, fügen Sie Webseiten neben PDFs und Notizen hinzu."
+      },
+      {
+        "q": "Welcher Tarif enthält PDF Spaces?",
+        "a": "PDF Spaces gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf ki arbeitsbereich",
+      "mit mehreren pdfs chatten",
+      "ki recherche arbeitsbereich",
+      "fragen über mehrere dokumente"
+    ],
+    "related": [
+      "ai-assistant",
+      "library",
+      "ai-summary"
+    ]
+  },
+  "list-attachments": {
+    "title": "PDF-Anhänge & eingebettete Dateien auflisten | AM PDF Editor",
+    "description": "Alle Anhänge eines PDFs kostenlos auflisten: eingebettete Dateien und Dateianhänge mit Name, Größe, Typ, Datum und Prüfsumme. Versteckte Dateien finden.",
+    "h1": "Anhänge in einem PDF auflisten",
+    "intro": "PDFs können andere Dateien enthalten, die leicht übersehen werden. Dieses kostenlose Tool listet jede eingebettete Datei und jede Dateianhang-Anmerkung auf einer Seite mit Name, Größe, Typ, Datum und Prüfsumme auf. Prüfen Sie damit vor dem Teilen, was ein Dokument wirklich enthält, oder finden Sie die Datei, die Sie extrahieren möchten.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Starten Sie „Anhänge auflisten“.",
+      "Prüfen Sie die Details jedes Anhangs und extrahieren oder entfernen Sie, was Sie brauchen."
+    ],
+    "features": [
+      "Eingebettete Dateien und Seitenanhänge",
+      "Name, Größe, Typ und Datum jeder Datei",
+      "Prüfsummen zur Kontrolle der Dateiintegrität",
+      "Kostenlos, Ihr PDF wird nicht verändert"
+    ],
+    "faq": [
+      {
+        "q": "Wie sehe ich die Anhänge in einem PDF?",
+        "a": "Laden Sie das PDF in „Anhänge auflisten“ hoch. Es zeigt jede eingebettete Datei und jeden Seitenanhang."
+      },
+      {
+        "q": "Kann ich einen Anhang herunterladen?",
+        "a": "Ja. Mit „Anhang extrahieren“ speichern Sie eine Datei aus der Liste."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Ja, das Auflisten von Anhängen ist kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf anhänge anzeigen",
+      "eingebettete dateien pdf auflisten",
+      "anhänge in pdf finden",
+      "pdf eingebettete dateien"
+    ],
+    "related": [
+      "extract-attachment",
+      "attach-files",
+      "remove-attachments",
+      "inspect"
+    ]
+  },
+  "catalog-search": {
+    "title": "Mehrere PDFs gleichzeitig durchsuchen | AM PDF Editor",
+    "description": "Text in vielen PDFs auf einmal suchen: Bibliothek indexieren und Seitentext, Kommentare, Lesezeichen, Formularfelder, Metadaten und Tags gemeinsam durchsuchen.",
+    "h1": "Viele PDFs gleichzeitig durchsuchen",
+    "intro": "Finden Sie eine Phrase in Hunderten PDFs, ohne sie einzeln zu öffnen. Erstellen Sie einen Index einer Dokumentbibliothek und durchsuchen Sie alles auf einmal: Seitentext, Kommentare, Lesezeichen, Formularfelder, Metadaten, Anhangnamen, Tags, Signaturen und XMP. Die Ergebnisse zeigen das passende Dokument und die Seite, sodass Rechts-, Forschungs- und Archivteams in Sekunden finden, was sie brauchen.",
+    "steps": [
+      "Öffnen Sie den Katalog und erstellen Sie einen Index.",
+      "Fügen Sie die zu durchsuchenden PDFs hinzu.",
+      "Geben Sie Ihre Suche ein und filtern Sie, worin gesucht wird.",
+      "Öffnen Sie ein Ergebnis direkt auf der passenden Seite."
+    ],
+    "features": [
+      "Volltextsuche über viele PDFs",
+      "Durchsucht auch Kommentare, Lesezeichen, Felder und Metadaten",
+      "Ergebnisse nach Dokument und Seite",
+      "Indizes funktionieren auch nach Ablauf der Uploads weiter"
+    ],
+    "faq": [
+      {
+        "q": "Wie suche ich Text in mehreren PDFs?",
+        "a": "Erstellen Sie im Katalog einen Index, fügen Sie Ihre PDFs hinzu und suchen Sie. Alle Dokumente werden gleichzeitig durchsucht."
+      },
+      {
+        "q": "Kann ich Kommentare und Formularfelder durchsuchen?",
+        "a": "Ja. Neben dem Seitentext erfasst der Index Kommentare, Lesezeichen, Formularfelder, Metadaten, Anhangnamen, Tags, Signaturen und XMP."
+      },
+      {
+        "q": "Ist die Suche über mehrere PDFs kostenlos?",
+        "a": "Der Katalog gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "mehrere pdfs durchsuchen",
+      "pdf volltextsuche",
+      "text in vielen pdf dateien suchen",
+      "pdf indexsuche"
+    ],
+    "related": [
+      "catalog-embed",
+      "find",
+      "library",
+      "ocr"
+    ]
+  },
+  "catalog-embed": {
+    "title": "Suchindex in PDF einbetten | AM PDF Editor",
+    "description": "Kompakten Wortindex in ein PDF einbetten, damit sehr große Dokumente sofort durchsuchbar sind. Mindestwortlänge und Zahlen wählen. 7 Tage kostenlos testen.",
+    "h1": "Einen Suchindex in ein PDF einbetten",
+    "intro": "Sehr große PDFs lassen sich Seite für Seite nur langsam durchsuchen. Dieses Tool speichert einen kompakten Wortindex als kleinen Anhang im PDF selbst, sodass Suchen direkt zu den Seiten mit einem Wort springen. Wählen Sie die Mindestwortlänge und ob Zahlen indexiert werden. Der Seiteninhalt bleibt genau, wie er war.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Legen Sie die Mindestwortlänge fest und ob Zahlen indexiert werden.",
+      "Betten Sie den Index ein und laden Sie das PDF herunter.",
+      "Durchsuchen Sie es mit „Eingebetteten Index durchsuchen“."
+    ],
+    "features": [
+      "Kompakter, komprimierter Wortindex im PDF",
+      "Schnellere Suche in sehr großen Dokumenten",
+      "Mindestwortlänge und Zahlen wählbar",
+      "Der Seiteninhalt wird nicht verändert"
+    ],
+    "faq": [
+      {
+        "q": "Was ist ein eingebetteter Suchindex?",
+        "a": "Eine komprimierte Liste der Wörter jeder Seite, die im PDF gespeichert ist, damit eine Suche direkt zu den richtigen Seiten springen kann."
+      },
+      {
+        "q": "Verändert das die Seiten?",
+        "a": "Nein. Der Index wird als Anhang hinzugefügt; der Inhalt bleibt gleich."
+      },
+      {
+        "q": "Kann ich ihn später entfernen?",
+        "a": "Ja, mit „Eingebetteten Index entfernen“, das kostenlos ist."
+      }
+    ],
+    "keywords": [
+      "suchindex in pdf einbetten",
+      "pdf suchindex",
+      "große pdf schnell durchsuchen"
+    ],
+    "related": [
+      "catalog-search-embedded",
+      "catalog-embed-remove",
+      "catalog-search"
+    ]
+  },
+  "catalog-search-embedded": {
+    "title": "PDF über eingebetteten Index durchsuchen | AM PDF Editor",
+    "description": "Große PDFs über ihren eingebetteten Index durchsuchen: Wörter, exakte Phrasen, Präfix*-Platzhalter, OR und NOT, Groß-/Kleinschreibung. 7 Tage kostenlos testen.",
+    "h1": "Ein PDF über seinen eingebetteten Index durchsuchen",
+    "intro": "Durchsuchen Sie ein PDF mit eingebettetem Wortindex und erhalten Sie schnell Seitentreffer, auch in sehr langen Dokumenten. Die Suche unterstützt einzelne Wörter, exakte Phrasen in Anführungszeichen, Präfix-Platzhalter mit Sternchen sowie die Operatoren OR und NOT. Sie können Groß-/Kleinschreibung beachten und die Trefferzahl begrenzen; passwortgeschützte Dateien werden unterstützt.",
+    "steps": [
+      "Laden Sie ein PDF mit eingebettetem Index hoch.",
+      "Geben Sie Ihre Abfrage mit Wörtern, Phrasen, Präfix*, OR oder NOT ein.",
+      "Starten Sie die Suche und prüfen Sie die Seitentreffer."
+    ],
+    "features": [
+      "Wörter, \"exakte Phrasen\" und Präfix*-Platzhalter",
+      "Operatoren OR und NOT",
+      "Optional mit Beachtung der Groß-/Kleinschreibung",
+      "Funktioniert mit passwortgeschützten PDFs"
+    ],
+    "faq": [
+      {
+        "q": "Welche Suchsyntax wird unterstützt?",
+        "a": "Einfache Wörter, Phrasen in doppelten Anführungszeichen, Präfixsuchen mit abschließendem Sternchen sowie die Operatoren OR und NOT."
+      },
+      {
+        "q": "Was, wenn mein PDF keinen eingebetteten Index hat?",
+        "a": "Fügen Sie zuerst mit „Suchindex einbetten“ einen hinzu."
+      },
+      {
+        "q": "In welchem Tarif ist das enthalten?",
+        "a": "Das Durchsuchen eingebetteter Indizes gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "eingebetteten index pdf durchsuchen",
+      "pdf boolesche suche",
+      "pdf phrasensuche"
+    ],
+    "related": [
+      "catalog-embed",
+      "catalog-search",
+      "find"
+    ]
+  },
+  "catalog-embed-remove": {
+    "title": "Eingebetteten Suchindex aus PDF entfernen | AM PDF Editor",
+    "description": "Den eingebetteten Suchindex von AM PDF Editor kostenlos aus einem PDF entfernen. Seiteninhalt und andere Anhänge bleiben erhalten – sonst ändert sich nichts.",
+    "h1": "Einen eingebetteten Suchindex entfernen",
+    "intro": "Wenn ein PDF seinen eingebetteten Suchindex nicht mehr braucht, entfernen Sie ihn. Dieses kostenlose Tool löscht nur den von AM PDF Editor hinzugefügten Index-Anhang und lässt die Seiten und alle anderen Anhänge genau so, wie sie waren. Nutzen Sie es, bevor Sie eine Datei weitergeben, oder um etwas Speicherplatz zu sparen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Geben Sie das Passwort ein, falls die Datei geschützt ist.",
+      "Entfernen Sie den Index und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Entfernt nur den eingebetteten Suchindex",
+      "Seiteninhalt und andere Anhänge bleiben erhalten",
+      "Funktioniert mit passwortgeschützten PDFs",
+      "Kostenlos nutzbar"
+    ],
+    "faq": [
+      {
+        "q": "Wirkt sich das Entfernen des Index auf meine Seiten aus?",
+        "a": "Nein. Nur der Index-Anhang wird gelöscht."
+      },
+      {
+        "q": "Bleiben meine anderen Anhänge erhalten?",
+        "a": "Ja, alle anderen Anhänge bleiben im PDF."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Ja, das Entfernen eines eingebetteten Index ist kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf suchindex entfernen",
+      "eingebetteten index pdf löschen",
+      "pdf index anhang entfernen"
+    ],
+    "related": [
+      "catalog-embed",
+      "remove-attachments",
+      "compress"
+    ]
+  },
+  "signature-revisions": {
+    "title": "Signierte Versionen eines PDFs extrahieren | AM PDF Editor",
+    "description": "Alle inkrementellen Revisionen eines signierten PDFs auflisten und genau die Version speichern, die jeder Unterzeichner signiert hat. Plus, 7 Tage gratis testen.",
+    "h1": "Signierte Revisionen eines PDFs extrahieren",
+    "intro": "Ein signiertes PDF kann nach dem Signieren durch inkrementelle Aktualisierungen verändert werden. Dieses Tool listet alle in der Datei gespeicherten Revisionen auf und speichert genau die Version, die jeder Unterzeichner signiert hat – so sehen Sie exakt, was genehmigt wurde. Nützlich für rechtliche Prüfungen, Audits und Streitfälle darüber, was ein Dokument zum Zeitpunkt der Unterschrift enthielt.",
+    "steps": [
+      "Laden Sie das signierte PDF hoch.",
+      "Sehen Sie sich die Liste der Revisionen an.",
+      "Wählen Sie eine Revision zum Extrahieren.",
+      "Laden Sie genau diese signierte Version herunter."
+    ],
+    "features": [
+      "Listet alle inkrementellen Revisionen auf",
+      "Zeigt, welche Signatur welche Revision abdeckt",
+      "Speichert genau die Bytes, die jeder Unterzeichner signiert hat",
+      "Funktioniert mit passwortgeschützten PDFs"
+    ],
+    "faq": [
+      {
+        "q": "Wie sehe ich die Originalversion eines signierten PDFs?",
+        "a": "Laden Sie es hoch und wählen Sie die gewünschte Revision. Das Tool speichert die Datei genau so, wie sie beim Anbringen dieser Signatur war."
+      },
+      {
+        "q": "Kann ich sehen, was sich nach dem Signieren geändert hat?",
+        "a": "Ja, nutzen Sie „Revisionen vergleichen“, um Unterschiede zwischen zwei Revisionen zu sehen."
+      },
+      {
+        "q": "Welcher Tarif enthält diese Funktion?",
+        "a": "Signierte Revisionen gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "signierte pdf revisionen",
+      "signierte version aus pdf extrahieren",
+      "pdf inkrementelle aktualisierungen",
+      "signierte version anzeigen"
+    ],
+    "related": [
+      "revision-diff",
+      "verify-signatures",
+      "verify-pro"
+    ]
+  },
+  "revision-diff": {
+    "title": "PDF-Revisionen nach dem Signieren vergleichen | AM PDF Editor",
+    "description": "Zwei Revisionen in einem PDF vergleichen: Seitentext, Zeichnungen, Bilder, Kommentare und Formularwerte. Ideal, um Änderungen nach der Signatur zu prüfen.",
+    "h1": "Revisionen eines PDFs vergleichen",
+    "intro": "Finden Sie heraus, was sich zwischen zwei gespeicherten Revisionen desselben PDFs geändert hat. Dieses Tool vergleicht Seitentext, Zeichnungen, Bilder, Kommentare und Formularfeldwerte und ist besonders bei signierten Dokumenten nützlich, weil es zeigt, ob nach einer Signatur etwas bearbeitet wurde. Wählen Sie die zwei Revisionen und erhalten Sie eine klare Liste der Unterschiede.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie die zwei zu vergleichenden Revisionen.",
+      "Starten Sie den Vergleich und prüfen Sie die Änderungen."
+    ],
+    "features": [
+      "Vergleicht Revisionen innerhalb einer Datei",
+      "Änderungen an Text, Zeichnungen und Bildern",
+      "Änderungen an Kommentaren und Formularfeldwerten",
+      "Erkennt Bearbeitungen nach einer Signatur"
+    ],
+    "faq": [
+      {
+        "q": "Wie erkenne ich, ob ein signiertes PDF verändert wurde?",
+        "a": "Vergleichen Sie die signierte Revision mit der neuesten. Das Tool listet Änderungen an Text, Grafiken, Kommentaren und Formularfeldern auf."
+      },
+      {
+        "q": "Was ist der Unterschied zu „PDFs vergleichen“?",
+        "a": "„PDFs vergleichen“ arbeitet mit zwei getrennten Dateien. „Revisionen vergleichen“ arbeitet mit den Versionen, die in einem einzelnen PDF gespeichert sind."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf revisionen vergleichen",
+      "pdf nach signatur geändert",
+      "pdf versionsunterschiede"
+    ],
+    "related": [
+      "signature-revisions",
+      "compare",
+      "verify-signatures"
+    ]
+  },
+  "list-comments": {
+    "title": "PDF-Kommentarliste – alle Kommentare kostenlos | AM PDF Editor",
+    "description": "Alle Kommentare eines PDFs mit Antworten, Autor, Datum, Status und zitiertem Text sehen und nach Autor, Typ, Seite oder Stichwort filtern. Kostenlos.",
+    "h1": "Alle Kommentare in einem PDF auflisten",
+    "intro": "Prüfen Sie Feedback, ohne durch jede Seite zu scrollen. Die Kommentarliste zeigt jeden Kommentar eines PDFs mit Antworten, Autor, Datum, Prüfstatus und dem Text, auf den er sich bezieht. Filtern Sie nach Autor, Kommentartyp, Status, Seite, Datum oder Suchbegriff, um genau zu finden, was noch offen ist. Kostenlos und ohne Änderungen an Ihrer Datei.",
+    "steps": [
+      "Laden Sie das geprüfte PDF hoch.",
+      "Legen Sie Filter wie Autor, Status oder Seite fest.",
+      "Lesen Sie die Kommentare und ihre Antworten."
+    ],
+    "features": [
+      "Jeder Kommentar mit Antworten und zitiertem Text",
+      "Autor, Datum und Prüfstatus",
+      "Filter nach Autor, Typ, Status, Seite oder Stichwort",
+      "Kostenlos und nur lesend"
+    ],
+    "faq": [
+      {
+        "q": "Wie sehe ich alle Kommentare in einem PDF?",
+        "a": "Laden Sie das PDF in die Kommentarliste hoch. Jeder Kommentar erscheint mit Antworten, Autor und Status."
+      },
+      {
+        "q": "Kann ich Kommentare nach Prüfer filtern?",
+        "a": "Ja, filtern Sie nach Autor sowie nach Typ, Status, Seite, Datum oder Text."
+      },
+      {
+        "q": "Ist die Kommentarliste kostenlos?",
+        "a": "Ja, das Anzeigen der Kommentarliste ist kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf kommentare anzeigen",
+      "pdf kommentarliste",
+      "alle kommentare im pdf",
+      "pdf prüfkommentare"
+    ],
+    "related": [
+      "comments-summary",
+      "export-comments",
+      "add-comment",
+      "view"
+    ]
+  },
+  "add-comment": {
+    "title": "Kommentare in PDF einfügen – Legenden & Markup | AM PDF Editor",
+    "description": "Prüfkommentare in PDF einfügen: Legenden, Wolken, Notizen, Textfelder, Einfügen-, Ersetzen- und Durchstreichen-Markierungen, Stempel, Datei- und Tonkommentare.",
+    "h1": "Prüfkommentare zu einem PDF hinzufügen",
+    "intro": "Versehen Sie ein PDF mit dem vollen Satz an Prüfkommentaren. Fügen Sie Notizen, Textfelder, Legenden und Wolkenformen hinzu, schlagen Sie Einfügungen, Ersetzungen oder Löschungen an bestimmtem Text vor, setzen Sie Stempel und hängen Sie Dateien oder Tonaufnahmen an. Die Kommentare sind Standard-PDF-Anmerkungen, die auch andere PDF-Reader anzeigen; Autor, Farbe und Deckkraft legen Sie selbst fest.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Kommentartyp und Seite.",
+      "Suchen Sie den Zieltext oder legen Sie die Position fest und geben Sie den Kommentar ein.",
+      "Wenden Sie ihn an und laden Sie das kommentierte PDF herunter."
+    ],
+    "features": [
+      "Notizen, Textfelder, Legenden, Wolken und Polygone",
+      "Text einfügen, ersetzen und durchstreichen",
+      "Stempel sowie Datei- und Tonkommentare",
+      "Standard-Anmerkungen, die andere PDF-Reader anzeigen"
+    ],
+    "faq": [
+      {
+        "q": "Wie füge ich einem PDF einen Kommentar hinzu?",
+        "a": "Laden Sie das PDF hoch, wählen Sie einen Kommentartyp wie Notiz oder Legende, Seite und Position, geben Sie Ihren Text ein und wenden Sie ihn an."
+      },
+      {
+        "q": "Kann ich Textänderungen vorschlagen?",
+        "a": "Ja. Nutzen Sie die Markierungen Text einfügen, Text ersetzen oder Text löschen für den gesuchten Text."
+      },
+      {
+        "q": "Ist das Hinzufügen von Kommentaren kostenlos?",
+        "a": "Diese erweiterten Prüfkommentare gehören zum Plus-Tarif, den Sie 7 Tage kostenlos testen können. Einfache Markierungen und Notizen sind im Viewer kostenlos."
+      }
+    ],
+    "keywords": [
+      "kommentare in pdf einfügen",
+      "pdf markup",
+      "pdf legende",
+      "pdf text durchstreichen",
+      "pdf notiz"
+    ],
+    "related": [
+      "view",
+      "list-comments",
+      "comments-summary",
+      "shared-review"
+    ]
+  },
+  "comments-summary": {
+    "title": "PDF-Kommentare zusammenfassen – PDF, CSV, Excel | AM PDF Editor",
+    "description": "PDF-Kommentarübersicht erstellen: Seiten mit nummerierten Markern und Verbindungslinien, reiner Kommentarbericht oder CSV- bzw. Excel-Tabelle. Sortierbar.",
+    "h1": "Kommentare in einem PDF zusammenfassen",
+    "intro": "Machen Sie aus einem stark kommentierten PDF eine übersichtliche Zusammenfassung zum Drucken oder Nachverfolgen. Wählen Sie Seiten mit nummerierten Markern und Verbindungslinien, Seiten und Kommentare nebeneinander oder einen reinen Kommentarbericht – oder exportieren Sie die Kommentare als CSV- oder Excel-Tabelle. Sortieren und filtern Sie nach Seite, Autor, Datum, Typ oder Status passend zu Ihrer Besprechung.",
+    "steps": [
+      "Laden Sie das kommentierte PDF hoch.",
+      "Wählen Sie Ausgabe als PDF, CSV oder Excel und das Layout.",
+      "Legen Sie Sortierung, Filter und die einzubeziehenden Details fest.",
+      "Erstellen Sie die Übersicht und laden Sie sie herunter."
+    ],
+    "features": [
+      "Layouts mit Verbindungslinien oder Laufnummern",
+      "Option für einen reinen Kommentarbericht",
+      "Export als CSV oder Excel",
+      "Sortieren und filtern nach Seite, Autor, Datum, Typ oder Status"
+    ],
+    "faq": [
+      {
+        "q": "Wie drucke ich ein PDF mit einer Liste seiner Kommentare?",
+        "a": "Erstellen Sie eine Kommentarübersicht mit dem Layout „Dokument und Kommentare mit Verbindungslinien“ oder „nebeneinander“ und drucken Sie das Ergebnis."
+      },
+      {
+        "q": "Kann ich PDF-Kommentare nach Excel exportieren?",
+        "a": "Ja, wählen Sie das XLSX-Format für eine Tabelle mit einer Zeile pro Kommentar."
+      },
+      {
+        "q": "Welcher Tarif enthält Kommentarübersichten?",
+        "a": "Sie gehören zu Plus, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf kommentare zusammenfassen",
+      "pdf kommentare nach excel exportieren",
+      "pdf kommentarübersicht",
+      "pdf mit kommentaren drucken"
+    ],
+    "related": [
+      "list-comments",
+      "export-comments",
+      "print-with-comments"
+    ]
+  },
+  "export-comments": {
+    "title": "PDF-Kommentare als XFDF oder FDF exportieren | AM PDF Editor",
+    "description": "Exportieren Sie alle Kommentare eines PDFs mit Antworten und Status als XFDF- oder FDF-Datei, die Sie in eine andere PDF-Kopie oder PDF-App importieren können.",
+    "h1": "Kommentare aus einem PDF exportieren",
+    "intro": "Übertragen Sie Prüfkommentare, ohne das ganze PDF zu senden. Dieses Tool speichert jeden Kommentar, jede Antwort und jeden Prüfstatus in einer XFDF- oder FDF-Datei, den Standardformaten für PDF-Anmerkungen. Importieren Sie die Datei in eine andere Kopie des Dokuments oder eine andere PDF-Anwendung. Exportieren Sie alle Seiten oder einen Bereich und bei Bedarf nur die Kommentare eines Autors.",
+    "steps": [
+      "Laden Sie das kommentierte PDF hoch.",
+      "Wählen Sie XFDF oder FDF.",
+      "Beschränken Sie optional auf Seiten oder einen Autor.",
+      "Exportieren Sie und laden Sie die Kommentardatei herunter."
+    ],
+    "features": [
+      "Export als XFDF und FDF",
+      "Behält Antworten und Prüfstatus",
+      "Filter nach Seitenbereich oder Autor",
+      "Kleine Datei, leicht zu versenden"
+    ],
+    "faq": [
+      {
+        "q": "Wie exportiere ich Kommentare aus einem PDF?",
+        "a": "Laden Sie das PDF hoch, wählen Sie XFDF oder FDF und exportieren Sie. Sie erhalten eine kleine Datei mit allen Kommentaren."
+      },
+      {
+        "q": "Was ist XFDF?",
+        "a": "Ein XML-basierter Standard für PDF-Anmerkungen und Formulardaten, den die meisten PDF-Anwendungen importieren können."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Das Exportieren von Kommentaren gehört zu Plus, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf kommentare exportieren",
+      "pdf kommentare xfdf",
+      "fdf export",
+      "pdf anmerkungen speichern"
+    ],
+    "related": [
+      "import-comments",
+      "comments-summary",
+      "list-comments"
+    ]
+  },
+  "import-comments": {
+    "title": "Kommentare in PDF importieren – XFDF oder FDF | AM PDF Editor",
+    "description": "Importieren Sie Kommentare aus XFDF- oder FDF-Dateien mit Antworten, Status und Gruppen in ein PDF. Zusammenführen oder ersetzen, Seitenzahlen verschieben.",
+    "h1": "Kommentare in ein PDF importieren",
+    "intro": "Übernehmen Sie die Kommentare eines Prüfers in Ihre Kopie des PDFs. Laden Sie das Dokument und die XFDF- oder FDF-Datei hoch, wählen Sie, ob vorhandene Kommentare ergänzt oder ersetzt werden, und verschieben Sie die Seitenzahlen, falls sich das Dokument geändert hat. Antworten, Status und Kommentargruppen bleiben erhalten, sodass der Prüfverlauf lesbar bleibt.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Fügen Sie die XFDF- oder FDF-Kommentardatei hinzu.",
+      "Wählen Sie Zusammenführen oder Ersetzen und einen eventuellen Seitenversatz.",
+      "Importieren Sie und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Importiert XFDF- und FDF-Dateien",
+      "Mit vorhandenen Kommentaren zusammenführen oder sie ersetzen",
+      "Seitenversatz für verschobene Dokumente",
+      "Behält Antworten, Status und Gruppen"
+    ],
+    "faq": [
+      {
+        "q": "Wie importiere ich Kommentare in ein PDF?",
+        "a": "Laden Sie das PDF und die XFDF- oder FDF-Datei hoch, wählen Sie Zusammenführen oder Ersetzen und importieren Sie."
+      },
+      {
+        "q": "Was, wenn dem Dokument Seiten hinzugefügt wurden?",
+        "a": "Verschieben Sie importierte Kommentare mit dem Seitenversatz auf die richtigen Seiten oder nutzen Sie „Kommentare übertragen“ für überarbeitete Versionen."
+      },
+      {
+        "q": "In welchem Tarif ist das enthalten?",
+        "a": "Das Importieren von Kommentaren gehört zu Plus, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "kommentare in pdf importieren",
+      "xfdf importieren",
+      "fdf kommentare importieren",
+      "pdf kommentare zusammenführen"
+    ],
+    "related": [
+      "export-comments",
+      "migrate-comments",
+      "list-comments"
+    ]
+  },
+  "migrate-comments": {
+    "title": "Kommentare auf neue PDF-Version übertragen | AM PDF Editor",
+    "description": "Alle Kommentare eines geprüften PDFs auf die neue Revision übertragen, damit das Feedback erhalten bleibt. Mit vorhandenen Kommentaren zusammenführen oder ersetzen.",
+    "h1": "Kommentare auf eine neue PDF-Version übertragen",
+    "intro": "Wenn ein neuer Entwurf kommt, bevor alle Kommentare erledigt sind, nehmen Sie das Feedback mit. Dieses Tool kopiert alle Kommentare des geprüften PDFs auf die neue Revision, sodass Prüfer und Autoren in der aktuellen Datei weiterarbeiten. Laden Sie zuerst das kommentierte PDF und dann die neue Version hoch und führen Sie die Kommentare mit vorhandenen zusammen oder ersetzen Sie diese.",
+    "steps": [
+      "Laden Sie zuerst das kommentierte PDF hoch.",
+      "Laden Sie als Zweites die neue Version hoch.",
+      "Wählen Sie Zusammenführen oder Ersetzen.",
+      "Übertragen Sie die Kommentare und laden Sie das aktualisierte PDF herunter."
+    ],
+    "features": [
+      "Kopiert alle Kommentare auf die neue Revision",
+      "Mit vorhandenen Kommentaren zusammenführen oder ersetzen",
+      "Prüfverläufe bleiben im neuesten Entwurf",
+      "Ablauf mit zwei Dateien: alt, dann neu"
+    ],
+    "faq": [
+      {
+        "q": "Wie kopiere ich Kommentare von einem PDF in ein anderes?",
+        "a": "Laden Sie das kommentierte PDF und dann die neue Version hoch und starten Sie „Kommentare übertragen“."
+      },
+      {
+        "q": "In welcher Reihenfolge lade ich die Dateien hoch?",
+        "a": "Zuerst das kommentierte PDF, dann die neue Version, die die Kommentare erhalten soll."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "„Kommentare übertragen“ gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "kommentare in anderes pdf kopieren",
+      "pdf kommentare übertragen",
+      "anmerkungen auf neue version übertragen"
+    ],
+    "related": [
+      "import-comments",
+      "export-comments",
+      "compare-annotate"
+    ]
+  },
+  "set-comment-author": {
+    "title": "Autorennamen von PDF-Kommentaren ändern | AM PDF Editor",
+    "description": "Autor von PDF-Kommentaren ändern: alle auf einmal oder nur die einer Person umbenennen. Prüfernamen vor dem Teilen korrigieren. 7 Tage kostenlos testen.",
+    "h1": "Den Autor von PDF-Kommentaren ändern",
+    "intro": "Kommentare tragen oft einen Computer-Benutzernamen statt eines echten Namens. Dieses Tool benennt den Autor aller Kommentare in einem PDF um – oder nur der Kommentare einer bestimmten Person –, damit die Prüfung vor dem Teilen die richtigen Namen zeigt. Es eignet sich auch, um Feedback zu anonymisieren.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Geben Sie den zu ersetzenden Autor ein oder lassen Sie das Feld für alle Kommentare leer.",
+      "Geben Sie den neuen Autorennamen ein.",
+      "Wenden Sie die Änderung an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Autor aller Kommentare umbenennen",
+      "Oder nur die Kommentare einer Person",
+      "Nützlich zum Anonymisieren von Prüfungen",
+      "Der Kommentarinhalt bleibt unverändert"
+    ],
+    "faq": [
+      {
+        "q": "Wie ändere ich den Autorennamen von PDF-Kommentaren?",
+        "a": "Geben Sie den neuen Namen und optional den alten ein und wenden Sie die Änderung an. Passende Kommentare erhalten den neuen Autor."
+      },
+      {
+        "q": "Kann ich alle Prüfer anonymisieren?",
+        "a": "Ja, lassen Sie den alten Autor leer und setzen Sie einen neutralen neuen Namen, um jeden Kommentar umzubenennen."
+      },
+      {
+        "q": "Welcher Tarif enthält diese Funktion?",
+        "a": "Sie gehört zu Plus, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf kommentar autor ändern",
+      "pdf anmerkung autor umbenennen",
+      "pdf kommentare anonymisieren"
+    ],
+    "related": [
+      "list-comments",
+      "add-comment",
+      "metadata"
+    ]
+  },
+  "compare-pro": {
+    "title": "PDF-Vergleichstool – Bericht nebeneinander | AM PDF Editor",
+    "description": "PDF-Dokumente vergleichen – mit Abgleich eingefügter, gelöschter und verschobener Seiten sowie Text-, Format-, Bild- und Grafikänderungen. Bericht oder JSON.",
+    "h1": "Erweiterter PDF-Vergleich",
+    "intro": "Für Verträge, Zeichnungen, Folien und Tabellen vergleichen Sie PDF-Dokumente mit einem Tool, das ihre Struktur versteht. Es gleicht Seiten ab, auch wenn welche eingefügt, gelöscht oder verschoben wurden, erkennt Text-, Format-, Bild- und Grafikänderungen und kann Groß-/Kleinschreibung, Satzzeichen, Leerraum, Kopf- und Fußzeilen oder gewählte Bereiche ignorieren. Wählen Sie einen Modus für Scans, Präsentationen, Zeichnungen oder Tabellen.",
+    "steps": [
+      "Laden Sie das alte und das neue PDF hoch.",
+      "Wählen Sie einen Vergleichsmodus und was ignoriert wird.",
+      "Begrenzen Sie optional die Seitenbereiche.",
+      "Vergleichen Sie und laden Sie den Bericht herunter."
+    ],
+    "features": [
+      "Erkennt eingefügte, gelöschte und verschobene Seiten",
+      "Änderungen an Text, Formatierung, Bildern und Grafiken",
+      "Modi für Scans, Folien, Zeichnungen und Tabellen",
+      "Kopf- und Fußzeilen, Groß-/Kleinschreibung, Leerraum oder Bereiche ignorieren"
+    ],
+    "faq": [
+      {
+        "q": "Erkennt es verschobene Seiten?",
+        "a": "Ja. Der Seitenabgleich erkennt eingefügte, gelöschte und verschobene Seiten, bevor der Inhalt verglichen wird."
+      },
+      {
+        "q": "Kann ich Kopf- und Fußzeilen ignorieren?",
+        "a": "Ja, ebenso Groß-/Kleinschreibung, Satzzeichen, Leerraum und selbst definierte Bereiche."
+      },
+      {
+        "q": "Welche Berichtsformate gibt es?",
+        "a": "Einen PDF-Bericht nebeneinander, JSON-Daten oder beides."
+      },
+      {
+        "q": "Gibt es eine kostenlose Testphase?",
+        "a": "„Dateien vergleichen“ gehört zu Pro und ist in der 7-tägigen kostenlosen Testphase enthalten."
+      }
+    ],
+    "keywords": [
+      "pdf vergleichstool",
+      "pdf dokumente vergleichen",
+      "pdf nebeneinander vergleichen",
+      "gescannte pdfs vergleichen",
+      "zeichnungen pdf vergleichen"
+    ],
+    "related": [
+      "compare",
+      "compare-annotate",
+      "revision-diff",
+      "migrate-comments"
+    ]
+  },
+  "compare-annotate": {
+    "title": "PDFs vergleichen & Änderungen als Kommentare | AM PDF Editor",
+    "description": "Zwei PDF-Versionen vergleichen und das überarbeitete PDF zurückerhalten – jede Änderung als Prüfkommentar markiert, bereit zur Prüfung. 7 Tage kostenlos testen.",
+    "h1": "PDFs vergleichen und Änderungen markieren",
+    "intro": "Statt eines separaten Berichts erhalten Sie die neue Version des Dokuments zurück – jede Änderung darin als Prüfkommentar markiert. „Vergleichen und markieren“ findet Text-, Format-, Bild- und Grafikunterschiede zwischen zwei PDFs und versieht die überarbeitete Datei mit Anmerkungen, sodass Sie Änderungen in jedem PDF-Reader wie normale Kommentare prüfen, beantworten und erledigen können.",
+    "steps": [
+      "Laden Sie das alte und das überarbeitete PDF hoch.",
+      "Wählen Sie den Vergleichsmodus und was ignoriert wird.",
+      "Starten Sie den Vergleich.",
+      "Laden Sie das überarbeitete PDF mit den markierten Änderungen herunter."
+    ],
+    "features": [
+      "Änderungen als Kommentare im überarbeiteten PDF",
+      "Änderungen an Text, Formatierung, Bildern und Grafiken",
+      "Groß-/Kleinschreibung, Leerraum, Kopfzeilen oder Bereiche ignorieren",
+      "Änderungen in jedem PDF-Reader prüfen"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich Änderungen als Kommentare im neuen PDF sehen?",
+        "a": "Ja. Jeder Unterschied wird zu einem Prüfkommentar in der überarbeiteten Datei."
+      },
+      {
+        "q": "Kann ich die Änderungen anschließend auflisten?",
+        "a": "Ja. Öffnen Sie die Kommentarliste oder „Kommentare zusammenfassen“ für das markierte PDF."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf vergleichen änderungen markieren",
+      "pdf redline",
+      "pdf änderungen nachverfolgen",
+      "pdf vergleichen und kommentieren"
+    ],
+    "related": [
+      "compare-pro",
+      "compare",
+      "list-comments",
+      "comments-summary"
+    ]
+  },
+  "cloud-import": {
+    "title": "PDFs aus Google Drive & Dropbox öffnen | AM PDF Editor",
+    "description": "PDFs und Office-Dateien kostenlos aus Google Drive, Dropbox, OneDrive, SharePoint oder Box öffnen. Google Docs, Sheets und Slides kommen als PDF an.",
+    "h1": "Dateien aus dem Cloud-Speicher importieren",
+    "intro": "Arbeiten Sie mit Dateien dort, wo sie bereits liegen. Verbinden Sie Google Drive, Dropbox, OneDrive, SharePoint oder Box und öffnen Sie PDFs und Office-Dokumente direkt, ohne sie vorher herunterzuladen. Google Docs, Sheets und Slides werden beim Import in PDF umgewandelt und sind bereit zum Zusammenfügen, Unterschreiben, Bearbeiten oder für jedes andere Tool. Das Verbinden von Cloud-Speicher ist kostenlos.",
+    "steps": [
+      "Verbinden Sie Ihr Cloud-Speicher-Konto.",
+      "Navigieren Sie zur benötigten Datei.",
+      "Importieren Sie sie und wählen Sie ein Tool."
+    ],
+    "features": [
+      "Google Drive, Dropbox, OneDrive, SharePoint und Box",
+      "Google Docs, Sheets und Slides kommen als PDF an",
+      "Kein Herunter- und erneutes Hochladen nötig",
+      "In jedem Tarif kostenlos"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich ein PDF aus Google Drive bearbeiten?",
+        "a": "Ja. Verbinden Sie Google Drive, wählen Sie die Datei, und sie öffnet sich in AM PDF Editor, bereit für jedes Tool."
+      },
+      {
+        "q": "Welche Cloud-Dienste werden unterstützt?",
+        "a": "Google Drive, Dropbox, OneDrive, SharePoint und Box."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Ja, der Import aus dem Cloud-Speicher ist kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf aus google drive öffnen",
+      "pdf aus dropbox bearbeiten",
+      "onedrive pdf editor",
+      "pdf aus cloud importieren"
+    ],
+    "related": [
+      "cloud-export",
+      "library",
+      "merge",
+      "edit"
+    ]
+  },
+  "cloud-export": {
+    "title": "PDFs in Google Drive oder Dropbox speichern | AM PDF Editor",
+    "description": "Bearbeitetes PDF direkt in einem Ordner in Google Drive, Dropbox, OneDrive, SharePoint oder Box speichern. Kostenlos in jedem Tarif, ohne erneuten Upload.",
+    "h1": "Ergebnisse im Cloud-Speicher sichern",
+    "intro": "Senden Sie fertige Dateien dorthin, wo Ihr Team arbeitet. Nach jedem Tool speichern Sie das Ergebnis direkt in einem Ordner in Google Drive, Dropbox, OneDrive, SharePoint oder Box, statt es herunter- und wieder hochzuladen. So bleiben Ihre Dokumente in dem Speicher geordnet, den Sie ohnehin nutzen – und das kostenlos in jedem Tarif.",
+    "steps": [
+      "Führen Sie ein beliebiges Tool für Ihre Datei aus.",
+      "Wählen Sie „In Cloud speichern“ und verbinden Sie Ihr Konto.",
+      "Wählen Sie den Zielordner und speichern Sie."
+    ],
+    "features": [
+      "Speichert in Google Drive, Dropbox, OneDrive, SharePoint oder Box",
+      "Zielordner frei wählbar",
+      "Funktioniert mit dem Ergebnis jedes Tools",
+      "In jedem Tarif kostenlos"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich ein PDF direkt in Google Drive speichern?",
+        "a": "Ja. Wählen Sie nach der Verarbeitung „In Cloud speichern“, verbinden Sie Google Drive und wählen Sie einen Ordner."
+      },
+      {
+        "q": "Funktioniert das mit SharePoint?",
+        "a": "Ja, SharePoint und OneDrive werden ebenso unterstützt wie Dropbox und Box."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Ja, das Speichern im Cloud-Speicher ist kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf in google drive speichern",
+      "pdf in dropbox speichern",
+      "pdf nach onedrive exportieren",
+      "pdf in sharepoint speichern"
+    ],
+    "related": [
+      "cloud-import",
+      "library",
+      "share"
+    ]
+  },
+  "extract-structure": {
+    "title": "PDF in JSON umwandeln – strukturierte Daten | AM PDF Editor",
+    "description": "PDF-Inhalte als strukturiertes JSON extrahieren: Überschriften, Absätze, Listen, Tabellen und Abbildungen mit Positionen und Schriften, dazu CSV/Excel und PNGs.",
+    "h1": "PDF-Struktur als JSON extrahieren",
+    "intro": "Machen Sie aus einem PDF Daten, die Ihr Code nutzen kann. Dieses Tool wandelt Überschriften, Absätze, Listen, Tabellen und Abbildungen in strukturiertes JSON mit Seitenpositionen, Schriften und Lesereihenfolge um, exportiert Tabellen als CSV oder Excel und speichert Abbildungen als PNG-Bilder. Ideal für Entwickler, Datenteams und Dokument-Pipelines, die saubere Eingaben für Suche, Analyse oder KI brauchen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie die zu extrahierenden Elemente und das Tabellenformat.",
+      "Legen Sie Lesereihenfolge und Stiloptionen fest.",
+      "Starten Sie und laden Sie JSON, Tabellen und Abbildungen herunter."
+    ],
+    "features": [
+      "JSON mit Überschriften, Absätzen, Listen, Tabellen und Abbildungen",
+      "Positionen, Schriften und Lesereihenfolge",
+      "Tabellen als CSV oder Excel, Abbildungen als PNG",
+      "Nutzt vorhandene Tags, wenn das PDF welche hat"
+    ],
+    "faq": [
+      {
+        "q": "Wie wandle ich ein PDF in JSON um?",
+        "a": "Laden Sie das PDF in „PDF-Struktur extrahieren“ hoch und laden Sie das JSON mit allen Elementen und ihren Positionen herunter."
+      },
+      {
+        "q": "Erkennt es Überschriften und Listen?",
+        "a": "Ja, Überschriften- und Listenerkennung sind Optionen, und getrennte Wörter können zusammengeführt werden."
+      },
+      {
+        "q": "Kann es gescannte PDFs lesen?",
+        "a": "Es braucht eine Textebene – führen Sie bei gescannten Dateien daher zuerst OCR aus."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf in json",
+      "strukturierte daten aus pdf extrahieren",
+      "pdf datenextraktion",
+      "pdf parser"
+    ],
+    "related": [
+      "extract-tables",
+      "extract-figures",
+      "extract-text-blocks",
+      "ocr"
+    ]
+  },
+  "extract-tables": {
+    "title": "Tabellen aus PDF extrahieren – Excel oder CSV | AM PDF Editor",
+    "description": "Tabellen aus PDF extrahieren und jede als CSV, Excel-Arbeitsmappe oder JSON mit verbundenen Zellen herunterladen. Erkennung über Linien oder Textlayout.",
+    "h1": "Tabellen aus PDF extrahieren",
+    "intro": "Holen Sie Tabellen aus einem PDF, ohne sie abzutippen. Das Tool findet jede Tabelle auf den gewählten Seiten – anhand von Linien oder Textausrichtung – und exportiert jede als CSV, als Excel-Arbeitsmappe oder als JSON-Zellen, die verbundene Zellen beibehalten. Das spart Stunden bei Jahresabschlüssen, Preislisten, Berichten und Forschungsarbeiten.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Seiten und Erkennungsstrategie.",
+      "Wählen Sie CSV, Excel oder JSON.",
+      "Extrahieren Sie und laden Sie die Tabellen herunter."
+    ],
+    "features": [
+      "Findet jede Tabelle automatisch",
+      "Erkennung über Linien oder Textausrichtung",
+      "Ausgabe als CSV, Excel oder JSON",
+      "Verbundene Zellen bleiben im JSON erhalten"
+    ],
+    "faq": [
+      {
+        "q": "Wie extrahiere ich eine Tabelle aus einem PDF nach Excel?",
+        "a": "Laden Sie das PDF hoch, wählen Sie das Format XLSX und extrahieren Sie. Jede Tabelle wird zu einem Blatt, das Sie herunterladen können."
+      },
+      {
+        "q": "Was, wenn meine Tabelle keine Linien hat?",
+        "a": "Stellen Sie die Erkennungsstrategie auf Text um; dann werden Spalten anhand der Textausrichtung gefunden."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "„Tabellen extrahieren“ gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "tabellen aus pdf extrahieren",
+      "pdf tabelle in excel",
+      "pdf tabelle in csv",
+      "pdf tabellen extraktor"
+    ],
+    "related": [
+      "pdf-to-excel",
+      "extract-structure",
+      "ocr"
+    ]
+  },
+  "extract-figures": {
+    "title": "Bilder & Diagramme aus PDF als PNG extrahieren | AM PDF Editor",
+    "description": "Jedes Foto, Diagramm und jede Zeichnung aus einem PDF als PNG mit Seite und Position extrahieren. Auflösung und Mindestgröße wählen, Vektorgrafiken einbeziehen.",
+    "h1": "Abbildungen aus einem PDF extrahieren",
+    "intro": "Speichern Sie die Abbildungen eines PDFs als einzelne Bilder. Das Tool findet Fotos, Diagramme und Grafiken einschließlich Vektorzeichnungen und exportiert jede als PNG mit Seitenzahl und Position. Legen Sie Auflösung und Mindestgröße fest, um Symbole und Logos zu überspringen. Ideal, um Diagramme aus Berichten wiederzuverwenden oder eine Präsentation aufzubauen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Seiten, Auflösung und Mindestgröße.",
+      "Legen Sie fest, ob Vektorgrafiken einbezogen werden.",
+      "Extrahieren Sie und laden Sie die PNG-Dateien herunter."
+    ],
+    "features": [
+      "Fotos, Diagramme und Vektorzeichnungen",
+      "PNG-Ausgabe in der gewählten Auflösung",
+      "Seite und Position jeder Abbildung",
+      "Kleine Bilder per Mindestgröße überspringen"
+    ],
+    "faq": [
+      {
+        "q": "Wie extrahiere ich Diagramme aus einem PDF?",
+        "a": "Aktivieren Sie Vektorgrafiken, damit als Formen gezeichnete Diagramme erfasst werden, und extrahieren Sie dann. Jede Abbildung wird als PNG gespeichert."
+      },
+      {
+        "q": "Kann ich die Bildqualität wählen?",
+        "a": "Ja, legen Sie die DPI für die exportierten Bilder fest."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "bilder aus pdf extrahieren",
+      "diagramme aus pdf extrahieren",
+      "pdf abbildungen als png",
+      "pdf bilder speichern"
+    ],
+    "related": [
+      "pdf-to-png",
+      "extract-structure",
+      "a11y-figures"
+    ]
+  },
+  "extract-text-blocks": {
+    "title": "PDF-Text mit Koordinaten als JSON extrahieren | AM PDF Editor",
+    "description": "PDF-Text als JSON-Blöcke, Zeilen, Wörter oder Zeichen exportieren, jeweils mit Begrenzungsrahmen und optionalen Schriftangaben. Ideal für Entwickler.",
+    "h1": "Text mit Positionen extrahieren",
+    "intro": "Erhalten Sie jeden Text eines PDFs zusammen mit seiner Position auf der Seite. Exportieren Sie Blöcke, Zeilen, Wörter oder einzelne Zeichen als JSON, jeweils mit Begrenzungsrahmen und optional mit Schrift- und Stilinformationen. Entwickler nutzen das für vorlagenbasierte Datenerfassung, Hervorhebungen, Layoutanalyse und um positionierten Text in eigene Tools einzuspeisen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Seiten und Detailstufe.",
+      "Schalten Sie Stilangaben ein oder aus.",
+      "Exportieren Sie und laden Sie das JSON herunter."
+    ],
+    "features": [
+      "Blöcke, Zeilen, Wörter oder Zeichen",
+      "Begrenzungsrahmen für jedes Element",
+      "Optionale Schrift- und Stildetails",
+      "Sauberes JSON"
+    ],
+    "faq": [
+      {
+        "q": "Wie erhalte ich Textkoordinaten aus einem PDF?",
+        "a": "Laden Sie das PDF hoch, wählen Sie Wörter oder Zeilen und exportieren Sie. Jedes Element enthält seinen Begrenzungsrahmen."
+      },
+      {
+        "q": "Kann ich Schriftinformationen einbeziehen?",
+        "a": "Ja, aktivieren Sie Stilangaben, um Schrift- und Stildetails hinzuzufügen."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf textkoordinaten",
+      "text mit position aus pdf extrahieren",
+      "pdf wörter begrenzungsrahmen",
+      "pdf text in json"
+    ],
+    "related": [
+      "extract-structure",
+      "pdf-to-text",
+      "extract-tables"
+    ]
+  },
+  "pdf-info": {
+    "title": "PDF-Dateiinfo – Version, Schriften & Sicherheit | AM PDF Editor",
+    "description": "Ein PDF auf einen Blick: Version, Größe, Verschlüsselung, Berechtigungen, Tags, Schriften, Formulare, Signaturen, Standards und Seitengrößen in einem Bericht.",
+    "h1": "PDF-Dateiinformationen",
+    "intro": "Erhalten Sie die wichtigsten Fakten zu einem PDF in einem Bericht. Die Dateiinfo zeigt PDF-Version und Größe, Verschlüsselung und Berechtigungen, ob es getaggt ist, Schriften, Formularfelder und Signaturen, die beanspruchten Standards wie PDF/A oder PDF/X und die Größe jeder Seite. Eine schnelle Kontrolle vor dem Archivieren, Drucken oder Verarbeiten einer Datei.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Starten Sie die Dateiinfo.",
+      "Prüfen Sie den Bericht."
+    ],
+    "features": [
+      "PDF-Version, Dateigröße und Seitengrößen",
+      "Verschlüsselung und Berechtigungen",
+      "Tags, Schriften, Formulare und Signaturen",
+      "Beanspruchte Standards wie PDF/A und PDF/X"
+    ],
+    "faq": [
+      {
+        "q": "Wie finde ich heraus, welche PDF-Version eine Datei hat?",
+        "a": "Laden Sie sie in „PDF-Dateiinfo“ hoch. Die Version steht oben im Bericht."
+      },
+      {
+        "q": "Zeigt es, ob ein PDF ein PDF/A ist?",
+        "a": "Es zeigt die Standards, die die Datei beansprucht. Mit „PDF-Standards prüfen“ verifizieren Sie sie."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "„PDF-Dateiinfo“ gehört zu Pro, den Sie 7 Tage kostenlos testen können. „PDF untersuchen“ ist eine kostenlose Alternative."
+      }
+    ],
+    "keywords": [
+      "pdf dateiinfo",
+      "pdf version prüfen",
+      "pdf eigenschaften",
+      "pdf berechtigungen prüfen"
+    ],
+    "related": [
+      "inspect",
+      "check-standards",
+      "metadata"
+    ]
+  },
+  "bates-numbering": {
+    "title": "Bates-Nummerierung für PDF online | AM PDF Editor",
+    "description": "Bates-Nummern auf PDF-Sätze stempeln: fortlaufend mit Präfix und Suffix, Anlagenbuchstaben oder „Seite x von y“ als durchsuchbarer Text. 7 Tage gratis testen.",
+    "h1": "Bates-Nummern zu PDFs hinzufügen",
+    "intro": "Nummerieren Sie eine Dokumentenvorlage so, wie Gerichte und Rechtsteams es erwarten. Die Bates-Nummerierung stempelt fortlaufende Nummern über einen ganzen PDF-Satz – mit eigenem Präfix, Suffix, Startwert und Stellenzahl – oder beschriftet Seiten als Anlagen oder „Seite x von y“. Die Nummern werden als durchsuchbarer Text eingefügt, und Dateien lassen sich nach ihrem Bates-Bereich umbenennen.",
+    "steps": [
+      "Laden Sie alle PDFs des Satzes in der richtigen Reihenfolge hoch.",
+      "Legen Sie Präfix, Suffix, Startnummer und Stellenzahl fest.",
+      "Wählen Sie Position, Schrift, Größe und Farbe.",
+      "Wenden Sie die Nummerierung an und laden Sie die Dateien herunter."
+    ],
+    "features": [
+      "Fortlaufende Nummerierung über viele PDFs",
+      "Präfix, Suffix, Startnummer und führende Nullen",
+      "Stile für Anlagen und „Seite x von y“",
+      "Durchsuchbarer Text, optional Umbenennung nach Bates-Bereich"
+    ],
+    "faq": [
+      {
+        "q": "Was ist Bates-Nummerierung?",
+        "a": "Eine eindeutige fortlaufende Nummer auf jeder Seite eines Dokumentensatzes, mit der Seiten in Rechtsverfahren identifiziert werden."
+      },
+      {
+        "q": "Kann ich mehrere PDFs in einer Folge nummerieren?",
+        "a": "Ja. Laden Sie sie gemeinsam hoch; die Nummerierung läuft von einer Datei zur nächsten weiter."
+      },
+      {
+        "q": "Sind Bates-Nummern durchsuchbar?",
+        "a": "Ja, sie werden als Text gestempelt, sodass Sie sie später mit der Bates-Suche finden können."
+      },
+      {
+        "q": "Ist die Bates-Nummerierung kostenlos?",
+        "a": "Sie gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "bates nummerierung",
+      "bates stempel pdf",
+      "bates nummern hinzufügen",
+      "seitennummerierung juristisch pdf",
+      "anlagenstempel"
+    ],
+    "related": [
+      "bates-search",
+      "bates-remove",
+      "page-numbers",
+      "merge"
+    ]
+  },
+  "bates-remove": {
+    "title": "Bates-Nummern aus PDF entfernen | AM PDF Editor",
+    "description": "Entfernen Sie von AM PDF Editor eingefügte Bates-Nummern aus einem PDF, ohne anderen Text, Bilder oder Grafiken anzutasten. Letzten Stempel oder nach Präfix.",
+    "h1": "Bates-Nummern aus einem PDF entfernen",
+    "intro": "Fehler in einem Dokumentensatz? Dieses Tool löscht von AM PDF Editor eingefügte Bates-Stempel, ohne anderen Text, Bilder oder Grafiken auf der Seite zu verändern. Entfernen Sie nur den letzten Stempel oder wählen Sie nach Präfix, Stellen, Suffix und Position aus und nummerieren Sie die Dateien dann korrekt neu.",
+    "steps": [
+      "Laden Sie das PDF mit Bates-Nummern hoch.",
+      "Wählen Sie, ob der letzte Stempel entfernt oder nach Präfix und Position gesucht wird.",
+      "Wenden Sie es an und laden Sie das bereinigte PDF herunter."
+    ],
+    "features": [
+      "Entfernt von AM PDF Editor eingefügte Stempel",
+      "Alle anderen Inhalte bleiben unberührt",
+      "Nur den letzten oder passend nach Präfix und Stellen",
+      "Automatische oder gewählte Position"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich Bates-Nummern aus jedem PDF entfernen?",
+        "a": "Dieses Tool entfernt Bates-Stempel, die AM PDF Editor eingefügt hat. Stempel anderer Software sind Teil des Seiteninhalts; decken Sie sie mit „PDF schwärzen“ ab."
+      },
+      {
+        "q": "Ist anderer Text betroffen?",
+        "a": "Nein. Nur der Bates-Stempel wird entfernt."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "bates nummern entfernen",
+      "bates stempel pdf löschen",
+      "bates nummerierung rückgängig"
+    ],
+    "related": [
+      "bates-numbering",
+      "bates-search",
+      "redact"
+    ]
+  },
+  "bates-search": {
+    "title": "Bates-Nummern in PDFs suchen | AM PDF Editor",
+    "description": "Finden Sie, welche Datei und Seite eine Bates-Nummer trägt. Durchsuchen Sie einen Dokumentensatz nach Präfix, Nummernbereich oder regulärem Ausdruck.",
+    "h1": "Bates-Nummern suchen",
+    "intro": "Finden Sie eine Seite anhand ihrer Bates-Nummer in Sekunden. Laden Sie einen Dokumentensatz hoch und suchen Sie nach Präfix, Nummernbereich oder mit einem regulären Ausdruck. Die Ergebnisse zeigen, welche Datei und Seite jede passende Nummer trägt, sodass Sie eine zitierte Seite bei Prüfung, Vorbereitung einer Vernehmung oder im Verfahren finden, ohne jede Datei zu öffnen.",
+    "steps": [
+      "Laden Sie die PDFs mit Bates-Nummern hoch.",
+      "Geben Sie Präfix, Nummernbereich oder Muster ein.",
+      "Suchen Sie und prüfen Sie Datei und Seite jedes Treffers."
+    ],
+    "features": [
+      "Suche nach Präfix oder Nummernbereich",
+      "Muster mit regulären Ausdrücken",
+      "Zeigt Datei und Seite jeder Nummer",
+      "Funktioniert über einen ganzen Dokumentensatz"
+    ],
+    "faq": [
+      {
+        "q": "Wie finde ich eine Seite anhand ihrer Bates-Nummer?",
+        "a": "Laden Sie die PDFs hoch und suchen Sie nach der Nummer oder einem Bereich. Das Ergebnis zeigt Datei und Seite."
+      },
+      {
+        "q": "Kann ich einen Bereich wie ABC000100 bis ABC000200 suchen?",
+        "a": "Ja. Legen Sie Präfix und Nummernbereich fest."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Die Bates-Suche gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "bates nummer suchen",
+      "bates nummer in pdf finden",
+      "bates bereich durchsuchen"
+    ],
+    "related": [
+      "bates-numbering",
+      "bates-remove",
+      "catalog-search"
+    ]
+  },
+  "library": {
+    "title": "PDF-Dokumentbibliothek mit Versionsverlauf | AM PDF Editor",
+    "description": "Bewahren Sie Ihre PDFs kostenlos in einer Online-Dokumentbibliothek auf – mit Ordnern, Sternen, Tags, Versionsverlauf und Papierkorb. Direkt im Viewer öffnen.",
+    "h1": "Ihre PDF-Dokumentbibliothek",
+    "intro": "Bewahren Sie Ihre Dokumente an einem geordneten Ort auf statt im Download-Ordner. Die Bibliothek speichert Ihre PDFs mit Ordnern, Sternen und Tags, führt bei jeder gespeicherten Änderung einen vollständigen Versionsverlauf und hat einen Papierkorb, aus dem sich gelöschte Dateien wiederherstellen lassen. Öffnen Sie jedes Dokument im Viewer oder senden Sie es direkt an ein Tool. Die Bibliothek ist kostenlos.",
+    "steps": [
+      "Laden Sie Dokumente in die Bibliothek hoch oder importieren Sie sie.",
+      "Organisieren Sie sie mit Ordnern, Sternen und Tags.",
+      "Öffnen Sie ein Dokument im Viewer oder in einem Tool.",
+      "Stellen Sie bei Bedarf frühere Versionen aus dem Verlauf wieder her."
+    ],
+    "features": [
+      "Ordner, Sterne und Tags",
+      "Vollständiger Versionsverlauf",
+      "Papierkorb mit Wiederherstellung",
+      "Jedes Dokument im Viewer oder in einem Tool öffnen"
+    ],
+    "faq": [
+      {
+        "q": "Behält die Bibliothek alte Versionen?",
+        "a": "Ja. Jede gespeicherte Änderung erzeugt eine Version, die Sie ansehen oder wiederherstellen können."
+      },
+      {
+        "q": "Kann ich ein gelöschtes Dokument wiederherstellen?",
+        "a": "Ja, gelöschte Dokumente landen im Papierkorb, wo Sie sie wiederherstellen können."
+      },
+      {
+        "q": "Ist die Dokumentbibliothek kostenlos?",
+        "a": "Ja, die Bibliothek ist im Free-Tarif verfügbar."
+      }
+    ],
+    "keywords": [
+      "pdf dokumentbibliothek",
+      "pdfs online speichern",
+      "pdf versionsverlauf",
+      "pdf dateien organisieren"
+    ],
+    "related": [
+      "share",
+      "cloud-import",
+      "catalog-search",
+      "view"
+    ]
+  },
+  "preflight": {
+    "title": "PDF Preflight online – Druckdaten prüfen | AM PDF Editor",
+    "description": "PDF per Preflight gegen Druck-, PDF/A-, PDF/X- oder PDF/UA-Profile prüfen: Schriften, Bildauflösung, Farbe, Farbauftrag, Seitenrahmen. 7 Tage kostenlos testen.",
+    "h1": "Ein PDF per Preflight prüfen",
+    "intro": "Finden Sie Druckprobleme, bevor sie in die Druckmaschine gelangen. Preflight prüft ein PDF gegen ein Profil für Digitaldruck, Bogenoffset, Zeitungs- und Zeitschriftenanzeigen, Großformat, Web, PDF/A, PDF/X oder PDF/UA. Es untersucht Schriften, Bildauflösung, Farbräume, Farbauftrag, Seitenrahmen und mehr und listet jeden Befund mit Seite auf, damit Sie ihn schnell beheben.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie ein Preflight-Profil oder Ihr eigenes Profil.",
+      "Starten Sie die Prüfung.",
+      "Prüfen Sie die Befunde und beheben Sie sie oder erstellen Sie einen Bericht."
+    ],
+    "features": [
+      "Profile für Druck, Anzeigen, Großformat, Web, PDF/A, PDF/X und PDF/UA",
+      "Prüft Schriften, Bilder, Farbe, Farbauftrag und Rahmen",
+      "Jeder Befund mit Seitenangabe",
+      "Eigene Profile mit eigenen Grenzwerten"
+    ],
+    "faq": [
+      {
+        "q": "Was bedeutet Preflight bei einem PDF?",
+        "a": "Die Prüfung einer Datei auf Fehler, die beim Druck oder Archivieren Probleme verursachen könnten, etwa fehlende Schriften, niedrig aufgelöste Bilder oder falsche Farbräume."
+      },
+      {
+        "q": "Kann Preflight PDF/X prüfen?",
+        "a": "Ja. Die Profile umfassen PDF/X-1a und PDF/X-4 sowie PDF/A-2b und PDF/UA."
+      },
+      {
+        "q": "Kann es die Probleme beheben?",
+        "a": "Nutzen Sie Preflight-Korrekturen oder „Mit Profil korrigieren“, um häufige Probleme zu beheben und erneut zu prüfen."
+      },
+      {
+        "q": "Ist Preflight kostenlos?",
+        "a": "Preflight gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf preflight",
+      "pdf druckdaten prüfen",
+      "pdf für druck prüfen",
+      "pdf druckfertig prüfen",
+      "pdf/x preflight"
+    ],
+    "related": [
+      "preflight-fix",
+      "preflight-report",
+      "pdf-to-pdfx",
+      "output-preview"
+    ]
+  },
+  "preflight-fix": {
+    "title": "PDF für den Druck korrigieren – Preflight | AM PDF Editor",
+    "description": "Häufige Preflight-Probleme in einem Durchgang beheben: Schriften einbetten, Haarlinien, Farben, Transparenz, Anschnitt oder PDF/X – danach erneut prüfen.",
+    "h1": "Preflight-Probleme im PDF beheben",
+    "intro": "Machen Sie ein PDF in einem Durchgang druckfertig. Wählen Sie die benötigten Korrekturen – etwa Schriften einbetten, Haarlinien verstärken, Bilder herunterrechnen, in CMYK umwandeln, Transparenz reduzieren, Endformat- und Anschnittrahmen festlegen, einen Ausgabe-Intent hinzufügen oder in PDF/X umwandeln –, und das Tool wendet sie an und prüft das Ergebnis erneut, damit Sie sehen, was noch offen ist.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie die benötigten Korrekturen.",
+      "Wählen Sie optional ein Profil für die erneute Prüfung.",
+      "Starten Sie und laden Sie das korrigierte PDF mit Ergebnissen herunter."
+    ],
+    "features": [
+      "Schriften einbetten, Haarlinien korrigieren, Bilder herunterrechnen",
+      "Farbkonvertierung, Volltonfarben in Prozessfarben, Überdrucken korrigieren",
+      "Endformat, Anschnitt und Ausgabe-Intent festlegen",
+      "In PDF/X umwandeln und in einem Durchgang erneut prüfen"
+    ],
+    "faq": [
+      {
+        "q": "Wie mache ich ein PDF druckfertig?",
+        "a": "Finden Sie Probleme mit Preflight und beheben Sie sie dann mit den Preflight-Korrekturen, zum Beispiel durch Einbetten von Schriften und Konvertieren von Farben."
+      },
+      {
+        "q": "Kann es einem PDF Anschnitt hinzufügen?",
+        "a": "Es kann den Anschnittrahmen aus dem Endformatrahmen mit dem eingegebenen Anschnitt festlegen. Um das Motiv zu erweitern, nutzen Sie „Seitenrahmen festlegen“."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Preflight-Korrekturen gehören zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf für druck korrigieren",
+      "preflight korrekturen",
+      "schriften in pdf einbetten",
+      "pdf druckfertig machen"
+    ],
+    "related": [
+      "preflight",
+      "preflight-fix-profile",
+      "fix-hairlines",
+      "convert-colors"
+    ]
+  },
+  "fix-hairlines": {
+    "title": "Haarlinien im PDF korrigieren – Linien verstärken | AM PDF Editor",
+    "description": "Haarlinien im PDF korrigieren: zu dünne Linien, auch mit Breite null, auf eine Mindestbreite verstärken. Sonst ändert sich nichts. 7 Tage kostenlos testen.",
+    "h1": "Haarlinien in einem PDF korrigieren",
+    "intro": "Sehr dünne Linien können im Druck verschwinden. Dieses Tool findet Linien unter einer Mindestbreite – auch Linien mit Breite null, die mit der dünnsten möglichen Strichstärke des Geräts gedruckt werden – und verstärkt sie auf die von Ihnen gewählte Breite. Sonst ändert sich nichts an der Datei – eine sichere Korrektur für technische Zeichnungen, Formulare und Druckvorlagen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Legen Sie die Mindestlinienbreite in Punkt fest.",
+      "Wählen Sie bei Bedarf Seiten.",
+      "Wenden Sie die Korrektur an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Verstärkt Linien unter Ihrer Mindestbreite",
+      "Korrigiert Haarlinien mit Breite null",
+      "Alles andere bleibt unberührt",
+      "Alle Seiten oder einen Bereich wählen"
+    ],
+    "faq": [
+      {
+        "q": "Was ist eine Haarlinie in einem PDF?",
+        "a": "Eine so dünne Linie, oft mit Breite null, dass sie zu schwach oder gar nicht gedruckt wird."
+      },
+      {
+        "q": "Welche Mindestbreite sollte ich verwenden?",
+        "a": "Viele Druckereien verlangen mindestens 0,25 pt; prüfen Sie die Vorgaben Ihrer Druckerei."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "haarlinien pdf korrigieren",
+      "dünne linien pdf druck",
+      "mindestlinienbreite pdf"
+    ],
+    "related": [
+      "preflight",
+      "preflight-fix",
+      "object-inspector"
+    ]
+  },
+  "convert-colors": {
+    "title": "PDF in CMYK, Graustufen oder RGB umwandeln | AM PDF Editor",
+    "description": "PDF-Farben mit ICC-Profilen wie FOGRA39 oder SWOP in CMYK, Graustufen oder RGB umwandeln, reines Schwarz bleibt auf der K-Platte. 7 Tage kostenlos testen.",
+    "h1": "PDF-Farben umwandeln",
+    "intro": "Treffen Sie die richtigen Farben für Druck oder Bildschirm. Wandeln Sie ein PDF mit einem Zielprofil wie FOGRA39, SWOP oder sRGB oder Ihrem eigenen ICC-Profil in CMYK, Graustufen oder RGB um – mit dem gewünschten Rendering Intent. Reiner schwarzer Text und Linien bleiben auf der Schwarzplatte, und Sie wählen, ob Text, Vektoren, Bilder und Verläufe umgewandelt werden.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie CMYK, Graustufen oder RGB und ein Zielprofil.",
+      "Wählen Sie, was umgewandelt wird, und den Rendering Intent.",
+      "Wandeln Sie um und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Ausgabe in CMYK, Graustufen und RGB",
+      "FOGRA39, SWOP, sRGB oder eigenes ICC-Profil",
+      "Reines Schwarz bleibt auf der Schwarzplatte",
+      "Volltonfarben auf Wunsch in Prozessfarben umwandeln"
+    ],
+    "faq": [
+      {
+        "q": "Wie wandle ich ein PDF von RGB in CMYK um?",
+        "a": "Wählen Sie CMYK, ein Profil wie FOGRA39 oder SWOP und wandeln Sie um."
+      },
+      {
+        "q": "Wird schwarzer Text zu Tiefschwarz?",
+        "a": "Nein. Mit aktivierter Schwarzerhaltung bleiben reiner schwarzer Text und Linien 100 % K."
+      },
+      {
+        "q": "Kann ich mein eigenes ICC-Profil verwenden?",
+        "a": "Ja, wählen Sie „Benutzerdefiniert“ und laden Sie die ICC-Datei hoch."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Die Farbkonvertierung gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf in cmyk umwandeln",
+      "rgb in cmyk pdf",
+      "pdf in graustufen umwandeln",
+      "icc profil pdf"
+    ],
+    "related": [
+      "grayscale",
+      "output-preview",
+      "preflight-fix",
+      "set-output-intent"
+    ]
+  },
+  "preflight-report": {
+    "title": "PDF-Preflight-Bericht – als PDF herunterladen | AM PDF Editor",
+    "description": "Erstellen Sie einen PDF-Preflight-Bericht mit Übersichtstabelle und allen Befunden nach Seite. Teilen Sie ihn mit Druckerei oder Kunde als Prüfnachweis.",
+    "h1": "Einen Preflight-Bericht erstellen",
+    "intro": "Dokumentieren Sie eine Preflight-Prüfung in einem Bericht, den jeder lesen kann. Prüfen Sie mit einem Profil wie PDF/X-4, PDF/A-2b oder einem Druckprofil und erhalten Sie ein PDF mit Übersichtstabelle und allen Befunden samt Seitenangabe. Senden Sie es an Druckerei, Kunde oder Gestalter, damit alle genau wissen, was zu korrigieren ist.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie ein Preflight-Profil.",
+      "Erstellen Sie den Bericht.",
+      "Laden Sie das Berichts-PDF herunter und teilen Sie es."
+    ],
+    "features": [
+      "Übersichtstabelle des Preflight-Ergebnisses",
+      "Jeder Befund mit Seitenangabe",
+      "Nutzt dieselben Profile wie Preflight",
+      "Teilbarer PDF-Bericht"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich einen Preflight-Bericht speichern?",
+        "a": "Ja. Dieses Tool erstellt einen PDF-Bericht der Preflight-Prüfung, den Sie herunterladen und teilen können."
+      },
+      {
+        "q": "Welche Profile kann ich verwenden?",
+        "a": "Druck-, Anzeigen-, Großformat- und Webprofile, PDF/A-2b, PDF/X-1a, PDF/X-4, PDF/UA und eigene Profile."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "preflight bericht pdf",
+      "pdf druckprüfung bericht",
+      "pdf/x bericht"
+    ],
+    "related": [
+      "preflight",
+      "preflight-fix",
+      "check-standards"
+    ]
+  },
+  "preflight-fix-profile": {
+    "title": "PDF automatisch prüfen und korrigieren | AM PDF Editor",
+    "description": "PDF mit einem Profil per Preflight prüfen, nur die Korrekturen der fehlgeschlagenen Prüfungen ausführen und erneut prüfen. Ein Klick für PDF/X, PDF/A und Druck.",
+    "h1": "Mit einem Profil prüfen und korrigieren",
+    "intro": "Lassen Sie das Profil entscheiden, was korrigiert wird. Dieses Tool führt ein Preflight-Profil aus, wendet nur die Korrekturen an, die mit fehlgeschlagenen Prüfungen verknüpft sind – optional auch für Warnungen –, und prüft die Datei anschließend erneut. So bringen Sie ein PDF am schnellsten in Einklang mit einem Druck-, PDF/X- oder PDF/A-Profil, ohne Korrekturen von Hand zu wählen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie das Profil.",
+      "Legen Sie fest, ob auch Warnungen korrigiert werden.",
+      "Starten Sie und laden Sie das korrigierte PDF mit der erneuten Prüfung herunter."
+    ],
+    "features": [
+      "Führt nur die von fehlgeschlagenen Prüfungen benötigten Korrekturen aus",
+      "Optional auch Warnungen korrigieren",
+      "Automatische erneute Prüfung",
+      "Mit integrierten und eigenen Profilen"
+    ],
+    "faq": [
+      {
+        "q": "Was ist der Unterschied zu den Preflight-Korrekturen?",
+        "a": "Bei den Preflight-Korrekturen wählen Sie die Korrekturen selbst. „Mit Profil korrigieren“ wählt sie anhand der fehlgeschlagenen Prüfungen für Sie aus."
+      },
+      {
+        "q": "Wird alles korrigiert?",
+        "a": "Korrigiert wird, wofür eine Korrektur verknüpft ist. Die erneute Prüfung zeigt, was noch Handarbeit braucht."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf preflight automatisch korrigieren",
+      "pdf prüfen und korrigieren",
+      "pdf nach profil korrigieren"
+    ],
+    "related": [
+      "preflight",
+      "preflight-fix",
+      "pdf-to-pdfx",
+      "preflight-profiles"
+    ]
+  },
+  "preflight-profiles": {
+    "title": "Eigene Preflight-Profile für PDF | AM PDF Editor",
+    "description": "Eigene PDF-Preflight-Profile erstellen und speichern: Prüfungen wählen, Grenzwerte wie Mindestbildauflösung festlegen und Fehler oder Warnung bestimmen.",
+    "h1": "Eigene Preflight-Profile erstellen",
+    "intro": "Jede Druckerei und jeder Verlag hat eigene Vorgaben. Erstellen Sie passende Preflight-Profile: Wählen Sie die benötigten Prüfungen, legen Sie Grenzwerte wie Mindestbildauflösung oder maximalen Farbauftrag fest und bestimmen Sie, welche Befunde Fehler und welche Warnungen sind. Speichern Sie das Profil und nutzen Sie es für Preflight, Berichte und automatische Korrekturen.",
+    "steps": [
+      "Öffnen Sie die Preflight-Profile.",
+      "Wählen Sie die einzubeziehenden Prüfungen.",
+      "Legen Sie Grenzwerte und Schweregrad jeder Prüfung fest.",
+      "Speichern Sie das Profil und nutzen Sie es in Preflight."
+    ],
+    "features": [
+      "Genau festlegen, welche Prüfungen laufen",
+      "Eigene Grenzwerte setzen",
+      "Befunde als Fehler oder Warnung einstufen",
+      "Profile in Preflight, Berichten und Korrekturen wiederverwenden"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich ein eigenes Preflight-Profil erstellen?",
+        "a": "Ja. Wählen Sie Prüfungen, legen Sie Grenzwerte und Schweregrade fest und speichern Sie es zur Wiederverwendung."
+      },
+      {
+        "q": "Wo kann ich ein eigenes Profil nutzen?",
+        "a": "In Preflight, im Preflight-Bericht und bei „Mit Profil korrigieren“."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "eigenes preflight profil",
+      "pdf preflight einstellungen",
+      "druckerei pdf vorgaben"
+    ],
+    "related": [
+      "preflight",
+      "preflight-fix-profile",
+      "preflight-report"
+    ]
+  },
+  "print-prep": {
+    "title": "PDF drucken – Duplex, N-fach & Papier anpassen | AM PDF Editor",
+    "description": "Druckfertiges PDF erstellen: Seiten an jedes Papier anpassen, Duplex oder manueller Duplex, Kopien, Seiten pro Blatt, Kommentare, Graustufen und Schnittmarken.",
+    "h1": "Ein PDF für den Druck vorbereiten",
+    "intro": "Erhalten Sie genau den Ausdruck, den Sie möchten – mit jedem Drucker. Die Druckvorbereitung erzeugt ein druckfertiges PDF mit an jedes Papierformat angepassten Seiten, Duplex oder manuellem Duplex für einseitige Drucker, sortierten Kopien, mehreren Seiten pro Blatt, wahlweise mit oder ohne Kommentare und Ebenen, in Graustufen und mit Schnittmarken. Senden Sie das Ergebnis an jeden Drucker, ohne an Treibereinstellungen zu basteln.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Papier, Skalierung und Ausrichtung.",
+      "Legen Sie Duplex, Kopien, Seiten pro Blatt und Extras fest.",
+      "Laden Sie das druckfertige PDF herunter und drucken Sie es."
+    ],
+    "features": [
+      "Anpassen, verkleinern oder eigene Skalierung für jedes Papier",
+      "Duplex und manueller Duplex für jeden Drucker",
+      "2, 4, 6, 9 oder 16 Seiten pro Blatt",
+      "Kommentare, Ebenen, Graustufen und Schnittmarken"
+    ],
+    "faq": [
+      {
+        "q": "Wie drucke ich mit einem einseitigen Drucker doppelseitig?",
+        "a": "Wählen Sie manuellen Duplex: Drucken Sie zuerst die Vorderseiten, dann die Rückseiten, und legen Sie dazwischen das Papier neu ein."
+      },
+      {
+        "q": "Kann ich mehrere Seiten auf ein Blatt drucken?",
+        "a": "Ja, wählen Sie 2, 4, 6, 9 oder 16 Seiten pro Blatt mit Reihenfolge und Rahmen."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Die Druckvorbereitung gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf doppelseitig drucken",
+      "mehrere seiten pro blatt pdf",
+      "pdf an papierformat anpassen",
+      "druckfertiges pdf"
+    ],
+    "related": [
+      "poster-print",
+      "print-with-comments",
+      "print-presets",
+      "page-size"
+    ]
+  },
+  "poster-print": {
+    "title": "PDF als Poster drucken – auf mehrere Seiten | AM PDF Editor",
+    "description": "PDF als großes Poster auf mehrere A4- oder Letter-Blätter verteilt drucken – mit Überlappung, Schnittmarken und Kachelbeschriftung. Plus, 7 Tage gratis testen.",
+    "h1": "Ein PDF als Poster drucken",
+    "intro": "Drucken Sie ein großes Poster auf einem normalen Drucker. Dieses Tool vergrößert eine PDF-Seite und verteilt sie auf mehrere Blätter A4, Letter oder ein anderes Format – mit Überlappung zum Kleben, Schnittmarken und Kachelbeschriftungen, damit Sie alles in der richtigen Reihenfolge zusammensetzen. Legen Sie einen Maßstab oder die gewünschte Endbreite fest und laden Sie ein druckfertiges PDF herunter.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Legen Sie Maßstab oder Zielbreite fest.",
+      "Wählen Sie Papier, Überlappung und Ränder.",
+      "Laden Sie das gekachelte PDF herunter und drucken Sie es."
+    ],
+    "features": [
+      "Eine Seite auf viele Blätter kacheln",
+      "Skalierung in Prozent oder nach Endbreite",
+      "Überlappung, Schnittmarken und Kachelbeschriftungen",
+      "Jedes Papierformat, auch benutzerdefiniert"
+    ],
+    "faq": [
+      {
+        "q": "Wie drucke ich ein großes PDF auf mehrere Seiten?",
+        "a": "Nutzen Sie den Posterdruck, legen Sie die gewünschte Größe fest und drucken Sie das gekachelte PDF. Schneiden Sie entlang der Schnittmarken und fügen Sie die Kacheln zusammen."
+      },
+      {
+        "q": "Kann ich eine Überlappung zum Kleben hinzufügen?",
+        "a": "Ja, legen Sie die Überlappung in Millimetern fest."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf als poster drucken",
+      "pdf auf mehrere seiten drucken",
+      "großes pdf auf a4 drucken",
+      "pdf poster"
+    ],
+    "related": [
+      "print-prep",
+      "page-size",
+      "split"
+    ]
+  },
+  "print-with-comments": {
+    "title": "PDF mit Kommentaren drucken | AM PDF Editor",
+    "description": "PDF mit Kommentaren drucken: direkt auf der Seite reduziert oder als nummerierte Liste neben jeder Seite mit Verbindungslinien. Seiten ohne Kommentare optional.",
+    "h1": "Ein PDF mit Kommentaren drucken",
+    "intro": "Beim Drucken eines PDFs verschwinden Kommentare oft. Dieses Tool erstellt eine druckbare Fassung mit sichtbaren Kommentaren: entweder direkt auf die Seite reduziert, wie sie am Bildschirm erscheinen, oder als nummerierte Notizen in einer Randspalte neben jeder Seite, optional mit Verbindungslinien. Wählen Sie die Schriftgröße und ob Seiten ohne Kommentare einbezogen werden.",
+    "steps": [
+      "Laden Sie das kommentierte PDF hoch.",
+      "Wählen Sie das Layout mit Randspalte oder direkt auf der Seite.",
+      "Legen Sie Schriftgröße, Verbindungslinien und Seiten fest.",
+      "Laden Sie das PDF herunter und drucken Sie es."
+    ],
+    "features": [
+      "Kommentare in einer Randspalte neben jeder Seite",
+      "Oder direkt auf der Seite reduziert",
+      "Optionale Verbindungslinien",
+      "Seiten ohne Kommentare auslassen"
+    ],
+    "faq": [
+      {
+        "q": "Wie drucke ich ein PDF mit sichtbaren Kommentaren?",
+        "a": "Laden Sie es in „Mit Kommentaren drucken“ hoch, wählen Sie Randspalte oder direkt auf der Seite und drucken Sie das Ergebnis."
+      },
+      {
+        "q": "Kann ich nur die Seiten mit Kommentaren drucken?",
+        "a": "Ja, deaktivieren Sie „Seiten ohne Kommentare einbeziehen“."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf mit kommentaren drucken",
+      "pdf anmerkungen drucken",
+      "kommentarübersicht drucken"
+    ],
+    "related": [
+      "comments-summary",
+      "print-prep",
+      "list-comments"
+    ]
+  },
+  "separations-print": {
+    "title": "PDF-Farbauszüge drucken | AM PDF Editor",
+    "description": "PDF-Farbauszüge drucken: ein Graustufenblatt pro Druckplatte für Cyan, Magenta, Gelb, Schwarz und Volltonfarben, mit Passermarken und Beschriftung.",
+    "h1": "Farbauszüge drucken",
+    "intro": "Prüfen Sie, wie jede Druckfarbe gedruckt wird, oder erstellen Sie Auszugsproofs. Dieses Tool erzeugt für jede Druckplatte – Cyan, Magenta, Gelb, Schwarz und jede Volltonfarbe – ein eigenes Graustufenblatt mit Passermarken und Plattenbeschriftung. Wählen Sie Platten und Auflösung und legen Sie fest, ob Anmerkungen einbezogen werden.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Seiten, Platten und Auflösung.",
+      "Aktivieren Sie Passermarken und Beschriftungen.",
+      "Laden Sie das PDF mit den Farbauszügen herunter."
+    ],
+    "features": [
+      "Ein Blatt pro CMYK- oder Volltonplatte",
+      "Passermarken und Plattenbeschriftungen",
+      "Auszugebende Platten wählen",
+      "Auflösung festlegen"
+    ],
+    "faq": [
+      {
+        "q": "Was sind Farbauszüge?",
+        "a": "Getrennte Bilder jeder Druckfarbe, mit der eine Seite gedruckt wird, etwa Cyan, Magenta, Gelb, Schwarz und alle Volltonfarben."
+      },
+      {
+        "q": "Sind Volltonfarben enthalten?",
+        "a": "Ja, jede Volltonfarbe erhält eine eigene Platte."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf farbauszüge drucken",
+      "cmyk farbauszüge",
+      "volltonfarben platten pdf"
+    ],
+    "related": [
+      "output-preview",
+      "ink-manager",
+      "printer-marks"
+    ]
+  },
+  "print-presets": {
+    "title": "PDF-Druckvorgaben festlegen – Duplex & Skalierung | AM PDF Editor",
+    "description": "Druckdialog-Vorgaben im PDF speichern: Seitenskalierung, Duplex, Papierfach nach PDF-Größe, Kopien und Seitenbereiche – damit die Datei immer richtig druckt.",
+    "h1": "Druckvorgaben in einem PDF festlegen",
+    "intro": "Sorgen Sie dafür, dass ein Dokument bei jedem richtig gedruckt wird. Druckvorgaben speichern Standardwerte des Druckdialogs im PDF: ob Seiten skaliert werden, ein- oder doppelseitiger Druck, Papierfachwahl nach PDF-Seitengröße, Anzahl der Kopien und Seitenbereiche. Kompatible Viewer füllen ihren Druckdialog mit diesen Einstellungen vor.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Legen Sie Skalierung, Duplex, Papierfach, Kopien und Seitenbereich fest.",
+      "Wenden Sie die Vorgaben an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Seitenskalierung: keine oder Anwendungsstandard",
+      "Simplex oder Duplex, lange oder kurze Kante",
+      "Kopien und Seitenbereiche",
+      "Vorhandene Vorgaben löschen"
+    ],
+    "faq": [
+      {
+        "q": "Kann sich ein PDF Druckeinstellungen merken?",
+        "a": "Ja. Druckvorgaben werden in der Datei gespeichert, und Viewer, die sie unterstützen, verwenden sie als Standard im Druckdialog."
+      },
+      {
+        "q": "Kann ich verhindern, dass ein PDF beim Drucken skaliert wird?",
+        "a": "Setzen Sie die Seitenskalierung auf „keine“, damit es standardmäßig in Originalgröße gedruckt wird."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf druckvorgaben",
+      "pdf duplex standard",
+      "pdf druck ohne skalierung"
+    ],
+    "related": [
+      "print-prep",
+      "metadata",
+      "poster-print"
+    ]
+  },
+  "page-boxes": {
+    "title": "PDF-Endformat & Anschnitt festlegen | AM PDF Editor",
+    "description": "Endformat-, Anschnitt-, Masken-, Objekt- und Medienrahmen von PDF-Seiten prüfen oder festlegen oder Anschnitt hinzufügen. Werte in mm, Zoll oder pt.",
+    "h1": "PDF-Seitenrahmen festlegen",
+    "intro": "Druckereien verlassen sich auf Seitenrahmen, um zu wissen, wo beschnitten wird und wie viel Anschnitt vorhanden ist. Dieses Tool zeigt Endformat-, Anschnitt-, Masken-, Objekt- und Medienrahmen jeder Seite an und legt sie über Ränder, absolute Koordinaten, einen Versatz zu einem anderen Rahmen oder eine zentrierte Seitengröße fest. Außerdem kann es Anschnitt hinzufügen, ohne den Inhalt zu verschieben.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie „Prüfen“ oder einen Modus und den zu ändernden Rahmen.",
+      "Geben Sie Ränder, Größen oder Versätze in mm, Zoll oder Punkt ein.",
+      "Wenden Sie die Änderung an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Alle fünf Seitenrahmen prüfen",
+      "Rahmen über Ränder, Koordinaten oder Versatz festlegen",
+      "Anschnitt hinzufügen, ohne Inhalte zu verschieben",
+      "Einheiten in mm, Zoll oder Punkt"
+    ],
+    "faq": [
+      {
+        "q": "Wie lege ich den Endformatrahmen eines PDFs fest?",
+        "a": "Wählen Sie den Endformatrahmen (TrimBox), einen Modus wie Ränder oder zentrierte Seitengröße, geben Sie die Werte ein und wenden Sie sie an."
+      },
+      {
+        "q": "Kann ich einem PDF Anschnitt hinzufügen?",
+        "a": "Ja. Nutzen Sie den Modus „Anschnitt hinzufügen“ und geben Sie den Anschnitt in Millimetern ein."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "„Seitenrahmen festlegen“ gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf endformat festlegen",
+      "pdf anschnitt hinzufügen",
+      "pdf beschnittzugabe",
+      "pdf seitenrahmen",
+      "trimbox bleedbox pdf"
+    ],
+    "related": [
+      "printer-marks",
+      "crop",
+      "preflight",
+      "page-size"
+    ]
+  },
+  "printer-marks": {
+    "title": "Schnittmarken & Druckermarken in PDF einfügen | AM PDF Editor",
+    "description": "Druckermarken zu einem PDF hinzufügen: Schnitt- und Anschnittmarken, Passermarken, Farbkontrollstreifen und Seiteninformationen in drei Markenstilen.",
+    "h1": "Druckermarken zu einem PDF hinzufügen",
+    "intro": "Geben Sie der Druckerei, was sie zum Beschneiden und zur Farbkontrolle braucht. Dieses Tool fügt Schnittmarken, Anschnittmarken, Passermarken, Farbkontrollstreifen und Seiteninformationen um das Endformat jeder Seite hinzu und vergrößert bei Bedarf das Medienformat. Wählen Sie einen Standard-, InDesign-ähnlichen oder japanischen Markenstil sowie Linienstärke, Versatz und Länge.",
+    "steps": [
+      "Laden Sie das PDF mit festgelegtem Endformatrahmen hoch.",
+      "Wählen Sie die hinzuzufügenden Marken.",
+      "Legen Sie Stil, Linienstärke, Versatz und Anschnitt fest.",
+      "Wenden Sie sie an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Schnitt-, Anschnitt- und Passermarken",
+      "Farbkontrollstreifen und Seiteninformationen",
+      "Standard-, InDesign-ähnlicher oder japanischer Stil",
+      "Erweitert die Seite, damit die Marken Platz haben"
+    ],
+    "faq": [
+      {
+        "q": "Wie füge ich einem PDF Schnittmarken hinzu?",
+        "a": "Laden Sie das PDF hoch, aktivieren Sie Schnittmarken und wenden Sie sie an. Die Seite wird erweitert, sodass die Marken außerhalb des Endformats liegen."
+      },
+      {
+        "q": "Braucht mein PDF einen Endformatrahmen?",
+        "a": "Die Marken werden um das Endformat gesetzt. Nutzen Sie zuerst „Seitenrahmen festlegen“, falls der Endformatrahmen fehlt."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Druckermarken gehören zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "schnittmarken pdf einfügen",
+      "pdf druckermarken",
+      "passermarken pdf",
+      "pdf beschnittmarken"
+    ],
+    "related": [
+      "page-boxes",
+      "preflight",
+      "separations-print"
+    ]
+  },
+  "output-preview": {
+    "title": "PDF-Ausgabevorschau – Farbauszüge & Farbauftrag | AM PDF Editor",
+    "description": "CMYK- und Volltonauszüge einer PDF-Seite in der Vorschau sehen, mit Farbauftrag pro Platte und Heatmap des Gesamtfarbauftrags (TAC). Überdrucken simulieren.",
+    "h1": "Farbauszüge und Farbauftrag in der Vorschau prüfen",
+    "intro": "Sehen Sie, wie eine Seite im Druck separiert wird, bevor Sie sie versenden. Die Ausgabevorschau stellt jede CMYK- und Volltonplatte dar, misst den Farbauftrag pro Platte und zeigt eine Heatmap des Gesamtfarbauftrags, die Bereiche über Ihrem TAC-Grenzwert hervorhebt. Die Überdrucken-Simulation hilft, Aussparungen und fehlende Objekte zu finden, bevor Platten belichtet werden.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Seite, Auflösung und TAC-Grenzwert.",
+      "Schalten Sie die Überdrucken-Simulation ein oder aus.",
+      "Prüfen Sie Platten, Farbauftrag und Heatmap."
+    ],
+    "features": [
+      "Vorschau der CMYK- und Volltonplatten",
+      "Farbauftrag pro Platte",
+      "Heatmap des Gesamtfarbauftrags (TAC) mit Ihrem Grenzwert",
+      "Überdrucken-Simulation"
+    ],
+    "faq": [
+      {
+        "q": "Wie prüfe ich den Gesamtfarbauftrag in einem PDF?",
+        "a": "Starten Sie die Ausgabevorschau mit Ihrem TAC-Grenzwert, zum Beispiel 300 %. Die Heatmap zeigt Bereiche darüber."
+      },
+      {
+        "q": "Kann ich Volltonfarben in der Vorschau sehen?",
+        "a": "Ja, jede Volltonfarbe wird als eigene Platte angezeigt."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Die Ausgabevorschau gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf ausgabevorschau",
+      "gesamtfarbauftrag pdf",
+      "pdf farbauszüge vorschau",
+      "tac prüfung pdf"
+    ],
+    "related": [
+      "separations-print",
+      "ink-manager",
+      "preflight",
+      "convert-colors"
+    ]
+  },
+  "object-inspector": {
+    "title": "PDF-Objektinspektor – Bilder & Farben prüfen | AM PDF Editor",
+    "description": "Objekte einer PDF-Seite untersuchen: Bilder, Text, Vektorpfade und Verläufe mit Farbraum, Bildauflösung, Schriften und Linienstärken. Druckprobleme finden.",
+    "h1": "Objekte auf einer PDF-Seite untersuchen",
+    "intro": "Finden Sie heraus, was genau auf einer Seite liegt. Der Objektinspektor listet Bilder, Text, Vektorpfade und Verläufe mit Farbraum, effektiver Bildauflösung, Schriften und Linienstärken jedes Objekts. Filtern Sie nach Typ, um ein RGB-Bild in einem CMYK-Auftrag, ein niedrig aufgelöstes Foto oder eine von Preflight gemeldete Haarlinie aufzuspüren.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie die Seite und einen Objektfilter.",
+      "Prüfen Sie die Objektliste und ihre Eigenschaften."
+    ],
+    "features": [
+      "Bilder, Text, Vektorpfade und Verläufe",
+      "Farbraum jedes Objekts",
+      "Bildauflösung, Schriften und Linienstärken",
+      "Nach Objekttyp filtern"
+    ],
+    "faq": [
+      {
+        "q": "Wie finde ich RGB-Bilder in einem PDF?",
+        "a": "Filtern Sie den Objektinspektor nach Bildern und sehen Sie sich die Spalte Farbraum an."
+      },
+      {
+        "q": "Kann ich die Auflösung jedes Bildes sehen?",
+        "a": "Ja, Bilder werden mit ihrer Auflösung auf der Seite aufgelistet."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können. „PDF untersuchen“ ist eine kostenlose Alternative auf Dokumentebene."
+      }
+    ],
+    "keywords": [
+      "pdf objektinspektor",
+      "bildauflösung pdf prüfen",
+      "rgb bilder in pdf finden"
+    ],
+    "related": [
+      "inspect",
+      "preflight",
+      "output-preview"
+    ]
+  },
+  "ink-manager": {
+    "title": "PDF-Druckfarben verwalten – Volltonfarben | AM PDF Editor",
+    "description": "Alle Prozess- und Volltonfarben eines PDFs mit den betroffenen Seiten auflisten. Unerwünschte Sonderfarben vor dem Druck finden und in CMYK umwandeln.",
+    "h1": "Druckfarben in einem PDF auflisten",
+    "intro": "Unerwartete Volltonfarben können einem Druckauftrag teure zusätzliche Platten bescheren. Die Druckfarbenverwaltung listet jede im PDF verwendete Prozess- und Volltonfarbe und die Seiten, auf denen sie vorkommt, damit Sie verirrte Sonderfarben vor dem Druck finden und mit dem Volltonfarben-Tool in CMYK umwandeln können.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie bei Bedarf Seiten.",
+      "Prüfen Sie die Liste der Druckfarben und wo sie verwendet werden."
+    ],
+    "features": [
+      "Listet Prozess- und Volltonfarben",
+      "Zeigt die Seiten, die jede Farbe nutzen",
+      "Verirrte Volltonfarben schnell finden",
+      "Ergänzt „Volltonfarben umwandeln“"
+    ],
+    "faq": [
+      {
+        "q": "Wie sehe ich, welche Volltonfarben ein PDF verwendet?",
+        "a": "Starten Sie die Druckfarbenverwaltung. Sie listet jede Volltonfarbe und die Seiten, auf denen sie vorkommt."
+      },
+      {
+        "q": "Wie wandle ich eine Volltonfarbe in CMYK um?",
+        "a": "Nutzen Sie „Volltonfarben umwandeln“ mit dem Farbnamen und einem Prozessfarben-Ziel."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf druckfarbenverwaltung",
+      "volltonfarben in pdf finden",
+      "pantone farben pdf auflisten"
+    ],
+    "related": [
+      "ink-remap",
+      "output-preview",
+      "separations-print"
+    ]
+  },
+  "ink-remap": {
+    "title": "Volltonfarben im PDF in CMYK umwandeln | AM PDF Editor",
+    "description": "Eine Volltonfarbe im PDF über ihre eigene Tint-Transformation in CMYK umwandeln oder einer anderen Volltonfarbe zuordnen. Zusätzliche Platten vermeiden.",
+    "h1": "Volltonfarben in CMYK umwandeln",
+    "intro": "Entfernen Sie eine unerwünschte Volltonplatte, ohne das Layout neu aufzubauen. Dieses Tool wandelt eine benannte Volltonfarbe über ihre eigene Tint-Transformation in CMYK-Prozessfarben um oder ordnet sie einer anderen Volltonfarbe zu – so führen Sie Duplikate zusammen, etwa zwei Namen für dieselbe Pantone-Farbe. Wenden Sie es auf alle oder ausgewählte Seiten an.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Geben Sie den Namen der Volltonfarbe aus der Druckfarbenverwaltung ein.",
+      "Wählen Sie CMYK oder eine andere Volltonfarbe als Ziel.",
+      "Wenden Sie es an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Umwandlung von Volltonfarbe in CMYK",
+      "Eine Volltonfarbe einer anderen zuordnen",
+      "Nutzt die eigene Tint-Transformation der Farbe",
+      "Alle Seiten oder eine Auswahl"
+    ],
+    "faq": [
+      {
+        "q": "Wie wandle ich Pantone-Farben im PDF in CMYK um?",
+        "a": "Geben Sie den Namen der Volltonfarbe ein und wählen Sie CMYK-Prozessfarben als Ziel. Die Farbe wird anhand ihrer eigenen Definition umgewandelt."
+      },
+      {
+        "q": "Kann ich zwei Volltonfarben mit unterschiedlichen Namen zusammenführen?",
+        "a": "Ja, ordnen Sie eine Volltonfarbe der anderen zu."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "volltonfarbe in cmyk pdf",
+      "pantone in cmyk pdf",
+      "druckfarbe zuordnen pdf"
+    ],
+    "related": [
+      "ink-manager",
+      "convert-colors",
+      "output-preview"
+    ]
+  },
+  "trap-presets": {
+    "title": "PDF-Überfüllungsvorgaben – Trapping für RIP | AM PDF Editor",
+    "description": "Überfüllungsparameter für das RIP im PDF hinterlegen: Breite, Schwarzbreite, Verbindungs- und Endstil, Schwellenwerte, Bildüberfüllung. Als Vorgabe speichern.",
+    "h1": "Überfüllungsvorgaben einem PDF zuweisen",
+    "intro": "Übergeben Sie dem RIP Überfüllungsanweisungen direkt im PDF. Dieses Tool hinterlegt Überfüllungsbreite, Schwarzbreite, Verbindungs- und Endstile, Stufen- und Schwarzschwellen, Farbreduzierung und Platzierung der Bildüberfüllung für die gewählten Seiten und kann sie als wiederverwendbare Vorgabe speichern. Die eigentliche Überfüllung führt das RIP anhand dieser Einstellungen aus.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Geben Sie Überfüllungsparameter ein oder laden Sie eine gespeicherte Vorgabe.",
+      "Wählen Sie Seiten und speichern Sie die Vorgabe bei Bedarf.",
+      "Wenden Sie sie an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Überfüllungsbreite, Schwarzbreite und Stile",
+      "Grenzwerte für Stufen, Schwarz und gleitende Überfüllung",
+      "Optionen zur Platzierung der Bildüberfüllung",
+      "Vorgaben speichern und wiederverwenden"
+    ],
+    "faq": [
+      {
+        "q": "Führt dieses Tool die Überfüllung selbst aus?",
+        "a": "Nein. Es hinterlegt Überfüllungsparameter im PDF; das RIP nutzt sie, um die Überfüllung anzuwenden."
+      },
+      {
+        "q": "Kann ich Einstellungen wiederverwenden?",
+        "a": "Ja, speichern Sie sie als Vorgabe und wenden Sie sie auf künftige Dateien an."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Überfüllungsvorgaben gehören zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf überfüllung vorgaben",
+      "pdf trapping einstellungen",
+      "rip überfüllung pdf"
+    ],
+    "related": [
+      "output-preview",
+      "printer-marks",
+      "preflight"
+    ]
+  },
+  "flattener-preview": {
+    "title": "PDF-Transparenzreduzierung – Vorschau | AM PDF Editor",
+    "description": "Vorschau der Transparenzreduzierung: transparente und betroffene Objekte, gerasterte Bereiche und in Pfade umgewandelten Text hervorheben, dann reduzieren.",
+    "h1": "Vorschau der Transparenzreduzierung",
+    "intro": "Sehen Sie, was die Reduzierung bewirkt, bevor Sie sie ausführen. Die Reduzierungsvorschau hebt für jede Seite transparente Objekte, die davon betroffenen Objekte, die zu rasternden Bereiche und den in Pfade umzuwandelnden Text hervor. Wenn alles passt, reduzieren Sie mit einer Vorgabe für niedrige, mittlere oder hohe Auflösung – passend für ältere Druckabläufe.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie die Seite und was hervorgehoben wird.",
+      "Wählen Sie eine Reduzierungsvorgabe und prüfen Sie die Vorschau.",
+      "Reduzieren Sie und laden Sie das PDF herunter, wenn alles passt."
+    ],
+    "features": [
+      "Hebt transparente und betroffene Objekte hervor",
+      "Zeigt Bereiche, die gerastert werden",
+      "Zeigt Text, der in Pfade umgewandelt wird",
+      "Vorgaben für niedrige, mittlere und hohe Auflösung"
+    ],
+    "faq": [
+      {
+        "q": "Was bewirkt die Transparenzreduzierung?",
+        "a": "Sie ersetzt Transparenz durch deckende Objekte, damit ältere Drucker und PDF/X-1a-Abläufe die Datei verarbeiten können."
+      },
+      {
+        "q": "Kann ich sehen, was gerastert wird?",
+        "a": "Ja, wählen Sie die Hervorhebung der gerasterten Bereiche."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "reduzierungsvorschau pdf",
+      "pdf transparenz vorschau",
+      "transparenz in pdf prüfen"
+    ],
+    "related": [
+      "flatten-transparency",
+      "preflight",
+      "output-preview"
+    ]
+  },
+  "flatten-transparency": {
+    "title": "Transparenz im PDF reduzieren – Text bleibt live | AM PDF Editor",
+    "description": "Transparenz im PDF mit Vorgabe für niedrige, mittlere oder hohe Auflösung reduzieren. Nur transparente Bereiche werden gerastert, Text bleibt durchsuchbar.",
+    "h1": "Transparenz in einem PDF reduzieren",
+    "intro": "Manche Druckabläufe und PDF/X-1a können keine Transparenz verarbeiten. Dieses Tool reduziert sie mit einer Vorgabe für niedrige, mittlere oder hohe Auflösung und rastert nur die Bereiche, die tatsächlich Transparenz enthalten – der Rest der Seite, einschließlich Text, bleibt live und durchsuchbar. Wenden Sie es auf alle Seiten oder nur die betroffenen an.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie eine Vorgabe: niedrig, mittel oder hoch.",
+      "Wählen Sie bei Bedarf Seiten.",
+      "Reduzieren Sie und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Vorgaben für niedrige, mittlere und hohe Auflösung",
+      "Nur transparente Bereiche werden gerastert",
+      "Text bleibt live und durchsuchbar",
+      "Alle Seiten oder eine Auswahl"
+    ],
+    "faq": [
+      {
+        "q": "Wird beim Reduzieren meine ganze Seite zum Bild?",
+        "a": "Nein. Nur Bereiche mit Transparenz werden gerastert; andere Inhalte bleiben Vektoren, und Text bleibt durchsuchbar."
+      },
+      {
+        "q": "Welche Vorgabe sollte ich verwenden?",
+        "a": "Hoch für Druckqualität, mittel für Proofs und niedrig für den Bildschirm."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "transparenz pdf reduzieren",
+      "pdf transparenzreduzierung",
+      "transparenz aus pdf entfernen"
+    ],
+    "related": [
+      "flattener-preview",
+      "pdf-to-pdfx",
+      "preflight-fix",
+      "flatten"
+    ]
+  },
+  "javascript-manager": {
+    "title": "JavaScript in PDF entfernen oder hinzufügen | AM PDF Editor",
+    "description": "JavaScript im PDF auflisten, hinzufügen oder entfernen: Dokument-, Seiten-, Feld- und Öffnen-Aktionen mit Risikobericht. Startaktionen und XFA entfernen.",
+    "h1": "JavaScript in einem PDF verwalten",
+    "intro": "Finden und kontrollieren Sie die Skripte in einem PDF. Listen Sie jedes Dokument-, Seiten-, Feld- und Öffnen-Skript mit einem Risikobericht auf, der verdächtigen Code markiert, entfernen Sie mit einem Klick sämtliches JavaScript oder fügen Sie Skripte und Aktionen für Formulare und Abläufe hinzu. Außerdem können Sie Startaktionen und XFA-Formulare entfernen und die Berechnungsreihenfolge der Felder festlegen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie Auflisten, Alle entfernen oder eine Aktion zum Hinzufügen oder Entfernen.",
+      "Geben Sie beim Hinzufügen Skript und Ziel ein.",
+      "Wenden Sie es an und laden Sie das PDF herunter oder lesen Sie den Risikobericht."
+    ],
+    "features": [
+      "Alle Skripte mit Risikobericht auflisten",
+      "Sämtliches JavaScript in einem Schritt entfernen",
+      "Dokument-, Seiten-, Feld- und Öffnen-Aktionen hinzufügen",
+      "Startaktionen und XFA entfernen"
+    ],
+    "faq": [
+      {
+        "q": "Wie entferne ich JavaScript aus einem PDF?",
+        "a": "Wählen Sie „Alle entfernen“ und wenden Sie es an. Jedes Skript wird aus dem Dokument entfernt."
+      },
+      {
+        "q": "Wie prüfe ich, ob ein PDF schädliches JavaScript enthält?",
+        "a": "Listen Sie die Skripte auf. Der Risikobericht markiert verdächtigen Code wie Startaktionen."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "javascript aus pdf entfernen",
+      "pdf javascript",
+      "javascript in pdf einfügen",
+      "pdf öffnen aktion"
+    ],
+    "related": [
+      "javascript-editor",
+      "sanitize",
+      "form-calculations"
+    ]
+  },
+  "javascript-editor": {
+    "title": "PDF-JavaScript-Editor online | AM PDF Editor",
+    "description": "Bearbeiten Sie jedes Skript eines PDFs im Code-Editor mit Linting, Snippets, Berechnungsreihenfolge und Dokumentaktionen. Intelligente PDF-Formulare im Browser.",
+    "h1": "PDF-JavaScript bearbeiten",
+    "intro": "Schreiben und korrigieren Sie PDF-Formularskripte in einem echten Code-Editor. Sehen Sie alle Skripte des Dokuments an einem Ort, bearbeiten Sie sie mit Syntaxhervorhebung und Linting, fügen Sie fertige Snippets ein, legen Sie die Berechnungsreihenfolge der Felder fest und verwalten Sie Dokumentaktionen wie „Vor dem Speichern“ oder „Nach dem Drucken“. Gemacht für alle, die interaktive PDF-Formulare erstellen.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Öffnen Sie ein Skript oder erstellen Sie ein neues.",
+      "Bearbeiten Sie es mit Linting und Snippets.",
+      "Speichern Sie und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "Code-Editor mit Linting",
+      "Snippets für häufige Formularaufgaben",
+      "Berechnungsreihenfolge der Felder",
+      "Dokumentaktionen wie Vor dem Speichern und Nach dem Drucken"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich JavaScript in einem PDF online bearbeiten?",
+        "a": "Ja. Öffnen Sie das PDF im JavaScript-Editor, um jedes Skript anzusehen und zu bearbeiten."
+      },
+      {
+        "q": "Kann ich die Berechnungsreihenfolge der Felder ändern?",
+        "a": "Ja, im Editor können Sie berechnete Felder neu anordnen."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Der JavaScript-Editor gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf javascript editor",
+      "pdf formularskripte bearbeiten",
+      "pdf berechnungsreihenfolge"
+    ],
+    "related": [
+      "javascript-manager",
+      "form-calculations",
+      "fill-form"
+    ]
+  },
+  "share": {
+    "title": "PDF teilen per Link – online & kostenlos | AM PDF Editor",
+    "description": "PDF per Link teilen: Passwort und Ablaufdatum festlegen, Download und Druck erlauben oder sperren und sehen, wer es geöffnet hat. Kostenlos, immer aktuell.",
+    "h1": "Ein PDF per Link teilen",
+    "intro": "Senden Sie ein PDF als Link statt als Anhang. Legen Sie fest, ob andere es herunterladen oder drucken dürfen, schützen Sie es mit einem Passwort, setzen Sie ein Ablaufdatum und laden Sie Personen per E-Mail ein. Der Link zeigt immer die neueste Version des Dokuments, und die Aktivitätsansicht zeigt, wer es geöffnet, heruntergeladen oder gedruckt hat. Teilen ist kostenlos.",
+    "steps": [
+      "Laden Sie das PDF hoch oder wählen Sie eines aus Ihrer Bibliothek.",
+      "Legen Sie Passwort, Ablaufdatum und Download- oder Druckrechte fest.",
+      "Kopieren Sie den Link oder laden Sie Personen per E-Mail ein.",
+      "Verfolgen Sie Aufrufe und Aktivitäten."
+    ],
+    "features": [
+      "Passwortschutz und Ablaufdatum",
+      "Download und Druck erlauben oder sperren",
+      "Sehen, wer geöffnet, heruntergeladen oder gedruckt hat",
+      "Der Link zeigt immer die neueste Version"
+    ],
+    "faq": [
+      {
+        "q": "Wie teile ich ein PDF als Link?",
+        "a": "Laden Sie das PDF hoch, legen Sie die Zugriffsoptionen fest und kopieren Sie den Link. Empfänger öffnen ihn im Browser."
+      },
+      {
+        "q": "Kann ich verhindern, dass andere mein PDF herunterladen?",
+        "a": "Ja. Deaktivieren Sie den Download, dann können sie die Seiten nur ansehen."
+      },
+      {
+        "q": "Kann ich sehen, wer mein PDF angesehen hat?",
+        "a": "Ja, die Aktivitätsansicht zeigt Aufrufe, Downloads und Ausdrucke."
+      },
+      {
+        "q": "Ist das Teilen kostenlos?",
+        "a": "Ja, das Erstellen von Freigabelinks ist kostenlos."
+      }
+    ],
+    "keywords": [
+      "pdf per link teilen",
+      "pdf online teilen",
+      "geteiltes pdf mit passwort schützen",
+      "pdf aufrufe verfolgen"
+    ],
+    "related": [
+      "shared-review",
+      "library",
+      "protect",
+      "cloud-export"
+    ]
+  },
+  "shared-review": {
+    "title": "PDF zur Prüfung teilen – Kommentare sammeln | AM PDF Editor",
+    "description": "PDF zur Prüfung teilen: Prüfer kommentieren ohne Konto, Sie sehen, wer fertig ist, senden Erinnerungen und führen alle Kommentare in Ihrem PDF zusammen.",
+    "h1": "Gemeinsame PDF-Überprüfung",
+    "intro": "Sammeln Sie Feedback mehrerer Personen in einer Kopie eines PDFs. Laden Sie Prüfer per E-Mail ein; sie kommentieren im Browser ohne Konto, sehen die Kommentare der anderen und markieren ihre Prüfung als abgeschlossen. Sie verfolgen, wer fertig ist, senden Erinnerungen und führen alle Kommentare in einer neuen Version Ihres Dokuments zusammen.",
+    "steps": [
+      "Laden Sie das PDF hoch und starten Sie eine gemeinsame Überprüfung.",
+      "Laden Sie Prüfer per E-Mail ein.",
+      "Verfolgen Sie den Fortschritt und senden Sie Erinnerungen.",
+      "Führen Sie alle Kommentare in Ihrem PDF zusammen."
+    ],
+    "features": [
+      "Prüfer kommentieren ohne Konto",
+      "Alle sehen Kommentare und können antworten",
+      "Sehen, wer fertig ist, und die übrigen erinnern",
+      "Alle Kommentare in eine neue Version übernehmen"
+    ],
+    "faq": [
+      {
+        "q": "Wie teile ich ein PDF zur Prüfung und Kommentierung?",
+        "a": "Starten Sie eine gemeinsame Überprüfung, laden Sie Prüfer per E-Mail ein, und sie kommentieren im Browser. Anschließend führen Sie die Kommentare in Ihrem PDF zusammen."
+      },
+      {
+        "q": "Brauchen Prüfer ein Konto?",
+        "a": "Nein. Prüfer geben zum Kommentieren nur Namen und E-Mail-Adresse an."
+      },
+      {
+        "q": "Ist die gemeinsame Überprüfung kostenlos?",
+        "a": "Eine Überprüfung starten und Kommentare sammeln ist kostenlos. Um alle Kommentare in Ihr PDF zu übernehmen, brauchen Sie den Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf zur prüfung teilen",
+      "pdf gemeinsam prüfen",
+      "kommentare zu pdf sammeln",
+      "pdf online überprüfung"
+    ],
+    "related": [
+      "share",
+      "list-comments",
+      "comments-summary",
+      "add-comment"
+    ]
+  },
+  "check-standards": {
+    "title": "PDF/A-Validator – PDF/A, PDF/X, PDF/UA prüfen | AM PDF Editor",
+    "description": "PDF Regel für Regel gegen PDF/A, PDF/X, PDF/UA oder PDF/E validieren – Standard automatisch erkennen oder wählen, etwa PDF/A-2b. Plus, 7 Tage kostenlos testen.",
+    "h1": "PDF/A-, PDF/X- und PDF/UA-Konformität prüfen",
+    "intro": "Prüfen Sie, ob eine Datei wirklich den beanspruchten Standard erfüllt. Die Prüfung testet ein PDF gegen PDF/A, PDF/X, PDF/UA oder PDF/E, erkennt den beanspruchten Teil automatisch oder nutzt den gewählten – von PDF/A-1b bis PDF/A-4 und PDF/X-1a bis PDF/X-6 – und meldet die Ergebnisse Regel für Regel. Ist veraPDF installiert, wird es für die Validierung verwendet.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie automatische Erkennung oder einen bestimmten Standard.",
+      "Starten Sie die Prüfung.",
+      "Prüfen Sie die Ergebnisse Regel für Regel."
+    ],
+    "features": [
+      "PDF/A-1 bis PDF/A-4, PDF/X-1a bis PDF/X-6",
+      "PDF/UA-1, PDF/UA-2 und PDF/E-1",
+      "Erkennt den beanspruchten Standard automatisch",
+      "Ergebnisse Regel für Regel"
+    ],
+    "faq": [
+      {
+        "q": "Wie prüfe ich, ob ein PDF PDF/A-konform ist?",
+        "a": "Laden Sie es hoch und starten Sie „PDF-Standards prüfen“ mit automatischer Erkennung oder dem benötigten PDF/A-Teil. Sie erhalten für jede Regel bestanden oder nicht bestanden."
+      },
+      {
+        "q": "Was, wenn meine Datei durchfällt?",
+        "a": "Wandeln Sie sie mit „PDF in PDF/A“ oder „PDF in PDF/X“ um oder nutzen Sie Preflight-Korrekturen und prüfen Sie erneut."
+      },
+      {
+        "q": "Ist der Validator kostenlos?",
+        "a": "Er gehört zum Plus-Tarif, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf/a validator",
+      "pdf/a konformität prüfen",
+      "pdf/x validierung",
+      "pdf/ua prüfen",
+      "pdf standard validieren"
+    ],
+    "related": [
+      "pdf-to-pdfa",
+      "pdf-to-pdfx",
+      "preflight",
+      "declare-standard"
+    ]
+  },
+  "declare-standard": {
+    "title": "PDF/A-4, PDF/UA-2 oder PDF/X-6 deklarieren | AM PDF Editor",
+    "description": "Ein PDF nach Prüfung als PDF/A-4, PDF/UA-2, PDF/X-4p, X-5 oder X-6 kennzeichnen – mit PDF-Version, Ausgabe-Intent und Identifikationsmetadaten.",
+    "h1": "Einen PDF-Standard deklarieren",
+    "intro": "Erfüllt eine Datei einen Standard, muss sie das auch korrekt ausweisen. Dieses Tool prüft das PDF und setzt dann PDF-Version, Ausgabe-Intent und Identifikationsmetadaten für PDF/A-4, PDF/UA-1 oder 2, PDF/X-4p, PDF/X-5 oder PDF/X-6 oder PDF/E-1. Fügen Sie Titel, Sprache und ein Ausgabe-Intent-Profil hinzu oder laden Sie Ihre eigene ICC-Datei hoch.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie den zu deklarierenden Standard.",
+      "Geben Sie Titel, Sprache und Ausgabe-Intent ein.",
+      "Deklarieren Sie und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "PDF/A-4, PDF/UA-2, PDF/X-4p, X-5, X-6 und PDF/E-1",
+      "Prüft die Datei vor dem Deklarieren",
+      "Setzt Version und Identifikationsmetadaten",
+      "Ausgabe-Intent sRGB, FOGRA39, SWOP oder benutzerdefiniert"
+    ],
+    "faq": [
+      {
+        "q": "Macht das Deklarieren mein PDF konform?",
+        "a": "Nein. Es fügt nach einer Prüfung die erforderliche Kennzeichnung hinzu. Der Inhalt muss den Standard bereits erfüllen."
+      },
+      {
+        "q": "Kann ich die Deklaration erzwingen?",
+        "a": "Es gibt eine Option zum Erzwingen, die Sie aber nur nutzen sollten, wenn Sie sicher sind, dass die Datei konform ist."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf/a-4 deklarieren",
+      "pdf/x-6",
+      "pdf standard kennzeichnung",
+      "pdf/ua-2"
+    ],
+    "related": [
+      "check-standards",
+      "set-output-intent",
+      "pdf-to-pdfa",
+      "declare-pdfua"
+    ]
+  },
+  "declare-pdfua": {
+    "title": "PDF/UA-konform machen – PDF/UA deklarieren | AM PDF Editor",
+    "description": "Getaggtes PDF gegen PDF/UA-1 prüfen und Titel, Sprache und PDF/UA-Kennung setzen, damit es als barrierefreies PDF erkannt wird. 7 Tage kostenlos testen.",
+    "h1": "Ein PDF als PDF/UA deklarieren",
+    "intro": "PDF/UA ist der ISO-Standard für barrierefreie PDFs. Nach dem Taggen Ihres Dokuments prüft dieses Tool es gegen PDF/UA-1, setzt Titel und Sprache und schreibt die PDF/UA-Kennung, damit Validatoren und Hilfstechnologien es erkennen. Schlagen Prüfungen fehl, sehen Sie, was Sie zuerst mit den Barrierefreiheits-Tools beheben müssen.",
+    "steps": [
+      "Taggen Sie das PDF, etwa mit dem Auto-Tagging.",
+      "Laden Sie es hoch und geben Sie Titel und Sprache ein.",
+      "Starten Sie Prüfung und Deklaration.",
+      "Laden Sie die PDF/UA-Datei herunter."
+    ],
+    "features": [
+      "Prüft gegen PDF/UA-1",
+      "Setzt Titel und Sprache",
+      "Schreibt die PDF/UA-Kennung",
+      "Zeigt, was bei fehlgeschlagenen Prüfungen zu tun ist"
+    ],
+    "faq": [
+      {
+        "q": "Was ist PDF/UA?",
+        "a": "PDF/UA (ISO 14289) ist der Standard für universell barrierefreie PDFs, die mit Screenreadern funktionieren."
+      },
+      {
+        "q": "Meine Datei besteht die Prüfung nicht. Was nun?",
+        "a": "Beheben Sie die gemeldeten Probleme mit Auto-Tagging, Alternativtext hinzufügen und Barrierefreiheits-Eigenschaften und deklarieren Sie erneut."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf/ua",
+      "pdf/ua konform machen",
+      "pdf/ua deklarieren",
+      "barrierefreies pdf standard"
+    ],
+    "related": [
+      "accessibility",
+      "a11y-autotag",
+      "check-standards",
+      "a11y-document"
+    ]
+  },
+  "declare-pdfe": {
+    "title": "PDF/E-1 für technische Dokumente deklarieren | AM PDF Editor",
+    "description": "Technisches PDF gegen die PDF/E-1-Grundlagen prüfen und als PDF/E-1 kennzeichnen – 3D-Inhalte und Anhänge erlaubt. Bei Bedarf zuerst in PDF/E umwandeln.",
+    "h1": "Ein PDF als PDF/E deklarieren",
+    "intro": "PDF/E ist der ISO-Standard für technische Dokumente wie Zeichnungen und technische Handbücher. Dieses Tool prüft ein PDF gegen die Grundlagen von PDF/E-1, bei dem 3D-Inhalte und Anhänge erlaubt sind, und kennzeichnet es mit passender Kennung und Titel als PDF/E-1. Besteht die Datei nicht, wandeln Sie sie zuerst mit „PDF in PDF/E“ um.",
+    "steps": [
+      "Laden Sie das technische PDF hoch.",
+      "Geben Sie einen Titel ein.",
+      "Starten Sie Prüfung und Deklaration.",
+      "Laden Sie die PDF/E-Datei herunter."
+    ],
+    "features": [
+      "Prüft die Grundlagen von PDF/E-1",
+      "Erlaubt 3D-Inhalte und Anhänge",
+      "Schreibt die PDF/E-1-Kennung",
+      "Funktioniert mit passwortgeschützten Dateien"
+    ],
+    "faq": [
+      {
+        "q": "Was ist PDF/E?",
+        "a": "PDF/E (ISO 24517) ist ein PDF-Standard für technische Dokumente aus Ingenieurwesen und Technik."
+      },
+      {
+        "q": "Mein PDF besteht die Prüfung nicht. Was soll ich tun?",
+        "a": "Führen Sie „PDF in PDF/E“ aus, um es zu korrigieren, und deklarieren Sie erneut."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf/e",
+      "pdf/e-1 deklarieren",
+      "pdf standard technische dokumente"
+    ],
+    "related": [
+      "pdf-to-pdfe",
+      "check-standards",
+      "declare-standard"
+    ]
+  },
+  "set-output-intent": {
+    "title": "PDF-Ausgabe-Intent für PDF/X & PDF/A festlegen | AM PDF Editor",
+    "description": "ICC-Ausgabe-Intent in ein PDF einbetten – sRGB, FOGRA39, SWOP oder eigenes Profil – für PDF/A- und PDF/X-Abläufe. Kennung setzen oder vorhandenen ersetzen.",
+    "h1": "Einen PDF-Ausgabe-Intent festlegen",
+    "intro": "PDF/A- und PDF/X-Dateien brauchen einen Ausgabe-Intent, der die vorgesehene Farbbedingung beschreibt. Dieses Tool bettet ein ICC-Profil – sRGB, FOGRA39, SWOP oder Ihr eigenes – als Ausgabe-Intent für PDF/A, PDF/X oder PDF/E ein, mit der gewählten Kennung und Bedingung. Ersetzen Sie einen vorhandenen Intent oder fügen Sie einen hinzu, wo er fehlt.",
+    "steps": [
+      "Laden Sie das PDF hoch.",
+      "Wählen Sie ein Profil oder laden Sie Ihre eigene ICC-Datei hoch.",
+      "Wählen Sie den Subtyp und legen Sie die Kennung fest.",
+      "Wenden Sie es an und laden Sie das PDF herunter."
+    ],
+    "features": [
+      "sRGB, FOGRA39, SWOP oder eigenes ICC-Profil",
+      "Subtypen für PDF/A, PDF/X und PDF/E",
+      "Eigene Kennung und Bedingung",
+      "Ausgabe-Intent ersetzen oder hinzufügen"
+    ],
+    "faq": [
+      {
+        "q": "Was ist ein Ausgabe-Intent in einem PDF?",
+        "a": "Ein eingebettetes ICC-Profil, das Druckern und Viewern mitteilt, für welche Farbbedingung die Datei vorbereitet wurde."
+      },
+      {
+        "q": "Welches Profil sollte ich für den Druck in Europa verwenden?",
+        "a": "FOGRA39 ist eine gängige Wahl für gestrichenes Papier in Europa; lassen Sie es sich von Ihrer Druckerei bestätigen."
+      },
+      {
+        "q": "Ist das kostenlos?",
+        "a": "Es gehört zu Pro, den Sie 7 Tage kostenlos testen können."
+      }
+    ],
+    "keywords": [
+      "pdf ausgabe-intent",
+      "icc profil in pdf einbetten",
+      "fogra39 pdf",
+      "pdf/x output intent"
+    ],
+    "related": [
+      "pdf-to-pdfx",
+      "convert-colors",
+      "declare-standard",
+      "check-standards"
+    ]
+  },
+  "team-admin": {
+    "title": "PDF-Teamverwaltung – Plätze, Rollen & SSO | AM PDF Editor",
+    "description": "Verwalten Sie Ihr Team in AM PDF Editor: Organisation erstellen, Personen einladen, Plätze und Rollen vergeben, Prüfprotokoll einsehen und SAML-SSO einrichten.",
+    "h1": "Admin-Konsole für Teams",
+    "intro": "Steuern Sie den PDF-Arbeitsbereich Ihrer Organisation über eine Konsole. Erstellen Sie eine Organisation, laden Sie Kolleginnen und Kollegen ein, vergeben Sie Plätze und Rollen und teilen Sie Ressourcen wie Aktionen mit dem ganzen Team. Ein Prüfprotokoll zeigt, wer was getan hat. SAML-Single-Sign-On ist im Max-Tarif verfügbar, damit sich alle mit dem Identitätsanbieter Ihres Unternehmens anmelden.",
+    "steps": [
+      "Erstellen Sie eine Organisation.",
+      "Laden Sie Personen per E-Mail ein.",
+      "Vergeben Sie Plätze und Rollen.",
+      "Prüfen Sie das Prüfprotokoll und richten Sie bei Bedarf SSO ein."
+    ],
+    "features": [
+      "Mitglieder einladen und Rollen zuweisen",
+      "Plätze gemäß Ihrem Tarif vergeben",
+      "Gemeinsame Team-Ressourcen und Prüfprotokoll",
+      "SAML-Single-Sign-On im Max-Tarif"
+    ],
+    "faq": [
+      {
+        "q": "Kann ich ein Team-Konto verwalten?",
+        "a": "Ja. Erstellen Sie eine Organisation, laden Sie Mitglieder ein und vergeben Sie Plätze und Rollen in der Admin-Konsole."
+      },
+      {
+        "q": "Wird Single Sign-On unterstützt?",
+        "a": "Ja, SAML-Single-Sign-On ist im Max-Tarif verfügbar."
+      },
+      {
+        "q": "Gibt es ein Prüfprotokoll?",
+        "a": "Ja, Admins können das Prüfprotokoll der Organisation einsehen."
+      }
+    ],
+    "keywords": [
+      "pdf team konto",
+      "pdf editor für teams",
+      "saml sso pdf editor",
+      "team admin konsole"
+    ],
+    "related": [
+      "library",
+      "share",
+      "run-action",
+      "security-policies"
+    ]
+  }
+}

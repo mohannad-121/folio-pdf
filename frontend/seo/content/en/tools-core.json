@@ -1,0 +1,3113 @@
+{
+  "merge": {
+    "title": "Merge PDF Online Free – Combine PDF Files | AM PDF Editor",
+    "description": "Merge PDF files online for free. Combine several PDFs or images into one document, drag to set the order, and download it with no watermark and no sign-up.",
+    "h1": "Merge PDF files",
+    "intro": "Merge PDF files into one document right in your browser. Drop in your PDFs (or JPG and PNG images), drag them into the order you want and combine them in seconds. It is a free PDF merger with no watermark and no account needed, so it suits anyone joining reports, receipts, scanned pages or chapters into a single file.",
+    "steps": [
+      "Upload or drag and drop the PDF files you want to combine.",
+      "Drag the files into the order they should appear in.",
+      "Click Merge to combine them into one PDF.",
+      "Download the merged PDF."
+    ],
+    "features": [
+      "Free with no watermark and no sign-up",
+      "Reorder files by drag and drop before merging",
+      "Adds a bookmark for each original file and keeps existing bookmarks",
+      "Mix PDFs with JPG or PNG images in one file"
+    ],
+    "faq": [
+      {
+        "q": "How do I merge PDF files into one?",
+        "a": "Upload your PDFs, drag them into the right order and click Merge. The combined PDF is ready to download a few seconds later."
+      },
+      {
+        "q": "Is it free to merge PDFs?",
+        "a": "Yes. Merging is part of the Free plan, which lets you combine up to 3 files of up to 10 MB each, 5 times a day. Paid plans remove the file count and daily limits."
+      },
+      {
+        "q": "Can I combine PDF files and images?",
+        "a": "Yes. You can add JPG, PNG and other images alongside PDFs; each image becomes a page in the merged document."
+      },
+      {
+        "q": "Will merging add a watermark?",
+        "a": "No. The merged PDF contains only your pages, with no watermark or branding added."
+      },
+      {
+        "q": "Are my files kept after merging?",
+        "a": "No. Files on the hosted site are deleted automatically within 24 hours, and you can delete them sooner yourself. The desktop app works fully offline."
+      }
+    ],
+    "keywords": [
+      "merge pdf",
+      "combine pdf files",
+      "join pdf",
+      "pdf merger",
+      "merge pdf online free"
+    ],
+    "related": [
+      "split",
+      "organize",
+      "compress",
+      "images-to-pdf",
+      "extract-pages"
+    ]
+  },
+  "split": {
+    "title": "Split PDF Online Free – Separate PDF Pages | AM PDF Editor",
+    "description": "Split a PDF online for free: cut it by page ranges, every N pages, one file per page or by bookmarks. No watermark, no sign-up, results ready in seconds.",
+    "h1": "Split PDF",
+    "intro": "Split a PDF into smaller files without installing anything. Choose custom page ranges, cut the document every N pages, save every page as its own PDF, or split by top-level bookmarks so each chapter becomes a separate file. Splitting PDFs is free, adds no watermark and works in any modern browser.",
+    "steps": [
+      "Upload the PDF you want to split.",
+      "Pick a split mode: page ranges, every N pages, every page, or by bookmarks.",
+      "Enter the ranges (for example 1-3, 4-6, 7-) if you chose custom ranges.",
+      "Click Split and download the resulting PDF files."
+    ],
+    "features": [
+      "Four ways to split: ranges, every N pages, single pages, bookmarks",
+      "Free with no watermark and no sign-up",
+      "Original pages are copied as-is, with no quality loss",
+      "Works in the browser and in the offline desktop app"
+    ],
+    "faq": [
+      {
+        "q": "How do I split a PDF into multiple files?",
+        "a": "Upload the PDF, choose how to split it (for example every 5 pages or custom ranges like 1-3, 4-8) and click Split. You get one PDF for each part."
+      },
+      {
+        "q": "Can I save each page of a PDF as a separate file?",
+        "a": "Yes. Choose the 'Every page to its own file' mode and every page becomes its own PDF."
+      },
+      {
+        "q": "Can I split a PDF by chapters?",
+        "a": "If the PDF has bookmarks, choose 'By top-level bookmarks' and each top-level bookmark section becomes its own file."
+      },
+      {
+        "q": "Is splitting a PDF free?",
+        "a": "Yes. Split PDF is included in the Free plan for files up to 10 MB, 5 tasks a day. Paid plans raise the file size limit and remove the daily cap."
+      }
+    ],
+    "keywords": [
+      "split pdf",
+      "separate pdf pages",
+      "split pdf online free",
+      "pdf splitter",
+      "cut pdf"
+    ],
+    "related": [
+      "extract-pages",
+      "merge",
+      "delete-pages",
+      "organize"
+    ]
+  },
+  "organize": {
+    "title": "Rearrange PDF Pages – Organize & Reorder | AM PDF Editor",
+    "description": "Rearrange PDF pages for free: drag and drop thumbnails to reorder, rotate, duplicate or delete pages, then save the new PDF. No watermark, nothing to install.",
+    "h1": "Organize PDF pages",
+    "intro": "Rearrange PDF pages visually. Every page appears as a thumbnail you can drag into a new position, rotate, duplicate or remove, so you can fix a scan in the wrong order or tidy a document before sending it. Reordering pages is free, needs no software and leaves no watermark on your file.",
+    "steps": [
+      "Open your PDF in the page organizer.",
+      "Drag page thumbnails into the order you want.",
+      "Rotate, duplicate or delete pages as needed.",
+      "Save and download the reorganized PDF."
+    ],
+    "features": [
+      "Drag-and-drop page thumbnails",
+      "Reorder, rotate, duplicate and delete in one place",
+      "Free plan included, no watermark",
+      "Page content is copied as-is, with no quality loss"
+    ],
+    "faq": [
+      {
+        "q": "How do I rearrange pages in a PDF?",
+        "a": "Open the PDF in Organize Pages, drag the thumbnails into the new order and save. The pages are copied exactly as they were, just in the new sequence."
+      },
+      {
+        "q": "Can I reorder PDF pages for free?",
+        "a": "Yes. Organize Pages is part of the Free plan, with no watermark on the result."
+      },
+      {
+        "q": "Can I delete or rotate pages at the same time?",
+        "a": "Yes. While reordering you can also rotate pages in 90° steps, duplicate them or remove the ones you do not need."
+      }
+    ],
+    "keywords": [
+      "rearrange pdf pages",
+      "reorder pdf pages",
+      "organize pdf",
+      "move pages in pdf",
+      "sort pdf pages"
+    ],
+    "related": [
+      "rotate",
+      "delete-pages",
+      "merge",
+      "split",
+      "insert-pages"
+    ]
+  },
+  "rotate": {
+    "title": "Rotate PDF Online Free – Turn PDF Pages | AM PDF Editor",
+    "description": "Rotate PDF pages online for free. Turn all pages or just the ones you pick by 90° or 180° and save the PDF permanently rotated. No watermark, no sign-up needed.",
+    "h1": "Rotate PDF pages",
+    "intro": "Rotate a PDF that opens sideways or upside down and save it that way for good. You can turn every page or only selected pages by 90° clockwise, 90° counter-clockwise or 180°, and even rotate several PDFs at once. Rotating PDFs is free, quick and leaves the page content untouched.",
+    "steps": [
+      "Upload one or more PDF files.",
+      "Choose the angle: 90° clockwise, 180° or 90° counter-clockwise.",
+      "Enter the pages to rotate, or keep 'all'.",
+      "Click Rotate and download the rotated PDF."
+    ],
+    "features": [
+      "Rotate all pages or a page selection",
+      "90°, 180° and 270° rotation",
+      "Free with no watermark and no sign-up",
+      "Rotation is saved permanently in the file"
+    ],
+    "faq": [
+      {
+        "q": "How do I rotate a PDF and save it?",
+        "a": "Upload the PDF, choose the angle and pages, then click Rotate. The downloaded file keeps the new orientation in every PDF reader."
+      },
+      {
+        "q": "Can I rotate only one page of a PDF?",
+        "a": "Yes. Type the page number (or a list such as 2, 5-7) in the Pages field and only those pages are rotated."
+      },
+      {
+        "q": "Is rotating a PDF free?",
+        "a": "Yes. Rotate PDF is included in the Free plan."
+      },
+      {
+        "q": "Does rotating reduce quality?",
+        "a": "No. Rotation only changes the page orientation; text and images are not re-rendered."
+      }
+    ],
+    "keywords": [
+      "rotate pdf",
+      "rotate pdf pages",
+      "turn pdf sideways",
+      "rotate pdf and save",
+      "flip pdf page"
+    ],
+    "related": [
+      "organize",
+      "crop",
+      "page-size",
+      "merge"
+    ]
+  },
+  "extract-pages": {
+    "title": "Extract Pages from PDF Online Free | AM PDF Editor",
+    "description": "Extract pages from a PDF for free. Pick single pages or ranges like 1-3, 7 and save them as a new PDF in seconds, with no watermark and no account required.",
+    "h1": "Extract pages from a PDF",
+    "intro": "Extract pages from a PDF when you only need part of a document. Type the pages or ranges you want, for example 1-3, 7, 10-12, and get a new PDF that contains just those pages, while the original stays unchanged. Extracting PDF pages is free and keeps the pages at full quality.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter the pages to keep, such as 1-3, 7.",
+      "Click Extract and download the new PDF."
+    ],
+    "features": [
+      "Pick single pages and ranges in one go",
+      "Pages are copied without any quality loss",
+      "Free with no watermark",
+      "Your original file is not changed"
+    ],
+    "faq": [
+      {
+        "q": "How do I save just one page of a PDF?",
+        "a": "Upload the PDF, type that page number and click Extract. You get a one-page PDF."
+      },
+      {
+        "q": "Can I extract several page ranges into one file?",
+        "a": "Yes. List them separated by commas, like 1-3, 8, 12-15, and they are saved together in a single PDF."
+      },
+      {
+        "q": "Is extracting pages free?",
+        "a": "Yes. Extract Pages is part of the Free plan."
+      }
+    ],
+    "keywords": [
+      "extract pages from pdf",
+      "save pdf pages",
+      "pdf page extractor",
+      "select pages from pdf"
+    ],
+    "related": [
+      "split",
+      "delete-pages",
+      "merge",
+      "organize"
+    ]
+  },
+  "delete-pages": {
+    "title": "Delete Pages from PDF Online Free | AM PDF Editor",
+    "description": "Delete pages from a PDF online for free. Remove blank, duplicate or unwanted pages by number or range and download the cleaned-up PDF. No watermark, no sign-up.",
+    "h1": "Delete PDF pages",
+    "intro": "Delete pages from a PDF without special software. Enter the page numbers or ranges you want to remove, such as a blank page or an outdated appendix, and download a clean PDF with the remaining pages in their original order. Removing PDF pages is free and adds no watermark.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter the pages to remove, for example 2, 5-7.",
+      "Click Delete and download the updated PDF."
+    ],
+    "features": [
+      "Remove single pages or whole ranges",
+      "Remaining pages keep their order and quality",
+      "Free with no watermark and no sign-up",
+      "Works in the browser and the offline desktop app"
+    ],
+    "faq": [
+      {
+        "q": "How do I remove a page from a PDF?",
+        "a": "Upload the PDF, type the number of the page to remove and click Delete. Download the PDF without that page."
+      },
+      {
+        "q": "Can I delete several pages at once?",
+        "a": "Yes. Enter a list such as 1, 4, 9-12 and all of those pages are removed in one step."
+      },
+      {
+        "q": "Is it free to delete PDF pages?",
+        "a": "Yes. Delete Pages is included in the Free plan."
+      }
+    ],
+    "keywords": [
+      "delete pages from pdf",
+      "remove pages from pdf",
+      "delete pdf pages online",
+      "remove blank pages pdf"
+    ],
+    "related": [
+      "extract-pages",
+      "organize",
+      "split",
+      "insert-pages"
+    ]
+  },
+  "insert-pages": {
+    "title": "Insert Pages into PDF – Add Pages or Blanks | AM PDF Editor",
+    "description": "Insert pages into a PDF at any position: add another PDF's pages or blank pages after the page you choose. No watermark. Part of Plus, with a 7-day free trial.",
+    "h1": "Insert pages into a PDF",
+    "intro": "Insert pages into a PDF exactly where they belong. Add the pages of a second PDF after any page, or drop in one or more blank pages for notes or a missing section. It is a quick way to add a cover, an appendix or a signed page without rebuilding the document. Insert Pages is part of the Plus plan.",
+    "steps": [
+      "Upload the PDF you want to add pages to.",
+      "Set the page after which the new pages go (0 means the beginning).",
+      "Choose a PDF to insert, or leave it empty and set how many blank pages to add.",
+      "Click Insert and download the updated PDF."
+    ],
+    "features": [
+      "Insert a whole PDF at any position",
+      "Add one or more blank pages",
+      "Existing pages keep their order and quality",
+      "No watermark on the result"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a page to an existing PDF?",
+        "a": "Upload the PDF, choose the position, then pick the PDF whose pages you want to add, or set a number of blank pages. Click Insert to get the combined file."
+      },
+      {
+        "q": "Can I insert a blank page into a PDF?",
+        "a": "Yes. Leave the PDF field empty and set how many blank pages to insert and after which page."
+      },
+      {
+        "q": "Is Insert Pages free?",
+        "a": "Insert Pages is included in the Plus plan, which you can try free for 7 days. Merging whole files end to end is free."
+      }
+    ],
+    "keywords": [
+      "insert pages into pdf",
+      "add pages to pdf",
+      "add blank page to pdf",
+      "insert pdf into pdf"
+    ],
+    "related": [
+      "merge",
+      "organize",
+      "delete-pages",
+      "blank-pdf"
+    ]
+  },
+  "crop": {
+    "title": "Crop PDF Online – Trim PDF Margins | AM PDF Editor",
+    "description": "Crop PDF pages online: trim white margins automatically or set exact top, right, bottom and left values for all or some pages. No watermark. Part of Plus.",
+    "h1": "Crop PDF pages",
+    "intro": "Crop a PDF to remove wide white margins or cut pages down to the area that matters. Turn on auto-trim to detect empty borders for you, or enter exact margins in points for every side, and apply them to all pages or just a selection. Cropping makes slides and scans easier to read on small screens.",
+    "steps": [
+      "Upload your PDF.",
+      "Turn on auto-trim, or enter the top, right, bottom and left margins in points.",
+      "Choose all pages or a page selection.",
+      "Click Crop and download the result."
+    ],
+    "features": [
+      "Auto-trim white margins",
+      "Exact margins for each side in points",
+      "Apply to all pages or selected pages",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I crop a PDF page?",
+        "a": "Upload the PDF, enter how much to trim from each side (or enable auto-trim) and click Crop."
+      },
+      {
+        "q": "Can I remove white margins automatically?",
+        "a": "Yes. The auto-trim option detects empty white borders and crops them off."
+      },
+      {
+        "q": "Does cropping delete the hidden content?",
+        "a": "Cropping changes the visible page area. Content outside it is hidden, not redacted, so use Redact PDF to remove sensitive information permanently."
+      }
+    ],
+    "keywords": [
+      "crop pdf",
+      "trim pdf margins",
+      "crop pdf pages",
+      "remove white margins pdf"
+    ],
+    "related": [
+      "page-size",
+      "rotate",
+      "organize",
+      "redact"
+    ]
+  },
+  "page-size": {
+    "title": "Resize PDF Pages to A4, Letter or Custom | AM PDF Editor",
+    "description": "Resize PDF pages to A4, US Letter, Legal, A3, A5 or a custom size, in portrait or landscape. Content is scaled to fit the new page. Included in the Plus plan.",
+    "h1": "Resize PDF pages",
+    "intro": "Resize PDF pages so every page has the same paper size. Convert a Letter document to A4 for printing in Europe, make mixed-size scans uniform, or set a custom width and height in points. Page content is scaled to fit the new size, in portrait or landscape orientation.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose A4, Letter, Legal, A3, A5 or a custom size.",
+      "Tick Landscape if you need a horizontal page.",
+      "Click Resize and download the PDF."
+    ],
+    "features": [
+      "A4, US Letter, US Legal, A3 and A5 presets",
+      "Custom width and height in points",
+      "Portrait or landscape",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I change a PDF from Letter to A4?",
+        "a": "Upload the PDF, choose A4 as the page size and click Resize. Each page is scaled to fit A4."
+      },
+      {
+        "q": "Can I make all pages the same size?",
+        "a": "Yes. Every page is resized to the size you pick, which is handy for scans with mixed page sizes."
+      },
+      {
+        "q": "Is resizing the same as compressing?",
+        "a": "No. Resizing changes the paper dimensions. To make the file smaller in megabytes, use Compress PDF."
+      }
+    ],
+    "keywords": [
+      "resize pdf",
+      "change pdf page size",
+      "pdf to a4",
+      "letter to a4 pdf",
+      "scale pdf pages"
+    ],
+    "related": [
+      "crop",
+      "compress",
+      "rotate",
+      "organize"
+    ]
+  },
+  "create-portfolio": {
+    "title": "Create a PDF Portfolio – Bundle Files | AM PDF Editor",
+    "description": "Create a PDF Portfolio that bundles PDFs, images, Office files and more into one file, with a cover sheet, folders and descriptions. Included in the Plus plan.",
+    "h1": "Create a PDF Portfolio",
+    "intro": "A PDF Portfolio packs many files into one PDF while keeping each original intact. Bundle PDFs, images, Word or Excel files and anything else, organize them into folders, add descriptions and generate a cover sheet. It is ideal for project handovers, case files and proposals that need to travel as a single attachment.",
+    "steps": [
+      "Upload all the files you want to bundle.",
+      "Arrange them into folders and add descriptions if you like.",
+      "Create the portfolio and download the single PDF."
+    ],
+    "features": [
+      "Bundle any file type into one PDF",
+      "Folders and per-file descriptions",
+      "Automatic cover sheet",
+      "Original files stay byte-for-byte intact"
+    ],
+    "faq": [
+      {
+        "q": "What is a PDF Portfolio?",
+        "a": "It is a PDF that contains other files as embedded items, with a cover sheet and optional folders. Each file keeps its original format and can be saved back out."
+      },
+      {
+        "q": "How is a portfolio different from merging?",
+        "a": "Merging turns everything into pages of one PDF. A portfolio keeps each file separate and unchanged, inside one container."
+      },
+      {
+        "q": "Which plan includes PDF Portfolios?",
+        "a": "Portfolio tools are part of the Plus plan, which has a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf portfolio",
+      "create pdf portfolio",
+      "bundle files into pdf",
+      "pdf package"
+    ],
+    "related": [
+      "portfolio-add",
+      "portfolio-to-pdf",
+      "extract-portfolio",
+      "merge"
+    ]
+  },
+  "extract-portfolio": {
+    "title": "Extract Files from a PDF Portfolio | AM PDF Editor",
+    "description": "Extract the original files from a PDF Portfolio, byte for byte: save them one by one or as a ZIP that keeps the folder structure. Included in the Plus plan.",
+    "h1": "Extract files from a PDF Portfolio",
+    "intro": "Get the original documents back out of a PDF Portfolio. Every embedded file is saved exactly as it went in, byte for byte, whether it is a PDF, spreadsheet, image or something else. Download files individually or grab everything at once as a ZIP that keeps the portfolio's folder structure.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Choose single files or the whole portfolio.",
+      "Download the files, or a ZIP with all folders."
+    ],
+    "features": [
+      "Files are extracted byte for byte",
+      "Download one file or everything as a ZIP",
+      "Folder structure is kept in the ZIP",
+      "Works with any embedded file type"
+    ],
+    "faq": [
+      {
+        "q": "How do I get files out of a PDF Portfolio?",
+        "a": "Upload the portfolio and download the files you need, or the whole set as a ZIP."
+      },
+      {
+        "q": "Are extracted files changed?",
+        "a": "No. They are saved byte for byte, exactly as they were embedded."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Portfolio tools are included in Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "extract pdf portfolio",
+      "pdf portfolio to zip",
+      "get files from pdf portfolio"
+    ],
+    "related": [
+      "portfolio-details",
+      "portfolio-to-pdf",
+      "create-portfolio"
+    ]
+  },
+  "portfolio-add": {
+    "title": "Add Files to a PDF Portfolio | AM PDF Editor",
+    "description": "Add more files of any type to an existing PDF Portfolio: upload the portfolio first, then the new documents, images or spreadsheets. Included in the Plus plan.",
+    "h1": "Add files to a PDF Portfolio",
+    "intro": "Keep a PDF Portfolio up to date by adding new files to it. Upload the existing portfolio first, then the documents, images, spreadsheets or other files you want to include. They are embedded unchanged next to the files already inside, so the package grows without being rebuilt from scratch.",
+    "steps": [
+      "Upload the existing PDF Portfolio first.",
+      "Add the new files you want to include.",
+      "Save and download the updated portfolio."
+    ],
+    "features": [
+      "Add any file type",
+      "Existing files and folders stay as they are",
+      "New files are embedded unchanged",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "Can I add files to a PDF Portfolio later?",
+        "a": "Yes. Upload the portfolio, then the new files, and they are added to it."
+      },
+      {
+        "q": "What kinds of files can I add?",
+        "a": "Any type: PDFs, images, Office documents, archives and more."
+      },
+      {
+        "q": "Do I need to recreate the portfolio?",
+        "a": "No. The existing contents are kept and the new files are added alongside them."
+      }
+    ],
+    "keywords": [
+      "add files to pdf portfolio",
+      "update pdf portfolio",
+      "pdf portfolio add file"
+    ],
+    "related": [
+      "create-portfolio",
+      "portfolio-remove",
+      "portfolio-folders"
+    ]
+  },
+  "portfolio-details": {
+    "title": "Browse a PDF Portfolio – See Every File | AM PDF Editor",
+    "description": "Browse a PDF Portfolio: list every embedded file with its folder, type, size, date and description, and see the portfolio layout. Included in the Plus plan.",
+    "h1": "Browse a PDF Portfolio",
+    "intro": "See what is inside a PDF Portfolio before you open or extract anything. The browser lists every embedded file with its folder, file type, size, date and description, and shows how the portfolio is set to open. It is a quick way to check a package you received or to plan changes to one you made.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Review the list of files, folders and details.",
+      "Extract, edit or remove files with the related portfolio tools."
+    ],
+    "features": [
+      "Lists every file with folder, type, size and date",
+      "Shows descriptions and the portfolio layout",
+      "Read-only: the portfolio is not changed",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How can I see what is in a PDF Portfolio?",
+        "a": "Upload it to Browse Portfolio to get a list of every embedded file with its details."
+      },
+      {
+        "q": "Does browsing change the file?",
+        "a": "No. Browsing only reads the portfolio."
+      },
+      {
+        "q": "Can I then extract a file?",
+        "a": "Yes. Use Extract Portfolio Files to save one file or all of them as a ZIP."
+      }
+    ],
+    "keywords": [
+      "view pdf portfolio",
+      "pdf portfolio contents",
+      "browse pdf portfolio"
+    ],
+    "related": [
+      "extract-portfolio",
+      "portfolio-update",
+      "portfolio-view"
+    ]
+  },
+  "portfolio-folders": {
+    "title": "Manage PDF Portfolio Folders | AM PDF Editor",
+    "description": "Create, rename or move folders inside a PDF Portfolio. Moving a folder takes everything inside it along, so large packages stay tidy. Included in the Plus plan.",
+    "h1": "Manage PDF Portfolio folders",
+    "intro": "Organize a PDF Portfolio with folders. Create a new folder, rename an existing one, or move a folder together with all of its files to another place in the portfolio. Clear folders make large packages such as project archives, legal bundles or application packs much easier for recipients to navigate.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Create, rename or move a folder.",
+      "Download the reorganized portfolio."
+    ],
+    "features": [
+      "Create new folders",
+      "Rename folders",
+      "Move a folder with everything inside it",
+      "Embedded files are not modified"
+    ],
+    "faq": [
+      {
+        "q": "Can a PDF Portfolio have folders?",
+        "a": "Yes. Portfolios can organize their files in folders, and this tool creates, renames and moves them."
+      },
+      {
+        "q": "What happens to files when I move a folder?",
+        "a": "They move with it and keep their contents unchanged."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Portfolio tools are part of the Plus plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf portfolio folders",
+      "organize pdf portfolio",
+      "rename portfolio folder"
+    ],
+    "related": [
+      "portfolio-update",
+      "portfolio-add",
+      "portfolio-details"
+    ]
+  },
+  "portfolio-remove": {
+    "title": "Remove Files from a PDF Portfolio | AM PDF Editor",
+    "description": "Remove files or entire folders from a PDF Portfolio to drop outdated documents and shrink the package. All other files stay intact. Included in the Plus plan.",
+    "h1": "Remove files from a PDF Portfolio",
+    "intro": "Delete outdated or unneeded files from a PDF Portfolio without rebuilding it. Select individual files or whole folders to remove, and everything else in the portfolio stays exactly as it was. Removing large items also makes the portfolio smaller and quicker to send.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Select the files or folders to remove.",
+      "Download the updated portfolio."
+    ],
+    "features": [
+      "Remove single files or whole folders",
+      "Other files stay byte-for-byte intact",
+      "Shrinks the portfolio's file size",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I delete a file from a PDF Portfolio?",
+        "a": "Upload the portfolio, pick the file or folder to remove and download the updated portfolio."
+      },
+      {
+        "q": "Can I remove a whole folder at once?",
+        "a": "Yes. Removing a folder also removes the files inside it."
+      },
+      {
+        "q": "Will the other files be affected?",
+        "a": "No. Everything you did not select is kept unchanged."
+      }
+    ],
+    "keywords": [
+      "remove file from pdf portfolio",
+      "delete pdf portfolio file",
+      "edit pdf portfolio"
+    ],
+    "related": [
+      "portfolio-add",
+      "portfolio-details",
+      "extract-portfolio"
+    ]
+  },
+  "portfolio-to-pdf": {
+    "title": "Convert PDF Portfolio to a Regular PDF | AM PDF Editor",
+    "description": "Flatten a PDF Portfolio into one ordinary PDF with a bookmark per file: PDFs and images become pages, other files stay attached. Included in the Plus plan.",
+    "h1": "Convert a PDF Portfolio to a single PDF",
+    "intro": "Turn a PDF Portfolio into one ordinary PDF that any reader can open page by page. Embedded PDFs and images become pages, each original file gets its own bookmark, and files that cannot become pages, such as spreadsheets or archives, stay attached so nothing is lost. Handy when a recipient's viewer does not support portfolios.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Run the conversion.",
+      "Download the single PDF with a bookmark per file."
+    ],
+    "features": [
+      "PDFs and images become regular pages",
+      "One bookmark for each original file",
+      "Other file types stay attached",
+      "Opens in any PDF reader"
+    ],
+    "faq": [
+      {
+        "q": "Why convert a portfolio to a normal PDF?",
+        "a": "Some PDF readers and phones cannot show portfolios. A flattened PDF opens everywhere and can be printed as one document."
+      },
+      {
+        "q": "What happens to Word or Excel files in the portfolio?",
+        "a": "Files that cannot become pages are kept as attachments in the new PDF."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Portfolio tools are included in Plus, which has a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf portfolio to pdf",
+      "flatten pdf portfolio",
+      "convert portfolio to pdf"
+    ],
+    "related": [
+      "extract-portfolio",
+      "merge",
+      "create-portfolio"
+    ]
+  },
+  "portfolio-update": {
+    "title": "Edit a File in a PDF Portfolio | AM PDF Editor",
+    "description": "Edit a file's entry in a PDF Portfolio: rename it, change its description or type label, or move it to another folder, all without touching its contents.",
+    "h1": "Edit a PDF Portfolio file",
+    "intro": "Tidy up the details of files inside a PDF Portfolio. Rename a file, rewrite its description, change the type label shown to readers, or move it into a different folder. The file's contents stay untouched, so only the information people see when browsing the portfolio changes. Part of the Plus plan.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Select the file you want to update.",
+      "Change its name, description, type label or folder.",
+      "Download the updated portfolio."
+    ],
+    "features": [
+      "Rename embedded files",
+      "Edit descriptions and type labels",
+      "Move files between folders",
+      "File contents stay unchanged"
+    ],
+    "faq": [
+      {
+        "q": "Can I rename a file inside a PDF Portfolio?",
+        "a": "Yes. Select the file, enter the new name and save the portfolio."
+      },
+      {
+        "q": "Does editing change the file itself?",
+        "a": "No. Only its name, description, label or folder changes; the contents are not modified."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Portfolio tools are part of Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "edit pdf portfolio",
+      "rename file in pdf portfolio",
+      "pdf portfolio description"
+    ],
+    "related": [
+      "portfolio-folders",
+      "portfolio-details",
+      "portfolio-view"
+    ]
+  },
+  "portfolio-view": {
+    "title": "PDF Portfolio Layout & Cover Sheet | AM PDF Editor",
+    "description": "Set how a PDF Portfolio opens: layout, sort order, the first document shown, its title, and a freshly generated cover sheet. Included in the Plus plan.",
+    "h1": "Set a PDF Portfolio's layout and cover",
+    "intro": "Control the first impression of a PDF Portfolio. Choose its layout and sort order, pick which document opens first, set the portfolio title and regenerate the cover sheet so it reflects the current contents. Recipients then see a clean, well-ordered package the moment they open it.",
+    "steps": [
+      "Upload the PDF Portfolio.",
+      "Choose layout, sort order and the first document.",
+      "Set the title and regenerate the cover sheet.",
+      "Download the updated portfolio."
+    ],
+    "features": [
+      "Choose the portfolio layout and sort order",
+      "Pick the document that opens first",
+      "Set the portfolio title",
+      "Regenerate the cover sheet"
+    ],
+    "faq": [
+      {
+        "q": "Can I change which file a portfolio opens with?",
+        "a": "Yes. Choose the first document and it is shown when the portfolio opens in supporting readers."
+      },
+      {
+        "q": "How do I update the cover sheet?",
+        "a": "Regenerate it here after adding or removing files, so it lists the current contents."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Portfolio tools are included in Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf portfolio layout",
+      "pdf portfolio cover sheet",
+      "portfolio sort order"
+    ],
+    "related": [
+      "portfolio-update",
+      "portfolio-folders",
+      "create-portfolio"
+    ]
+  },
+  "word-to-pdf": {
+    "title": "Word to PDF Converter – DOCX to PDF Online | AM PDF Editor",
+    "description": "Convert Word to PDF online. Turn DOCX, DOC, ODT or RTF files into PDFs that keep fonts, tables and layout, with headings as bookmarks. Try Plus free for 7 days.",
+    "h1": "Convert Word to PDF",
+    "intro": "Convert Word documents to PDF so they look the same on every device. Upload a DOCX, DOC, ODT or RTF file and get a PDF that keeps your fonts, images, tables and page layout. Headings become bookmarks, the PDF can be tagged for screen readers, and you can save it as PDF/A for long-term archiving.",
+    "steps": [
+      "Upload your Word document (DOCX, DOC, ODT or RTF).",
+      "Optionally choose tagged PDF, bookmarks, comments or a PDF/A format.",
+      "Click Convert.",
+      "Download your PDF."
+    ],
+    "features": [
+      "Keeps fonts, images, tables and page layout",
+      "Headings become PDF bookmarks",
+      "Accessible tagged PDF and PDF/A options",
+      "No watermark; included in Plus with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a Word document to PDF?",
+        "a": "Upload the .docx or .doc file, click Convert and download the PDF. Your layout, fonts and images are kept."
+      },
+      {
+        "q": "Which Word formats are supported?",
+        "a": "DOCX, DOC, ODT (OpenDocument) and RTF files can all be converted to PDF."
+      },
+      {
+        "q": "Will my Word comments be included?",
+        "a": "Only if you want them. Tick 'Export comments as PDF comments' to carry Word comments into the PDF."
+      },
+      {
+        "q": "Is the Word to PDF converter free?",
+        "a": "Word to PDF is part of the Plus plan. Every paid plan starts with a 7-day free trial, and the PDF never gets a watermark."
+      },
+      {
+        "q": "Can I convert Word to PDF/A?",
+        "a": "Yes. Choose PDF/A-1b, 2b or 3b in the options to create an archive-ready PDF."
+      }
+    ],
+    "keywords": [
+      "word to pdf",
+      "docx to pdf",
+      "convert word to pdf",
+      "doc to pdf converter",
+      "save word as pdf"
+    ],
+    "related": [
+      "pdf-to-word",
+      "excel-to-pdf",
+      "powerpoint-to-pdf",
+      "merge",
+      "compress"
+    ]
+  },
+  "images-to-pdf": {
+    "title": "JPG to PDF – Convert Images to PDF Online | AM PDF Editor",
+    "description": "Convert JPG to PDF online. Turn JPG, PNG, WebP, TIFF and HEIC images into one PDF, one image per page, with page size and margins you choose. No watermark.",
+    "h1": "Convert JPG and images to PDF",
+    "intro": "Convert JPG images to PDF in a few clicks. Add photos, screenshots or scans in JPG, PNG, WebP, TIFF, HEIC and other formats, put them in order, and combine them into a single PDF with one image per page. Fit each page to its image or place images on A4 or Letter pages with a margin.",
+    "steps": [
+      "Upload your JPG, PNG or other image files.",
+      "Put the images in the order you want.",
+      "Choose the page size (fit to image, A4 or Letter) and an optional margin.",
+      "Click Convert and download the PDF."
+    ],
+    "features": [
+      "JPG, PNG, WebP, TIFF, HEIC and more",
+      "Many images into one PDF, one per page",
+      "Fit to image, A4 or US Letter pages",
+      "No watermark; included in Plus with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a JPG to PDF?",
+        "a": "Upload the JPG, choose the page size and click Convert. Download the PDF a moment later."
+      },
+      {
+        "q": "Can I combine multiple images into one PDF?",
+        "a": "Yes. Upload several images, arrange them in order, and each one becomes a page of the same PDF."
+      },
+      {
+        "q": "Can I convert iPhone HEIC photos to PDF?",
+        "a": "Yes. HEIC images are supported alongside JPG, PNG, WebP and TIFF."
+      },
+      {
+        "q": "Is JPG to PDF free?",
+        "a": "Images to PDF is part of the Plus plan, which you can try free for 7 days. Results never carry a watermark."
+      }
+    ],
+    "keywords": [
+      "jpg to pdf",
+      "image to pdf",
+      "png to pdf",
+      "convert photo to pdf",
+      "heic to pdf"
+    ],
+    "related": [
+      "pdf-to-jpg",
+      "scan-to-pdf",
+      "merge",
+      "compress",
+      "camera-scan"
+    ]
+  },
+  "excel-to-pdf": {
+    "title": "Excel to PDF Converter – XLSX to PDF | AM PDF Editor",
+    "description": "Convert Excel to PDF online. Turn XLSX, XLS, ODS or CSV spreadsheets into clean PDFs, with sheet names as bookmarks and PDF/A output. Plus plan, 7-day trial.",
+    "h1": "Convert Excel to PDF",
+    "intro": "Convert Excel spreadsheets to PDF for sharing reports, invoices and price lists that nobody can accidentally change. Upload an XLSX, XLS, ODS or CSV file and get a PDF that keeps your tables, number formats and charts as laid out for printing. Each sheet name becomes a bookmark for quick navigation.",
+    "steps": [
+      "Upload your spreadsheet (XLSX, XLS, ODS or CSV).",
+      "Optionally choose tagged PDF, bookmarks or a PDF/A format.",
+      "Click Convert and download the PDF."
+    ],
+    "features": [
+      "Supports XLSX, XLS, ODS and CSV",
+      "Sheet names become bookmarks",
+      "Tagged PDF and PDF/A archive options",
+      "No watermark; included in Plus"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert an Excel file to PDF?",
+        "a": "Upload the workbook, click Convert and download the PDF. Every sheet is included."
+      },
+      {
+        "q": "Why is my spreadsheet split across pages?",
+        "a": "The conversion follows the print settings saved in the workbook. Set the print area and 'fit to page width' in Excel before converting for the best result."
+      },
+      {
+        "q": "Can I convert a CSV file to PDF?",
+        "a": "Yes. CSV files are converted like spreadsheets into a printable PDF table."
+      },
+      {
+        "q": "Is Excel to PDF free?",
+        "a": "It is part of the Plus plan, which comes with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "excel to pdf",
+      "xlsx to pdf",
+      "convert excel to pdf",
+      "spreadsheet to pdf",
+      "csv to pdf"
+    ],
+    "related": [
+      "pdf-to-excel",
+      "word-to-pdf",
+      "powerpoint-to-pdf",
+      "merge"
+    ]
+  },
+  "powerpoint-to-pdf": {
+    "title": "PowerPoint to PDF – Convert PPTX to PDF | AM PDF Editor",
+    "description": "Convert PowerPoint to PDF online. Turn PPTX, PPT or ODP slides into a PDF with slide titles as bookmarks and optional hidden slides. Plus plan, 7-day trial.",
+    "h1": "Convert PowerPoint to PDF",
+    "intro": "Convert PowerPoint presentations to PDF so your slides open the same way on any computer, tablet or phone. Upload a PPTX, PPT or ODP file and get a PDF with one slide per page, where slide titles become bookmarks. Choose whether to include hidden slides, and create a tagged or PDF/A file if needed.",
+    "steps": [
+      "Upload your presentation (PPTX, PPT or ODP).",
+      "Choose whether to include hidden slides and other options.",
+      "Click Convert and download the PDF."
+    ],
+    "features": [
+      "One slide per PDF page",
+      "Slide titles become bookmarks",
+      "Optionally include hidden slides",
+      "Tagged PDF and PDF/A options"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert PowerPoint to PDF?",
+        "a": "Upload the PPTX or PPT file, click Convert and download the PDF with one slide per page."
+      },
+      {
+        "q": "Are animations kept in the PDF?",
+        "a": "No. PDF pages are static, so each slide is saved in its final state without animations or transitions."
+      },
+      {
+        "q": "Can I include hidden slides?",
+        "a": "Yes. Tick 'Include hidden slides' before converting."
+      },
+      {
+        "q": "Is PowerPoint to PDF free?",
+        "a": "It is included in the Plus plan, which you can try free for 7 days."
+      }
+    ],
+    "keywords": [
+      "powerpoint to pdf",
+      "ppt to pdf",
+      "pptx to pdf",
+      "convert slides to pdf"
+    ],
+    "related": [
+      "pdf-to-powerpoint",
+      "word-to-pdf",
+      "excel-to-pdf",
+      "compress"
+    ]
+  },
+  "scan-to-pdf": {
+    "title": "Scan to PDF – Photos to Searchable PDF | AM PDF Editor",
+    "description": "Scan to PDF: turn photos of paper documents into a clean, straightened PDF with searchable OCR text in your language. Pro plan, with a 7-day free trial.",
+    "h1": "Scan documents to PDF",
+    "intro": "Turn photos of paper documents into a proper PDF. Upload pictures of receipts, contracts or notes, and the pages are deskewed and cleaned up, then run through OCR so the text becomes searchable and copyable. Pick one or more OCR languages, for example English and Arabic, to match your documents.",
+    "steps": [
+      "Upload photos or scans of your pages.",
+      "Keep deskew and OCR on, and set the OCR language(s).",
+      "Click Convert.",
+      "Download your searchable PDF."
+    ],
+    "features": [
+      "Automatic deskewing and clean-up",
+      "OCR makes text searchable and copyable",
+      "Multiple OCR languages at once",
+      "Many photos into one multi-page PDF"
+    ],
+    "faq": [
+      {
+        "q": "How do I scan a document to PDF with my phone?",
+        "a": "Take photos of the pages, upload them here and convert. For live capture with edge detection, use Scan with Camera on your phone."
+      },
+      {
+        "q": "Will the text in my scan be searchable?",
+        "a": "Yes, when OCR is on. Recognized text is added as an invisible layer so you can search, select and copy it."
+      },
+      {
+        "q": "Which languages does OCR support?",
+        "a": "Many, using Tesseract language codes such as eng, ara, deu or fra. Combine them with +, for example eng+ara."
+      },
+      {
+        "q": "Which plan includes Scan to PDF?",
+        "a": "Scan to PDF is a Pro tool. Pro starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "scan to pdf",
+      "photo to pdf",
+      "scan document to pdf",
+      "picture to searchable pdf"
+    ],
+    "related": [
+      "camera-scan",
+      "ocr",
+      "images-to-pdf",
+      "enhance-scan",
+      "compress"
+    ]
+  },
+  "html-to-pdf": {
+    "title": "HTML to PDF – Convert Web Page or URL to PDF | AM PDF Editor",
+    "description": "Convert HTML to PDF online: upload an .html file or paste a web page URL and save it as a PDF to read offline, archive or share. Plus plan, 7-day free trial.",
+    "h1": "Convert HTML or a web page to PDF",
+    "intro": "Convert HTML to PDF by uploading an .html file or simply pasting the address of a web page. The page is rendered like a browser would show it and saved as a PDF, ready to read offline, attach to an email or keep as a record of how the page looked on a given day.",
+    "steps": [
+      "Upload an HTML file, or paste a web page URL.",
+      "Click Convert.",
+      "Download the PDF."
+    ],
+    "features": [
+      "Works with HTML files and live URLs",
+      "Renders pages like a browser",
+      "Keep a dated copy of a web page",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I save a web page as a PDF?",
+        "a": "Paste the page's URL into HTML to PDF, click Convert and download the PDF."
+      },
+      {
+        "q": "Can I capture several linked pages at once?",
+        "a": "Yes, with Web Capture, which follows links a few levels deep and combines the pages into one PDF with bookmarks."
+      },
+      {
+        "q": "Can it convert pages behind a login?",
+        "a": "No. Only publicly reachable pages can be fetched. Save the page as HTML yourself and upload the file instead."
+      }
+    ],
+    "keywords": [
+      "html to pdf",
+      "url to pdf",
+      "web page to pdf",
+      "save website as pdf"
+    ],
+    "related": [
+      "web-capture",
+      "pdf-to-html",
+      "text-to-pdf",
+      "clipboard-to-pdf"
+    ]
+  },
+  "text-to-pdf": {
+    "title": "Text to PDF – Convert TXT & Markdown Free | AM PDF Editor",
+    "description": "Convert text to PDF for free. Turn a .txt or Markdown file into a clean PDF with headings, lists, tables and code formatted for you. No watermark, no sign-up.",
+    "h1": "Convert text or Markdown to PDF",
+    "intro": "Convert plain text or Markdown files to PDF in one click. Upload a .txt or .md file and get a clean, paginated PDF; Markdown headings, lists, emphasis and code blocks are formatted for you. It is a fast, free way to turn notes, logs, README files or drafts into a document anyone can open.",
+    "steps": [
+      "Upload a .txt or .md file.",
+      "Click Convert.",
+      "Download your PDF."
+    ],
+    "features": [
+      "Plain text and Markdown",
+      "Markdown headings and lists are formatted",
+      "Free with no watermark",
+      "Clean, paginated output"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a TXT file to PDF?",
+        "a": "Upload the .txt file and click Convert. The PDF is ready to download in seconds."
+      },
+      {
+        "q": "Does it format Markdown?",
+        "a": "Yes. Markdown headings, lists, emphasis and code blocks are rendered as formatted text."
+      },
+      {
+        "q": "Is Text to PDF free?",
+        "a": "Yes. Text / Markdown to PDF is included in the Free plan."
+      }
+    ],
+    "keywords": [
+      "text to pdf",
+      "txt to pdf",
+      "markdown to pdf",
+      "md to pdf"
+    ],
+    "related": [
+      "pdf-to-text",
+      "clipboard-to-pdf",
+      "word-to-pdf",
+      "blank-pdf"
+    ]
+  },
+  "blank-pdf": {
+    "title": "Create a Blank PDF – Lined, Grid or Dotted | AM PDF Editor",
+    "description": "Create a blank PDF for free in any paper size: plain, lined, grid, dot grid or coloured pages, with margins and optional page numbers. Print it or fill it in.",
+    "h1": "Create a blank PDF",
+    "intro": "Create a blank PDF from scratch in seconds. Pick A4, Letter, Legal, A3, A5, Tabloid or a custom size, choose portrait or landscape, and set how many pages you need. Plain white, lined notebook, grid, dot grid or solid colour paper is ready to print or to fill in with the editor. Free to use.",
+    "steps": [
+      "Choose the paper size and orientation.",
+      "Pick a paper style and number of pages.",
+      "Optionally add margins, page numbers and a title.",
+      "Create and download the PDF."
+    ],
+    "features": [
+      "Any paper size, including custom sizes in mm",
+      "Plain, lined, grid, dot grid or colour pages",
+      "Up to 2,000 pages in one file",
+      "Free with no watermark"
+    ],
+    "faq": [
+      {
+        "q": "How do I make a blank PDF?",
+        "a": "Choose a paper size, style and number of pages, then click Create to download an empty PDF."
+      },
+      {
+        "q": "Can I make lined or graph paper?",
+        "a": "Yes. Choose Lined, Grid or Dot grid as the paper style."
+      },
+      {
+        "q": "Is creating a blank PDF free?",
+        "a": "Yes. Blank PDF is part of the Free plan."
+      }
+    ],
+    "keywords": [
+      "blank pdf",
+      "create empty pdf",
+      "lined paper pdf",
+      "grid paper pdf",
+      "dot grid pdf"
+    ],
+    "related": [
+      "edit",
+      "insert-pages",
+      "pdf-templates",
+      "text-to-pdf"
+    ]
+  },
+  "business-card": {
+    "title": "Scan Business Card to Contacts (vCard) | AM PDF Editor",
+    "description": "Scan a business card with your phone and save it to your contacts as a vCard: name, title, company, phones, e-mail, website and address. Part of the Pro plan.",
+    "h1": "Scan a business card to your contacts",
+    "intro": "Stop typing in business cards by hand. Snap a photo of a card with your phone and the text is read with OCR and sorted into name, job title, company, phone numbers, e-mail, website and address. Check the fields, then save the result straight to your phone contacts as a vCard file.",
+    "steps": [
+      "Open Scan Business Card on your phone.",
+      "Take a photo of the card.",
+      "Check and correct the recognized fields.",
+      "Save the contact as a vCard."
+    ],
+    "features": [
+      "Reads name, title, company, phones, e-mail, web and address",
+      "Saves a standard vCard file",
+      "Works from the installable phone app",
+      "Choose the OCR language"
+    ],
+    "faq": [
+      {
+        "q": "How do I scan a business card into my phone?",
+        "a": "Photograph the card with Scan Business Card, review the fields and save it as a vCard to add it to your contacts."
+      },
+      {
+        "q": "Which details are recognized?",
+        "a": "Name, job title, company, phone numbers, e-mail, website and address."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Business card scanning is a Pro feature, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "business card scanner",
+      "scan business card to contacts",
+      "business card to vcard"
+    ],
+    "related": [
+      "camera-scan",
+      "scan-to-pdf",
+      "ocr"
+    ]
+  },
+  "camera-scan": {
+    "title": "Scan Documents with Your Phone Camera | AM PDF Editor",
+    "description": "Scan documents with your phone camera: automatic edge detection, perspective correction, filters, multi-page PDFs and OCR. Plus plan, with a 7-day free trial.",
+    "h1": "Scan documents with your phone camera",
+    "intro": "Use your phone as a document scanner. Point the camera at a page and its edges are found automatically, the perspective is straightened and a filter such as black and white or whiteboard cleans it up. Capture several pages into one PDF and add OCR so the text is searchable. Works from the installable web app.",
+    "steps": [
+      "Open Scan with Camera on your phone.",
+      "Photograph each page; edges are detected automatically.",
+      "Pick a filter and turn on OCR if you want searchable text.",
+      "Save the multi-page PDF."
+    ],
+    "features": [
+      "Automatic edge detection and perspective fix",
+      "Colour, grayscale, black and white and whiteboard filters",
+      "Multi-page scanning into one PDF",
+      "Optional OCR for searchable text"
+    ],
+    "faq": [
+      {
+        "q": "Can I scan documents with my phone?",
+        "a": "Yes. Open Scan with Camera in your phone's browser or the installed app and photograph your pages."
+      },
+      {
+        "q": "Do I need to install an app?",
+        "a": "No. It runs in the mobile browser, and you can add it to your home screen as an app."
+      },
+      {
+        "q": "Can I make the scan searchable?",
+        "a": "Yes. Turn on OCR and choose the language of the document."
+      },
+      {
+        "q": "Which plan includes camera scanning?",
+        "a": "Scan with Camera is part of Plus, which has a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "scan with phone",
+      "phone document scanner",
+      "camera to pdf",
+      "mobile scanner"
+    ],
+    "related": [
+      "scan-to-pdf",
+      "enhance-scan",
+      "ocr",
+      "business-card"
+    ]
+  },
+  "clipboard-to-pdf": {
+    "title": "Clipboard to PDF – Paste Text or Screenshot | AM PDF Editor",
+    "description": "Paste text, Markdown, formatted web content or a screenshot and get a clean paginated PDF, or add it as new pages to an existing PDF. Free, with no watermark.",
+    "h1": "Paste from the clipboard into a PDF",
+    "intro": "Turn whatever you just copied into a PDF. Paste plain text, Markdown or formatted web content, add a screenshot or picture, and get a neatly paginated PDF with the font size you choose. You can also append the pasted content as new pages to an existing PDF. It is free and needs no file at all to start.",
+    "steps": [
+      "Paste your text, or add a screenshot or image.",
+      "Choose the text format and font size.",
+      "Optionally pick an existing PDF to add the pages to.",
+      "Create and download the PDF."
+    ],
+    "features": [
+      "Paste plain text, Markdown or rich content",
+      "Add screenshots and images",
+      "Create a new PDF or append to an existing one",
+      "Free with no watermark"
+    ],
+    "faq": [
+      {
+        "q": "How do I save copied text as a PDF?",
+        "a": "Paste the text into Clipboard to PDF and click Create. The PDF is paginated automatically."
+      },
+      {
+        "q": "Can I turn a screenshot into a PDF?",
+        "a": "Yes. Add the screenshot as an image and it is placed in the PDF."
+      },
+      {
+        "q": "Is it free?",
+        "a": "Yes. Clipboard to PDF is part of the Free plan."
+      }
+    ],
+    "keywords": [
+      "clipboard to pdf",
+      "paste to pdf",
+      "screenshot to pdf",
+      "copy text to pdf"
+    ],
+    "related": [
+      "text-to-pdf",
+      "blank-pdf",
+      "images-to-pdf",
+      "html-to-pdf"
+    ]
+  },
+  "generate-document": {
+    "title": "Generate Documents – Mail Merge Word to PDF | AM PDF Editor",
+    "description": "Mail-merge a Word template with your data: placeholders, conditions, loops, tables and images, for one document or a batch, as PDF or DOCX. A Pro plan feature.",
+    "h1": "Generate documents from a Word template",
+    "intro": "Generate invoices, certificates, letters and contracts automatically from a Word template. Add placeholders, conditions and loops to your DOCX, supply the data as JSON, and get a finished document, or a whole batch with one file per record. Output as PDF, Word or both, with file names built from your own pattern.",
+    "steps": [
+      "Upload a Word template with placeholders.",
+      "Enter the data as JSON, or a JSON array for a batch.",
+      "Choose PDF, DOCX or both and a file name pattern.",
+      "Generate and download the documents."
+    ],
+    "features": [
+      "Placeholders, conditions, loops and tables",
+      "Images in generated documents",
+      "One document or a whole batch",
+      "Output as PDF, DOCX or both"
+    ],
+    "faq": [
+      {
+        "q": "Can I mail merge a Word template into PDFs?",
+        "a": "Yes. Provide a JSON array of records and each record produces its own PDF (or DOCX)."
+      },
+      {
+        "q": "What can a template contain?",
+        "a": "Placeholders for values, conditional sections, loops that repeat rows or blocks, tables and images."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Generate Documents is part of the Pro plan, which starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "mail merge pdf",
+      "generate pdf from template",
+      "docx template to pdf",
+      "document automation"
+    ],
+    "related": [
+      "pdf-templates",
+      "word-to-pdf",
+      "merge",
+      "run-action"
+    ]
+  },
+  "pdf-templates": {
+    "title": "PDF Templates – Invoices, Letterheads, Forms | AM PDF Editor",
+    "description": "Create PDFs from ready-made templates such as invoices, letterheads, meeting notes and forms, or reuse your own saved PDF and Word templates. Part of Plus.",
+    "h1": "Create PDFs from templates",
+    "intro": "Start new documents from a template instead of a blank page. Choose a ready-made invoice, letterhead, meeting notes page or form, fill in the fields and download a finished PDF. You can also save your own PDF and Word files as templates and reuse them whenever you need the same layout again.",
+    "steps": [
+      "Pick a built-in template or one of your saved templates.",
+      "Fill in the field values.",
+      "Choose whether to flatten the filled fields.",
+      "Create and download the PDF."
+    ],
+    "features": [
+      "Built-in invoice, letterhead, notes and form templates",
+      "Save your own PDF and Word templates",
+      "Fill fields before downloading",
+      "Optionally flatten the filled fields"
+    ],
+    "faq": [
+      {
+        "q": "Is there a PDF invoice template?",
+        "a": "Yes. Choose the built-in invoice template, fill in the details and download the PDF."
+      },
+      {
+        "q": "Can I use my own templates?",
+        "a": "Yes. Save your own PDF or Word documents as templates and create new files from them."
+      },
+      {
+        "q": "Which plan includes templates?",
+        "a": "PDF Templates are part of Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf templates",
+      "pdf invoice template",
+      "letterhead pdf",
+      "pdf form template"
+    ],
+    "related": [
+      "generate-document",
+      "blank-pdf",
+      "fill-form",
+      "edit"
+    ]
+  },
+  "postscript-to-pdf": {
+    "title": "PostScript to PDF – Convert PS and EPS Files | AM PDF Editor",
+    "description": "Convert PostScript (.ps) and Encapsulated PostScript (.eps) files to PDF, cropping EPS to its bounding box and fitting it to your paper. Part of the Plus plan.",
+    "h1": "Convert PostScript and EPS to PDF",
+    "intro": "Convert PostScript and EPS files to PDF so they can be viewed, shared and printed anywhere. Upload a .ps or .eps file and it is distilled into a PDF with Ghostscript. EPS graphics can be cropped to their bounding box, and pages can be scaled to fit A4, Letter or another paper size of your choice.",
+    "steps": [
+      "Upload a .ps or .eps file.",
+      "Choose the paper size and whether to crop EPS to its bounding box.",
+      "Click Convert and download the PDF."
+    ],
+    "features": [
+      "Supports .ps and .eps files",
+      "Crop EPS to its bounding box",
+      "Scale to fit a chosen paper size",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I open a PostScript file?",
+        "a": "Convert it to PDF here, then open the PDF in any reader."
+      },
+      {
+        "q": "Can I convert EPS to PDF?",
+        "a": "Yes. EPS files are supported and can be cropped to their bounding box."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "PostScript to PDF is part of the Plus plan."
+      }
+    ],
+    "keywords": [
+      "ps to pdf",
+      "postscript to pdf",
+      "eps to pdf",
+      "convert eps to pdf"
+    ],
+    "related": [
+      "xps-to-pdf",
+      "pdf-to-pdfx",
+      "images-to-pdf"
+    ]
+  },
+  "web-capture": {
+    "title": "Web Capture – Save a Website as PDF | AM PDF Editor",
+    "description": "Capture a web page, or a whole site a few links deep, into one PDF with a bookmark per page and working links between captured pages. Part of the Pro plan.",
+    "h1": "Capture a website as a PDF",
+    "intro": "Save more than a single page. Web Capture starts at a URL and follows links up to three levels deep, then combines everything into one PDF with a bookmark for each captured page. Links between captured pages keep working inside the PDF, so you get an offline copy of documentation, a blog or a small site.",
+    "steps": [
+      "Enter the web address to start from.",
+      "Set link depth, maximum pages and which links to follow or skip.",
+      "Choose screen or print styles and page orientation.",
+      "Capture and download the PDF."
+    ],
+    "features": [
+      "Follow links up to 3 levels deep",
+      "One bookmark per captured page",
+      "Links between captured pages keep working",
+      "Include and exclude link patterns"
+    ],
+    "faq": [
+      {
+        "q": "Can I save an entire website as a PDF?",
+        "a": "You can capture a site a few links deep, up to 50 pages, into a single PDF."
+      },
+      {
+        "q": "Will links work in the PDF?",
+        "a": "Yes. Links between pages you captured jump to the right place inside the PDF."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Web Capture is part of the Pro plan, which starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "save website as pdf",
+      "website to pdf",
+      "web capture pdf",
+      "convert website to pdf"
+    ],
+    "related": [
+      "html-to-pdf",
+      "merge",
+      "bookmarks"
+    ]
+  },
+  "xps-to-pdf": {
+    "title": "XPS to PDF Converter – OXPS to PDF | AM PDF Editor",
+    "description": "Convert XPS and OpenXPS (.oxps) documents to PDF, keeping vector graphics, text, links and bookmarks so the file opens in any PDF reader. Part of the Plus plan.",
+    "h1": "Convert XPS to PDF",
+    "intro": "Convert Microsoft XPS and OpenXPS documents to PDF so anyone can open them. XPS files often come from the Windows 'Print to XPS' option and many devices cannot display them. The converter keeps vector graphics, real text, links and bookmarks, so the PDF stays sharp, searchable and easy to navigate.",
+    "steps": [
+      "Upload an .xps or .oxps file.",
+      "Click Convert.",
+      "Download the PDF."
+    ],
+    "features": [
+      "XPS and OpenXPS supported",
+      "Vector graphics stay sharp",
+      "Text, links and bookmarks are kept",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert an XPS file to PDF?",
+        "a": "Upload the .xps or .oxps file, click Convert and download the PDF."
+      },
+      {
+        "q": "Will the text be searchable?",
+        "a": "Yes. Text is kept as real text, not turned into an image."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "XPS to PDF is part of the Plus plan."
+      }
+    ],
+    "keywords": [
+      "xps to pdf",
+      "oxps to pdf",
+      "convert xps to pdf"
+    ],
+    "related": [
+      "postscript-to-pdf",
+      "word-to-pdf",
+      "images-to-pdf"
+    ]
+  },
+  "pdf-to-word": {
+    "title": "PDF to Word Converter – Editable DOCX | AM PDF Editor",
+    "description": "Convert PDF to Word online and get an editable DOCX that keeps your layout, fonts, tables and images. Convert all pages or a range. Try Plus free for 7 days.",
+    "h1": "Convert PDF to Word",
+    "intro": "Convert PDF to Word when you need to edit a document you only have as a PDF. The converter rebuilds your pages as an editable DOCX file, keeping paragraphs, fonts, tables, images and the overall layout so you can change the text in Microsoft Word, LibreOffice or Google Docs instead of retyping it.",
+    "steps": [
+      "Upload the PDF you want to edit in Word.",
+      "Choose all pages or enter a page range.",
+      "Click Convert.",
+      "Download the editable DOCX file."
+    ],
+    "features": [
+      "Editable DOCX with layout preserved",
+      "Keeps tables, images and fonts",
+      "Convert all pages or just a range",
+      "No watermark; included in Plus with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a PDF to an editable Word document?",
+        "a": "Upload the PDF, click Convert and download the DOCX. Open it in Word or any compatible editor and change the text directly."
+      },
+      {
+        "q": "Will the formatting stay the same?",
+        "a": "The converter keeps paragraphs, fonts, tables and images in place. Very complex layouts may need small touch-ups after conversion."
+      },
+      {
+        "q": "Can I convert a scanned PDF to Word?",
+        "a": "A scan contains only pictures of text. Run OCR PDF first to recognize the text, then convert the result to Word."
+      },
+      {
+        "q": "Is the PDF to Word converter free?",
+        "a": "PDF to Word is part of the Plus plan, which you can try free for 7 days. Converted files never carry a watermark."
+      },
+      {
+        "q": "Can I convert only some pages?",
+        "a": "Yes. Enter a range such as 1-5 or 2, 4, 6 in the Pages field."
+      }
+    ],
+    "keywords": [
+      "pdf to word",
+      "convert pdf to word",
+      "pdf to docx",
+      "pdf to editable word",
+      "pdf to word converter"
+    ],
+    "related": [
+      "word-to-pdf",
+      "ocr",
+      "edit",
+      "pdf-to-excel",
+      "pdf-to-text"
+    ]
+  },
+  "pdf-to-jpg": {
+    "title": "PDF to JPG – Convert PDF Pages to Images | AM PDF Editor",
+    "description": "Convert PDF to JPG online: save every page or selected pages as high-quality JPG, PNG, WebP or TIFF images at up to 600 DPI, or extract the embedded images.",
+    "h1": "Convert PDF to JPG",
+    "intro": "Convert PDF pages to JPG images to post them online, drop them into slides or share a single page in a chat. Choose the resolution, up to 600 DPI for print-quality images, and convert all pages or just the ones you need. You can also extract the original photos embedded in the PDF instead of rendering whole pages.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose JPG (or PNG, WebP, TIFF) and a resolution in DPI.",
+      "Select the pages, or tick 'Extract embedded images'.",
+      "Click Convert and download the images."
+    ],
+    "features": [
+      "JPG, PNG, WebP or TIFF output",
+      "Resolution from 36 to 600 DPI",
+      "All pages or a page selection",
+      "Extract original embedded images"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a PDF to JPG?",
+        "a": "Upload the PDF, keep JPG as the format, pick a DPI and click Convert. Each page becomes a JPG image."
+      },
+      {
+        "q": "How do I get high-quality images from a PDF?",
+        "a": "Raise the DPI. 150 DPI suits screens; 300 DPI or more is better for printing."
+      },
+      {
+        "q": "Can I extract the pictures inside a PDF?",
+        "a": "Yes. Tick 'Extract embedded images instead of rendering pages' to save the original images at their native resolution."
+      },
+      {
+        "q": "Is PDF to JPG free?",
+        "a": "PDF to JPG is part of the Plus plan, which comes with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to jpg",
+      "pdf to image",
+      "convert pdf to jpg",
+      "pdf to jpeg",
+      "extract images from pdf"
+    ],
+    "related": [
+      "images-to-pdf",
+      "pdf-to-png",
+      "pdf-to-powerpoint",
+      "compress"
+    ]
+  },
+  "pdf-to-excel": {
+    "title": "PDF to Excel Converter – Tables to XLSX | AM PDF Editor",
+    "description": "Convert PDF to Excel online: tables are detected and placed in an XLSX workbook, one sheet per table, ready to sort, filter and edit. Try Plus free for 7 days.",
+    "h1": "Convert PDF to Excel",
+    "intro": "Convert PDF tables to Excel instead of copying numbers by hand. The converter detects tables on each page and puts every table on its own sheet of an XLSX workbook, so bank statements, price lists and reports become data you can sort, filter and calculate with. Pages without a table are exported as text lines.",
+    "steps": [
+      "Upload the PDF that contains tables.",
+      "Choose all pages or a page range.",
+      "Click Convert.",
+      "Download the XLSX workbook."
+    ],
+    "features": [
+      "Automatic table detection",
+      "One sheet per table",
+      "Pages without tables kept as text",
+      "No watermark; included in Plus"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a PDF table to Excel?",
+        "a": "Upload the PDF, click Convert and open the downloaded XLSX. Each detected table is on its own sheet."
+      },
+      {
+        "q": "Does it work with scanned PDFs?",
+        "a": "Tables must contain real text. For scans, run OCR PDF first, then convert to Excel."
+      },
+      {
+        "q": "Can I convert just one page?",
+        "a": "Yes. Enter the page number or a range in the Pages field."
+      },
+      {
+        "q": "Is PDF to Excel free?",
+        "a": "It is part of the Plus plan, which you can try free for 7 days."
+      }
+    ],
+    "keywords": [
+      "pdf to excel",
+      "pdf to xlsx",
+      "convert pdf to excel",
+      "pdf table to excel"
+    ],
+    "related": [
+      "excel-to-pdf",
+      "pdf-to-word",
+      "extract-tables",
+      "ocr"
+    ]
+  },
+  "pdf-to-powerpoint": {
+    "title": "PDF to PowerPoint – Convert PDF to PPTX | AM PDF Editor",
+    "description": "Convert PDF to PowerPoint online: each page becomes a PPTX slide, either as an exact page image or as editable text you can change. Plus plan, 7-day free trial.",
+    "h1": "Convert PDF to PowerPoint",
+    "intro": "Convert a PDF into a PowerPoint presentation to present it, reuse its slides or add your own notes. Every PDF page becomes one PPTX slide. Choose page images for an exact visual match, or editable text when you want to rewrite the content. Works with handouts, reports and decks that were exported to PDF.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose 'Page image' for an exact look or 'Editable text'.",
+      "Click Convert and download the PPTX."
+    ],
+    "features": [
+      "One slide per PDF page",
+      "Exact page images or editable text",
+      "Opens in PowerPoint, Keynote and Google Slides",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I turn a PDF into a PowerPoint?",
+        "a": "Upload the PDF, choose the slide content mode and click Convert. Each page becomes a slide."
+      },
+      {
+        "q": "Can I edit the text in the slides?",
+        "a": "Yes, if you choose 'Editable text'. 'Page image' keeps the exact look but the text cannot be edited."
+      },
+      {
+        "q": "Is PDF to PowerPoint free?",
+        "a": "It is part of the Plus plan, which starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to powerpoint",
+      "pdf to ppt",
+      "pdf to pptx",
+      "convert pdf to slides"
+    ],
+    "related": [
+      "powerpoint-to-pdf",
+      "pdf-to-jpg",
+      "ai-slides",
+      "pdf-to-word"
+    ]
+  },
+  "pdf-to-png": {
+    "title": "PDF to PNG – Convert PDF Pages to PNG | AM PDF Editor",
+    "description": "Convert PDF to PNG online: export each page as a lossless PNG image at 36 to 600 DPI, ideal for sharp text, diagrams and screenshots. Included in the Plus plan.",
+    "h1": "Convert PDF to PNG",
+    "intro": "Convert PDF pages to PNG when you need crisp, lossless images. PNG keeps text, line art and diagrams perfectly sharp with no compression artefacts, which makes it the better choice than JPG for documents, charts and slides. Set the resolution from 36 to 600 DPI and export all pages or a selection.",
+    "steps": [
+      "Upload your PDF.",
+      "Set the resolution in DPI.",
+      "Select the pages to export.",
+      "Click Convert and download the PNG images."
+    ],
+    "features": [
+      "Lossless PNG output",
+      "36 to 600 DPI",
+      "All pages or a selection",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a PDF page to PNG?",
+        "a": "Upload the PDF, choose the page and DPI, then click Convert to download the PNG."
+      },
+      {
+        "q": "PNG or JPG: which should I choose?",
+        "a": "PNG is lossless and best for text and diagrams. JPG makes smaller files and suits photos."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "PDF to PNG is part of the Plus plan, which has a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to png",
+      "convert pdf to png",
+      "pdf page to png",
+      "pdf to png high resolution"
+    ],
+    "related": [
+      "pdf-to-jpg",
+      "images-to-pdf",
+      "pdf-to-text"
+    ]
+  },
+  "pdf-to-text": {
+    "title": "PDF to Text – Extract Text from PDF Free | AM PDF Editor",
+    "description": "Extract text from a PDF for free and save it as plain text, Markdown or JSON with positions. Copy the content of any text-based PDF in seconds, no sign-up.",
+    "h1": "Convert PDF to text",
+    "intro": "Extract the text from a PDF without copying it page by page. Choose plain text for a simple .txt file, Markdown to keep headings and structure, or JSON with the position of every text block for data work. PDF to Text is free, fast and handy for quoting, translating, indexing or feeding documents into other tools.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose plain text, Markdown or JSON.",
+      "Click Convert and download the file."
+    ],
+    "features": [
+      "Plain text, Markdown or JSON output",
+      "JSON includes text positions",
+      "Free with no sign-up",
+      "Works in the browser and the offline desktop app"
+    ],
+    "faq": [
+      {
+        "q": "How do I extract text from a PDF?",
+        "a": "Upload the PDF, pick plain text and click Convert. Download the .txt file with all the text."
+      },
+      {
+        "q": "Why is the extracted text empty?",
+        "a": "The PDF is probably a scan, which contains images instead of text. Run OCR PDF first to recognize the text."
+      },
+      {
+        "q": "Is PDF to Text free?",
+        "a": "Yes. PDF to Text, including Markdown output, is part of the Free plan."
+      }
+    ],
+    "keywords": [
+      "pdf to text",
+      "extract text from pdf",
+      "pdf to txt",
+      "pdf to markdown",
+      "copy text from pdf"
+    ],
+    "related": [
+      "ocr",
+      "pdf-to-word",
+      "text-to-pdf",
+      "word-count"
+    ]
+  },
+  "pdf-to-html": {
+    "title": "PDF to HTML Converter – PDF to Web Page | AM PDF Editor",
+    "description": "Convert PDF to HTML online and turn your document into a web page you can publish, embed or edit in any HTML editor. Part of Plus, with a 7-day free trial.",
+    "h1": "Convert PDF to HTML",
+    "intro": "Convert a PDF into an HTML page to publish its content on a website, paste it into a CMS or edit it with web tools. The converter follows the layout of the original pages and keeps text as real text, so the result opens in any browser, can be searched and is easy to restyle with your own CSS.",
+    "steps": [
+      "Upload your PDF.",
+      "Click Convert.",
+      "Download the HTML file and open it in a browser or editor."
+    ],
+    "features": [
+      "Follows the original page layout",
+      "Real, selectable text",
+      "Easy to publish or edit",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I convert a PDF into a web page?",
+        "a": "Upload the PDF, click Convert and download the HTML file, ready to open in a browser or editor."
+      },
+      {
+        "q": "Is the text editable in the HTML?",
+        "a": "Yes. Text is exported as real HTML text, not as images, so you can edit and restyle it."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "PDF to HTML is part of Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to html",
+      "convert pdf to html",
+      "pdf to web page"
+    ],
+    "related": [
+      "html-to-pdf",
+      "pdf-to-text",
+      "pdf-to-word"
+    ]
+  },
+  "pdf-to-pdfa": {
+    "title": "PDF to PDF/A Converter – Archive Format | AM PDF Editor",
+    "description": "Convert PDF to PDF/A-1b, 2b or 3b for long-term archiving, with fonts embedded and colours defined so it opens the same for years. Pro plan, 7-day free trial.",
+    "h1": "Convert PDF to PDF/A",
+    "intro": "Convert PDFs to PDF/A, the ISO standard for long-term archiving that courts, public authorities and many companies require. Fonts are embedded and colours are fixed so the document looks the same in years to come. Choose PDF/A-1b, PDF/A-2b or PDF/A-3b; PDF/A-2b is the usual recommendation.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose PDF/A-1b, 2b or 3b.",
+      "Click Convert and download the archive copy."
+    ],
+    "features": [
+      "PDF/A-1b, 2b and 3b",
+      "Fonts embedded for long-term display",
+      "Accepted for archiving and e-filing",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What is PDF/A?",
+        "a": "PDF/A is an ISO version of PDF made for long-term archiving. It embeds everything needed to display the file and forbids features such as encryption and scripts."
+      },
+      {
+        "q": "Which PDF/A version should I choose?",
+        "a": "Use whatever the recipient asks for. If there is no rule, PDF/A-2b is a good default."
+      },
+      {
+        "q": "Which plan includes PDF/A conversion?",
+        "a": "PDF to PDF/A is a Pro tool. Pro starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to pdf/a",
+      "convert pdf to pdfa",
+      "pdf/a converter",
+      "pdf archive format"
+    ],
+    "related": [
+      "pdf-to-pdfx",
+      "pdf-to-pdfe",
+      "check-standards",
+      "word-to-pdf"
+    ]
+  },
+  "pdf-to-pdfe": {
+    "title": "PDF to PDF/E – Engineering Archive Format | AM PDF Editor",
+    "description": "Convert a PDF to PDF/E-1 for engineering archives: fonts embedded, scripts and launch actions removed, no encryption, multimedia moved to attachments. Pro plan.",
+    "h1": "Convert PDF to PDF/E",
+    "intro": "Make an engineering archive copy of drawings, specifications and technical documents in the PDF/E-1 format. Fonts are embedded, scripts and launch actions are removed, encryption is dropped and multimedia is moved into attachments, so the file meets the rules for exchanging and storing engineering documents reliably.",
+    "steps": [
+      "Upload your engineering PDF.",
+      "Run the PDF/E conversion.",
+      "Download the PDF/E-1 copy."
+    ],
+    "features": [
+      "PDF/E-1 output",
+      "Fonts embedded",
+      "Scripts, launch actions and encryption removed",
+      "Multimedia moved to attachments"
+    ],
+    "faq": [
+      {
+        "q": "What is PDF/E?",
+        "a": "PDF/E is an ISO standard for engineering documents such as drawings and technical manuals, designed for reliable exchange and archiving."
+      },
+      {
+        "q": "What changes in my file?",
+        "a": "Fonts are embedded, scripts and launch actions are removed, encryption is dropped and media is attached instead of embedded in pages."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "PDF to PDF/E is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to pdf/e",
+      "pdf/e converter",
+      "engineering pdf archive"
+    ],
+    "related": [
+      "pdf-to-pdfa",
+      "pdf-to-pdfx",
+      "check-standards"
+    ]
+  },
+  "pdf-to-pdfx": {
+    "title": "PDF to PDF/X – Print-Ready X-1a, X-3, X-4 | AM PDF Editor",
+    "description": "Convert a PDF to print-ready PDF/X-1a, PDF/X-3 or PDF/X-4 with embedded fonts, an ICC output intent and trim boxes for your print shop. Part of the Pro plan.",
+    "h1": "Convert PDF to PDF/X for print",
+    "intro": "Send your print shop a file it will accept the first time. Convert any PDF to PDF/X-1a, PDF/X-3 or PDF/X-4, the ISO standards for print-ready files. Fonts are embedded, an ICC output intent describes the target printing condition and trim boxes are set, so colours and page sizes come out as expected.",
+    "steps": [
+      "Upload your print PDF.",
+      "Choose PDF/X-1a, X-3 or X-4.",
+      "Convert and download the print-ready file."
+    ],
+    "features": [
+      "PDF/X-1a, PDF/X-3 and PDF/X-4",
+      "Embedded fonts and ICC output intent",
+      "Trim boxes set for printing",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What is PDF/X?",
+        "a": "PDF/X is a family of ISO standards for exchanging print-ready files. It requires embedded fonts, defined colours and page boxes."
+      },
+      {
+        "q": "Which PDF/X version should I use?",
+        "a": "Ask your printer. PDF/X-4 keeps transparency and is the modern default; PDF/X-1a is common for older workflows."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "PDF to PDF/X is part of the Pro plan, which has a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf to pdf/x",
+      "pdf/x-1a",
+      "pdf/x-4",
+      "print ready pdf"
+    ],
+    "related": [
+      "preflight",
+      "pdf-to-pdfa",
+      "set-output-intent",
+      "page-boxes"
+    ]
+  },
+  "compress": {
+    "title": "Compress PDF – Reduce PDF File Size Online | AM PDF Editor",
+    "description": "Compress PDF files online to reduce file size for email and uploads. Pick one of four levels, from best quality to smallest. Light compression is free.",
+    "h1": "Compress PDF",
+    "intro": "Compress a PDF to reduce its file size so it fits email limits, upload forms and phone storage. Images are recompressed and downsampled and unused objects are cleaned up, while text stays sharp. Choose Low for the best quality, Medium for a balanced result, or High and Extreme when the smallest possible file matters most.",
+    "steps": [
+      "Upload one or more PDF files.",
+      "Choose a compression level: Low, Medium, High or Extreme.",
+      "Optionally remove metadata as well.",
+      "Click Compress and download the smaller PDF."
+    ],
+    "features": [
+      "Four levels, from best quality to smallest file",
+      "Smart image recompression keeps text sharp",
+      "Compress several PDFs at once",
+      "Low compression is free; stronger levels are in Plus"
+    ],
+    "faq": [
+      {
+        "q": "How do I reduce the size of a PDF?",
+        "a": "Upload the PDF, choose a compression level and click Compress. Medium gives a good balance; High and Extreme make the file as small as possible."
+      },
+      {
+        "q": "Can I compress a PDF to 100 KB or 1 MB?",
+        "a": "There is no exact target-size setting. Try High first, then Extreme for the smallest result. How small a file gets depends on its content: scanned and photo-heavy PDFs shrink the most."
+      },
+      {
+        "q": "Does compressing a PDF reduce quality?",
+        "a": "Low keeps images close to the original. Higher levels lower image resolution and quality; Extreme also turns pages grayscale at 72 dpi. Text stays sharp at every level."
+      },
+      {
+        "q": "Is compressing PDFs free?",
+        "a": "Yes, the Low level is included in the Free plan. Medium, High and Extreme are part of Plus, which you can try free for 7 days."
+      },
+      {
+        "q": "Why did my PDF barely get smaller?",
+        "a": "Files that are mostly text or are already optimized have little to remove. Compression saves the most on PDFs with large images or scans."
+      }
+    ],
+    "keywords": [
+      "compress pdf",
+      "reduce pdf size",
+      "pdf compressor",
+      "shrink pdf",
+      "make pdf smaller",
+      "compress pdf for email"
+    ],
+    "related": [
+      "pdf-optimizer",
+      "grayscale",
+      "merge",
+      "split",
+      "space-audit"
+    ]
+  },
+  "ocr": {
+    "title": "OCR PDF – Make Scanned PDFs Searchable | AM PDF Editor",
+    "description": "OCR PDF online: recognize text in scanned PDFs so you can search, select and copy it. Many languages, automatic deskew and rotation. Pro plan, 7-day free trial.",
+    "h1": "OCR PDF: make scans searchable",
+    "intro": "OCR turns scanned PDFs and photographed pages into documents you can search, select and copy. The text is recognized with Tesseract in the languages you choose and added as an invisible layer behind the page image, so the document still looks exactly like the original. Pages are straightened and rotated upright automatically.",
+    "steps": [
+      "Upload one or more scanned PDFs.",
+      "Set the document language(s), for example eng or eng+ara.",
+      "Keep deskew and auto-rotate on for crooked scans.",
+      "Click OCR and download the searchable PDF."
+    ],
+    "features": [
+      "Searchable, selectable, copyable text",
+      "Many languages, combinable in one document",
+      "Automatic deskew and page rotation",
+      "Original page appearance is kept"
+    ],
+    "faq": [
+      {
+        "q": "How do I make a scanned PDF searchable?",
+        "a": "Upload the scan, set its language and run OCR. The downloaded PDF has a hidden text layer you can search and copy from."
+      },
+      {
+        "q": "Which languages can OCR recognize?",
+        "a": "Many, using Tesseract language codes such as eng, ara, deu, fra or spa. Join several with + for mixed-language documents."
+      },
+      {
+        "q": "Can I edit the text after OCR?",
+        "a": "OCR makes text searchable and copyable. To edit it, convert the OCR'd PDF to Word or use Edit PDF."
+      },
+      {
+        "q": "Which plan includes OCR?",
+        "a": "OCR is a Pro feature. Pro starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "ocr pdf",
+      "searchable pdf",
+      "scanned pdf to text",
+      "pdf text recognition",
+      "ocr online"
+    ],
+    "related": [
+      "scan-to-pdf",
+      "pdf-to-word",
+      "enhance-scan",
+      "fix-ocr-text",
+      "ocr-quality"
+    ]
+  },
+  "flatten": {
+    "title": "Flatten PDF – Merge Forms & Annotations | AM PDF Editor",
+    "description": "Flatten a PDF to bake form fields, comments and annotations into the page so they can no longer be changed and print the same everywhere. Part of the Plus plan.",
+    "h1": "Flatten PDF",
+    "intro": "Flatten a PDF to make filled-in forms, comments, stamps and drawings a permanent part of the page. After flattening, fields can no longer be edited and annotations cannot be moved or deleted, and the document looks and prints the same in every PDF reader. A good last step before sending a completed form.",
+    "steps": [
+      "Upload your PDF.",
+      "Click Flatten.",
+      "Download the flattened PDF."
+    ],
+    "features": [
+      "Bakes form fields into the page",
+      "Makes comments and stamps permanent",
+      "Looks and prints the same everywhere",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What does flattening a PDF do?",
+        "a": "It turns interactive elements such as form fields and annotations into ordinary page content, so they can no longer be edited."
+      },
+      {
+        "q": "Why should I flatten a filled form?",
+        "a": "So the answers cannot be changed and appear correctly in readers or printers that handle form fields poorly."
+      },
+      {
+        "q": "Can I undo flattening?",
+        "a": "No. Keep a copy of the original if you may need to edit the fields again."
+      }
+    ],
+    "keywords": [
+      "flatten pdf",
+      "flatten pdf form",
+      "flatten annotations",
+      "make pdf non editable"
+    ],
+    "related": [
+      "fill-form",
+      "protect",
+      "compress",
+      "sign"
+    ]
+  },
+  "grayscale": {
+    "title": "Grayscale PDF – Convert PDF to Black & White | AM PDF Editor",
+    "description": "Convert a PDF to grayscale online: turn colour pages, images and graphics into black and white to save colour ink when printing. Included in the Plus plan.",
+    "h1": "Convert PDF to grayscale",
+    "intro": "Convert a colour PDF to grayscale before printing on a black-and-white printer, saving colour ink, or submitting to an office that asks for monochrome documents. Text, vector graphics and images are recoloured to shades of gray while the layout stays exactly the same, so you can preview how the printout will look.",
+    "steps": [
+      "Upload your PDF.",
+      "Click Convert to grayscale.",
+      "Download the black and white PDF."
+    ],
+    "features": [
+      "Text, graphics and images become gray",
+      "Layout stays exactly the same",
+      "Saves colour ink when printing",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I make a PDF black and white?",
+        "a": "Upload the PDF to Grayscale PDF and click Convert. All pages are recoloured to shades of gray."
+      },
+      {
+        "q": "Will grayscale make my PDF smaller?",
+        "a": "Not necessarily. To reduce the file size, use Compress PDF; its Extreme level also converts pages to grayscale."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Grayscale PDF is part of Plus, which has a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "grayscale pdf",
+      "pdf to black and white",
+      "convert pdf to grayscale",
+      "remove color from pdf"
+    ],
+    "related": [
+      "compress",
+      "print-prep",
+      "flatten"
+    ]
+  },
+  "repair": {
+    "title": "Repair PDF – Fix Corrupted PDF Files Online | AM PDF Editor",
+    "description": "Repair a corrupted or damaged PDF online. Rebuild broken structure so files that will not open or show errors become readable again. Included in the Plus plan.",
+    "h1": "Repair a damaged PDF",
+    "intro": "Repair PDF files that will not open, show errors or display blank pages. The tool reads as much of the damaged file as it can, rebuilds its internal structure and cross-reference table, and saves a clean, valid PDF. It often rescues files from interrupted downloads, failed e-mail attachments or buggy export tools.",
+    "steps": [
+      "Upload the damaged PDF.",
+      "Click Repair.",
+      "Download the repaired PDF."
+    ],
+    "features": [
+      "Rebuilds broken PDF structure",
+      "Recovers as much content as possible",
+      "Saves a clean, valid PDF",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I fix a PDF that will not open?",
+        "a": "Upload it to Repair PDF. The structure is rebuilt and a readable copy is saved for download."
+      },
+      {
+        "q": "Can every PDF be repaired?",
+        "a": "Not always. If parts of the file are missing, for example after a truncated download, only the readable content can be recovered."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Repair PDF is part of Plus, which you can try free for 7 days."
+      }
+    ],
+    "keywords": [
+      "repair pdf",
+      "fix corrupted pdf",
+      "recover pdf",
+      "damaged pdf repair"
+    ],
+    "related": [
+      "compress",
+      "inspect",
+      "sanitize"
+    ]
+  },
+  "append-scan": {
+    "title": "Add Scanned Pages to an Existing PDF | AM PDF Editor",
+    "description": "Add scans or phone photos to an existing PDF at the start, the end or after any page, enhanced to match the rest of the document. Part of Pro, 7-day free trial.",
+    "h1": "Add scanned pages to a PDF",
+    "intro": "Add a signed page, a receipt or a late attachment to an existing PDF straight from a scan or phone photo. The new pages are enhanced to match the document, straightened and cleaned up, then inserted at the start, at the end or after the page you choose, so the whole file looks consistent.",
+    "steps": [
+      "Upload the existing PDF.",
+      "Add the scans or phone photos.",
+      "Choose where to insert them: start, end or after a page.",
+      "Download the updated PDF."
+    ],
+    "features": [
+      "Insert at the start, end or after any page",
+      "Scans are enhanced to match",
+      "Works with phone photos and scanner images",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I add a scanned page to a PDF?",
+        "a": "Upload the PDF, add the scan, choose where it goes and download the updated document."
+      },
+      {
+        "q": "Will the new pages look like the rest?",
+        "a": "With 'Enhance the scans' on, pages are straightened and cleaned up to match."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Add Scanned Pages is part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "add scan to pdf",
+      "insert scanned page into pdf",
+      "add photo to pdf"
+    ],
+    "related": [
+      "insert-pages",
+      "enhance-scan",
+      "scan-to-pdf",
+      "camera-scan"
+    ]
+  },
+  "enhance-scan": {
+    "title": "Enhance Scanned PDFs – Clean Up & Straighten | AM PDF Editor",
+    "description": "Enhance scans and phone photos: straighten, crop, whiten paper, remove shadows, despeckle and shrink pages, keeping OCR text searchable. Part of the Pro plan.",
+    "h1": "Enhance scanned pages",
+    "intro": "Make scanned documents and phone photos look clean and professional. Enhance Scans straightens crooked pages, flattens photos taken at an angle, crops dark borders, whitens the paper, removes shadows and specks, and can even remove punch holes. Output in colour, grayscale or compact black and white while any OCR text stays searchable.",
+    "steps": [
+      "Upload scanned PDFs or photos.",
+      "Choose output, straightening, cropping and clean-up options.",
+      "Run the enhancement.",
+      "Download the cleaned-up PDF."
+    ],
+    "features": [
+      "Deskew, perspective correction and auto-crop",
+      "Whitens paper and removes shadows",
+      "Despeckle, sharpen and punch-hole removal",
+      "Keeps the OCR text layer searchable"
+    ],
+    "faq": [
+      {
+        "q": "How can I make a scanned PDF look better?",
+        "a": "Run Enhance Scans with Whiten paper or Remove shadows and auto contrast. Crooked pages are straightened automatically."
+      },
+      {
+        "q": "Can it make scans smaller?",
+        "a": "Yes. Black and white (1-bit) output is very compact, and you can lower the resolution or JPEG quality."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Enhance Scans is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "enhance scanned pdf",
+      "clean up scan",
+      "straighten scanned pdf",
+      "remove shadows from scan"
+    ],
+    "related": [
+      "scan-to-pdf",
+      "ocr",
+      "compress",
+      "camera-scan"
+    ]
+  },
+  "fix-ocr-text": {
+    "title": "Correct OCR Text in a Searchable PDF | AM PDF Editor",
+    "description": "Correct recognized text in a scanned PDF: review suspicious OCR words against the page image and fix the hidden text layer used for search and copy. Plus plan.",
+    "h1": "Correct OCR text",
+    "intro": "OCR is rarely perfect, and a single wrong letter can stop a search from finding a name or number. This tool shows suspicious OCR words next to the page image so you can check them, then writes your corrections into the hidden text layer. The page itself looks the same, but search and copy now return the right words.",
+    "steps": [
+      "Upload a PDF that already has OCR text.",
+      "Review the suspicious words against the page image.",
+      "Enter your corrections.",
+      "Download the corrected PDF."
+    ],
+    "features": [
+      "Highlights suspicious OCR words",
+      "Compare against the page image",
+      "Fixes the hidden searchable text",
+      "Page appearance stays unchanged"
+    ],
+    "faq": [
+      {
+        "q": "How do I fix OCR mistakes in a PDF?",
+        "a": "Open the PDF in Correct Recognized Text, review the flagged words and type the corrections."
+      },
+      {
+        "q": "Does this change how the page looks?",
+        "a": "No. Only the invisible text layer used for search and copy is updated."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Correct Recognized Text is part of Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "fix ocr errors",
+      "correct ocr text pdf",
+      "edit ocr text layer"
+    ],
+    "related": [
+      "ocr",
+      "ocr-quality",
+      "find-replace"
+    ]
+  },
+  "ocr-quality": {
+    "title": "OCR Quality Report – Check Recognition | AM PDF Editor",
+    "description": "Check how well a scanned PDF was recognized: get a quality score per page and a count of words that look like OCR mistakes, using a dictionary in your language.",
+    "h1": "OCR quality report",
+    "intro": "Find out whether a searchable PDF can be trusted before you rely on it. The OCR Quality Report scores how well each page was recognized and counts the words that look like OCR mistakes, using a dictionary in English, German, French, Spanish, Italian, Portuguese, Dutch or Russian. Weak pages are easy to spot and fix.",
+    "steps": [
+      "Upload a PDF with OCR text.",
+      "Choose the pages and dictionary language.",
+      "Run the report and review the scores per page."
+    ],
+    "features": [
+      "Quality score for each page",
+      "Counts likely OCR mistakes",
+      "Dictionaries for 8 languages",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I know if OCR worked well?",
+        "a": "Run the OCR Quality Report. Pages with a low score or many suspicious words need re-OCR or correction."
+      },
+      {
+        "q": "What should I do with low-scoring pages?",
+        "a": "Enhance the scan and run OCR again, or fix the words with Correct Recognized Text."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "The OCR Quality Report is part of Plus."
+      }
+    ],
+    "keywords": [
+      "ocr quality",
+      "check ocr accuracy",
+      "ocr report pdf"
+    ],
+    "related": [
+      "fix-ocr-text",
+      "ocr",
+      "enhance-scan"
+    ]
+  },
+  "pdf-optimizer": {
+    "title": "PDF Optimizer – Advanced PDF Compression | AM PDF Editor",
+    "description": "Advanced PDF Optimizer: tune image downsampling and compression, fonts, transparency and clean-up, or start from presets for web, print or archive. Pro plan.",
+    "h1": "PDF Optimizer",
+    "intro": "Take full control of how a PDF is optimized. Start from a preset such as Standard, Mobile, Print, Archive-safe or Minimum size, then fine-tune image resolution, JPEG, JPEG 2000 or lossless compression, monochrome encoding, downsampling, fonts, transparency and the objects and user data to discard. Ideal when one-click compression is not precise enough.",
+    "steps": [
+      "Upload your PDF.",
+      "Pick a preset: Standard, Mobile, Print, Archive-safe or Minimum.",
+      "Adjust images, fonts and clean-up settings as needed.",
+      "Optimize and download the PDF."
+    ],
+    "features": [
+      "Presets for web, mobile, print and archive",
+      "Per-type image compression and downsampling",
+      "Discard unneeded objects and user data",
+      "Choose the output PDF version"
+    ],
+    "faq": [
+      {
+        "q": "How is the PDF Optimizer different from Compress PDF?",
+        "a": "Compress PDF offers four simple levels. The Optimizer lets you set every option yourself, from image ppi and codecs to what gets removed."
+      },
+      {
+        "q": "Which preset should I use?",
+        "a": "Standard for everyday sharing, Mobile for phones and the web, Print for high quality, Archive-safe for lossless output, Minimum for the smallest file."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "The PDF Optimizer is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "pdf optimizer",
+      "optimize pdf",
+      "advanced pdf compression",
+      "reduce pdf file size"
+    ],
+    "related": [
+      "compress",
+      "space-audit",
+      "grayscale",
+      "pdf-to-pdfa"
+    ]
+  },
+  "space-audit": {
+    "title": "PDF Space Audit – What Makes a PDF Large? | AM PDF Editor",
+    "description": "Find out why your PDF is so big. See how many bytes images, fonts, content, annotations, tags and metadata use, plus the 20 largest objects. Free to use.",
+    "h1": "Audit PDF space usage",
+    "intro": "Find out what makes a PDF so large before you try to shrink it. The space audit breaks the file size down by images, fonts, page content, annotations, tags, metadata and other objects, and lists the 20 largest objects in the file. Then you know whether to compress images, remove fonts or strip extras.",
+    "steps": [
+      "Upload your PDF (and its password if protected).",
+      "Run the audit.",
+      "Review the size breakdown and the largest objects."
+    ],
+    "features": [
+      "Size breakdown by object type",
+      "Lists the 20 largest objects",
+      "Read-only: your file is not changed",
+      "Free to use"
+    ],
+    "faq": [
+      {
+        "q": "Why is my PDF file so big?",
+        "a": "Usually because of large images or embedded fonts. Run the space audit to see exactly which objects take the most space."
+      },
+      {
+        "q": "Does the audit change my PDF?",
+        "a": "No. It only reads the file and reports what it finds."
+      },
+      {
+        "q": "Is the space audit free?",
+        "a": "Yes. Audit Space Usage is part of the Free plan."
+      }
+    ],
+    "keywords": [
+      "why is my pdf so large",
+      "pdf size analysis",
+      "pdf space audit"
+    ],
+    "related": [
+      "compress",
+      "pdf-optimizer",
+      "inspect"
+    ]
+  },
+  "protect": {
+    "title": "Password Protect PDF – Encrypt PDF Online | AM PDF Editor",
+    "description": "Password protect a PDF with AES-256 encryption. Set an open password and control printing, copying and editing. No watermark. Try Plus free for 7 days.",
+    "h1": "Password protect a PDF",
+    "intro": "Password protect a PDF before you email or upload it, so only people with the password can open it. Files are encrypted with AES-256, and you can also restrict what readers may do: allow or block printing, copying text, editing and commenting. Protect one PDF or several at once, with no watermark on the result.",
+    "steps": [
+      "Upload one or more PDFs.",
+      "Enter an open password, a permissions password, or both.",
+      "Choose whether to allow printing, copying, editing and comments.",
+      "Click Protect and download the encrypted PDF."
+    ],
+    "features": [
+      "Strong AES-256 encryption",
+      "Separate open and permissions passwords",
+      "Allow or block printing, copying and editing",
+      "Protect several PDFs at once"
+    ],
+    "faq": [
+      {
+        "q": "How do I put a password on a PDF?",
+        "a": "Upload the PDF, type an open password and click Protect. Anyone opening the downloaded file must enter that password."
+      },
+      {
+        "q": "Can I stop people from printing or copying my PDF?",
+        "a": "Yes. Untick 'Allow printing' or 'Allow copying text' and set a permissions password. Readers that respect PDF permissions will block those actions."
+      },
+      {
+        "q": "How strong is the encryption?",
+        "a": "Files are encrypted with AES-256, the strongest standard PDF encryption, supported by all modern PDF readers."
+      },
+      {
+        "q": "What if I forget the password?",
+        "a": "Keep it somewhere safe. A strong open password cannot be recovered, and we do not store it."
+      },
+      {
+        "q": "Is protecting a PDF free?",
+        "a": "Protect PDF is part of the Plus plan, which comes with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "password protect pdf",
+      "encrypt pdf",
+      "lock pdf",
+      "add password to pdf",
+      "secure pdf"
+    ],
+    "related": [
+      "unlock",
+      "redact",
+      "sanitize",
+      "encrypt-certificate",
+      "flatten"
+    ]
+  },
+  "unlock": {
+    "title": "Unlock PDF – Remove PDF Password Online | AM PDF Editor",
+    "description": "Unlock a PDF you own: remove its password and printing, copying or editing restrictions in one step. Enter the password once and get an unlocked copy.",
+    "h1": "Unlock a PDF",
+    "intro": "Unlock a PDF so you no longer have to type its password every time, or so you can print, copy or edit a document you own. Enter the current password once and download an unencrypted copy. If the file only has printing or editing restrictions and opens without a password, it can usually be unlocked without entering one.",
+    "steps": [
+      "Upload the protected PDF.",
+      "Enter its current password if it needs one to open.",
+      "Click Unlock.",
+      "Download the unlocked PDF."
+    ],
+    "features": [
+      "Removes open passwords you know",
+      "Removes printing, copying and editing restrictions",
+      "Unlock several PDFs at once",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I remove a password from a PDF?",
+        "a": "Upload the PDF, enter the password you use to open it and click Unlock. The downloaded copy opens without a password."
+      },
+      {
+        "q": "Can I unlock a PDF without the password?",
+        "a": "Only if the file opens without a password and is merely restricted from printing or editing. Open passwords are not cracked or bypassed."
+      },
+      {
+        "q": "Is it legal to unlock a PDF?",
+        "a": "Unlock only PDFs you own or have permission to change. The tool is meant for removing your own passwords."
+      },
+      {
+        "q": "Is unlocking PDFs free?",
+        "a": "Unlock PDF is part of the Plus plan, which you can try free for 7 days."
+      }
+    ],
+    "keywords": [
+      "unlock pdf",
+      "remove password from pdf",
+      "pdf password remover",
+      "decrypt pdf",
+      "remove pdf restrictions"
+    ],
+    "related": [
+      "protect",
+      "encryption-report",
+      "edit",
+      "pdf-to-word"
+    ]
+  },
+  "redact": {
+    "title": "Redact PDF – Permanently Black Out Text | AM PDF Editor",
+    "description": "Redact a PDF permanently: black out words, emails, phone numbers, card numbers or any area so the content is truly removed, not just covered. Pro, 7-day trial.",
+    "h1": "Redact a PDF",
+    "intro": "Redact sensitive information from a PDF for good. Search for words or phrases, detect email addresses, phone numbers, U.S. Social Security and credit card numbers, use a custom pattern, or draw boxes over any area. The text and images underneath are removed from the file, not merely hidden under a black rectangle.",
+    "steps": [
+      "Open the PDF in the redaction tool.",
+      "Enter words to find, tick patterns like emails or phone numbers, or draw boxes.",
+      "Review the marked areas.",
+      "Apply the redactions and download the PDF."
+    ],
+    "features": [
+      "True redaction: content underneath is removed",
+      "Find words, emails, phones, SSNs and card numbers",
+      "Custom regular expressions",
+      "Redact any region by drawing a box"
+    ],
+    "faq": [
+      {
+        "q": "How do I permanently redact a PDF?",
+        "a": "Mark the text or areas to remove, then apply the redactions. The content under the black boxes is deleted from the file."
+      },
+      {
+        "q": "Is a black box the same as redaction?",
+        "a": "No. Drawing a shape only covers content, which can still be copied. Redaction removes the underlying text and images."
+      },
+      {
+        "q": "Can I redact every email address automatically?",
+        "a": "Yes. Tick 'Email addresses' (or phone, SSN and credit card numbers) and every match is redacted."
+      },
+      {
+        "q": "Which plan includes redaction?",
+        "a": "Redact PDF is a Pro feature. Pro starts with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "redact pdf",
+      "black out text in pdf",
+      "pdf redaction tool",
+      "remove sensitive information from pdf"
+    ],
+    "related": [
+      "redaction-codes",
+      "ai-redact",
+      "sanitize",
+      "protect",
+      "mark-for-redaction"
+    ]
+  },
+  "sanitize": {
+    "title": "Sanitize PDF – Remove Hidden Data & Metadata | AM PDF Editor",
+    "description": "Sanitize a PDF before sharing: remove metadata, JavaScript, embedded files, comments, form data and links that could leak information. Part of the Plus plan.",
+    "h1": "Sanitize a PDF",
+    "intro": "PDFs often carry more than you see: author names and editing history in the metadata, hidden JavaScript, attached files, old comments and form data. Sanitize PDF strips the hidden content you select, so the document you share contains only what is visible on its pages. A sensible step before publishing or sending files outside your organization.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose what to remove: metadata, JavaScript, embedded files, comments, form fields or links.",
+      "Click Sanitize and download the clean PDF."
+    ],
+    "features": [
+      "Removes metadata and JavaScript",
+      "Strips embedded files and attachments",
+      "Optionally removes comments, form fields and links",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I remove metadata from a PDF?",
+        "a": "Upload the PDF to Sanitize PDF, keep 'Metadata' ticked and download the cleaned file."
+      },
+      {
+        "q": "What hidden data can a PDF contain?",
+        "a": "Author and software names, dates, scripts, embedded files, comments, form values and links. Sanitize lets you remove each of these."
+      },
+      {
+        "q": "Does sanitizing remove visible text?",
+        "a": "No. To remove text that appears on the page, use Redact PDF."
+      }
+    ],
+    "keywords": [
+      "sanitize pdf",
+      "remove metadata from pdf",
+      "remove hidden data pdf",
+      "clean pdf"
+    ],
+    "related": [
+      "redact",
+      "metadata",
+      "protect",
+      "inspect"
+    ]
+  },
+  "ai-redact": {
+    "title": "AI Redaction – Find Sensitive Data to Redact | AM PDF Editor",
+    "description": "Describe what to hide in plain words, such as patient names or bank details, and AI finds the matches in your PDF. Review each one, then redact it permanently.",
+    "h1": "AI redaction finder",
+    "intro": "Finding every piece of sensitive information in a long document is slow and easy to get wrong. With the AI redaction finder you describe what to remove in plain words, such as client names, health details or account numbers, and it proposes the matching passages. You review every match and only approved ones are redacted permanently.",
+    "steps": [
+      "Upload your PDF.",
+      "Describe the sensitive content in plain words.",
+      "Review the proposed matches and keep the right ones.",
+      "Apply the redactions and download the PDF."
+    ],
+    "features": [
+      "Describe what to find in everyday language",
+      "Review every match before anything is removed",
+      "Permanent redaction of approved matches",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "Can AI find personal data in a PDF?",
+        "a": "Yes. Describe the kind of information you want removed and the AI suggests matching passages for you to review."
+      },
+      {
+        "q": "Is anything redacted without my approval?",
+        "a": "No. You review each suggestion, and only the ones you keep are redacted."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "The AI redaction finder is part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "ai redaction",
+      "find personal data in pdf",
+      "automatic pdf redaction"
+    ],
+    "related": [
+      "redact",
+      "find-redaction-occurrences",
+      "redaction-codes",
+      "ai-assistant"
+    ]
+  },
+  "apply-redaction-marks": {
+    "title": "Apply Redaction Marks – Finalize Redactions | AM PDF Editor",
+    "description": "Apply every pending redaction mark in a PDF, permanently removing the content underneath, and produce a redaction log. The final step of reviewed redaction.",
+    "h1": "Apply redaction marks",
+    "intro": "Finish a reviewed redaction job in one step. Apply Redaction Marks takes every pending mark in the PDF, permanently removes the text and images beneath each one, draws the final boxes with their labels and produces a redaction log. Use it after colleagues have checked the marks added with Mark for Redaction.",
+    "steps": [
+      "Upload the PDF that contains redaction marks.",
+      "Choose log options, such as a log page or a CSV export.",
+      "Apply the marks.",
+      "Download the redacted PDF and the log."
+    ],
+    "features": [
+      "Applies all pending marks at once",
+      "Content underneath is permanently removed",
+      "Redaction log as a page or CSV",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What is the difference between marking and applying?",
+        "a": "Marks are reviewable and remove nothing. Applying them deletes the content underneath for good."
+      },
+      {
+        "q": "Can I get a list of what was redacted?",
+        "a": "Yes. Add a redaction log page to the PDF or export the log as a CSV file."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Apply Redaction Marks is part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "apply redactions",
+      "finalize pdf redaction",
+      "redaction log"
+    ],
+    "related": [
+      "mark-for-redaction",
+      "redaction-codes",
+      "redact"
+    ]
+  },
+  "apply-security-policy": {
+    "title": "Apply a Security Policy to PDFs | AM PDF Editor",
+    "description": "Protect one or many PDFs with a saved security policy: apply passwords, permissions or recipients' certificates in one step, the same way every time.",
+    "h1": "Apply a security policy",
+    "intro": "Protect documents consistently without setting every option by hand. Choose a built-in policy such as Restrict editing and printing, View only or Encrypt for recipients, or one of your own saved policies, and apply it to one PDF or a whole set. Passwords, permissions and certificate recipients are set exactly as defined.",
+    "steps": [
+      "Upload one or more PDFs.",
+      "Choose a built-in or saved security policy.",
+      "Add passwords or a recipient certificate if the policy needs them.",
+      "Apply and download the protected PDFs."
+    ],
+    "features": [
+      "Built-in and saved policies",
+      "Passwords, permissions or certificate encryption",
+      "Same protection on every file",
+      "Included in Plus, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What is a PDF security policy?",
+        "a": "A saved set of protection settings, such as encryption, permissions and recipients, that you can apply to any document in one step."
+      },
+      {
+        "q": "Can I protect many PDFs at once?",
+        "a": "Yes. Upload several files and the policy is applied to each of them."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Applying security policies is part of Plus. Certificate-based encryption itself requires Pro."
+      }
+    ],
+    "keywords": [
+      "pdf security policy",
+      "protect multiple pdfs",
+      "apply pdf permissions"
+    ],
+    "related": [
+      "security-policies",
+      "protect",
+      "encrypt-certificate"
+    ]
+  },
+  "decrypt-certificate": {
+    "title": "Open a Certificate-Encrypted PDF | AM PDF Editor",
+    "description": "Remove certificate encryption from a PDF with your Digital ID (.p12 or .pfx) and get a normal, readable PDF you can open and share. Part of the Pro plan.",
+    "h1": "Open a certificate-encrypted PDF",
+    "intro": "Some PDFs are encrypted for specific people's certificates instead of a password. If the file was encrypted for you, upload it together with your Digital ID (.p12 or .pfx) and its password, and get a normal PDF back that opens anywhere. Your Digital ID is used only to decrypt this document.",
+    "steps": [
+      "Upload the certificate-encrypted PDF.",
+      "Add your Digital ID (.p12 or .pfx) and its password.",
+      "Decrypt and download the readable PDF."
+    ],
+    "features": [
+      "Works with .p12 and .pfx Digital IDs",
+      "Produces a normal, unencrypted PDF",
+      "No shared password needed",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I open a PDF encrypted with a certificate?",
+        "a": "Upload the PDF with the Digital ID it was encrypted for, enter the Digital ID password and download the decrypted file."
+      },
+      {
+        "q": "Can I open it without my Digital ID?",
+        "a": "No. Only a Digital ID whose certificate was added as a recipient can decrypt the file."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Certificate decryption is part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "certificate encrypted pdf",
+      "decrypt pdf with certificate",
+      "open pdf with digital id"
+    ],
+    "related": [
+      "encrypt-certificate",
+      "unlock",
+      "encryption-report"
+    ]
+  },
+  "encrypt-certificate": {
+    "title": "Encrypt PDF with a Certificate – No Password | AM PDF Editor",
+    "description": "Encrypt a PDF for specific people using their certificates: only their Digital IDs can open it, so there is no password to share or leak. Part of the Pro plan.",
+    "h1": "Encrypt a PDF with certificates",
+    "intro": "Share confidential PDFs without sending a password at all. Add the certificates of the people who should read the document, and it is encrypted so that only their Digital IDs can open it. You can still set permissions such as copying or screen-reader access, and choose whether the metadata stays searchable.",
+    "steps": [
+      "Upload your PDF.",
+      "Add the recipients' certificates (.cer, .crt, .pem, .der or .p7b).",
+      "Set permissions such as copying and screen-reader access.",
+      "Encrypt and download the protected PDF."
+    ],
+    "features": [
+      "Only the chosen recipients can open the file",
+      "No password to share",
+      "Supports .cer, .crt, .pem, .der and .p7b",
+      "Permissions and metadata options"
+    ],
+    "faq": [
+      {
+        "q": "What is certificate encryption?",
+        "a": "The PDF is encrypted with recipients' public certificates. Each person opens it with their own Digital ID instead of a shared password."
+      },
+      {
+        "q": "Can I add several recipients?",
+        "a": "Yes. Upload several certificates or a .p7b bundle and each recipient can open the file."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Certificate encryption is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "certificate encryption pdf",
+      "encrypt pdf for recipients",
+      "pdf public key encryption"
+    ],
+    "related": [
+      "decrypt-certificate",
+      "protect",
+      "security-policies"
+    ]
+  },
+  "encryption-report": {
+    "title": "PDF Encryption Report – Check PDF Security | AM PDF Editor",
+    "description": "See exactly how a PDF is protected: encryption method, key length, permissions, metadata encryption and certificate recipients, in one clear report. Plus plan.",
+    "h1": "PDF encryption report",
+    "intro": "Check how a PDF is secured before you send it or when a file behaves strangely. The encryption report shows the encryption method and key length, which actions are allowed or blocked, whether metadata is encrypted, and which certificate recipients can open it. It is a quick way to confirm protection was applied correctly.",
+    "steps": [
+      "Upload the PDF.",
+      "Enter its password if it needs one to open.",
+      "Read the encryption report."
+    ],
+    "features": [
+      "Encryption method and key length",
+      "Allowed and blocked permissions",
+      "Metadata encryption status",
+      "Certificate recipients list"
+    ],
+    "faq": [
+      {
+        "q": "How can I tell if a PDF is encrypted?",
+        "a": "Run the encryption report. It shows whether the file is encrypted and with which method."
+      },
+      {
+        "q": "Does the report change my file?",
+        "a": "No. It only reads the PDF."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "The encryption report is part of Plus, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "check pdf encryption",
+      "pdf security report",
+      "pdf permissions check"
+    ],
+    "related": [
+      "protect",
+      "unlock",
+      "inspect"
+    ]
+  },
+  "find-redaction-occurrences": {
+    "title": "Find Text to Redact in a PDF | AM PDF Editor",
+    "description": "List every occurrence of words or patterns in a PDF with its page and context, then pick the exact matches to mark for redaction. Review first, redact later.",
+    "h1": "Find text to redact",
+    "intro": "Before redacting, see every place a name, number or pattern appears. This tool lists each occurrence with its page number and surrounding context, plus an id you can pick, so you mark only the matches that really need removing. Search for words and phrases, emails, phone numbers, IBANs, card numbers or your own pattern.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter words or tick patterns such as emails, IBANs or phone numbers.",
+      "Review each occurrence with its page and context.",
+      "Pick the ones to mark for redaction."
+    ],
+    "features": [
+      "Every match with page and context",
+      "Words, emails, phones, IBANs, card numbers and regex",
+      "Choose exactly which matches to mark",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "How do I find all mentions of a name in a PDF?",
+        "a": "Enter the name and run the search. Every occurrence is listed with its page and context."
+      },
+      {
+        "q": "Does searching redact anything?",
+        "a": "No. It only lists matches; you choose which ones to mark and apply later."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Find Text to Redact is part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "find text to redact",
+      "search pdf for personal data",
+      "redaction search"
+    ],
+    "related": [
+      "mark-for-redaction",
+      "redact",
+      "ai-redact"
+    ]
+  },
+  "mark-for-redaction": {
+    "title": "Mark for Redaction – Review Before Redacting | AM PDF Editor",
+    "description": "Add reviewable redaction marks to a PDF, labelled with exemption codes. Nothing is removed until the marks are applied, so others can check them first.",
+    "h1": "Mark content for redaction",
+    "intro": "Redaction often needs a second pair of eyes. Mark for Redaction adds marks over words, patterns or regions and labels them with codes such as FOIA exemptions, but removes nothing yet. Colleagues can review and adjust the marks, and when everyone agrees, Apply Redaction Marks removes the content permanently.",
+    "steps": [
+      "Upload your PDF.",
+      "Choose words, patterns or regions to mark, and the codes to use.",
+      "Save the marked PDF for review.",
+      "Apply the marks once they are approved."
+    ],
+    "features": [
+      "Reviewable marks that remove nothing yet",
+      "Labels with FOIA, Privacy Act, UK FOIA or GDPR codes",
+      "Words, patterns and regions",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "Can I review redactions before applying them?",
+        "a": "Yes. Marks are visible and editable, and nothing is removed until you run Apply Redaction Marks."
+      },
+      {
+        "q": "Can I label redactions with exemption codes?",
+        "a": "Yes. Use FOIA, Privacy Act, UK FOIA or GDPR codes, or your own code set."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Mark for Redaction is part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "mark for redaction",
+      "redaction review",
+      "pdf redaction marks"
+    ],
+    "related": [
+      "apply-redaction-marks",
+      "find-redaction-occurrences",
+      "redaction-codes"
+    ]
+  },
+  "redaction-code-sets": {
+    "title": "Redaction Code Sets – FOIA, GDPR & More | AM PDF Editor",
+    "description": "Browse FOIA, Privacy Act, UK FOIA and GDPR exemption codes, and build your own redaction code sets with descriptions, import and export. Part of the Pro plan.",
+    "h1": "Redaction code sets",
+    "intro": "Keep redaction labels consistent across a team. Browse the built-in exemption codes for the U.S. FOIA, the Privacy Act, the UK Freedom of Information Act and GDPR special categories, or create your own code sets with descriptions. Import and export sets to share them, then use them when redacting with codes.",
+    "steps": [
+      "Open Redaction Code Sets.",
+      "Browse the built-in codes or create a new set.",
+      "Add codes with descriptions, or import a set.",
+      "Use the set when redacting with codes."
+    ],
+    "features": [
+      "Built-in FOIA, Privacy Act, UK FOIA and GDPR codes",
+      "Custom code sets with descriptions",
+      "Import and export sets",
+      "Part of Pro, with a 7-day free trial"
+    ],
+    "faq": [
+      {
+        "q": "What are redaction codes?",
+        "a": "Short labels, such as a FOIA exemption number, printed on a redaction box to explain why the content was withheld."
+      },
+      {
+        "q": "Can I create my own codes?",
+        "a": "Yes. Build custom sets with your own codes and descriptions, and export them to share."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Redaction code sets are part of the Pro plan."
+      }
+    ],
+    "keywords": [
+      "foia redaction codes",
+      "redaction exemption codes",
+      "gdpr redaction"
+    ],
+    "related": [
+      "redaction-codes",
+      "mark-for-redaction",
+      "security-policies"
+    ]
+  },
+  "redaction-codes": {
+    "title": "Redact with FOIA & GDPR Exemption Codes | AM PDF Editor",
+    "description": "Permanently redact names, numbers or regions and label each box with FOIA, Privacy Act, UK FOIA or GDPR codes, with an optional redaction log. Pro plan.",
+    "h1": "Redact with exemption codes",
+    "intro": "Redact documents for public records requests and data-protection responses the way reviewers expect. Every redaction box is labelled with the exemption code that justifies it, from the U.S. FOIA, Privacy Act, UK FOIA or GDPR, or with your own text. The content underneath is removed permanently, and a redaction log can be added as a page or CSV.",
+    "steps": [
+      "Upload your PDF.",
+      "Enter words, patterns or regions to redact.",
+      "Choose the code set and codes, plus box and text colours.",
+      "Apply and download the redacted PDF and log."
+    ],
+    "features": [
+      "Boxes labelled with exemption codes",
+      "FOIA, Privacy Act, UK FOIA and GDPR code sets",
+      "Content underneath is permanently removed",
+      "Redaction log as a page or CSV"
+    ],
+    "faq": [
+      {
+        "q": "How do I add FOIA exemption codes to redactions?",
+        "a": "Choose the U.S. FOIA code set, pick the codes, and each redaction box shows its code."
+      },
+      {
+        "q": "Can I use custom text instead of codes?",
+        "a": "Yes. Use custom overlay text such as WITHHELD, or plain boxes with no text."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Redact with Codes is part of the Pro plan, with a 7-day free trial."
+      }
+    ],
+    "keywords": [
+      "foia redaction",
+      "redact with exemption codes",
+      "gdpr redaction pdf",
+      "redaction log"
+    ],
+    "related": [
+      "redact",
+      "redaction-code-sets",
+      "mark-for-redaction",
+      "apply-redaction-marks"
+    ]
+  },
+  "security-policies": {
+    "title": "PDF Security Policies – Reusable Protection | AM PDF Editor",
+    "description": "Create, edit, share and audit reusable PDF security policies: passwords, permissions and certificate recipients saved once and applied whenever you need them.",
+    "h1": "PDF security policies",
+    "intro": "Stop re-entering the same protection settings. Save security policies that bundle encryption strength, passwords, printing and editing permissions or certificate recipients, then apply them to any PDF in one step. Policies can be edited, shared with your team and audited, so everyone protects documents the same way. Part of the Plus plan.",
+    "steps": [
+      "Open Security Policies.",
+      "Create a policy with encryption, permissions or recipients.",
+      "Save and optionally share it with your team.",
+      "Apply it to PDFs with Apply Security Policy."
+    ],
+    "features": [
+      "Reusable encryption and permission settings",
+      "AES-256, AES-128 or RC4 encryption",
+      "Share policies with your team",
+      "Audit how policies are used"
+    ],
+    "faq": [
+      {
+        "q": "Why use security policies?",
+        "a": "They make sure every document is protected with the same, approved settings, without retyping them each time."
+      },
+      {
+        "q": "Can my team use the same policies?",
+        "a": "Yes. Policies can be shared with your team."
+      },
+      {
+        "q": "Which plan is needed?",
+        "a": "Security policies are part of Plus, with a 7-day free trial. Certificate encryption requires Pro."
+      }
+    ],
+    "keywords": [
+      "pdf security policy",
+      "reusable pdf protection",
+      "pdf permissions policy"
+    ],
+    "related": [
+      "apply-security-policy",
+      "protect",
+      "encrypt-certificate"
+    ]
+  }
+}

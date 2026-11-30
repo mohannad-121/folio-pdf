@@ -1,0 +1,2929 @@
+{
+  "edit": {
+    "title": "Editar PDF online – Texto, imágenes y notas | AM PDF Editor",
+    "description": "Edita el texto de un PDF, añade cuadros de texto e imágenes, dibuja, resalta e inserta enlaces en el navegador. Resaltar y anotar es gratis y sin marca de agua.",
+    "h1": "Editar PDF online",
+    "intro": "AM PDF Editor te permite editar un PDF sin instalar nada: cambia el texto existente, añade texto e imágenes nuevos, dibuja, resalta, subraya e inserta enlaces directamente en la página. Es ideal para corregir una errata en un contrato, revisar un informe o añadir un logotipo. Las anotaciones son gratis, y la edición completa de texto e imágenes incluye una prueba gratuita de 7 días.",
+    "steps": [
+      "Sube o arrastra el PDF que quieres editar.",
+      "Elige una herramienta: editar texto, añadir texto o una imagen, dibujar, resaltar o insertar un enlace.",
+      "Haz clic en la página para hacer los cambios.",
+      "Guarda y descarga el PDF editado."
+    ],
+    "features": [
+      "Edita el texto existente y añade texto, imágenes y enlaces nuevos",
+      "Resalta, subraya, dibuja formas y añade notas adhesivas gratis",
+      "Funciona en el navegador y como aplicación de escritorio, también sin conexión",
+      "Sin marca de agua; los archivos subidos se eliminan a las 24 horas"
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo editar el texto de un PDF?",
+        "a": "Sí. Abre el PDF en el editor, elige la herramienta de texto y haz clic en el texto que quieres cambiar. También puedes añadir texto nuevo en cualquier parte de la página."
+      },
+      {
+        "q": "¿Este editor de PDF es gratis?",
+        "a": "Resaltar, dibujar, añadir formas y notas adhesivas es gratis. Editar el texto existente y añadir imágenes, enlaces y firmas forma parte de los planes de pago, que puedes probar con una prueba gratuita de 7 días."
+      },
+      {
+        "q": "¿Puedo añadir una imagen a un PDF?",
+        "a": "Sí. Elige la herramienta de imagen, sube un PNG o JPG, colócalo en la página y ajusta su tamaño antes de guardar."
+      },
+      {
+        "q": "¿Necesito instalar un programa para editar un PDF?",
+        "a": "No. El editor funciona en tu navegador web. Si prefieres trabajar sin conexión, también hay una aplicación de escritorio para Windows, macOS y Linux."
+      }
+    ],
+    "keywords": [
+      "editar pdf online",
+      "editor de pdf",
+      "editar pdf online gratis",
+      "añadir texto a pdf",
+      "insertar imagen en pdf"
+    ],
+    "related": [
+      "sign",
+      "fill-form",
+      "find-replace",
+      "watermark",
+      "fonts"
+    ]
+  },
+  "watermark": {
+    "title": "Poner marca de agua a PDF – Texto o imagen | AM PDF Editor",
+    "description": "Añade una marca de agua de texto o imagen a un PDF. Ajusta opacidad, rotación, fuente, color y posición, o ponla en mosaico. Prueba gratuita de 7 días.",
+    "h1": "Añadir marca de agua a un PDF",
+    "intro": "Estampa CONFIDENCIAL, BORRADOR o tu logotipo en un PDF con unos pocos clics. Esta herramienta añade una marca de agua de texto o de imagen a todas las páginas o solo a las que elijas, con control de opacidad, rotación, tamaño, fuente, color y posición. Es útil para proteger borradores, aplicar tu marca a documentos y marcar copias antes de compartirlas.",
+    "steps": [
+      "Sube uno o varios archivos PDF.",
+      "Escribe el texto de la marca de agua o elige una imagen.",
+      "Ajusta la opacidad, la rotación, el color, la posición y las páginas.",
+      "Haz clic en Aplicar y descarga el PDF con marca de agua."
+    ],
+    "features": [
+      "Marcas de agua de texto o imagen: centradas, en mosaico, arriba o abajo",
+      "Opacidad, rotación, tamaño, fuente y color ajustables",
+      "Coloca la marca de agua encima o debajo del contenido",
+      "Aplica la marca a varios PDF a la vez y elige las páginas"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo pongo una marca de agua a un PDF?",
+        "a": "Sube tu PDF, escribe el texto de la marca de agua o elige una imagen, ajusta el estilo y la posición, haz clic en Aplicar y descarga el resultado."
+      },
+      {
+        "q": "¿Puedo usar mi logotipo como marca de agua?",
+        "a": "Sí. Sube una imagen PNG o JPG en lugar de texto y ajusta su opacidad y posición."
+      },
+      {
+        "q": "¿Puede la marca de agua quedar detrás del texto?",
+        "a": "Sí. Marca la opción 'Colocar bajo el contenido' para que la marca de agua quede detrás del texto y las imágenes de la página."
+      },
+      {
+        "q": "¿La herramienta de marca de agua es gratis?",
+        "a": "La marca de agua forma parte del plan Plus. Puedes probarla con una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "marca de agua pdf",
+      "poner marca de agua a pdf",
+      "añadir marca de agua pdf online",
+      "marca de agua confidencial pdf",
+      "logo como marca de agua pdf"
+    ],
+    "related": [
+      "header-footer",
+      "background",
+      "stamp-library",
+      "protect",
+      "page-numbers"
+    ]
+  },
+  "page-numbers": {
+    "title": "Numerar páginas PDF online | AM PDF Editor",
+    "description": "Numera las páginas de un PDF en segundos. Elige posición, fuente, tamaño, número inicial y un formato como 'Página 1 de 10'. Prueba gratuita de 7 días.",
+    "h1": "Añadir números de página a un PDF",
+    "intro": "Numera las páginas de un PDF sin abrir un procesador de textos. Elige dónde van los números, desde qué número empezar y un formato como 'Página {n} de {total}', y aplícalo a todas las páginas o solo a un intervalo. Es la forma más rápida de paginar informes, tesis, manuales y documentos combinados.",
+    "steps": [
+      "Sube tu PDF.",
+      "Elige una posición, como abajo en el centro o arriba a la derecha.",
+      "Define el formato, el número inicial, la fuente y el tamaño.",
+      "Haz clic en Aplicar y descarga el PDF numerado."
+    ],
+    "features": [
+      "Seis posiciones en la parte superior o inferior de la página",
+      "Formatos personalizados como 'Página 3 de 12' con {n} y {total}",
+      "Empieza desde cualquier número y omite las páginas que no quieras numerar",
+      "Fuentes estándar o de la biblioteca de fuentes integrada"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo pongo números de página a un PDF?",
+        "a": "Sube el PDF, elige una posición y un formato y haz clic en Aplicar. El PDF numerado estará listo para descargar en segundos."
+      },
+      {
+        "q": "¿Puedo escribir 'Página 1 de 10'?",
+        "a": "Sí. Usa el formato 'Página {n} de {total}'; {n} se convierte en el número de página y {total} en el número total de páginas."
+      },
+      {
+        "q": "¿Puedo empezar a numerar desde otra página u otro número?",
+        "a": "Sí. Define el número inicial y elige el intervalo de páginas que se numerará, por ejemplo 3-20."
+      },
+      {
+        "q": "¿Numerar páginas es gratis?",
+        "a": "La numeración de páginas está incluida en el plan Plus, que puedes probar gratis durante 7 días."
+      }
+    ],
+    "keywords": [
+      "numerar páginas pdf",
+      "poner números de página a pdf",
+      "paginar pdf",
+      "insertar número de página en pdf"
+    ],
+    "related": [
+      "header-footer",
+      "page-labels",
+      "bates-numbering",
+      "merge",
+      "watermark"
+    ]
+  },
+  "header-footer": {
+    "title": "Añadir encabezado y pie de página a PDF | AM PDF Editor",
+    "description": "Añade encabezado y pie de página a un PDF: texto a la izquierda, centro y derecha con número de página, fecha y Bates. Sin marca de agua. Prueba de 7 días.",
+    "h1": "Añadir encabezado y pie de página a un PDF",
+    "intro": "Pon el mismo texto en la parte superior o inferior de cada página de un PDF, como el nombre de la empresa, el título del documento, la fecha o el número de página. Tienes seis posiciones (izquierda, centro y derecha en el encabezado y en el pie) y marcadores para el número de página, el total de páginas, la fecha y la numeración Bates, muy útiles en documentos legales, informes y archivos de clientes.",
+    "steps": [
+      "Sube tu PDF.",
+      "Escribe el texto en cualquiera de las seis posiciones de encabezado y pie.",
+      "Añade marcadores como {n}, {total}, {date} o {bates} si los necesitas.",
+      "Haz clic en Aplicar y descarga el PDF."
+    ],
+    "features": [
+      "Posiciones izquierda, centro y derecha en encabezado y pie de página",
+      "Marcadores de número de página, total de páginas, fecha y número Bates",
+      "Elige la fuente y su tamaño",
+      "No se añade ninguna marca de agua al documento"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo añado un encabezado a un PDF?",
+        "a": "Sube el PDF, escribe el texto en una posición del encabezado (izquierda, centro o derecha) y haz clic en Aplicar."
+      },
+      {
+        "q": "¿Puedo añadir numeración Bates en el pie de página?",
+        "a": "Sí. Indica un número Bates inicial y escribe {bates} en cualquier posición del encabezado o del pie."
+      },
+      {
+        "q": "¿Puede el pie de página mostrar el número de página y el total?",
+        "a": "Sí. Por ejemplo, escribe 'Página {n} de {total}' en la posición central del pie de página."
+      },
+      {
+        "q": "¿Es gratis?",
+        "a": "Los encabezados y pies de página forman parte del plan Plus, con una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "añadir encabezado a pdf",
+      "añadir pie de página a pdf",
+      "encabezado y pie de página pdf",
+      "numeración bates pdf"
+    ],
+    "related": [
+      "page-numbers",
+      "bates-numbering",
+      "watermark",
+      "background",
+      "metadata"
+    ]
+  },
+  "background": {
+    "title": "Añadir fondo a PDF – Color o imagen | AM PDF Editor",
+    "description": "Añade un color o una imagen de fondo detrás de cada página de un PDF y ajusta su opacidad. Ideal para membretes y folletos de marca. Prueba gratuita de 7 días.",
+    "h1": "Añadir un fondo a un PDF",
+    "intro": "Pon a un PDF un fondo de color sólido o una imagen sin tocar su contenido. El fondo queda detrás del texto y los gráficos de cada página, así que puedes añadir un membrete, una textura de papel o un tono suave para facilitar la lectura. Ajusta la opacidad para que el contenido siga siendo legible.",
+    "steps": [
+      "Sube tu PDF.",
+      "Elige un color de fondo o sube una imagen.",
+      "Ajusta la opacidad.",
+      "Haz clic en Aplicar y descarga el PDF."
+    ],
+    "features": [
+      "Fondos de color sólido o de imagen",
+      "Se coloca detrás del contenido existente en cada página",
+      "Opacidad ajustable, de sutil a sólida",
+      "Funciona en el navegador o en la aplicación de escritorio sin conexión"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo cambio el color de fondo de un PDF?",
+        "a": "Sube el PDF, elige un color, ajusta la opacidad y haz clic en Aplicar. El color se añade detrás de cada página."
+      },
+      {
+        "q": "¿Puedo usar una imagen como fondo de un PDF?",
+        "a": "Sí. Sube un PNG o JPG; se colocará detrás del contenido de cada página."
+      },
+      {
+        "q": "¿El fondo tapará mi texto?",
+        "a": "No. El fondo se dibuja debajo del contenido existente de la página."
+      }
+    ],
+    "keywords": [
+      "añadir fondo a pdf",
+      "color de fondo pdf",
+      "cambiar fondo pdf",
+      "membrete en pdf"
+    ],
+    "related": [
+      "watermark",
+      "header-footer",
+      "edit",
+      "grayscale"
+    ]
+  },
+  "metadata": {
+    "title": "Editar metadatos PDF – Título y autor | AM PDF Editor",
+    "description": "Cambia el título, el autor, el asunto y las palabras clave de un PDF, o elimina los metadatos ocultos antes de compartirlo. Prueba gratuita de 7 días.",
+    "h1": "Editar los metadatos de un PDF",
+    "intro": "Los metadatos de un PDF son el título, el autor, el asunto y las palabras clave guardados en el archivo. Los visores y los buscadores los muestran, y a menudo contienen datos antiguos o privados. Esta herramienta te permite reescribir esas propiedades o eliminar por completo los metadatos existentes, para que las propiedades del documento muestren lo que tú quieres.",
+    "steps": [
+      "Sube tu PDF.",
+      "Escribe un nuevo título, autor, asunto o palabras clave.",
+      "Marca 'Eliminar primero todos los metadatos existentes' si quieres empezar de cero.",
+      "Haz clic en Aplicar y descarga el PDF actualizado."
+    ],
+    "features": [
+      "Edita el título, el autor, el asunto y las palabras clave",
+      "Elimina todos los metadatos existentes en un solo paso",
+      "Corrige el título que aparece en las pestañas del navegador y en los buscadores",
+      "Los archivos se eliminan del servidor a las 24 horas"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo cambio el título de un PDF?",
+        "a": "Sube el PDF, escribe el nuevo título y haz clic en Aplicar. Se sustituye el título guardado en las propiedades del documento."
+      },
+      {
+        "q": "¿Puedo quitar el nombre del autor de un PDF?",
+        "a": "Sí. Marca 'Eliminar primero todos los metadatos existentes' y deja vacío el campo del autor, o escribe otro nombre."
+      },
+      {
+        "q": "¿Editar los metadatos cambia las páginas?",
+        "a": "No. Solo cambian las propiedades del documento; el contenido de las páginas sigue igual."
+      }
+    ],
+    "keywords": [
+      "editar metadatos pdf",
+      "cambiar título pdf",
+      "eliminar metadatos pdf",
+      "propiedades del pdf",
+      "cambiar autor pdf"
+    ],
+    "related": [
+      "sanitize",
+      "bookmarks",
+      "pdf-info",
+      "protect"
+    ]
+  },
+  "bookmarks": {
+    "title": "Añadir marcadores a PDF – Índice navegable | AM PDF Editor",
+    "description": "Añade marcadores a un PDF o edita su esquema. Escribe una lista anidada de títulos y páginas, o detecta los encabezados para crear un índice en segundos.",
+    "h1": "Añadir y editar marcadores de PDF",
+    "intro": "Los marcadores son el esquema en el que se puede hacer clic en el panel lateral de un visor de PDF. Esta herramienta crea o sustituye ese esquema: escribe una línea por entrada con un título y un número de página, usa sangría para anidar secciones o deja que detecte los encabezados automáticamente. Los informes largos, manuales y libros electrónicos se vuelven mucho más fáciles de recorrer.",
+    "steps": [
+      "Sube tu PDF.",
+      "Escribe el esquema como 'Título|página', con dos espacios de sangría para las subsecciones.",
+      "O marca 'Detectar encabezados automáticamente' para generarlo.",
+      "Haz clic en Aplicar y descarga el PDF con marcadores."
+    ],
+    "features": [
+      "Crea un esquema anidado a partir de una simple lista de texto",
+      "Genera marcadores automáticamente a partir de los encabezados",
+      "Sustituye un índice desordenado o inexistente",
+      "Incluido en los planes de pago con prueba gratuita de 7 días"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo añado marcadores a un PDF?",
+        "a": "Sube el PDF y escribe un marcador por línea como 'Título|página'. Usa dos espacios de sangría para crear un submarcador y haz clic en Aplicar."
+      },
+      {
+        "q": "¿Se pueden crear marcadores automáticamente?",
+        "a": "Sí. Marca 'Detectar encabezados automáticamente' o deja el esquema vacío y la herramienta creará los marcadores a partir de los encabezados del documento."
+      },
+      {
+        "q": "¿Esto sustituye los marcadores existentes?",
+        "a": "Sí. El esquema que escribas pasa a ser la nueva lista de marcadores del documento."
+      }
+    ],
+    "keywords": [
+      "añadir marcadores a pdf",
+      "editar marcadores pdf",
+      "índice pdf",
+      "crear índice en pdf"
+    ],
+    "related": [
+      "named-destinations",
+      "page-labels",
+      "metadata",
+      "split"
+    ]
+  },
+  "sign": {
+    "title": "Firmar PDF online – Dibuja o sube tu firma | AM PDF Editor",
+    "description": "Firma un PDF online: dibuja, escribe o sube tu firma y colócala en cualquier parte de la página. Añade un certificado digital si lo necesitas. Prueba de 7 días.",
+    "h1": "Firmar un PDF online",
+    "intro": "Añade tu firma a un PDF sin imprimir ni escanear. Dibújala con el ratón o el panel táctil, escribe tu nombre o sube una foto de tu firma manuscrita y arrástrala a su sitio en cualquier página. Es la forma más rápida de firmar contratos, formularios y cartas, y puedes añadir un certificado digital cuando el documento lo requiera.",
+    "steps": [
+      "Sube el PDF que necesitas firmar.",
+      "Dibuja, escribe o sube tu firma.",
+      "Colócala en la página y ajusta su tamaño.",
+      "Guarda y descarga el PDF firmado."
+    ],
+    "features": [
+      "Dibuja, escribe o sube una imagen de tu firma",
+      "Coloca firmas en cualquier lugar de cualquier página",
+      "Certificado digital opcional para mayor garantía",
+      "En el navegador o en la aplicación de escritorio sin conexión, sin marca de agua"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo firmo un PDF online?",
+        "a": "Sube el PDF, crea tu firma dibujándola, escribiéndola o subiendo una imagen, colócala en la página y descarga el archivo firmado."
+      },
+      {
+        "q": "¿Firmar un PDF es gratis?",
+        "a": "La firma forma parte del plan Plus. Puedes firmar documentos durante la prueba gratuita de 7 días."
+      },
+      {
+        "q": "¿Una firma electrónica tiene validez legal?",
+        "a": "En muchos países las firmas electrónicas se aceptan legalmente para la mayoría de los acuerdos cotidianos, pero las normas varían según el país y el tipo de documento. Consulta los requisitos que te correspondan."
+      },
+      {
+        "q": "¿Cómo consigo que otra persona firme un PDF?",
+        "a": "Usa Solicitar firmas para enviar el documento por correo electrónico a otras personas, seguir el progreso y obtener un registro de auditoría."
+      }
+    ],
+    "keywords": [
+      "firmar pdf",
+      "firmar pdf online",
+      "firma electrónica",
+      "añadir firma a pdf",
+      "firmar documento pdf"
+    ],
+    "related": [
+      "esign-send",
+      "fill-form",
+      "digital-sign",
+      "stamp-library",
+      "edit"
+    ]
+  },
+  "stamp": {
+    "title": "Sello en PDF online – Aprobado y Pagado | AM PDF Editor",
+    "description": "Sella páginas PDF con APROBADO, PAGADO, RECIBIDO o tu propio texto, más la fecha y tu nombre. Coloca cada sello donde quieras. Prueba gratuita de 7 días.",
+    "h1": "Poner un sello en un PDF online",
+    "intro": "Marca facturas como PAGADAS, aprueba órdenes de compra o registra el correo entrante con un sello rápido. Abre el PDF en el visor, elige un sello como APROBADO, PAGADO o RECIBIDO o escribe tu propio texto, y añade la fecha y tu nombre. Después haz clic para colocarlo en la página. Sustituye al sello de goma en el papeleo digital.",
+    "steps": [
+      "Sube tu PDF.",
+      "Elige un sello predefinido o escribe tu propio texto.",
+      "Añade la fecha y tu nombre si quieres.",
+      "Haz clic en la página para colocarlo y descarga el PDF."
+    ],
+    "features": [
+      "Sellos listos para usar: APROBADO, PAGADO y RECIBIDO",
+      "Sellos de texto personalizados para cualquier flujo de trabajo",
+      "Fecha y nombre opcionales en el sello",
+      "Coloca los sellos visualmente en cualquier página"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo añado un sello de aprobado a un PDF?",
+        "a": "Abre el PDF con la herramienta Sello, elige APROBADO, añade la fecha y tu nombre si hace falta y haz clic en la página donde debe ir."
+      },
+      {
+        "q": "¿Puedo crear el texto de mi propio sello?",
+        "a": "Sí. Escribe cualquier texto, como 'REVISADO' o 'COPIA', y úsalo como sello."
+      },
+      {
+        "q": "¿La herramienta de sellos es gratis?",
+        "a": "Los sellos están incluidos en el plan Plus, que tiene una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "sello pdf",
+      "sello aprobado pdf",
+      "sello pagado pdf",
+      "poner sello en pdf",
+      "sello de fecha pdf"
+    ],
+    "related": [
+      "stamp-library",
+      "stamp-custom",
+      "sign",
+      "watermark"
+    ]
+  },
+  "digital-sign": {
+    "title": "Firma digital PDF con certificado | AM PDF Editor",
+    "description": "Firma digitalmente un PDF con tu certificado .p12 o .pfx, o con uno autofirmado. Añade motivo, ubicación y firma visible. Prueba gratuita de 7 días en Pro.",
+    "h1": "Añadir una firma digital a un PDF",
+    "intro": "Una firma digital usa un certificado para demostrar quién firmó un PDF y que no ha cambiado desde entonces. Sube tu certificado PKCS#12 (.p12 o .pfx) y su contraseña, añade un motivo y una ubicación y elige si la firma es visible. Si solo necesitas una firma de prueba, la herramienta puede generar un certificado autofirmado por ti.",
+    "steps": [
+      "Sube el PDF que quieres firmar.",
+      "Añade tu certificado .p12 o .pfx y su contraseña, o déjalo vacío para usar uno autofirmado.",
+      "Escribe un motivo y una ubicación y elige una firma visible o invisible.",
+      "Haz clic en Firmar y descarga el PDF firmado."
+    ],
+    "features": [
+      "Firma con tu propio certificado PKCS#12 (.p12 / .pfx)",
+      "Certificado autofirmado generado si no tienes uno",
+      "Motivo y ubicación registrados en la firma",
+      "Firma visible opcional en la última página"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué diferencia hay entre una firma electrónica y una firma digital?",
+        "a": "Una firma electrónica es una imagen o un nombre escrito en la página. Una firma digital es criptográfica: está vinculada a un certificado y muestra si el archivo se modificó después de firmarlo."
+      },
+      {
+        "q": "¿Necesito un certificado para firmar digitalmente un PDF?",
+        "a": "Lo mejor es usar un certificado de un proveedor de confianza. Si no tienes uno, la herramienta puede crear un certificado autofirmado, que demuestra la integridad pero no es de confianza por defecto."
+      },
+      {
+        "q": "¿La firma digital es gratis?",
+        "a": "Las firmas digitales forman parte del plan Pro, que puedes probar con una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "firma digital pdf",
+      "firmar pdf con certificado digital",
+      "firmar pdf con certificado pfx",
+      "firmar pdf con p12",
+      "firma criptográfica pdf"
+    ],
+    "related": [
+      "sign-pro",
+      "verify-signatures",
+      "certify-pdf",
+      "digital-ids",
+      "sign"
+    ]
+  },
+  "verify-signatures": {
+    "title": "Verificar firma PDF online – Comprobar validez | AM PDF Editor",
+    "description": "Comprueba las firmas digitales de un PDF online: quién firmó, cuándo y si el documento ha cambiado desde la firma. Resultados rápidos y prueba de 7 días.",
+    "h1": "Verificar firmas de PDF",
+    "intro": "¿Has recibido un PDF firmado y quieres saber si la firma es válida? Súbelo y esta herramienta comprueba cada firma digital del archivo: te dice quién firmó, cuándo y si el contenido se modificó después de la firma. Es una primera comprobación rápida para contratos, facturas y documentos oficiales.",
+    "steps": [
+      "Sube el PDF firmado.",
+      "Espera un momento mientras se comprueba cada firma.",
+      "Lee el informe de cada firma."
+    ],
+    "features": [
+      "Muestra todas las firmas digitales del PDF",
+      "Indica el firmante y la hora de la firma",
+      "Detecta los cambios hechos después de firmar",
+      "Nada que instalar: funciona en tu navegador"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo puedo comprobar si la firma de un PDF es válida?",
+        "a": "Sube el PDF y la herramienta genera un informe de cada firma digital, que indica también si el documento cambió después de firmarse."
+      },
+      {
+        "q": "¿Puede verificar una firma que es solo una imagen?",
+        "a": "No. Las firmas en imagen o dibujadas no contienen datos criptográficos. Solo se pueden verificar las firmas digitales (basadas en certificados)."
+      },
+      {
+        "q": "¿Necesitas una comprobación más detallada?",
+        "a": "Validar firmas comprueba las firmas con tus certificados de confianza, incluidos el nivel de certificación, los sellos de tiempo y la validación a largo plazo."
+      }
+    ],
+    "keywords": [
+      "verificar firma pdf",
+      "comprobar firma digital pdf",
+      "validar firma digital pdf",
+      "verificador de firmas pdf"
+    ],
+    "related": [
+      "verify-pro",
+      "digital-sign",
+      "trust-store",
+      "signature-revisions"
+    ]
+  },
+  "fill-form": {
+    "title": "Rellenar PDF online y crear PDF editables | AM PDF Editor",
+    "description": "Rellena formularios PDF online o convierte cualquier PDF en un formulario editable con campos de texto, casillas, listas y firmas. Prueba gratuita de 7 días.",
+    "h1": "Rellenar y crear formularios PDF",
+    "intro": "Escribe directamente en un formulario PDF en lugar de imprimirlo. Abre el archivo, haz clic en los campos, rellénalos y descarga el formulario completado. También puedes crear tu propio formulario PDF rellenable añadiendo campos de texto, casillas de verificación, listas desplegables y campos de firma, listo para enviar a clientes, empleados o alumnos.",
+    "steps": [
+      "Sube el formulario PDF.",
+      "Haz clic en un campo para rellenarlo o añade campos nuevos desde la barra de herramientas.",
+      "Coloca campos de texto, casillas, listas desplegables o campos de firma.",
+      "Guarda y descarga el PDF completado o rellenable."
+    ],
+    "features": [
+      "Rellena formularios PDF interactivos en el navegador",
+      "Añade campos de texto, casillas, listas desplegables y campos de firma",
+      "Convierte un PDF escaneado o plano en un formulario rellenable",
+      "Sin imprimir ni escanear, y sin marca de agua"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo relleno un formulario PDF online?",
+        "a": "Sube el formulario, haz clic en cada campo, escribe tu respuesta y descarga el PDF rellenado."
+      },
+      {
+        "q": "¿Cómo creo un formulario PDF rellenable?",
+        "a": "Abre tu PDF con esta herramienta y añade campos de texto, casillas, listas desplegables o campos de firma donde la gente deba introducir información."
+      },
+      {
+        "q": "¿Y si mi PDF no tiene campos de formulario?",
+        "a": "Puedes añadir los campos tú mismo o usar Detectar campos automáticamente para encontrar espacios en blanco, casillas y líneas de firma."
+      },
+      {
+        "q": "¿Rellenar formularios PDF es gratis?",
+        "a": "Rellenar formularios forma parte del plan Plus y añadir campos nuevos forma parte de Pro. Ambos planes incluyen una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "rellenar pdf",
+      "rellenar formulario pdf online",
+      "crear pdf rellenable",
+      "pdf editable formulario",
+      "completar formulario pdf"
+    ],
+    "related": [
+      "auto-detect-fields",
+      "sign",
+      "form-data",
+      "flatten",
+      "esign-send"
+    ]
+  },
+  "form-data": {
+    "title": "Exportar datos de formulario PDF a CSV o JSON | AM PDF Editor",
+    "description": "Exporta los valores de un formulario PDF rellenado a JSON, CSV o FDF, listos para hojas de cálculo o bases de datos. Sin volver a teclear. Prueba Pro 7 días.",
+    "h1": "Exportar datos de formularios PDF",
+    "intro": "Extrae las respuestas de un formulario PDF rellenado sin copiarlas a mano. Sube el formulario, elige JSON, CSV o FDF y obtendrás un archivo con el nombre y el valor de cada campo. Úsalo para cargar respuestas de encuestas en una hoja de cálculo, pasar una solicitud a una base de datos o mover datos a otro sistema.",
+    "steps": [
+      "Sube un formulario PDF rellenado.",
+      "Elige JSON, CSV o FDF.",
+      "Haz clic en Exportar y descarga el archivo de datos."
+    ],
+    "features": [
+      "Exporta el nombre y el valor de cada campo",
+      "Salida en JSON, CSV o FDF",
+      "Abre los resultados CSV directamente en una hoja de cálculo",
+      "Incluido en el plan Pro con prueba gratuita de 7 días"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo extraigo los datos de un formulario PDF?",
+        "a": "Sube el formulario rellenado, elige un formato de salida como CSV y descarga el archivo con cada campo y su valor."
+      },
+      {
+        "q": "¿Puedo exportar muchos formularios rellenados a la vez?",
+        "a": "Sí. Usa Combinar respuestas de formularios para reunir muchos formularios en una sola hoja de cálculo, con una fila por respuesta."
+      },
+      {
+        "q": "¿Qué formatos se admiten?",
+        "a": "Esta herramienta exporta JSON, CSV y FDF. Exportar datos de formulario (FDF/XFDF/XML) añade XFDF, XML y texto delimitado por tabulaciones."
+      }
+    ],
+    "keywords": [
+      "exportar datos formulario pdf",
+      "formulario pdf a csv",
+      "formulario pdf a json",
+      "extraer datos de formulario pdf"
+    ],
+    "related": [
+      "export-form-data-pro",
+      "import-form-data-pro",
+      "form-responses",
+      "fill-form"
+    ]
+  },
+  "attach-files": {
+    "title": "Adjuntar archivos a PDF – Incrustar adjuntos | AM PDF Editor",
+    "description": "Adjunta archivos a un PDF para que viajen con él: hojas de cálculo, imágenes, archivos fuente y más. Añade descripciones y reemplaza duplicados. Prueba 7 días.",
+    "h1": "Adjuntar archivos a un PDF",
+    "intro": "Incrusta archivos de apoyo dentro de un PDF para que nunca se separen de él. Sube primero el PDF y después las hojas de cálculo, imágenes u otros documentos que quieras adjuntar. Cada uno puede llevar una breve descripción y aparece en el panel de adjuntos de los visores de PDF. Es ideal para facturas con archivos de datos, informes con material de origen y entregas de proyectos.",
+    "steps": [
+      "Sube primero el PDF.",
+      "Añade todos los archivos que quieras adjuntar.",
+      "Si quieres, escribe una descripción para cada adjunto.",
+      "Haz clic en Aplicar y descarga el PDF con sus adjuntos."
+    ],
+    "features": [
+      "Incrusta archivos de cualquier tipo dentro de un PDF",
+      "Descripción opcional para cada adjunto",
+      "Elige si reemplazar los adjuntos con el mismo nombre",
+      "Los adjuntos acompañan al PDF vaya donde vaya"
+    ],
+    "faq": [
+      {
+        "q": "¿Se puede adjuntar un archivo a un PDF?",
+        "a": "Sí. Sube el PDF y luego los archivos que quieras adjuntar, y descarga un único PDF con los archivos incrustados."
+      },
+      {
+        "q": "¿Dónde veo los archivos adjuntos?",
+        "a": "La mayoría de los visores de PDF los muestran en un panel de adjuntos o con un icono de clip. También puedes verlos con la herramienta Listar adjuntos."
+      },
+      {
+        "q": "¿Puedo adjuntar un archivo a una página concreta?",
+        "a": "Sí. Usa Adjuntar archivo a página para fijar un archivo en una página como icono de adjunto con una nota."
+      }
+    ],
+    "keywords": [
+      "adjuntar archivo a pdf",
+      "incrustar archivo en pdf",
+      "adjuntos pdf",
+      "añadir adjunto a pdf"
+    ],
+    "related": [
+      "attach-to-page",
+      "list-attachments",
+      "extract-attachment",
+      "remove-attachments",
+      "create-portfolio"
+    ]
+  },
+  "extract-attachment": {
+    "title": "Extraer archivos adjuntos de un PDF | AM PDF Editor",
+    "description": "Extrae un archivo incrustado de un PDF por su nombre, o un adjunto de página por su número de objeto, y guárdalo tal como se adjuntó. Prueba gratuita de 7 días.",
+    "h1": "Extraer un adjunto de un PDF",
+    "intro": "Los PDF pueden llevar otros archivos dentro, como hojas de cálculo, imágenes o documentos fuente. Esta herramienta vuelve a sacar del PDF uno de esos archivos incrustados. Escribe el nombre del adjunto, o el número de objeto si el archivo está fijado a una página, y descarga el archivo original. Usa antes Listar adjuntos para ver qué contiene el PDF.",
+    "steps": [
+      "Sube el PDF que contiene los adjuntos.",
+      "Escribe el nombre del adjunto o el xref de un adjunto de página.",
+      "Haz clic en Extraer y descarga el archivo."
+    ],
+    "features": [
+      "Guarda un único archivo incrustado de un PDF",
+      "Funciona con adjuntos del documento y de página",
+      "Recupera el archivo exactamente como se incrustó",
+      "Se combina con Listar adjuntos para encontrar los nombres"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo saco un archivo incrustado de un PDF?",
+        "a": "Sube el PDF, escribe el nombre del adjunto tal como aparece en Listar adjuntos y descarga el archivo extraído."
+      },
+      {
+        "q": "¿Qué es un xref?",
+        "a": "Es el número de objeto interno de un archivo fijado a una página. Listar adjuntos lo muestra; úsalo cuando el adjunto no tenga nombre en la lista del documento."
+      },
+      {
+        "q": "¿Extraer el adjunto lo elimina del PDF?",
+        "a": "No. El PDF no se modifica. Usa Eliminar adjuntos si quieres borrarlo."
+      }
+    ],
+    "keywords": [
+      "extraer adjunto de pdf",
+      "guardar archivo incrustado pdf",
+      "extraer archivos de un pdf",
+      "sacar archivo adjunto pdf"
+    ],
+    "related": [
+      "list-attachments",
+      "attach-files",
+      "remove-attachments",
+      "replace-attachment"
+    ]
+  },
+  "remove-attachments": {
+    "title": "Eliminar archivos adjuntos de un PDF | AM PDF Editor",
+    "description": "Elimina adjuntos de un PDF por su nombre y conserva las páginas intactas. Reduce el tamaño y evita compartir archivos incrustados ocultos. Prueba de 7 días.",
+    "h1": "Eliminar adjuntos de un PDF",
+    "intro": "Los archivos incrustados pueden hacer que un PDF ocupe mucho y contener datos que no quieres compartir. Esta herramienta borra los adjuntos que indiques sin tocar las páginas. Escribe los nombres de los adjuntos, uno por línea o separados por comas, aplica y descarga un PDF más ligero y limpio.",
+    "steps": [
+      "Sube el PDF.",
+      "Escribe los nombres de los adjuntos que quieres borrar.",
+      "Haz clic en Aplicar y descarga el PDF limpio."
+    ],
+    "features": [
+      "Borra uno o varios archivos incrustados por su nombre",
+      "Las páginas y el contenido no cambian",
+      "Reduce el tamaño del archivo al quitar adjuntos pesados",
+      "Evita filtrar archivos ocultos dentro de un PDF"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo borro un adjunto de un PDF?",
+        "a": "Sube el PDF, escribe el nombre del adjunto tal como aparece en Listar adjuntos y haz clic en Aplicar."
+      },
+      {
+        "q": "¿Eliminar los adjuntos cambiará mis páginas?",
+        "a": "No. Solo se eliminan los archivos incrustados; las páginas visibles siguen igual."
+      },
+      {
+        "q": "¿Cómo quito los iconos de adjuntos de las páginas?",
+        "a": "Usa Eliminar adjuntos de página para borrar los iconos de archivo adjunto y sus archivos de las páginas seleccionadas."
+      }
+    ],
+    "keywords": [
+      "eliminar adjuntos pdf",
+      "borrar archivo adjunto pdf",
+      "quitar archivos incrustados pdf",
+      "limpiar adjuntos pdf"
+    ],
+    "related": [
+      "remove-file-annotations",
+      "list-attachments",
+      "sanitize",
+      "compress"
+    ]
+  },
+  "replace-attachment": {
+    "title": "Reemplazar un archivo adjunto en un PDF | AM PDF Editor",
+    "description": "Reemplaza un adjunto de un PDF por un archivo más reciente y mantén su nombre y descripción, o usa el nombre del archivo nuevo. Rápido. Prueba de 7 días.",
+    "h1": "Reemplazar un adjunto en un PDF",
+    "intro": "Cuando la hoja de cálculo o el documento adjunto a un PDF se queda desactualizado, no hace falta rehacer el PDF. Elige el adjunto por su nombre, sube el archivo nuevo y el antiguo se sustituye. Puedes conservar el nombre y la descripción existentes, o tomar el nombre del archivo nuevo y añadir una descripción nueva.",
+    "steps": [
+      "Sube el PDF.",
+      "Escribe el nombre del adjunto que quieres reemplazar.",
+      "Sube el archivo nuevo y, si quieres, una descripción nueva.",
+      "Haz clic en Aplicar y descarga el PDF actualizado."
+    ],
+    "features": [
+      "Cambia un adjunto por un archivo nuevo en un solo paso",
+      "Conserva el nombre del adjunto existente o usa el nuevo",
+      "Mantén o actualiza la descripción",
+      "Sin necesidad de rehacer ni volver a exportar el PDF"
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo actualizar un archivo adjunto a un PDF?",
+        "a": "Sí. Escribe el nombre del adjunto, sube la nueva versión y descarga el PDF con el adjunto reemplazado."
+      },
+      {
+        "q": "¿Cambiará el nombre del adjunto?",
+        "a": "No de forma predeterminada. Desmarca 'Conservar el nombre del adjunto existente' si quieres que tome el nombre del archivo nuevo."
+      },
+      {
+        "q": "¿Puedo solo cambiar el nombre de un adjunto?",
+        "a": "Sí. Usa Renombrar adjunto para cambiar el nombre, la descripción o la relación sin reemplazar el archivo."
+      }
+    ],
+    "keywords": [
+      "reemplazar adjunto pdf",
+      "actualizar archivo adjunto pdf",
+      "cambiar archivo incrustado pdf"
+    ],
+    "related": [
+      "update-attachment",
+      "attach-files",
+      "extract-attachment",
+      "list-attachments"
+    ]
+  },
+  "update-attachment": {
+    "title": "Renombrar adjunto PDF – Editar descripción | AM PDF Editor",
+    "description": "Cambia el nombre de un adjunto PDF o edita su descripción y relación sin modificar el archivo incrustado. Ordena tus adjuntos en segundos. Prueba de 7 días.",
+    "h1": "Renombrar un adjunto de PDF",
+    "intro": "Nombres de adjuntos como 'export(3).csv' no ayudan a nadie. Esta herramienta te permite renombrar un archivo incrustado, reescribir su descripción y definir su relación con el documento (por ejemplo, origen o datos) mientras el archivo en sí sigue exactamente igual. Así las listas de adjuntos quedan claras para revisores y archivos.",
+    "steps": [
+      "Sube el PDF.",
+      "Escribe el nombre actual del adjunto.",
+      "Escribe un nombre nuevo o una descripción, o elige una relación.",
+      "Haz clic en Aplicar y descarga el PDF."
+    ],
+    "features": [
+      "Renombra archivos incrustados sin volver a adjuntarlos",
+      "Edita la descripción que aparece en el panel de adjuntos",
+      "Define la relación del adjunto con el documento",
+      "El contenido del archivo adjunto no se modifica"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo cambio el nombre de un adjunto en un PDF?",
+        "a": "Sube el PDF, escribe el nombre actual del adjunto y el nuevo nombre, y haz clic en Aplicar."
+      },
+      {
+        "q": "¿Renombrar cambia el archivo que hay dentro?",
+        "a": "No. Solo cambian el nombre, la descripción o la relación; el archivo incrustado sigue idéntico."
+      },
+      {
+        "q": "¿Qué es la relación del adjunto?",
+        "a": "Indica a los programas cómo se relaciona el archivo con el PDF, por ejemplo como origen, datos o complemento. Es importante para normas de archivo como PDF/A-3."
+      }
+    ],
+    "keywords": [
+      "renombrar adjunto pdf",
+      "editar descripción adjunto pdf",
+      "propiedades de adjuntos pdf"
+    ],
+    "related": [
+      "replace-attachment",
+      "attach-files",
+      "list-attachments",
+      "pdf-to-pdfa"
+    ]
+  },
+  "attach-to-page": {
+    "title": "Adjuntar archivo a una página PDF con nota | AM PDF Editor",
+    "description": "Adjunta un archivo a una página de un PDF con un icono de chincheta, clip, gráfico o etiqueta, con autor y nota, justo donde quieras. Prueba gratuita de 7 días.",
+    "h1": "Adjuntar un archivo a una página PDF",
+    "intro": "A veces un archivo debe estar junto a una tabla o un párrafo concreto, no en cualquier parte del documento. Esta herramienta fija un archivo en una página como un icono de comentario. Elige la página, el icono, el tamaño y la posición, y añade tu nombre y una nota que aparece al abrir el comentario. Los revisores pueden abrir el archivo directamente desde la página.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige el archivo que quieres adjuntar y el número de página.",
+      "Elige un icono y define su posición y tamaño.",
+      "Añade un autor y una nota, y descarga el PDF."
+    ],
+    "features": [
+      "Fija un archivo en un punto exacto de la página",
+      "Iconos de chincheta, clip, gráfico o etiqueta",
+      "Nombre del autor y nota en la ventana del comentario",
+      "Descripción del archivo opcional"
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo adjuntar un archivo a una página concreta de un PDF?",
+        "a": "Sí. Elige la página y la posición, y el archivo queda fijado allí como un icono de adjunto."
+      },
+      {
+        "q": "¿Cómo abren los lectores el archivo adjunto?",
+        "a": "En la mayoría de los visores de PDF basta con hacer doble clic o clic derecho en el icono para abrir o guardar el archivo."
+      },
+      {
+        "q": "¿Cómo elimino después los adjuntos de página?",
+        "a": "Usa Eliminar adjuntos de página para borrar los iconos y sus archivos de las páginas que elijas."
+      }
+    ],
+    "keywords": [
+      "adjuntar archivo a página pdf",
+      "anotación de archivo adjunto pdf",
+      "fijar archivo en pdf",
+      "icono de adjunto pdf"
+    ],
+    "related": [
+      "attach-files",
+      "remove-file-annotations",
+      "add-comment",
+      "list-attachments"
+    ]
+  },
+  "remove-file-annotations": {
+    "title": "Eliminar adjuntos de página en PDF | AM PDF Editor",
+    "description": "Elimina los iconos de archivo adjunto y sus archivos de las páginas PDF elegidas, sin tocar el resto. Limpia el PDF antes de compartirlo. Prueba de 7 días.",
+    "h1": "Eliminar adjuntos de página de un PDF",
+    "intro": "Los iconos de archivo adjunto fijados en las páginas pueden saturar un documento y llevar archivos que quizá no quieras reenviar. Esta herramienta borra esos iconos, junto con sus archivos incrustados, de todas las páginas o solo de las que elijas. Todo lo demás en la página se queda como está.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige todas las páginas o un intervalo de páginas.",
+      "Haz clic en Aplicar y descarga el PDF limpio."
+    ],
+    "features": [
+      "Borra los iconos de adjunto y sus archivos incrustados",
+      "Aplícalo a todas las páginas o a un intervalo",
+      "Mantiene el texto, las imágenes y los demás comentarios",
+      "Ayuda a reducir el tamaño antes de compartir"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo quito un icono de clip de una página PDF?",
+        "a": "Sube el PDF, elige las páginas y haz clic en Aplicar. Se eliminan los iconos de adjunto y sus archivos."
+      },
+      {
+        "q": "¿También elimina los adjuntos del documento?",
+        "a": "No. Solo elimina los archivos fijados en páginas. Usa Eliminar adjuntos para los archivos del panel de adjuntos."
+      },
+      {
+        "q": "¿Se eliminan otros comentarios?",
+        "a": "No. Solo se borran las anotaciones de archivo adjunto."
+      }
+    ],
+    "keywords": [
+      "eliminar adjuntos de página pdf",
+      "quitar icono de adjunto pdf",
+      "eliminar anotación de archivo pdf"
+    ],
+    "related": [
+      "remove-attachments",
+      "attach-to-page",
+      "list-attachments",
+      "sanitize"
+    ]
+  },
+  "certify-pdf": {
+    "title": "Certificar PDF – Firma de certificación | AM PDF Editor",
+    "description": "Certifica un PDF con una firma de certificación que lo bloquea y define qué cambios se permiten después, como rellenar o comentar. Prueba Pro gratis 7 días.",
+    "h1": "Certificar un PDF",
+    "intro": "Un PDF certificado indica a cualquier lector que tú eres el autor y que el documento está protegido frente a cambios no autorizados. Esta herramienta añade una firma digital de certificación y te permite no admitir cambios, admitir rellenar formularios y firmar, o rellenar, firmar y comentar. También puedes preparar campos de firma con nombre para quienes firmen más tarde.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige tu identificación digital y escribe su contraseña.",
+      "Selecciona qué cambios se permiten después de certificar.",
+      "Si quieres, añade campos de firma para otros firmantes y descarga."
+    ],
+    "features": [
+      "Tres niveles de permisos para cambios tras la certificación",
+      "Prepara campos de firma con nombre para firmantes posteriores",
+      "Formatos de firma PAdES con sello de tiempo y LTV opcionales",
+      "Usa una identificación digital subida o guardada"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué significa certificar un PDF?",
+        "a": "Certificar añade una firma especial del autor que registra qué cambios están permitidos. Los visores avisan si alguien hace un cambio no permitido."
+      },
+      {
+        "q": "¿Qué diferencia hay entre certificar y firmar?",
+        "a": "Una firma de certificación es la primera firma de un documento y fija las reglas para los cambios posteriores. Después se pueden añadir firmas de aprobación en los campos preparados."
+      },
+      {
+        "q": "¿Necesito una identificación digital?",
+        "a": "Sí. Sube un archivo .p12 o .pfx, o usa uno guardado con Añadir identificación digital."
+      }
+    ],
+    "keywords": [
+      "certificar pdf",
+      "pdf certificado",
+      "firma de certificación pdf",
+      "bloquear pdf después de firmar"
+    ],
+    "related": [
+      "sign-pro",
+      "digital-ids",
+      "timestamp-pdf",
+      "verify-pro",
+      "protect"
+    ]
+  },
+  "sign-pro": {
+    "title": "Firmar PDF con certificado – PAdES y LTV | AM PDF Editor",
+    "description": "Firma un PDF con tu identificación digital en PAdES B-B a B-LTA, con sello de tiempo y validación a largo plazo, sin invalidar firmas previas. Prueba de 7 días.",
+    "h1": "Firmar un PDF con certificado",
+    "intro": "Para contratos y documentos oficiales que necesitan una firma sólida y basada en estándares, esta herramienta aplica una firma con certificado en formato PAdES. Elige una firma visible o invisible, firma un campo existente o crea uno, añade un sello de tiempo de confianza y validación a largo plazo, y personaliza el aspecto con tu nombre, la fecha, el motivo y un logotipo. Las firmas anteriores siguen siendo válidas.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige tu identificación digital y escribe su contraseña.",
+      "Elige el formato de firma, la ubicación y el aspecto.",
+      "Haz clic en Firmar y descarga el PDF firmado."
+    ],
+    "features": [
+      "PAdES B-B, B-T, B-LT y B-LTA, o el formato heredado Adobe PKCS#7",
+      "Sellos de tiempo RFC 3161 y validación a largo plazo (LTV)",
+      "Firmas visibles o invisibles, en campos nuevos o existentes",
+      "Añade las firmas de forma incremental para que las anteriores sigan siendo válidas"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es PAdES?",
+        "a": "PAdES es el estándar europeo de firma electrónica avanzada en PDF. Los niveles superiores añaden sellos de tiempo y datos de validación para que las firmas puedan comprobarse durante años."
+      },
+      {
+        "q": "¿Firmar invalidará las firmas existentes?",
+        "a": "No. Cada firma nueva se añade como una actualización incremental, así que las firmas anteriores siguen siendo válidas."
+      },
+      {
+        "q": "¿Puedo firmar un campo de firma existente?",
+        "a": "Sí. Escribe el nombre del campo para firmar un campo vacío que ya esté en el PDF."
+      }
+    ],
+    "keywords": [
+      "firmar pdf con certificado digital",
+      "firma pades",
+      "firma ltv pdf",
+      "firma electrónica avanzada pdf",
+      "firma con certificado"
+    ],
+    "related": [
+      "digital-sign",
+      "certify-pdf",
+      "timestamp-pdf",
+      "ltv-update",
+      "digital-ids"
+    ]
+  },
+  "electronic-seal": {
+    "title": "Sello electrónico para PDF – Sellado masivo | AM PDF Editor",
+    "description": "Aplica un sello electrónico a muchos PDF a la vez con la identificación digital de tu organización. Sello visible, PAdES, sello de tiempo y LTV. Prueba 7 días.",
+    "h1": "Aplicar un sello electrónico a PDF",
+    "intro": "Un sello electrónico es una firma digital que pertenece a una organización en lugar de a una persona. Úsalo para demostrar que facturas, certificados o extractos proceden realmente de tu empresa y no se han alterado. Sube un lote de PDF, elige la identificación digital de tu organización y séllalos todos de una vez, con sellos de tiempo y validación a largo plazo opcionales.",
+    "steps": [
+      "Sube uno o varios PDF.",
+      "Elige la identificación digital de tu organización y escribe su contraseña.",
+      "Define la visibilidad, la ubicación, el formato de firma y el sello de tiempo.",
+      "Haz clic en Sellar y descarga los archivos sellados."
+    ],
+    "features": [
+      "Sella muchos PDF en un solo lote",
+      "Sello visible o invisible con logotipo y texto",
+      "Niveles de firma PAdES con sello de tiempo y LTV",
+      "Usa una identificación digital de la organización subida o guardada"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es un sello electrónico?",
+        "a": "Es una firma basada en un certificado emitido a una organización. Demuestra de dónde procede un documento y que no ha cambiado."
+      },
+      {
+        "q": "¿Puedo sellar varios PDF a la vez?",
+        "a": "Sí. Sube varios archivos y todos se sellan con la misma identificación digital."
+      },
+      {
+        "q": "¿Qué plan incluye los sellos electrónicos?",
+        "a": "Los sellos electrónicos forman parte del plan Pro, con una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "sello electrónico pdf",
+      "sello electrónico de empresa",
+      "sellar pdf",
+      "firma masiva pdf"
+    ],
+    "related": [
+      "sign-pro",
+      "digital-ids",
+      "timestamp-pdf",
+      "certify-pdf"
+    ]
+  },
+  "timestamp-pdf": {
+    "title": "Sello de tiempo PDF – Sellado RFC 3161 | AM PDF Editor",
+    "description": "Añade un sello de tiempo RFC 3161 de confianza que demuestra que un PDF existía sin cambios en un momento dado. Usa la TSA por defecto o la tuya. Prueba 7 días.",
+    "h1": "Añadir un sello de tiempo de confianza a un PDF",
+    "intro": "Un sello de tiempo de documento demuestra que un PDF existía exactamente en esta forma en un momento dado, firmado por una autoridad de sellado de tiempo independiente. Es útil para registros de propiedad intelectual, entregas con plazo y archivos a largo plazo. Sube el PDF, usa la autoridad predeterminada o escribe la dirección de tu propia TSA y descarga el archivo sellado.",
+    "steps": [
+      "Sube el PDF.",
+      "Mantén la autoridad de sellado predeterminada o escribe la URL de tu TSA.",
+      "Haz clic en Aplicar y descarga el PDF con sello de tiempo."
+    ],
+    "features": [
+      "Sello de tiempo de documento RFC 3161 de una autoridad de sellado",
+      "TSA predeterminada o propia, con inicio de sesión opcional",
+      "Demuestra que el archivo no ha cambiado desde el sellado",
+      "Mantiene válidas las firmas existentes"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es un sello de tiempo en un PDF?",
+        "a": "Es una firma de una autoridad de sellado de tiempo de confianza que registra el momento exacto en que un documento existía en su forma actual."
+      },
+      {
+        "q": "¿Necesito un certificado para poner un sello de tiempo?",
+        "a": "No hace falta una identificación digital personal para un sello de tiempo de documento; lo firma la autoridad de sellado de tiempo."
+      },
+      {
+        "q": "¿Puedo usar mi propio servidor de sellado de tiempo?",
+        "a": "Sí. Escribe su URL y, si hace falta, un usuario y una contraseña."
+      }
+    ],
+    "keywords": [
+      "sello de tiempo pdf",
+      "sellado de tiempo rfc 3161",
+      "sello de tiempo cualificado pdf",
+      "timestamp pdf"
+    ],
+    "related": [
+      "ltv-update",
+      "sign-pro",
+      "certify-pdf",
+      "verify-pro"
+    ]
+  },
+  "ltv-update": {
+    "title": "Añadir LTV a firmas PDF – Validación duradera | AM PDF Editor",
+    "description": "Habilita LTV en las firmas de un PDF incrustando certificados y datos de revocación OCSP/CRL, para que sigan verificables al caducar. Prueba gratuita de 7 días.",
+    "h1": "Añadir validación a largo plazo a las firmas",
+    "intro": "Los certificados de firma caducan y los servidores de revocación dejan de funcionar, lo que puede hacer imposible comprobar firmas antiguas. La validación a largo plazo (LTV) lo soluciona incrustando en el PDF la cadena de certificados y los datos de revocación. Sube un documento firmado y esta herramienta añade la información de validación de sus firmas, para que sigan siendo verificables durante años.",
+    "steps": [
+      "Sube un PDF firmado.",
+      "Ejecuta la actualización LTV.",
+      "Descarga el PDF con LTV habilitado."
+    ],
+    "features": [
+      "Incrusta los certificados de las firmas existentes",
+      "Añade datos de revocación OCSP y CRL",
+      "Las firmas siguen verificables cuando caducan los certificados",
+      "No modifica el contenido firmado"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué significa que un PDF tenga LTV habilitado?",
+        "a": "Significa que el PDF contiene todo lo necesario para verificar sus firmas más adelante, incluso cuando los certificados originales o los servidores de revocación ya no estén disponibles."
+      },
+      {
+        "q": "¿Por qué mi firma PDF dice que no tiene LTV habilitado?",
+        "a": "Los datos de revocación del certificado de firma no están incrustados. Esta herramienta los añade."
+      },
+      {
+        "q": "¿Puedo firmar con LTV desde el principio?",
+        "a": "Sí. Firmar con certificado ofrece LTV y los formatos PAdES B-LT o B-LTA."
+      }
+    ],
+    "keywords": [
+      "firma ltv pdf",
+      "habilitar ltv pdf",
+      "validación a largo plazo pdf",
+      "firma pdf no tiene ltv habilitado"
+    ],
+    "related": [
+      "timestamp-pdf",
+      "sign-pro",
+      "verify-pro",
+      "pdf-to-pdfa"
+    ]
+  },
+  "verify-pro": {
+    "title": "Validar firmas PDF – Informe detallado | AM PDF Editor",
+    "description": "Valida cada firma de un PDF con tus identidades de confianza: integridad, certificación, cambios tras la firma, sellos de tiempo y LTV. Prueba de 7 días.",
+    "h1": "Validar firmas PDF en detalle",
+    "intro": "Cuando necesitas algo más que un sí o un no, esta herramienta valida a fondo cada firma de un PDF. Comprueba la integridad, si el firmante está entre tus identidades de confianza, el nivel de certificación, los cambios hechos después de firmar, los sellos de tiempo y la validación a largo plazo. Úsala para revisar contratos, auditorías y documentos de socios externos.",
+    "steps": [
+      "Sube el PDF firmado.",
+      "Si el firmante aún no es de confianza, añade antes sus certificados.",
+      "Ejecuta la validación y lee el informe detallado."
+    ],
+    "features": [
+      "Comprueba las firmas con tus identidades de confianza",
+      "Informa del nivel de certificación y de los cambios tras la firma",
+      "Valida sellos de tiempo y datos de validación a largo plazo",
+      "Un solo informe con todas las firmas del archivo"
+    ],
+    "faq": [
+      {
+        "q": "¿Por qué una firma aparece como no fiable?",
+        "a": "El certificado del firmante no está en tu lista de confianza. Añádelo con Añadir certificado de confianza y vuelve a validar."
+      },
+      {
+        "q": "¿Puede saber si un PDF se modificó después de firmarse?",
+        "a": "Sí. El informe muestra si se hicieron cambios después de cada firma y si estaban permitidos."
+      },
+      {
+        "q": "¿En qué se diferencia de Verificar firmas?",
+        "a": "Verificar firmas es una comprobación rápida. Validar firmas añade detalles de confianza, certificación, sellos de tiempo y LTV."
+      }
+    ],
+    "keywords": [
+      "validar firma pdf",
+      "validación de firmas pdf",
+      "comprobar pdf firmado",
+      "informe de firma pdf"
+    ],
+    "related": [
+      "verify-signatures",
+      "trust-store",
+      "ltv-update",
+      "signature-revisions"
+    ]
+  },
+  "digital-ids": {
+    "title": "Identificación digital – Guardar .p12 / .pfx | AM PDF Editor",
+    "description": "Guarda tu identificación digital .p12 o .pfx cifrada en el servidor y firma o certifica PDF sin subirla cada vez. La contraseña no se guarda. Prueba de 7 días.",
+    "h1": "Añadir una identificación digital",
+    "intro": "Si firmas PDF con frecuencia, subir tu certificado cada vez acaba cansando. Guarda una vez tu identificación digital .p12 o .pfx y quedará almacenada cifrada en el servidor. A partir de entonces, las herramientas de firma, certificación y sellado pueden usarla como identificación predeterminada, y solo escribes su contraseña al firmar.",
+    "steps": [
+      "Sube tu archivo de identificación digital .p12 o .pfx.",
+      "Ponle un nombre y guárdalo.",
+      "Elígelo en cualquier herramienta de firma y escribe su contraseña para firmar."
+    ],
+    "features": [
+      "Guarda tu identificación digital cifrada en el servidor",
+      "Úsala en las herramientas de firma, certificación y sellado",
+      "Define una identificación predeterminada para firmar más rápido",
+      "La contraseña solo se usa para firmar y nunca se guarda"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es una identificación digital?",
+        "a": "Una identificación digital es un certificado con su clave privada, normalmente un archivo .p12 o .pfx, que te permite crear firmas digitales."
+      },
+      {
+        "q": "¿Mi identificación digital está segura?",
+        "a": "Se guarda cifrada, y su contraseña solo se usa para desbloquear la clave en cada firma; no se almacena."
+      },
+      {
+        "q": "¿Dónde consigo una identificación digital?",
+        "a": "En una autoridad de certificación o a través del equipo de TI de tu organización. Para hacer pruebas, Firma digital puede crear un certificado autofirmado."
+      }
+    ],
+    "keywords": [
+      "identificación digital pdf",
+      "guardar certificado p12",
+      "certificado digital pfx",
+      "certificado para firmar pdf"
+    ],
+    "related": [
+      "sign-pro",
+      "certify-pdf",
+      "electronic-seal",
+      "trust-store"
+    ]
+  },
+  "trust-store": {
+    "title": "Añadir certificado de confianza para firmas PDF | AM PDF Editor",
+    "description": "Confía en un certificado (.cer, .pem, .p7b) o en los firmantes de un PDF firmado para que sus firmas se validen como fiables. Prueba gratuita de 7 días.",
+    "h1": "Añadir un certificado de confianza",
+    "intro": "Las firmas de compañeros, socios o de la autoridad de certificación de tu propia empresa aparecen como no fiables hasta que confías en el certificado que las respalda. Sube un archivo .cer, .pem o .p7b, o un PDF firmado por esa persona, y el certificado se añade a tus identidades de confianza. A partir de ahí, la validación de firmas las muestra como fiables.",
+    "steps": [
+      "Sube un archivo de certificado o un PDF firmado.",
+      "Confirma el certificado en el que quieres confiar.",
+      "Valida los PDF firmados con tus identidades de confianza."
+    ],
+    "features": [
+      "Admite archivos de certificado .cer, .pem y .p7b",
+      "Confía directamente en los firmantes de un PDF firmado",
+      "Crea tu propia lista de identidades de confianza",
+      "La usa la herramienta Validar firmas"
+    ],
+    "faq": [
+      {
+        "q": "¿Por qué una firma válida aparece como desconocida o no fiable?",
+        "a": "Tu lista de confianza no incluye el certificado del firmante ni el de su emisor. Añádelo aquí para solucionarlo."
+      },
+      {
+        "q": "¿Puedo confiar en un firmante a partir de un PDF firmado?",
+        "a": "Sí. Sube el PDF firmado y confía en los certificados de sus firmantes."
+      },
+      {
+        "q": "¿Qué tipos de archivo puedo subir?",
+        "a": "Archivos de certificado .cer, .pem y .p7b, o un PDF firmado."
+      }
+    ],
+    "keywords": [
+      "confiar en certificado pdf",
+      "añadir identidad de confianza",
+      "firma pdf no fiable",
+      "importar certificado pdf"
+    ],
+    "related": [
+      "verify-pro",
+      "digital-ids",
+      "verify-signatures",
+      "sign-pro"
+    ]
+  },
+  "esign-send": {
+    "title": "Solicitar firmas – Enviar PDF para firmar | AM PDF Editor",
+    "description": "Envía un PDF para firma electrónica: los destinatarios firman o rellenan desde un enlace por correo, en orden o en paralelo, con recordatorios y auditoría.",
+    "h1": "Solicitar firmas electrónicas",
+    "intro": "Consigue que otras personas firmen contratos, ofertas y formularios sin imprimir nada. Sube un PDF, añade a los destinatarios y los campos que deben firmar o rellenar, y envíalo. Los destinatarios firman desde un enlace seguro recibido por correo, en orden o todos a la vez, mientras tú sigues el progreso, envías recordatorios y recibes una copia completada con su registro de auditoría.",
+    "steps": [
+      "Sube el PDF que hay que firmar.",
+      "Añade los destinatarios y elige firmar, aprobar o rellenar para cada uno.",
+      "Coloca los campos de firma y de formulario, define el orden y envía.",
+      "Sigue el progreso y descarga el PDF completado con su registro de auditoría."
+    ],
+    "features": [
+      "Orden de firma secuencial o en paralelo",
+      "Recordatorios automáticos y seguimiento del estado en tiempo real",
+      "Registro de auditoría a prueba de manipulaciones para cada acuerdo",
+      "Plus incluye 5 acuerdos al mes; Pro y Max son ilimitados"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo envío un PDF para que lo firmen?",
+        "a": "Sube el PDF, añade los destinatarios, coloca los campos que necesitan y envíalo. Cada persona recibe un enlace por correo electrónico para firmar."
+      },
+      {
+        "q": "¿Los firmantes necesitan una cuenta?",
+        "a": "No. Los destinatarios abren el documento desde el enlace seguro de su correo y firman allí."
+      },
+      {
+        "q": "¿Cuántos documentos puedo enviar?",
+        "a": "El plan Plus incluye 5 acuerdos al mes; Pro y Max son ilimitados. Todos los planes de pago tienen una prueba gratuita de 7 días."
+      },
+      {
+        "q": "¿Tendré pruebas de quién firmó?",
+        "a": "Sí. Cada acuerdo tiene un registro de auditoría que recoge los eventos del proceso de firma."
+      }
+    ],
+    "keywords": [
+      "solicitar firma",
+      "enviar pdf para firmar",
+      "firma electrónica",
+      "firma electrónica online",
+      "firmar documentos a distancia"
+    ],
+    "related": [
+      "esign-templates",
+      "esign-bulk",
+      "sign",
+      "fill-form",
+      "esign-webforms"
+    ]
+  },
+  "esign-templates": {
+    "title": "Plantillas de firma electrónica reutilizables | AM PDF Editor",
+    "description": "Guarda un documento con sus roles de firmante y campos como plantilla de firma electrónica y reenvíalo en segundos. Ideal para NDA y ofertas. Prueba 7 días.",
+    "h1": "Crear plantillas de firma electrónica",
+    "intro": "Si envías una y otra vez el mismo acuerdo de confidencialidad, la misma carta de oferta o el mismo paquete de incorporación, configúralo una sola vez como plantilla. Guarda el documento con sus roles de firmante y sus campos de firma, y la próxima vez solo tendrás que indicar los destinatarios y enviarlo. Las plantillas también son la base del envío masivo y de los formularios web de firma.",
+    "steps": [
+      "Sube el documento que envías a menudo.",
+      "Define los roles de firmante y coloca sus campos.",
+      "Guárdalo como plantilla.",
+      "Elige la plantilla, añade los destinatarios y envía."
+    ],
+    "features": [
+      "Roles de firmante y campos reutilizables",
+      "Envía un documento preparado en segundos",
+      "Base para envíos masivos y formularios web",
+      "Incluido en el plan Pro con prueba gratuita de 7 días"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es una plantilla de firma electrónica?",
+        "a": "Es un documento guardado con los roles de firmante y los campos ya colocados, de modo que al enviarlo solo añades nombres y correos electrónicos."
+      },
+      {
+        "q": "¿Puedo enviar una plantilla a muchas personas a la vez?",
+        "a": "Sí. Usa Envío masivo para firma para enviar una plantilla a una lista desde un archivo CSV."
+      },
+      {
+        "q": "¿Qué plan incluye las plantillas?",
+        "a": "Las plantillas de firma forman parte del plan Pro."
+      }
+    ],
+    "keywords": [
+      "plantilla de firma electrónica",
+      "plantilla de firma reutilizable",
+      "plantilla firma pdf",
+      "plantilla nda para firmar"
+    ],
+    "related": [
+      "esign-send",
+      "esign-bulk",
+      "esign-webforms",
+      "pdf-templates"
+    ]
+  },
+  "esign-bulk": {
+    "title": "Envío masivo para firma desde un CSV | AM PDF Editor",
+    "description": "Envía una plantilla para firma a cientos de personas desde un CSV. Cada destinatario recibe su propia copia con campos ya rellenados. Prueba gratuita de 7 días.",
+    "h1": "Envío masivo de documentos para firmar",
+    "intro": "¿Necesitas que todo un equipo o una lista de clientes firme la misma aceptación de política, el mismo formulario de consentimiento o el mismo contrato? Sube un CSV con nombres, correos y valores de los campos, elige una plantilla de firma y cada persona recibirá su propia copia con sus datos ya rellenados. Haces el seguimiento de cada acuerdo por separado.",
+    "steps": [
+      "Prepara una plantilla de firma.",
+      "Sube un CSV con los destinatarios y los valores que se rellenarán.",
+      "Revisa y envía.",
+      "Sigue la copia de cada persona a medida que se firma."
+    ],
+    "features": [
+      "Envía una plantilla a cientos de destinatarios",
+      "Cada persona recibe un acuerdo individual",
+      "Rellena campos a partir de las columnas del CSV",
+      "Seguimiento de cada copia por separado"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo envío un documento a muchas personas para que lo firmen?",
+        "a": "Crea una plantilla, sube un CSV con una fila por destinatario y envíalo. Cada persona recibe su propia copia."
+      },
+      {
+        "q": "¿Se pueden rellenar campos para cada persona?",
+        "a": "Sí. Las columnas del CSV pueden rellenar campos como el nombre, la dirección o el importe."
+      },
+      {
+        "q": "¿Qué plan incluye el envío masivo?",
+        "a": "El envío masivo forma parte del plan Pro, con una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "envío masivo para firma",
+      "firma electrónica masiva",
+      "enviar documento a varios firmantes",
+      "firma masiva csv"
+    ],
+    "related": [
+      "esign-templates",
+      "esign-send",
+      "esign-webforms",
+      "form-distribution"
+    ]
+  },
+  "esign-webforms": {
+    "title": "Formulario web de firma – Rellenar y firmar | AM PDF Editor",
+    "description": "Publica un formulario web de firma como enlace público o en tu web. Cualquiera puede rellenarlo y firmarlo y pasa a tus contrafirmantes. Plan Max, prueba 7 días.",
+    "h1": "Publicar un formulario web de firma",
+    "intro": "Convierte un documento en un formulario que cualquiera puede rellenar y firmar desde un enlace público o insertado en tu sitio web. Funciona muy bien para inscripciones, exenciones de responsabilidad, consentimientos y solicitudes. Cada envío se convierte en un acuerdo propio y puede pasar a tu equipo para la contrafirma, así no tienes que enviar los documentos uno a uno.",
+    "steps": [
+      "Parte de un documento o plantilla con campos de firmante.",
+      "Publícalo como formulario web.",
+      "Comparte el enlace o insértalo en tu sitio web.",
+      "Contrafirma y recopila cada acuerdo completado."
+    ],
+    "features": [
+      "Enlace público o inserción en tu sitio web",
+      "Cualquiera puede rellenar y firmar sin invitación",
+      "Envía cada respuesta a tus contrafirmantes",
+      "Cada envío se gestiona como un acuerdo propio"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es un formulario web de firma?",
+        "a": "Es una página pública donde cualquiera puede rellenar y firmar un documento, en lugar de que tengas que enviárselo a cada persona."
+      },
+      {
+        "q": "¿Puedo insertar el formulario en mi sitio web?",
+        "a": "Sí. Usa la opción de inserción para colocar el formulario en tu propio sitio."
+      },
+      {
+        "q": "¿Qué plan incluye los formularios web?",
+        "a": "Los formularios web de firma forman parte del plan Max, que puedes probar con una prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "formulario web de firma",
+      "firma de exención online",
+      "insertar formulario de firma en web",
+      "enlace público para firmar"
+    ],
+    "related": [
+      "esign-templates",
+      "esign-send",
+      "form-distribution",
+      "fill-form"
+    ]
+  },
+  "fonts": {
+    "title": "Fuentes gratis para editar PDF – Más de 2.000 | AM PDF Editor",
+    "description": "Descarga más de 2.000 fuentes gratis, incluidas árabes, CJK y cirílicas, y úsalas al editar texto en PDF o al añadir marcas de agua. Se incrustan en tu PDF.",
+    "h1": "Biblioteca de fuentes para editar PDF",
+    "intro": "¿No encuentras la tipografía adecuada al editar un PDF? Explora una biblioteca de más de 2.000 familias de fuentes de código abierto para alfabetos latino, árabe, chino, japonés, coreano, cirílico y muchos más. Descarga gratis las que necesites: aparecerán en 'Mis fuentes' del selector de fuentes del editor y se incrustarán en los PDF que guardes.",
+    "steps": [
+      "Abre la biblioteca de fuentes.",
+      "Busca o explora y descarga las fuentes que necesites.",
+      "Elígelas en 'Mis fuentes' al editar texto o añadir una marca de agua."
+    ],
+    "features": [
+      "Más de 2.000 familias de fuentes de código abierto",
+      "Árabe, CJK, cirílico y muchos otros sistemas de escritura",
+      "Las fuentes descargadas se incrustan en los PDF guardados",
+      "Uso gratuito en el navegador y en la aplicación de escritorio"
+    ],
+    "faq": [
+      {
+        "q": "¿Las fuentes son gratis?",
+        "a": "Sí. La biblioteca contiene fuentes de código abierto y descargarlas es gratis."
+      },
+      {
+        "q": "¿Puedo añadir texto en árabe o chino a un PDF?",
+        "a": "Sí. Descarga una fuente compatible con ese sistema de escritura y elígela al añadir o editar texto."
+      },
+      {
+        "q": "¿La fuente se verá en otros ordenadores?",
+        "a": "Sí. Las fuentes se incrustan en el PDF que guardas, así que se ve igual en todas partes."
+      }
+    ],
+    "keywords": [
+      "fuentes gratis para pdf",
+      "añadir fuente a pdf",
+      "fuente árabe pdf",
+      "biblioteca de fuentes pdf"
+    ],
+    "related": [
+      "edit",
+      "find-replace",
+      "watermark",
+      "page-numbers"
+    ]
+  },
+  "auto-detect-fields": {
+    "title": "Crear PDF rellenable – Detectar campos | AM PDF Editor",
+    "description": "Convierte un PDF en rellenable automáticamente: detecta espacios en blanco, líneas, casillas, fechas y firmas y crea los campos. Prueba gratuita de 7 días.",
+    "h1": "Detectar campos de formulario en un PDF automáticamente",
+    "intro": "Convertir a mano un formulario plano o escaneado en un PDF rellenable lleva mucho tiempo. Esta herramienta analiza las páginas en busca de espacios en blanco, líneas, recuadros, casillas de verificación, líneas de fecha y de firma, y crea los campos correspondientes de una sola vez. Obtienes un formulario PDF rellenable que puedes ajustar, enviar a firmar o compartir en línea.",
+    "steps": [
+      "Sube un formulario PDF plano.",
+      "Deja que la herramienta detecte espacios, recuadros y líneas de firma.",
+      "Aplica los campos detectados.",
+      "Descarga el PDF rellenable o ajusta los campos en el editor de formularios."
+    ],
+    "features": [
+      "Detecta espacios de texto, líneas y recuadros",
+      "Crea casillas de verificación y campos de fecha y firma",
+      "Convierte PDF planos en formularios rellenables en un paso",
+      "Ajusta los campos después en Rellenar y crear formularios"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo hago que un PDF sea rellenable?",
+        "a": "Sube el PDF y ejecuta la detección automática. Los espacios en blanco, recuadros y líneas de firma se convierten en campos rellenables que puedes descargar al instante."
+      },
+      {
+        "q": "¿Funciona con formularios escaneados?",
+        "a": "La detección busca líneas y recuadros en la página. Para obtener mejores resultados con escaneos, aplica primero OCR para que las etiquetas sean legibles."
+      },
+      {
+        "q": "¿Puedo editar los campos detectados?",
+        "a": "Sí. Abre el resultado en Rellenar y crear formularios para mover, añadir o eliminar campos."
+      }
+    ],
+    "keywords": [
+      "crear pdf rellenable",
+      "convertir pdf en formulario rellenable",
+      "hacer formulario pdf editable",
+      "detectar campos de formulario pdf"
+    ],
+    "related": [
+      "fill-form",
+      "field-formats",
+      "form-calculations",
+      "ocr",
+      "form-distribution"
+    ]
+  },
+  "form-responses": {
+    "title": "Unir respuestas de formularios PDF en Excel | AM PDF Editor",
+    "description": "Reúne muchos formularios PDF rellenados, archivos FDF o XFDF en una hoja de cálculo con una fila por respuesta. Analiza encuestas rápido. Prueba de 7 días.",
+    "h1": "Unir respuestas de formularios en una hoja de cálculo",
+    "intro": "Cuando decenas de personas devuelven el mismo formulario PDF, copiar las respuestas en una hoja de cálculo es tedioso. Sube todos los formularios rellenados (PDF, FDF o XFDF) y esta herramienta los combina en una sola hoja de cálculo, con una fila por respuesta y una columna por campo, lista para ordenar, filtrar y analizar.",
+    "steps": [
+      "Sube todos los formularios rellenados.",
+      "Haz clic en Unir.",
+      "Descarga la hoja de cálculo con una fila por respuesta."
+    ],
+    "features": [
+      "Acepta archivos PDF, FDF y XFDF rellenados",
+      "Una fila por respuesta y una columna por campo",
+      "Lista para analizar en una hoja de cálculo",
+      "Ahorra horas de introducción manual de datos"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo combino los datos de varios formularios PDF?",
+        "a": "Sube todos los formularios rellenados a la vez y descarga una hoja de cálculo que contiene todas las respuestas."
+      },
+      {
+        "q": "¿Todos los formularios tienen que ser iguales?",
+        "a": "Los mejores resultados se obtienen con formularios creados a partir de la misma plantilla, para que los nombres de los campos coincidan."
+      },
+      {
+        "q": "¿Qué plan incluye esta función?",
+        "a": "Unir respuestas de formularios forma parte del plan Pro, con prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "unir datos de formularios pdf",
+      "combinar respuestas de formularios pdf",
+      "formularios pdf a excel",
+      "recopilar datos de formularios pdf"
+    ],
+    "related": [
+      "export-form-data-pro",
+      "form-distribution",
+      "form-data",
+      "fill-form"
+    ]
+  },
+  "barcode-field": {
+    "title": "Código de barras en formulario PDF – QR | AM PDF Editor",
+    "description": "Añade un campo de código QR, PDF417 o DataMatrix a un formulario PDF que codifica los demás campos para escanear los formularios. Prueba gratuita de 7 días.",
+    "h1": "Añadir un campo de código de barras a un formulario PDF",
+    "intro": "Los campos de código de barras facilitan el procesamiento de formularios devueltos en papel. Añade un código QR, PDF417 o DataMatrix que codifica los valores de los demás campos del formulario. Cuando alguien rellena el formulario y lo imprime o lo envía por fax, puedes escanear el código en lugar de volver a escribir sus respuestas.",
+    "steps": [
+      "Sube tu formulario PDF rellenable.",
+      "Elige QR, PDF417 o DataMatrix.",
+      "Selecciona los campos que quieres codificar y coloca el código de barras.",
+      "Descarga el formulario con su campo de código de barras."
+    ],
+    "features": [
+      "Simbologías de código QR, PDF417 y DataMatrix",
+      "Codifica los valores de otros campos del formulario",
+      "Agiliza el procesamiento de formularios impresos o enviados por fax",
+      "Regenera los códigos después de rellenar el formulario"
+    ],
+    "faq": [
+      {
+        "q": "¿Para qué sirve un campo de código de barras en un formulario?",
+        "a": "Convierte los datos escritos en el formulario en un código de barras, para que puedas leer todas las respuestas con un escáner."
+      },
+      {
+        "q": "¿Qué tipos de código de barras se admiten?",
+        "a": "Código QR, PDF417 y DataMatrix."
+      },
+      {
+        "q": "¿Y si el código de barras no se actualiza al rellenar el formulario?",
+        "a": "Ejecuta Regenerar códigos de barras para volver a dibujar cada código a partir de los valores actuales de los campos."
+      }
+    ],
+    "keywords": [
+      "campo de código de barras pdf",
+      "código qr en formulario pdf",
+      "campo pdf417 formulario",
+      "añadir código de barras a formulario pdf"
+    ],
+    "related": [
+      "regenerate-barcodes",
+      "fill-form",
+      "form-buttons",
+      "field-formats"
+    ]
+  },
+  "regenerate-barcodes": {
+    "title": "Regenerar códigos de barras de formulario PDF | AM PDF Editor",
+    "description": "Vuelve a dibujar cada campo de código de barras de un formulario PDF con sus valores actuales, para que coincida con las respuestas. Prueba gratuita de 7 días.",
+    "h1": "Regenerar los códigos de barras del formulario",
+    "intro": "Algunos visores de PDF no actualizan los campos de código de barras al rellenar un formulario, y el código queda desfasado. Esta herramienta vuelve a dibujar cada campo de código de barras con los valores que contiene el formulario, para que lo que se imprime, se envía por fax o se escanea coincida con lo que la persona escribió.",
+    "steps": [
+      "Sube el formulario PDF rellenado.",
+      "Haz clic en Regenerar.",
+      "Descarga el PDF con los códigos de barras actualizados."
+    ],
+    "features": [
+      "Actualiza todos los campos de código de barras en un paso",
+      "Usa los valores actuales de los campos del formulario",
+      "Corrige códigos desfasados por otros visores",
+      "Mantiene intacto el resto del formulario"
+    ],
+    "faq": [
+      {
+        "q": "¿Por qué no se actualiza el código de barras de mi formulario?",
+        "a": "No todos los visores de PDF recalculan los campos de código de barras. Al regenerarlos aquí, cada código se reconstruye a partir de los valores rellenados."
+      },
+      {
+        "q": "¿Cambia los valores del formulario?",
+        "a": "No. Solo vuelve a dibujar los códigos de barras a partir de los valores existentes."
+      },
+      {
+        "q": "¿Cómo añado un campo de código de barras?",
+        "a": "Usa Campo de código de barras para añadir un código QR, PDF417 o DataMatrix a un formulario."
+      }
+    ],
+    "keywords": [
+      "regenerar código de barras pdf",
+      "actualizar campo de código de barras pdf",
+      "código de barras formulario pdf no se actualiza"
+    ],
+    "related": [
+      "barcode-field",
+      "fill-form",
+      "import-form-data-pro",
+      "flatten"
+    ]
+  },
+  "form-buttons": {
+    "title": "Botones en formulario PDF – Enviar y borrar | AM PDF Editor",
+    "description": "Añade botones de enviar, restablecer, JavaScript, ir a página, enlace web y selector de imagen a un formulario PDF interactivo. Prueba gratuita de 7 días.",
+    "h1": "Añadir botones a un formulario PDF",
+    "intro": "Los botones convierten un formulario PDF estático en algo con lo que se puede interactuar. Añade un botón de enviar que manda las respuestas, un botón de restablecer para borrar el formulario, botones que saltan a una página o abren un sitio web, selectores de imagen para fotos o logotipos y botones que ejecutan acciones JavaScript personalizadas.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Elige un tipo de botón y su acción.",
+      "Define la etiqueta y la posición en la página.",
+      "Descarga el formulario con sus nuevos botones."
+    ],
+    "features": [
+      "Botones para enviar y restablecer el formulario",
+      "Botones para ir a una página o abrir un enlace web",
+      "Botones selectores de imagen para fotos o logotipos",
+      "Botones JavaScript para acciones personalizadas"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo añado un botón de enviar a un formulario PDF?",
+        "a": "Sube el formulario, añade un botón Enviar, indica adónde deben enviarse los datos y colócalo en la página."
+      },
+      {
+        "q": "¿Puede un botón borrar el formulario?",
+        "a": "Sí. Añade un botón Restablecer para vaciar todos los campos."
+      },
+      {
+        "q": "¿Puedo añadir un botón que abra un sitio web?",
+        "a": "Sí. Usa un botón de enlace web e introduce la dirección."
+      }
+    ],
+    "keywords": [
+      "añadir botón a formulario pdf",
+      "botón enviar pdf",
+      "botón restablecer pdf",
+      "botón en formulario pdf"
+    ],
+    "related": [
+      "fill-form",
+      "field-formats",
+      "form-calculations",
+      "javascript-manager"
+    ]
+  },
+  "field-formats": {
+    "title": "Formato de campos PDF – Fechas y máscaras | AM PDF Editor",
+    "description": "Da formato de número, moneda, porcentaje, fecha, hora, teléfono o código postal a campos de formulario PDF, o usa una máscara propia. Prueba gratuita 7 días.",
+    "h1": "Definir formatos y máscaras de campos de formulario",
+    "intro": "Los campos de texto libre provocan respuestas desordenadas. Esta herramienta define el formato de un campo de formulario PDF para que los valores se introduzcan y muestren de forma coherente: números, moneda, porcentajes, fechas, horas, teléfonos, códigos postales y números de la seguridad social de EE. UU. (SSN), o una máscara personalizada. Menos errores significa menos tiempo corrigiendo formularios.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Selecciona los campos a los que quieres dar formato.",
+      "Elige un formato o introduce una máscara personalizada.",
+      "Descarga el formulario actualizado."
+    ],
+    "features": [
+      "Formatos de número, moneda y porcentaje",
+      "Formatos de fecha y hora",
+      "Formatos especiales de teléfono, código postal y SSN",
+      "Máscaras personalizadas con tus propios patrones"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo doy formato de fecha a un campo PDF?",
+        "a": "Sube el formulario, selecciona el campo, elige el formato de fecha que quieras y aplícalo."
+      },
+      {
+        "q": "¿Puedo hacer que un campo muestre moneda?",
+        "a": "Sí. Elige el formato de moneda para mostrar los valores con símbolo de moneda y decimales."
+      },
+      {
+        "q": "¿Qué es una máscara personalizada?",
+        "a": "Un patrón que limita lo que se puede escribir, por ejemplo un número fijo de dígitos para un número de identificación."
+      }
+    ],
+    "keywords": [
+      "formato de campo formulario pdf",
+      "campo de fecha pdf",
+      "campo de moneda pdf",
+      "máscara de entrada campo pdf"
+    ],
+    "related": [
+      "form-calculations",
+      "fill-form",
+      "form-field-appearance",
+      "auto-detect-fields"
+    ]
+  },
+  "form-calculations": {
+    "title": "Cálculos en formularios PDF – Sumar campos | AM PDF Editor",
+    "description": "Calcula campos de formularios PDF automáticamente con suma, producto, promedio, mínimo, máximo o fórmula propia, y valida rangos. Prueba gratuita disponible.",
+    "h1": "Añadir cálculos a campos de formularios PDF",
+    "intro": "Los formularios de pedido, las notas de gastos y los presupuestos necesitan totales que se calculen solos. Esta herramienta hace que un campo obtenga su valor de otros campos mediante suma, producto, promedio, mínimo, máximo o una fórmula que tú escribes. También puedes definir rangos de validación para impedir valores imposibles.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Elige el campo que debe mostrar el resultado.",
+      "Selecciona los campos de origen y el cálculo o la fórmula.",
+      "Descarga el formulario con cálculos."
+    ],
+    "features": [
+      "Suma, producto, promedio, mínimo y máximo",
+      "Fórmulas personalizadas con varios campos",
+      "Validación de rangos de valores",
+      "Funciona en visores de PDF estándar compatibles con scripts de formulario"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo sumo campos en un formulario PDF?",
+        "a": "Elige el campo del total, selecciona los campos que quieres sumar y elige Suma. El total se actualiza mientras se escribe."
+      },
+      {
+        "q": "¿Puedo usar mi propia fórmula?",
+        "a": "Sí. Introduce una fórmula que combine otros campos, por ejemplo cantidad por precio."
+      },
+      {
+        "q": "¿Puedo impedir que se introduzcan valores incorrectos?",
+        "a": "Sí. Define un mínimo y un máximo para que se rechacen los valores fuera de rango."
+      }
+    ],
+    "keywords": [
+      "cálculos en formulario pdf",
+      "sumar campos formulario pdf",
+      "campo calculado pdf",
+      "fórmula en formulario pdf"
+    ],
+    "related": [
+      "field-formats",
+      "form-buttons",
+      "fill-form",
+      "form-tab-order"
+    ]
+  },
+  "form-tab-order": {
+    "title": "Orden de tabulación de formulario PDF | AM PDF Editor",
+    "description": "Define el orden de tabulación de un formulario PDF por filas, columnas, estructura o lista propia, para que Tab recorra los campos con lógica. Prueba de 7 días.",
+    "h1": "Definir el orden de tabulación de un formulario PDF",
+    "intro": "Nada frustra más a quien rellena un formulario que una tecla Tab que salta por toda la página. Esta herramienta define el orden en que se recorren los campos: fila por fila, columna por columna, siguiendo la estructura del documento o en un orden personalizado. También ayuda a quienes usan teclado o lector de pantalla.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Elige filas, columnas, estructura o un orden personalizado.",
+      "Aplica los cambios y descarga el formulario."
+    ],
+    "features": [
+      "Ordena los campos por filas o columnas",
+      "Sigue la estructura del documento",
+      "Orden de campos personalizado a partir de una lista",
+      "Mejor experiencia con teclado y lector de pantalla"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo cambio el orden de tabulación de un formulario PDF?",
+        "a": "Sube el formulario, elige un método de ordenación o enumera los campos en orden y aplica los cambios."
+      },
+      {
+        "q": "¿Por qué la tecla Tab salta de un lado a otro en mi formulario?",
+        "a": "Los campos se crearon en un orden distinto al que aparecen. Ordenarlos por filas suele solucionarlo."
+      },
+      {
+        "q": "¿El orden de tabulación afecta a la accesibilidad?",
+        "a": "Sí. Un orden lógico ayuda a las personas que usan teclado o lector de pantalla."
+      }
+    ],
+    "keywords": [
+      "orden de tabulación pdf",
+      "cambiar orden de tabulación formulario pdf",
+      "ordenar campos formulario pdf"
+    ],
+    "related": [
+      "form-arrange",
+      "fill-form",
+      "accessibility",
+      "form-field-appearance"
+    ]
+  },
+  "form-arrange": {
+    "title": "Alinear y distribuir campos de formulario | AM PDF Editor",
+    "description": "Alinea campos de formulario PDF, espácialos de forma uniforme o iguala su tamaño en un paso para un formulario impecable. Plan Pro: prueba gratuita de 7 días.",
+    "h1": "Alinear y distribuir campos de formulario",
+    "intro": "Un formulario con campos ligeramente desalineados parece poco profesional. Esta herramienta alinea los campos seleccionados de un formulario PDF por un borde o por el centro, los distribuye con espaciado uniforme o les da el mismo ancho y alto. Es la forma más rápida de ordenar un formulario rellenable después de añadir o detectar campos.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Selecciona los campos que quieres ordenar.",
+      "Elige alinear, distribuir o igualar tamaño.",
+      "Descarga el formulario ordenado."
+    ],
+    "features": [
+      "Alinea campos a la izquierda, derecha, arriba, abajo o al centro",
+      "Distribuye los campos con espaciado uniforme",
+      "Iguala ancho y alto entre campos",
+      "Ideal tras detectar campos automáticamente"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo alineo los campos de un formulario PDF?",
+        "a": "Sube el formulario, selecciona los campos, elige una alineación y aplícala."
+      },
+      {
+        "q": "¿Puedo dar el mismo tamaño a varios campos?",
+        "a": "Sí. Usa igualar tamaño para que los campos tengan el mismo ancho, alto o ambos."
+      },
+      {
+        "q": "¿Qué plan incluye esta función?",
+        "a": "La organización de campos forma parte del plan Pro, con prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "alinear campos formulario pdf",
+      "distribuir campos pdf",
+      "cambiar tamaño campos formulario pdf"
+    ],
+    "related": [
+      "form-duplicate-field",
+      "form-field-appearance",
+      "auto-detect-fields",
+      "fill-form"
+    ]
+  },
+  "form-duplicate-field": {
+    "title": "Duplicar campos de formulario PDF en páginas | AM PDF Editor",
+    "description": "Duplica un campo de formulario PDF en otras páginas o repítelo hacia abajo o a lo ancho, con sus formatos y scripts. Crea filas de tabla y formularios rápido.",
+    "h1": "Duplicar campos de formulario",
+    "intro": "¿Creas un formulario con veinte filas idénticas o la misma casilla de iniciales en cada página? Crea un campo y cópialo en otras páginas o repítelo hacia abajo o a lo ancho de la página. Cada copia conserva los formatos y scripts del original, así que tablas, partidas y casillas de iniciales por página se crean en segundos.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Elige el campo que quieres duplicar.",
+      "Elige las páginas de destino o repítelo hacia abajo o a lo ancho.",
+      "Descarga el formulario con los nuevos campos."
+    ],
+    "features": [
+      "Copia un campo en las páginas seleccionadas",
+      "Repite un campo hacia abajo o a lo ancho de la página",
+      "Conserva formatos, cálculos y scripts",
+      "Plan Pro, con prueba gratuita de 7 días"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo copio un campo en todas las páginas de un PDF?",
+        "a": "Elige el campo y las páginas en las que quieres copiarlo y aplica los cambios. Cada página recibe una copia en la misma posición."
+      },
+      {
+        "q": "¿Puedo crear una tabla de campos?",
+        "a": "Sí. Repite un campo hacia abajo o a lo ancho de la página para crear filas y columnas."
+      },
+      {
+        "q": "¿Se conservan los formatos?",
+        "a": "Sí. Las copias mantienen los formatos y scripts del campo original."
+      }
+    ],
+    "keywords": [
+      "duplicar campo formulario pdf",
+      "copiar campo en todas las páginas pdf",
+      "repetir campo formulario pdf"
+    ],
+    "related": [
+      "form-arrange",
+      "field-formats",
+      "fill-form",
+      "form-field-appearance"
+    ]
+  },
+  "form-field-appearance": {
+    "title": "Cambiar el aspecto de campos PDF en bloque | AM PDF Editor",
+    "description": "Cambia tamaño de letra, colores, bordes, información sobre herramientas y campos obligatorios o de solo lectura en bloque en un PDF. Prueba gratuita de 7 días.",
+    "h1": "Cambiar el aspecto de los campos de formulario",
+    "intro": "Cambiar el estilo de los campos de uno en uno es lento. Esta herramienta actualiza muchos campos de un formulario PDF de una sola vez: tamaño de letra, colores de texto y fondo, bordes, información sobre herramientas y si son de solo lectura u obligatorios. Úsala para aplicar tu marca, destacar los campos obligatorios o bloquear los que ya rellenaste.",
+    "steps": [
+      "Sube tu formulario PDF.",
+      "Selecciona los campos que quieres cambiar.",
+      "Define tamaño de letra, colores, bordes, información sobre herramientas y opciones.",
+      "Descarga el formulario actualizado."
+    ],
+    "features": [
+      "Edita en bloque tamaño de letra y colores",
+      "Bordes e información sobre herramientas para muchos campos",
+      "Marca campos como de solo lectura u obligatorios",
+      "Cambia el estilo de todo el formulario a la vez"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo hago obligatorios los campos de un formulario PDF?",
+        "a": "Selecciona los campos, activa Obligatorio y descarga el formulario."
+      },
+      {
+        "q": "¿Puedo hacer que un campo sea de solo lectura?",
+        "a": "Sí. Activa Solo lectura para que el campo no se pueda modificar."
+      },
+      {
+        "q": "¿Puedo añadir información sobre herramientas a los campos?",
+        "a": "Sí. Añade un texto de ayuda que aparece cuando alguien pasa el cursor sobre el campo."
+      }
+    ],
+    "keywords": [
+      "propiedades de campos formulario pdf",
+      "campo obligatorio pdf",
+      "campo de solo lectura pdf",
+      "estilo de campos formulario pdf"
+    ],
+    "related": [
+      "form-arrange",
+      "field-formats",
+      "form-tab-order",
+      "fill-form"
+    ]
+  },
+  "export-form-data-pro": {
+    "title": "Exportar datos de formulario PDF – FDF y XFDF | AM PDF Editor",
+    "description": "Exporta los valores de un formulario PDF rellenado como FDF, XFDF, XML, CSV, JSON o texto tabulado, listos para otros sistemas. Prueba gratuita de 7 días.",
+    "h1": "Exportar datos de formulario como FDF, XFDF o XML",
+    "intro": "Lleva las respuestas de un formulario al sistema que las necesita. Esta herramienta guarda los valores de un formulario PDF rellenado en el formato que elijas: FDF y XFDF para flujos de trabajo PDF, XML para integraciones, CSV o texto delimitado por tabulaciones para hojas de cálculo, o JSON para desarrolladores. El formulario no se modifica.",
+    "steps": [
+      "Sube el formulario PDF rellenado.",
+      "Elige FDF, XFDF, XML, CSV, JSON o texto delimitado por tabulaciones.",
+      "Descarga el archivo de datos."
+    ],
+    "features": [
+      "Seis formatos de exportación, incluidos FDF y XFDF",
+      "XML para integraciones y CSV para hojas de cálculo",
+      "Exporta el nombre y el valor de cada campo",
+      "Importa después los mismos datos en otro formulario"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es un archivo FDF o XFDF?",
+        "a": "Son archivos estándar que contienen los datos de un formulario PDF sin las páginas. XFDF es la versión XML de FDF."
+      },
+      {
+        "q": "¿Puedo exportar un formulario PDF a Excel?",
+        "a": "Sí. Exporta como CSV o texto delimitado por tabulaciones y ábrelo en una hoja de cálculo."
+      },
+      {
+        "q": "¿Puedo volver a cargar los datos exportados en un formulario?",
+        "a": "Sí. Usa Importar datos de formulario para rellenar un formulario con el archivo exportado."
+      }
+    ],
+    "keywords": [
+      "exportar datos de formulario pdf",
+      "pdf a xfdf",
+      "formulario pdf a xml",
+      "exportar fdf"
+    ],
+    "related": [
+      "import-form-data-pro",
+      "form-data",
+      "form-responses",
+      "fill-form"
+    ]
+  },
+  "import-form-data-pro": {
+    "title": "Importar datos a formulario PDF – FDF y CSV | AM PDF Editor",
+    "description": "Rellena un formulario PDF automáticamente desde un archivo FDF, XFDF, XML, CSV, JSON o texto tabulado, sin escribir cada respuesta. Prueba gratuita de 7 días.",
+    "h1": "Importar datos a un formulario PDF",
+    "intro": "Rellena previamente un formulario PDF con datos que ya tienes en lugar de escribirlos. Sube el formulario y un archivo de datos en FDF, XFDF, XML, CSV, JSON o texto delimitado por tabulaciones, y los campos coincidentes se rellenan automáticamente. Es ideal para completar solicitudes, certificados y contratos a partir de una base de datos o una hoja de cálculo exportada.",
+    "steps": [
+      "Sube el formulario PDF.",
+      "Añade el archivo de datos (FDF, XFDF, XML, CSV, JSON o texto).",
+      "Haz clic en Importar y descarga el formulario rellenado."
+    ],
+    "features": [
+      "Rellena formularios desde seis formatos de datos",
+      "Asigna los valores a los campos por nombre",
+      "Ideal para rellenar desde hojas de cálculo",
+      "Funciona con datos exportados de otros formularios PDF"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo relleno un formulario PDF con datos de Excel?",
+        "a": "Guarda la hoja como CSV e impórtala aquí. Las columnas se asignan a los campos del formulario por nombre."
+      },
+      {
+        "q": "¿Puedo importar un archivo FDF?",
+        "a": "Sí. Se admiten archivos de datos de formulario FDF, XFDF y XML."
+      },
+      {
+        "q": "¿Qué pasa si los nombres de los campos no coinciden?",
+        "a": "Solo se rellenan los campos cuyos nombres coinciden con los datos; cambia el nombre de las columnas o claves para que coincidan con el formulario."
+      }
+    ],
+    "keywords": [
+      "importar datos a formulario pdf",
+      "rellenar pdf desde csv",
+      "importar fdf",
+      "rellenar formulario pdf automáticamente"
+    ],
+    "related": [
+      "export-form-data-pro",
+      "fill-form",
+      "generate-document",
+      "form-data"
+    ]
+  },
+  "reader-enable": {
+    "title": "Guardar formularios PDF en Adobe Reader | AM PDF Editor",
+    "description": "Permite rellenar y guardar un formulario PDF en Adobe Reader y otros visores: quita derechos de uso obsoletos y crea apariencias. Prueba gratuita de 7 días.",
+    "h1": "Permitir guardar formularios en lectores de PDF",
+    "intro": "Algunos formularios PDF no se pueden guardar en lectores gratuitos o muestran campos vacíos en ciertos visores. A menudo la causa son derechos de uso obsoletos o apariencias de campo que faltan. Esta herramienta elimina los derechos de uso obsoletos y crea las apariencias que faltan, para que se pueda rellenar y guardar el formulario en Adobe Reader y otros visores.",
+    "steps": [
+      "Sube el formulario PDF.",
+      "Haz clic en Aplicar.",
+      "Descarga el formulario y compártelo."
+    ],
+    "features": [
+      "Elimina derechos de uso obsoletos que impiden guardar",
+      "Crea las apariencias de campo que faltan",
+      "Funciona en los visores de PDF más comunes",
+      "Mantiene intactos los campos y sus valores"
+    ],
+    "faq": [
+      {
+        "q": "¿Por qué no puedo guardar mi formulario PDF rellenado en Adobe Reader?",
+        "a": "El formulario puede tener derechos de uso obsoletos o campos dañados. Esta herramienta normalmente permite volver a guardarlo."
+      },
+      {
+        "q": "¿Por qué los campos aparecen vacíos en algunos visores?",
+        "a": "Puede que a los campos les falten flujos de apariencia. Esta herramienta los genera para que los valores se vean en todas partes."
+      },
+      {
+        "q": "¿Cambia los campos de mi formulario?",
+        "a": "No. Los campos y los valores siguen igual; solo se corrigen los derechos y las apariencias."
+      }
+    ],
+    "keywords": [
+      "guardar formulario pdf en adobe reader",
+      "no puedo guardar formulario pdf",
+      "habilitar guardado pdf reader",
+      "reparar pdf rellenable"
+    ],
+    "related": [
+      "fill-form",
+      "repair",
+      "flatten",
+      "form-field-appearance"
+    ]
+  },
+  "form-distribution": {
+    "title": "Distribuir formularios PDF y recibir respuestas | AM PDF Editor",
+    "description": "Envía por correo un formulario PDF rellenable, recopila las respuestas en línea y controla quién ha contestado. Únelas en una hoja de cálculo. Prueba de 7 días.",
+    "h1": "Distribuir un formulario y recopilar respuestas",
+    "intro": "Envía un formulario PDF rellenable a una lista de personas y reúne sus respuestas en un solo lugar. Los destinatarios reciben el formulario por correo electrónico y lo envían en línea, mientras tú ves quién ha respondido y quién no. Es ideal para encuestas, inscripciones, formularios de personal y recogida de datos.",
+    "steps": [
+      "Sube tu formulario PDF rellenable.",
+      "Introduce las direcciones de correo de los destinatarios.",
+      "Envía el formulario.",
+      "Sigue las respuestas y recopílalas."
+    ],
+    "features": [
+      "Envía un formulario por correo a muchos destinatarios",
+      "Envío de respuestas en línea",
+      "Controla quién ha respondido y quién no",
+      "Combina las respuestas con Unir respuestas de formularios"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo envío un formulario PDF a muchas personas?",
+        "a": "Sube el formulario, introduce las direcciones de correo de los destinatarios y envíalo. Sus respuestas se recopilan en línea."
+      },
+      {
+        "q": "¿Puedo ver quién ha rellenado el formulario?",
+        "a": "Sí. El seguimiento muestra quién ha respondido."
+      },
+      {
+        "q": "¿Qué plan incluye la distribución de formularios?",
+        "a": "La distribución de formularios forma parte del plan Pro, con prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "distribuir formulario pdf",
+      "recopilar respuestas formulario pdf",
+      "enviar formulario pdf rellenable",
+      "seguimiento de formularios pdf"
+    ],
+    "related": [
+      "form-responses",
+      "fill-form",
+      "esign-webforms",
+      "auto-detect-fields"
+    ]
+  },
+  "layers": {
+    "title": "Capas PDF – Mostrar, ocultar o acoplar | AM PDF Editor",
+    "description": "Lista, muestra, oculta o acopla las capas de un PDF (contenido opcional), o importa un PDF o imagen como capa nueva. Útil en planos CAD y mapas. Prueba 7 días.",
+    "h1": "Gestionar capas de un PDF",
+    "intro": "Los PDF con capas creados con herramientas CAD, SIG o de diseño muestran u ocultan contenido según las capas activas. Esta herramienta lista las capas de un PDF, las muestra u oculta todas, acopla el documento para conservar solo el contenido visible o importa otro PDF o una imagen como capa nueva, en páginas nuevas o existentes.",
+    "steps": [
+      "Sube el PDF con capas.",
+      "Elige una acción: listar, mostrar, ocultar, acoplar o importar.",
+      "Si hace falta, define opciones de importación como el nombre y la posición de la capa.",
+      "Descarga el resultado."
+    ],
+    "features": [
+      "Lista todas las capas de contenido opcional",
+      "Muestra u oculta todas las capas a la vez",
+      "Acopla para conservar solo las capas visibles",
+      "Importa un PDF o una imagen como capa nueva"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo elimino las capas ocultas de un PDF?",
+        "a": "Elige «Acoplar: conservar solo las capas visibles». El contenido oculto se elimina de forma permanente junto con la estructura de capas."
+      },
+      {
+        "q": "¿Puedo añadir una capa nueva a un PDF?",
+        "a": "Sí. Importa un PDF o una imagen como capa y elige su nombre, páginas y posición."
+      },
+      {
+        "q": "¿Qué plan incluye las capas?",
+        "a": "Las herramientas de capas forman parte del plan Pro, que puedes probar con la prueba gratuita de 7 días."
+      }
+    ],
+    "keywords": [
+      "capas pdf",
+      "acoplar capas pdf",
+      "ocultar capas en pdf",
+      "añadir capa a pdf"
+    ],
+    "related": [
+      "flatten",
+      "flatten-transparency",
+      "background",
+      "watermark"
+    ]
+  },
+  "embed-media": {
+    "title": "Insertar video o audio en PDF – MP4 y MP3 | AM PDF Editor",
+    "description": "Inserta un archivo MP4, MOV, WebM, MP3, M4A o WAV en una página PDF con imagen de póster y opciones de reproducción. Crea PDF interactivos. Prueba de 7 días.",
+    "h1": "Añadir video o sonido a un PDF",
+    "intro": "Da vida a materiales de formación, demostraciones de producto y presentaciones con video o audio dentro del propio PDF. Sube un archivo MP4, MOV, WebM, MP3, M4A o WAV, elige la página y la posición, una imagen de póster y cuándo se reproduce, si se repite en bucle y si se muestran los controles.",
+    "steps": [
+      "Sube el PDF.",
+      "Añade el archivo de video o audio.",
+      "Elige la página, la posición, el póster y las opciones de reproducción.",
+      "Descarga el PDF con el contenido multimedia incrustado."
+    ],
+    "features": [
+      "Compatible con MP4, MOV, WebM, MP3, M4A y WAV",
+      "Póster a partir de un fotograma o de tu propia imagen",
+      "Reproducción automática, bucle, controles, volumen y ventana flotante",
+      "El contenido multimedia va dentro del PDF"
+    ],
+    "faq": [
+      {
+        "q": "¿Se puede poner un video en un PDF?",
+        "a": "Sí. Sube el video, elige dónde colocarlo y descarga un PDF con el video incrustado."
+      },
+      {
+        "q": "¿El video se reproducirá en cualquier visor de PDF?",
+        "a": "Depende del visor. Los lectores de escritorio compatibles con multimedia reproducen el contenido incrustado; muchos visores de navegador no."
+      },
+      {
+        "q": "¿Incrustar un video hace el PDF más grande?",
+        "a": "Sí, el archivo aumenta en el tamaño del contenido multimedia. Usa Añadir multimedia en streaming para que el PDF siga siendo ligero."
+      }
+    ],
+    "keywords": [
+      "insertar video en pdf",
+      "poner video en pdf",
+      "añadir audio a pdf",
+      "pdf interactivo con video"
+    ],
+    "related": [
+      "link-media",
+      "media-settings",
+      "media-poster",
+      "list-media"
+    ]
+  },
+  "link-media": {
+    "title": "Añadir video o audio en streaming a un PDF | AM PDF Editor",
+    "description": "Añade a un PDF video o audio que se reproduce desde una dirección web, para que el archivo siga ligero. Define póster y reproducción. Prueba gratuita de 7 días.",
+    "h1": "Añadir multimedia en streaming a un PDF",
+    "intro": "¿Quieres un video en tu PDF sin un archivo enorme? Enlaza contenido alojado en internet en lugar de incrustarlo. El PDF muestra un póster en la página y reproduce el video o el audio desde la dirección web, de modo que el documento sigue siendo lo bastante ligero para enviarlo por correo sin renunciar a contenido enriquecido.",
+    "steps": [
+      "Sube el PDF.",
+      "Introduce la dirección web del video o el audio.",
+      "Elige la página, la posición, el póster y las opciones de reproducción.",
+      "Descarga el PDF."
+    ],
+    "features": [
+      "Reproduce multimedia en streaming desde una URL",
+      "Mantiene pequeño el tamaño del PDF",
+      "Imagen de póster y opciones de reproducción",
+      "Coloca el contenido en cualquier página"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo añado un video a un PDF sin aumentar su tamaño?",
+        "a": "Enlaza la dirección web del video. El PDF solo guarda el enlace y una imagen de póster."
+      },
+      {
+        "q": "¿El contenido en streaming necesita conexión a internet?",
+        "a": "Sí. El lector debe estar en línea y su visor debe admitir multimedia."
+      },
+      {
+        "q": "¿Puedo incrustar el archivo en su lugar?",
+        "a": "Sí. Usa Añadir video o sonido para incrustar el contenido dentro del PDF."
+      }
+    ],
+    "keywords": [
+      "video en streaming en pdf",
+      "enlazar video en pdf",
+      "url de video en pdf",
+      "video online en pdf"
+    ],
+    "related": [
+      "embed-media",
+      "media-settings",
+      "media-poster",
+      "compress"
+    ]
+  },
+  "list-media": {
+    "title": "Listar video y audio de un PDF – Informe | AM PDF Editor",
+    "description": "Consulta cada anotación de video, sonido, RichMedia y Screen de un PDF con archivo, tamaño, tipo y reproducción. Audita tus PDF. Prueba gratuita de 7 días.",
+    "h1": "Listar el contenido multimedia de un PDF",
+    "intro": "Descubre exactamente qué contenido multimedia tiene un PDF antes de editarlo, comprimirlo o publicarlo. Esta herramienta lista cada anotación de video, sonido, RichMedia y Screen, con la página, el archivo incrustado, el tamaño, el tipo y las opciones de reproducción. Ayuda a explicar archivos grandes y a planificar cambios.",
+    "steps": [
+      "Sube el PDF.",
+      "Genera el informe de multimedia.",
+      "Revisa cada elemento y su configuración."
+    ],
+    "features": [
+      "Encuentra anotaciones de video, sonido, RichMedia y Screen",
+      "Muestra nombre, tamaño y tipo de archivo",
+      "Muestra las opciones de reproducción",
+      "Solo lectura: el PDF no se modifica"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo sé si un PDF contiene video?",
+        "a": "Súbelo aquí y verás cada anotación multimedia con su página y los datos del archivo."
+      },
+      {
+        "q": "¿Por qué mi PDF es tan grande?",
+        "a": "El video y el audio incrustados son una causa habitual. El informe muestra el tamaño de cada archivo multimedia."
+      },
+      {
+        "q": "¿Puedo eliminar el contenido multimedia después de listarlo?",
+        "a": "Sí. Usa Eliminar multimedia para borrar las anotaciones multimedia y sus archivos."
+      }
+    ],
+    "keywords": [
+      "listar multimedia en pdf",
+      "buscar video en pdf",
+      "informe multimedia pdf"
+    ],
+    "related": [
+      "extract-media",
+      "remove-media",
+      "media-settings",
+      "space-audit"
+    ]
+  },
+  "extract-media": {
+    "title": "Extraer video o audio de un PDF | AM PDF Editor",
+    "description": "Extrae el archivo de video o audio incrustado en una anotación multimedia de un PDF y guárdalo byte a byte, tal como se incrustó. Prueba gratuita de 7 días.",
+    "h1": "Extraer video o audio de un PDF",
+    "intro": "¿Necesitas el video o el clip de sonido original de un PDF? Esta herramienta guarda el archivo multimedia incrustado en una anotación, byte a byte, para que obtengas exactamente lo que se insertó. Usa primero Listar multimedia para ver qué contenido tiene el PDF y luego extrae el que quieras.",
+    "steps": [
+      "Sube el PDF.",
+      "Selecciona la anotación multimedia que quieres extraer.",
+      "Descarga el archivo de video o audio original."
+    ],
+    "features": [
+      "Guarda los archivos de video y audio incrustados",
+      "Copia byte a byte del original",
+      "No modifica el PDF",
+      "Se complementa con Listar multimedia"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo saco un video de un PDF?",
+        "a": "Sube el PDF, elige el elemento multimedia y descarga el archivo incrustado."
+      },
+      {
+        "q": "¿Se reduce la calidad?",
+        "a": "No. El archivo se extrae exactamente como se incrustó."
+      },
+      {
+        "q": "¿Puedo extraer contenido en streaming?",
+        "a": "No. El contenido en streaming no se guarda dentro del PDF; solo se guarda su dirección web."
+      }
+    ],
+    "keywords": [
+      "extraer video de pdf",
+      "extraer audio de pdf",
+      "guardar multimedia incrustado pdf"
+    ],
+    "related": [
+      "list-media",
+      "remove-media",
+      "extract-attachment",
+      "embed-media"
+    ]
+  },
+  "media-settings": {
+    "title": "Ajustes de video en PDF – Autoplay y bucle | AM PDF Editor",
+    "description": "Cambia cómo se reproduce el video o sonido de un PDF: inicio, parada, controles, bucle, volumen, ventana flotante, recortes y capítulos. Prueba gratuita 7 días.",
+    "h1": "Cambiar la configuración de reproducción",
+    "intro": "Ajusta cómo se comportan el video y el audio en un PDF sin volver a incrustarlos. Elige si el contenido empieza al hacer clic, al abrir la página o cuando se hace visible, cuándo se detiene, si se muestran los controles, si se repite en bucle, el volumen, el tamaño de la ventana flotante, los puntos de recorte y los capítulos.",
+    "steps": [
+      "Sube el PDF con contenido multimedia.",
+      "Selecciona el elemento multimedia.",
+      "Ajusta inicio, parada, controles, bucle, volumen y más.",
+      "Descarga el PDF actualizado."
+    ],
+    "features": [
+      "Reproducción al hacer clic, al abrir la página o al ser visible",
+      "Controles, bucle y volumen",
+      "Tamaño de la ventana flotante",
+      "Recorte de inicio y fin, y capítulos"
+    ],
+    "faq": [
+      {
+        "q": "¿Un video en PDF puede reproducirse automáticamente?",
+        "a": "Sí. Configúralo para que empiece al abrir la página o cuando se haga visible. Que se reproduzca solo depende del visor."
+      },
+      {
+        "q": "¿Puedo repetir un video en bucle en un PDF?",
+        "a": "Sí. Activa Bucle en las opciones de reproducción."
+      },
+      {
+        "q": "¿Puedo reproducir solo una parte del video?",
+        "a": "Sí. Define puntos de recorte de inicio y fin."
+      }
+    ],
+    "keywords": [
+      "reproducción automática video pdf",
+      "configuración de video pdf",
+      "video en bucle pdf",
+      "reproducción multimedia pdf"
+    ],
+    "related": [
+      "embed-media",
+      "media-poster",
+      "list-media",
+      "link-media"
+    ]
+  },
+  "media-poster": {
+    "title": "Cambiar la imagen de póster de un video PDF | AM PDF Editor",
+    "description": "Sustituye la imagen de póster que se ve antes de reproducir un video o sonido en un PDF: un fotograma, un botón de play o tu imagen. Prueba gratuita de 7 días.",
+    "h1": "Cambiar el póster multimedia de un PDF",
+    "intro": "El póster es la imagen fija que ven los lectores en la página antes de que se reproduzca un video o un sonido. Un fotograma en blanco o aleatorio da sensación de trabajo inacabado. Esta herramienta lo sustituye por un fotograma del video en el momento que elijas, un marcador con botón de reproducción o tu propia imagen, como una miniatura con tu marca.",
+    "steps": [
+      "Sube el PDF con contenido multimedia.",
+      "Elige el elemento multimedia.",
+      "Elige un fotograma del video, un marcador o tu propia imagen.",
+      "Descarga el PDF actualizado."
+    ],
+    "features": [
+      "Usa un fotograma del video en el momento elegido",
+      "Opción de marcador con botón de reproducción",
+      "Sube tu propia imagen de póster",
+      "El contenido multimedia no cambia"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es un póster multimedia?",
+        "a": "Es la imagen que se muestra en la página en lugar del video o el audio hasta que se reproduce."
+      },
+      {
+        "q": "¿Puedo usar mi propia miniatura?",
+        "a": "Sí. Sube una imagen para usarla como póster."
+      },
+      {
+        "q": "¿Esto modifica el video?",
+        "a": "No. Solo se sustituye la imagen de póster."
+      }
+    ],
+    "keywords": [
+      "póster de video pdf",
+      "cambiar miniatura de video pdf",
+      "imagen de póster multimedia pdf"
+    ],
+    "related": [
+      "media-settings",
+      "embed-media",
+      "list-media",
+      "link-media"
+    ]
+  },
+  "remove-media": {
+    "title": "Quitar video y audio de un PDF – Reducir tamaño | AM PDF Editor",
+    "description": "Elimina de un PDF las anotaciones de video y sonido y los archivos multimedia incrustados, sin tocar nada más. Aligera PDF pesados. Prueba gratuita de 7 días.",
+    "h1": "Eliminar contenido multimedia de un PDF",
+    "intro": "El video y el audio incrustados pueden hacer que un PDF sea demasiado grande para enviarlo por correo, y muchos visores ni siquiera pueden reproducirlos. Esta herramienta elimina las anotaciones de video y sonido junto con los archivos multimedia que incrustan, y deja el texto, las imágenes y el resto del contenido del PDF exactamente como estaban.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige el contenido multimedia que quieres eliminar o elimínalo todo.",
+      "Descarga el PDF más ligero."
+    ],
+    "features": [
+      "Elimina las anotaciones multimedia y sus archivos",
+      "Puede reducir mucho el tamaño del archivo",
+      "No toca el resto del contenido",
+      "Se complementa con Listar multimedia"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo quito un video de un PDF?",
+        "a": "Sube el PDF y elimina las anotaciones multimedia. Los archivos de video también se borran."
+      },
+      {
+        "q": "¿Eliminar el contenido multimedia hará mi PDF más pequeño?",
+        "a": "Normalmente sí, y a menudo mucho, porque los archivos de video son grandes."
+      },
+      {
+        "q": "¿Se elimina algo más?",
+        "a": "No. Solo se borran las anotaciones de video y sonido y sus archivos."
+      }
+    ],
+    "keywords": [
+      "quitar video de pdf",
+      "eliminar audio de pdf",
+      "eliminar multimedia pdf"
+    ],
+    "related": [
+      "list-media",
+      "compress",
+      "extract-media",
+      "remove-attachments"
+    ]
+  },
+  "page-labels": {
+    "title": "Etiquetas de página PDF – Números romanos | AM PDF Editor",
+    "description": "Define etiquetas de página en un PDF para mostrar i, ii, iii al inicio, A-1 en anexos, prefijos y reinicios, igual que en la versión impresa. Prueba de 7 días.",
+    "h1": "Definir etiquetas de página en un PDF",
+    "intro": "Las etiquetas de página controlan los números de página que muestra un visor de PDF, para que coincidan con los números impresos en la página. Usa números romanos para las páginas preliminares y reinicia en 1, añade prefijos como «A-» para los anexos o define rangos personalizados. También puedes eliminar todas las etiquetas.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige páginas preliminares en romanos, rangos personalizados o eliminar etiquetas.",
+      "Introduce los rangos, estilos y prefijos.",
+      "Descarga el PDF."
+    ],
+    "features": [
+      "Números romanos para las páginas preliminares y luego 1, 2, 3",
+      "Rangos personalizados con estilos, prefijos y reinicios",
+      "Elimina todas las etiquetas de página",
+      "No cambia el contenido impreso de las páginas"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué son las etiquetas de página de un PDF?",
+        "a": "Son los números de página que aparecen en el cuadro de página y las miniaturas del visor, y pueden diferir del orden físico de las páginas."
+      },
+      {
+        "q": "¿Cómo hago que el número de página del PDF coincida con el impreso?",
+        "a": "Define un rango para que las etiquetas empiecen en el número correcto, por ejemplo romanos para el prólogo y 1 desde el primer capítulo."
+      },
+      {
+        "q": "¿Las etiquetas de página añaden números a la página?",
+        "a": "No. Para imprimir números en las páginas, usa Añadir números de página."
+      }
+    ],
+    "keywords": [
+      "etiquetas de página pdf",
+      "números romanos en páginas pdf",
+      "cambiar numeración de páginas pdf",
+      "numeración lógica pdf"
+    ],
+    "related": [
+      "page-numbers",
+      "bookmarks",
+      "named-destinations",
+      "header-footer"
+    ]
+  },
+  "named-destinations": {
+    "title": "Destinos con nombre en PDF – Añadir y renombrar | AM PDF Editor",
+    "description": "Añade, renombra o elimina destinos con nombre de un PDF a los que saltan enlaces y marcadores, define vista y zoom y halla los no usados. Prueba de 7 días.",
+    "h1": "Gestionar destinos con nombre",
+    "intro": "Los destinos con nombre son puntos de salto etiquetados dentro de un PDF a los que pueden apuntar enlaces, marcadores y URL como archivo.pdf#intro. Esta herramienta los añade o actualiza con la página, la vista y el zoom, los renombra actualizando los enlaces y marcadores que los usan, elimina los que ya no necesitas y te ayuda a encontrar los que no se usan.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige añadir, renombrar o eliminar.",
+      "Introduce el nombre, la página, la vista y el zoom.",
+      "Descarga el PDF actualizado."
+    ],
+    "features": [
+      "Añade destinos con página, vista y zoom",
+      "Renómbralos y actualiza los enlaces que los usan",
+      "Elimina los destinos que ya no necesitas",
+      "Encuentra destinos sin usar"
+    ],
+    "faq": [
+      {
+        "q": "¿Qué es un destino con nombre en un PDF?",
+        "a": "Un punto con nombre del documento, como «intro», al que pueden saltar enlaces y marcadores incluso si las páginas cambian de lugar."
+      },
+      {
+        "q": "¿Puedo enlazar a un destino desde un sitio web?",
+        "a": "Sí. Muchos visores abren archivo.pdf#nombre directamente en ese destino."
+      },
+      {
+        "q": "¿Cambiar el nombre romperá mis enlaces?",
+        "a": "No. Los enlaces y marcadores que usan el nombre anterior también se actualizan."
+      }
+    ],
+    "keywords": [
+      "destinos con nombre pdf",
+      "enlazar a una sección de un pdf",
+      "enlace ancla pdf"
+    ],
+    "related": [
+      "bookmarks",
+      "auto-link",
+      "page-labels",
+      "edit"
+    ]
+  },
+  "auto-link": {
+    "title": "Convertir URL en enlaces en un PDF | AM PDF Editor",
+    "description": "Haz clicables automáticamente las direcciones web y de correo de un PDF. Elige páginas, subrayado y color de los enlaces. Prueba gratuita de 7 días.",
+    "h1": "Hacer clicables las URL de un PDF",
+    "intro": "Los PDF exportados desde algunas aplicaciones muestran las direcciones web como texto sin formato en el que no se puede hacer clic. Esta herramienta encuentra las direcciones web y de correo en el texto y las convierte en enlaces que funcionan, en todas las páginas o en las que elijas. Puedes subrayar los nuevos enlaces, elegir un color y cómo se resaltan al hacer clic.",
+    "steps": [
+      "Sube el PDF.",
+      "Elige las páginas y si quieres enlazar URL, correos o ambos.",
+      "Elige subrayado, color y resaltado al hacer clic.",
+      "Descarga el PDF con enlaces clicables."
+    ],
+    "features": [
+      "Detecta direcciones http, https, ftp y www",
+      "Convierte las direcciones de correo en enlaces mailto",
+      "Subrayado opcional en el color que elijas",
+      "Aplícalo a todas las páginas o a las seleccionadas"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo hago que los enlaces de un PDF sean clicables?",
+        "a": "Sube el PDF y ejecuta Enlace automático. Las direcciones web y de correo del texto se convierten en enlaces clicables."
+      },
+      {
+        "q": "¿Funciona con PDF escaneados?",
+        "a": "Solo si el PDF tiene texto real. Aplica primero OCR a los documentos escaneados."
+      },
+      {
+        "q": "¿Puedo añadir un enlace manualmente a cualquier texto?",
+        "a": "Sí. Usa Editar PDF para añadir un enlace a cualquier zona de una página."
+      }
+    ],
+    "keywords": [
+      "hacer enlaces clicables en pdf",
+      "añadir hipervínculos a pdf",
+      "insertar enlace en pdf",
+      "correo clicable en pdf"
+    ],
+    "related": [
+      "edit",
+      "named-destinations",
+      "ocr",
+      "bookmarks"
+    ]
+  },
+  "stamp-library": {
+    "title": "Sellos para PDF – Aprobado, Firme aquí y más | AM PDF Editor",
+    "description": "Añade sellos Aprobado, Confidencial, Firme aquí, dinámicos con nombre y fecha o propios a un PDF. Elige, haz clic y arrastra para ajustar. Prueba de 7 días.",
+    "h1": "Biblioteca de sellos para PDF",
+    "intro": "Elige entre una biblioteca completa de sellos: los estándar, como Aprobado, Borrador, Final, Confidencial, Pagado y Anulado; flechas de Firme aquí e Iniciales aquí; y sellos dinámicos que muestran tu nombre, la fecha y la hora. Haz clic para colocarlos, arrástralos para ajustarlos y mantenlos como comentarios movibles o intégralos en la página.",
+    "steps": [
+      "Abre el PDF en la biblioteca de sellos.",
+      "Elige un sello estándar, de Firme aquí, dinámico o personalizado.",
+      "Haz clic en la página para colocarlo y arrástralo para ajustarlo.",
+      "Descarga el PDF sellado."
+    ],
+    "features": [
+      "Sellos empresariales estándar, de Aprobado a Anulado",
+      "Flechas de Firme aquí, Iniciales aquí y Testigo",
+      "Sellos dinámicos con nombre, fecha y hora",
+      "Tus propios sellos, organizados en categorías"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo añado un sello de Firme aquí a un PDF?",
+        "a": "Elige un sello de Firme aquí, la dirección de la flecha y haz clic en el lugar de la página donde debe firmar la persona."
+      },
+      {
+        "q": "¿Qué es un sello dinámico?",
+        "a": "Rellena automáticamente tu nombre, cargo, organización, fecha y hora al colocarlo."
+      },
+      {
+        "q": "¿Se pueden mover los sellos después?",
+        "a": "Sí, si los mantienes como comentarios. Usa Acoplar sellos para hacerlos permanentes."
+      }
+    ],
+    "keywords": [
+      "sello pdf",
+      "sello firme aquí pdf",
+      "sello confidencial pdf",
+      "sello de fecha dinámico pdf",
+      "sello aprobado"
+    ],
+    "related": [
+      "stamp-custom",
+      "stamp-flatten",
+      "stamp",
+      "sign"
+    ]
+  },
+  "stamp-custom": {
+    "title": "Crear sello PDF personalizado con logo o sello | AM PDF Editor",
+    "description": "Crea un sello PDF personalizado con tu logotipo, el sello escaneado de tu empresa o una página PDF. Recorta márgenes, quita el fondo blanco y reutilízalo.",
+    "h1": "Crear un sello personalizado",
+    "intro": "Convierte el sello de tu empresa, tu bloque de firma o tu logotipo en un sello PDF reutilizable. Sube una imagen o una página PDF, recorta los márgenes vacíos, haz transparente el fondo blanco y guárdalo en una categoría de tu biblioteca de sellos. A partir de entonces podrás colocarlo en cualquier documento con un par de clics.",
+    "steps": [
+      "Sube una imagen o un PDF.",
+      "Ponle nombre al sello y elige una categoría.",
+      "Recorta los márgenes y haz transparente el fondo blanco.",
+      "Guárdalo y colócalo desde la biblioteca de sellos."
+    ],
+    "features": [
+      "Crea sellos a partir de imágenes o páginas PDF",
+      "Recorte automático de márgenes",
+      "Fondo transparente a partir del blanco",
+      "Organiza los sellos en categorías"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo creo un sello a partir del sello de mi empresa?",
+        "a": "Escanea o fotografía el sello, súbelo, activa el fondo transparente y guárdalo como sello."
+      },
+      {
+        "q": "¿Puedo usar un PDF como sello?",
+        "a": "Sí. Sube el PDF y elige la página que quieres usar."
+      },
+      {
+        "q": "¿Dónde aparecen mis sellos personalizados?",
+        "a": "Se guardan en la categoría que elijas de la biblioteca de sellos."
+      }
+    ],
+    "keywords": [
+      "crear sello personalizado pdf",
+      "sello de empresa pdf",
+      "sello con logotipo pdf",
+      "sello pdf personalizado"
+    ],
+    "related": [
+      "stamp-library",
+      "stamp-flatten",
+      "sign",
+      "watermark"
+    ]
+  },
+  "stamp-flatten": {
+    "title": "Acoplar sellos en PDF – Hacerlos permanentes | AM PDF Editor",
+    "description": "Acopla los sellos de comentario a la página del PDF para que no se puedan mover ni borrar. Acopla todos los sellos o solo los que elijas. Prueba de 7 días.",
+    "h1": "Acoplar sellos en un PDF",
+    "intro": "Cualquiera con un editor de PDF puede mover o borrar los sellos añadidos como comentarios. Al acoplarlos se integran en el contenido de la página y pasan a formar parte permanente del documento. Acopla todos los sellos de las páginas seleccionadas, o solo algunos, antes de archivar o enviar el archivo.",
+    "steps": [
+      "Sube el PDF sellado.",
+      "Elige las páginas y, si quieres, sellos concretos.",
+      "Haz clic en Acoplar y descarga el PDF."
+    ],
+    "features": [
+      "Convierte los sellos de comentario en contenido permanente",
+      "Acopla todos los sellos o solo los seleccionados",
+      "Elige qué páginas procesar",
+      "Los demás comentarios siguen siendo editables"
+    ],
+    "faq": [
+      {
+        "q": "¿Por qué acoplar los sellos?",
+        "a": "Los sellos acoplados no se pueden mover ni borrar, así que una marca de APROBADO o PAGADO permanece en el documento."
+      },
+      {
+        "q": "¿Puedo acoplar un solo sello?",
+        "a": "Sí. Introduce los números de objeto de los sellos que quieres acoplar, o déjalo vacío para acoplarlos todos."
+      },
+      {
+        "q": "¿Cómo acoplo todo en un PDF?",
+        "a": "Usa Acoplar PDF para acoplar a la vez campos de formulario y anotaciones."
+      }
+    ],
+    "keywords": [
+      "acoplar sellos pdf",
+      "hacer sello permanente pdf",
+      "aplanar sello pdf"
+    ],
+    "related": [
+      "stamp-library",
+      "stamp-custom",
+      "flatten",
+      "stamp"
+    ]
+  },
+  "find-replace": {
+    "title": "Buscar y reemplazar texto en PDF online | AM PDF Editor",
+    "description": "Busca y reemplaza texto en un PDF conservando fuente, tamaño y color originales. Mayúsculas, palabras completas o regex, en todo el PDF. Prueba de 7 días.",
+    "h1": "Buscar y reemplazar texto en un PDF",
+    "intro": "Cambia un nombre, un precio o una fecha en todo un PDF sin editar cada página a mano. Escribe el texto que buscas y su sustituto, y la herramienta cambia cada coincidencia conservando la fuente, el tamaño y el color originales. Las opciones de mayúsculas, palabras completas y expresiones regulares te dan un control preciso, y puedes borrar texto dejando vacío el reemplazo.",
+    "steps": [
+      "Sube tu PDF.",
+      "Escribe el texto que buscas y el texto de reemplazo.",
+      "Define opciones como mayúsculas, palabras completas y páginas.",
+      "Haz clic en Reemplazar y descarga el PDF."
+    ],
+    "features": [
+      "Conserva la fuente, el tamaño y el color originales",
+      "Distingue mayúsculas, palabras completas o expresiones regulares",
+      "Reduce los reemplazos más largos para que quepan",
+      "Limita a un rango de páginas o a un número de reemplazos"
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo reemplazar texto en un PDF?",
+        "a": "Sí. Escribe la palabra o frase y su reemplazo, y cada coincidencia se cambia en el PDF."
+      },
+      {
+        "q": "¿Se mantendrá la misma fuente?",
+        "a": "La herramienta usa la tipografía incrustada o una copia instalada de la misma familia, con el tamaño y el color originales."
+      },
+      {
+        "q": "¿Puedo borrar palabras de un PDF?",
+        "a": "Sí. Deja vacío el reemplazo para eliminar todas las coincidencias."
+      },
+      {
+        "q": "¿Funciona con PDF escaneados?",
+        "a": "Solo con PDF que tienen texto real. Aplica primero OCR a los documentos escaneados."
+      }
+    ],
+    "keywords": [
+      "buscar y reemplazar en pdf",
+      "reemplazar texto en pdf",
+      "cambiar texto de un pdf",
+      "sustituir palabras en pdf"
+    ],
+    "related": [
+      "find",
+      "edit",
+      "spell-check",
+      "redact",
+      "fonts"
+    ]
+  },
+  "find": {
+    "title": "Buscar texto en PDF gratis – Encontrar palabras | AM PDF Editor",
+    "description": "Busca palabras, frases o expresiones regulares en un PDF y ve cada coincidencia con su página y posición. Gratis, rápido y sin instalar. Se borra en 24 h.",
+    "h1": "Buscar texto en un PDF",
+    "intro": "Localiza cada mención de una palabra, frase o patrón en un PDF largo. Escribe lo que buscas y obtén una lista de todas las coincidencias con la página y la posición de cada una. Las opciones de mayúsculas, palabras completas y expresiones regulares ayudan con nombres, números de factura y códigos. Esta herramienta de búsqueda es gratis.",
+    "steps": [
+      "Sube tu PDF.",
+      "Escribe una palabra, frase o patrón.",
+      "Si hace falta, elige distinguir mayúsculas, palabras completas o regex.",
+      "Consulta cada coincidencia con su página y posición."
+    ],
+    "features": [
+      "Lista cada coincidencia con página y posición",
+      "Distingue mayúsculas, palabras completas o expresiones regulares",
+      "Busca en todas las páginas o en un rango",
+      "Gratis, sin marca de agua y sin registro para probarlo"
+    ],
+    "faq": [
+      {
+        "q": "¿Cómo busco una palabra en un PDF?",
+        "a": "Sube el PDF, escribe la palabra y lanza la búsqueda. Cada coincidencia aparece con su página."
+      },
+      {
+        "q": "¿Buscar en PDF es gratis?",
+        "a": "Sí. Buscar texto está incluido en el plan Free."
+      },
+      {
+        "q": "¿Puedo buscar con patrones?",
+        "a": "Sí. Activa las expresiones regulares para buscar patrones como fechas o números de identificación."
+      },
+      {
+        "q": "¿Por qué no encuentra resultados en mi PDF escaneado?",
+        "a": "Las páginas escaneadas son imágenes. Aplica primero OCR para que el texto se pueda buscar."
+      }
+    ],
+    "keywords": [
+      "buscar en pdf",
+      "buscar texto en pdf",
+      "buscar palabra en pdf",
+      "búsqueda de texto pdf"
+    ],
+    "related": [
+      "find-replace",
+      "ocr",
+      "word-count",
+      "redact"
+    ]
+  },
+  "spell-check": {
+    "title": "Corrector ortográfico de PDF online | AM PDF Editor",
+    "description": "Revisa la ortografía de un PDF online en 12 idiomas con correcciones sugeridas para cada error. Ignora nombres y palabras en mayúsculas. Prueba de 7 días.",
+    "h1": "Revisar la ortografía de un PDF",
+    "intro": "Detecta las erratas de un PDF antes de enviarlo. Esta herramienta revisa cada palabra del documento y lista las mal escritas con correcciones sugeridas. Admite inglés, español, francés, alemán, italiano, portugués, neerlandés, ruso, árabe, persa, letón y euskera, y puedes ignorar nombres de productos, personas, lugares y palabras en mayúsculas.",
+    "steps": [
+      "Sube tu PDF.",
+      "Elige el idioma y las páginas.",
+      "Añade palabras que ignorar, como nombres.",
+      "Revisa las palabras mal escritas y las sugerencias."
+    ],
+    "features": [
+      "Revisión ortográfica en 12 idiomas",
+      "Correcciones sugeridas para cada error",
+      "Lista de palabras ignoradas, mayúsculas y nombres propios",
+      "Corrige los errores en el propio PDF con Corregir ortografía"
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo revisar la ortografía de un PDF?",
+        "a": "Sí. Súbelo, elige el idioma y obtén una lista de palabras mal escritas con sugerencias."
+      },
+      {
+        "q": "¿Qué idiomas se admiten?",
+        "a": "Inglés, español, francés, alemán, italiano, portugués, neerlandés, ruso, árabe, persa, letón y euskera."
+      },
+      {
+        "q": "¿Puedo corregir los errores automáticamente?",
+        "a": "Sí. Usa Corregir ortografía para aplicar las correcciones en el PDF respetando la fuente original."
+      }
+    ],
+    "keywords": [
+      "corrector ortográfico pdf",
+      "revisar ortografía pdf",
+      "corregir faltas de ortografía en pdf",
+      "revisar texto pdf"
+    ],
+    "related": [
+      "spell-check-fix",
+      "find-replace",
+      "find",
+      "ai-rewrite"
+    ]
+  },
+  "spell-check-fix": {
+    "title": "Corregir ortografía en PDF – Erratas en el sitio | AM PDF Editor",
+    "description": "Corrige las faltas de ortografía directamente en un PDF. Las correcciones respetan la fuente, el tamaño y el color originales del texto. Prueba de 7 días.",
+    "h1": "Corregir faltas de ortografía en un PDF",
+    "intro": "¿Has encontrado erratas con el corrector ortográfico? Corrígelas directamente en el PDF en lugar de volver al archivo de origen. Elige las correcciones que quieres aplicar y cada palabra se sustituye en su lugar, con la misma fuente, tamaño y color del texto original, para que el documento parezca que nunca tuvo errores.",
+    "steps": [
+      "Sube tu PDF.",
+      "Introduce o confirma las correcciones que quieres aplicar.",
+      "Haz clic en Corregir y descarga el PDF corregido."
+    ],
+    "features": [
+      "Corrige palabras directamente en el PDF",
+      "Respeta la fuente, el tamaño y el color originales",
+      "Aplica solo las correcciones que elijas",
+      "No necesitas el archivo de Word original"
+    ],
+    "faq": [
+      {
+        "q": "¿Puedo corregir una errata en un PDF sin el archivo original?",
+        "a": "Sí. Aplica la corrección aquí y la palabra se sustituye en el propio PDF."
+      },
+      {
+        "q": "¿Se verá diferente la palabra corregida?",
+        "a": "Usa la misma fuente, tamaño y color que la palabra original."
+      },
+      {
+        "q": "¿Cómo encuentro primero los errores?",
+        "a": "Ejecuta el corrector ortográfico para obtener una lista de palabras mal escritas y sugerencias."
+      }
+    ],
+    "keywords": [
+      "corregir ortografía en pdf",
+      "corregir errata en pdf",
+      "corrección ortográfica pdf"
+    ],
+    "related": [
+      "spell-check",
+      "find-replace",
+      "edit",
+      "fonts"
+    ]
+  }
+}

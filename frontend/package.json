@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/prerender.mjs",
+    "seo:check": "node scripts/seo-check.mjs",
+    "og:images": "python scripts/og_images.py",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -18,10 +18,14 @@
  * <LanguageProvider> (mounted once in Layout) writes `lang` and `dir` on <html>; Arabic switches
  * the whole page to right-to-left and the layout mirrors through Tailwind's logical utilities
  * (ms-/me-/ps-/pe-/start-/end-).
+ *
+ * A language prefix in the URL (`/ar/tools/merge`, see lib/langPath) wins over the stored
+ * preference for as long as the address carries it, without overwriting that preference.
  */
 import { createElement, Fragment, useEffect, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { en, type MessageKey } from './locales/en'
+import { urlLang } from './langPath'
 
 export type { MessageKey }
 export type Lang = 'en' | 'ar' | 'es' | 'fr' | 'de' | 'pt'
@@ -73,10 +77,19 @@ function resolve(pref: LangPref): Lang {
 
 interface LangState {
   pref: LangPref
+  /** Language forced by the URL prefix (`/ar/...`), else null. */
+  urlLang: Lang | null
   lang: Lang
   /** False while the current language's dictionary chunk is still loading. */
   ready: boolean
   setPref: (p: LangPref) => void
+  /** Called by the router root whenever the URL's language prefix changes. */
+  setUrlLang: (l: Lang | null) => void
+}
+
+/** The language to show: the URL prefix if any, else the preference. */
+function effective(s: Pick<LangState, 'pref' | 'urlLang'>): Lang {
+  return s.urlLang ?? resolve(s.pref)
 }
 
 const pending = new Map<Lang, Promise<void>>()
@@ -109,15 +122,17 @@ function activate(lang: Lang, extra: Partial<LangState> = {}) {
   // shows English rather than staying blank.
   void loadDict(lang).then(() => {
     // A later choice wins over a slow chunk.
-    if (resolve(useLang.getState().pref) === lang) useLang.setState({ lang, ready: true })
+    if (effective(useLang.getState()) === lang) useLang.setState({ lang, ready: true })
   })
 }
 
 export const useLang = create<LangState>()(() => {
   const pref = readPref()
-  const lang = resolve(pref)
+  const fromUrl = urlLang()
+  const lang = fromUrl ?? resolve(pref)
   return {
     pref,
+    urlLang: fromUrl,
     lang,
     ready: !!DICTS[lang],
     setPref: (p) => {
@@ -126,7 +141,11 @@ export const useLang = create<LangState>()(() => {
       } catch {
         /* storage unavailable: the choice lasts for this page only */
       }
-      activate(resolve(p), { pref: p })
+      activate(effective({ pref: p, urlLang: useLang.getState().urlLang }), { pref: p })
+    },
+    setUrlLang: (l) => {
+      if (l === useLang.getState().urlLang) return
+      activate(effective({ pref: useLang.getState().pref, urlLang: l }), { urlLang: l })
     },
   }
 })
@@ -204,7 +223,7 @@ export function LanguageProvider({ children }: { children?: ReactNode }) {
   }, [lang])
   useEffect(() => {
     if (pref !== 'auto') return
-    const onChange = () => activate(detectLanguage())
+    const onChange = () => activate(effective(useLang.getState()))
     window.addEventListener('languagechange', onChange)
     return () => window.removeEventListener('languagechange', onChange)
   }, [pref])

@@ -5,7 +5,6 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="AM PDF Editor — every PDF tool in one self-hosted app: edit, convert, merge, compress, OCR, sign, protect, compare." />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0f" />
@@ -15,7 +14,19 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="AM PDF" />
-    <title>AM PDF Editor</title>
+    <!-- seo:start - defaults for the SPA shell; scripts/prerender.mjs replaces this block on every
+         prerendered page (title, description, canonical, hreflang, Open Graph, JSON-LD). -->
+    <title>Free Online PDF Editor – All PDF Tools | AM PDF Editor</title>
+    <meta name="description" content="Merge, split, compress and organize PDFs online for free, plus pro tools to edit, convert, sign and OCR. No watermark; files auto-delete after 24 hours." />
+    <meta property="og:site_name" content="AM PDF Editor" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Free Online PDF Editor – All PDF Tools in One Place" />
+    <meta property="og:description" content="Merge, split, compress, convert, edit and sign PDFs in your browser or on the desktop. No watermark." />
+    <meta property="og:image" content="/og/default.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- seo:end -->
     <!-- PWA: register the service worker (public/sw.js) in production builds only. Skipped in the Vite
          dev server and inside the Electron desktop app; dev unregisters any stale worker. -->
     <script>
