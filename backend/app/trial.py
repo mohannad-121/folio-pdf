@@ -51,7 +51,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from . import plans
 from .config import settings
 from .db import iso, session_scope, utcnow
-from .models.trial import TrialFile, TrialFileHash, TrialGrant
+from .models.trial import TrialFile, TrialFileHash, TrialGrant, TrialSecret
 from .storage import StoredFile, add_new_file_hook, store
 
 log = logging.getLogger("folio.trial")
@@ -94,24 +94,53 @@ def _key() -> bytes:
         return configured.encode()
     with _secret_lock:
         if _secret_cache is None:
-            path = settings.data_dir / ".trial_secret"
-            try:
-                value = path.read_text(encoding="utf-8").strip()
-            except OSError:
-                value = ""
-            if len(value) < 32:
-                value = secrets.token_hex(32)
-                try:
-                    path.write_text(value, encoding="utf-8")
-                except OSError as e:
-                    log.warning("Could not save the trial secret to %s: %s", path, e)
-            log.warning(
-                "FOLIO_TRIAL_SECRET is not set: using a generated key kept in %s. Set FOLIO_TRIAL_SECRET on hosts "
-                "without a persistent disk, or every restart resets the free-trial limits.",
-                path,
-            )
+            value = _stored_secret()
+            if value is None:
+                value = _file_secret()
+                log.warning(
+                    "FOLIO_TRIAL_SECRET is not set and the database could not hold a generated key: using %s. "
+                    "Set FOLIO_TRIAL_SECRET, or every restart resets the free-trial limits.",
+                    settings.data_dir / ".trial_secret",
+                )
             _secret_cache = value.encode()
         return _secret_cache
+
+
+def _stored_secret() -> str | None:
+    """The generated key, kept in the database so restarts (and server disks being wiped) keep it."""
+    from sqlalchemy.exc import IntegrityError  # noqa: PLC0415
+
+    try:
+        with session_scope() as s:
+            row = s.get(TrialSecret, "trial")
+            if row is not None and len(row.value) >= 32:
+                return row.value
+        try:
+            with session_scope() as s:
+                s.add(TrialSecret(name="trial", value=secrets.token_hex(32)))
+        except IntegrityError:
+            pass  # another worker stored one first
+        with session_scope() as s:
+            row = s.get(TrialSecret, "trial")
+            return row.value if row is not None else None
+    except Exception:  # noqa: BLE001 - fall back to the file
+        log.warning("trial: could not read or store the trial key in the database", exc_info=True)
+        return None
+
+
+def _file_secret() -> str:
+    path = settings.data_dir / ".trial_secret"
+    try:
+        value = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        value = ""
+    if len(value) < 32:
+        value = secrets.token_hex(32)
+        try:
+            path.write_text(value, encoding="utf-8")
+        except OSError as e:
+            log.warning("Could not save the trial secret to %s: %s", path, e)
+    return value
 
 
 def _hash(kind: str, value: str) -> str:

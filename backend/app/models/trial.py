@@ -64,3 +64,17 @@ class TrialFileHash(Base):
     grant_id: Mapped[str] = mapped_column(String(36), ForeignKey("trial_grants.id", ondelete="CASCADE"), index=True)
     sha256: Mapped[str] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class TrialSecret(Base):
+    """The generated trial key when FOLIO_TRIAL_SECRET is not set.
+
+    Kept in the database (not on the server's disk), so a restart on a host without a persistent
+    disk keeps recognising devices that already used their trial.
+    """
+
+    __tablename__ = "trial_secrets"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    value: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
