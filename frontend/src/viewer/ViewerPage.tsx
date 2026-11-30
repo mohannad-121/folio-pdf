@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { AlertTriangle, CheckCircle2, CloudDownload, FileUp, Globe, Info, Library, Lock, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CloudDownload, Combine, FileUp, Globe, Info, Library, Lock, X, XCircle } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -25,6 +25,7 @@ import PropertiesPanel from './components/PropertiesPanel'
 import { checkDocumentSecurity, PolicyBlockedScreen, protectedSource, ProtectedViewBanner, ReadOnlyBanner, type DocumentSecurity } from './components/ProtectedViewBanner'
 import ReadAloud from './components/ReadAloud'
 import RedactSearchDialog from './components/RedactSearchDialog'
+import RecentPlacePanel from './components/RecentPlacePanel'
 import ReflowView from './components/ReflowView'
 import Sidebar from './components/Sidebar'
 import ShortcutsDialog from './components/ShortcutsDialog'
@@ -168,7 +169,10 @@ export default function ViewerPage() {
   const wakeLock = useShell((s) => s.comfort.wakeLock)
   const anyDirty = useShell((s) => s.tabs.some((t) => t.dirty))
   const [dragOver, setDragOver] = useState(false)
-  const { openFiles } = useOpenDocuments()
+  const { openFiles, combineFiles } = useOpenDocuments()
+  // While two or more files are dragged in: which half of the window the pointer is over.
+  const [dragMany, setDragMany] = useState(false)
+  const [combineSide, setCombineSide] = useState(false)
   const tabActions = useTabActions()
 
   // Tab shortcuts work in every state of the viewer (loading, load error, empty page).
@@ -296,7 +300,9 @@ export default function ViewerPage() {
     if (e.defaultPrevented && files.length) return
     e.preventDefault()
     if (files.length) {
-      void openFiles(files).catch(() => undefined)
+      const combine = files.length >= 2 && combineSide
+      setDragMany(false)
+      void (combine ? combineFiles(files) : openFiles(files)).catch(() => undefined)
       return
     }
     const url = droppedUrl(e.dataTransfer)
@@ -317,9 +323,19 @@ export default function ViewerPage() {
         e.preventDefault()
         e.dataTransfer.dropEffect = 'copy'
         if (!dragOver) setDragOver(true)
+        const many = Array.from(e.dataTransfer.items).filter((it) => it.kind === 'file').length >= 2
+        if (many !== dragMany) setDragMany(many)
+        const rect = e.currentTarget.getBoundingClientRect()
+        const rtl = document.documentElement.dir === 'rtl'
+        const pastMiddle = e.clientX > rect.left + rect.width / 2
+        const side = rtl ? !pastMiddle : pastMiddle
+        if (side !== combineSide) setCombineSide(side)
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false)
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setDragOver(false)
+          setDragMany(false)
+        }
       }}
       onDrop={onDrop}
     >
@@ -330,11 +346,32 @@ export default function ViewerPage() {
       <TrustManagerHost />
       <Toasts />
       <TooltipHost />
-      {dragOver && (
+      {dragOver && !dragMany && (
         <div className="pointer-events-none absolute inset-2 z-[80] grid place-items-center rounded-2xl border-2 border-dashed border-brand-500 bg-brand-50/80 text-sm font-medium text-brand-800 backdrop-blur-sm dark:bg-brand-950/70 dark:text-brand-100">
           <span className="flex items-center gap-2">
             <FileUp size={18} /> {tr('viewer.viewerPage.dropToOpenInA')}
           </span>
+        </div>
+      )}
+      {dragOver && dragMany && (
+        <div className="pointer-events-none absolute inset-2 z-[80] grid grid-cols-2 gap-2 text-sm font-medium">
+          {[false, true].map((combine) => (
+            <div
+              key={String(combine)}
+              className={clsx(
+                'grid place-items-center rounded-2xl border-2 border-dashed backdrop-blur-sm transition',
+                combineSide === combine
+                  ? 'border-brand-500 bg-brand-100/90 text-brand-900 dark:bg-brand-900/80 dark:text-white'
+                  : 'border-neutral-300 bg-white/70 text-neutral-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-400',
+              )}
+            >
+              <span className="flex flex-col items-center gap-2 px-4 text-center">
+                {combine ? <Combine size={28} /> : <FileUp size={28} />}
+                <span className="text-base">{combine ? d('combine.drop', 'Combine into one PDF') : d('combine.openEach', 'Open each in its own tab')}</span>
+                {combine && <span className="text-xs font-normal opacity-80">{d('combine.order', 'Pages follow the order the files were dragged in')}</span>}
+              </span>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -358,7 +395,7 @@ function OpenDropzone() {
     },
     [openFiles],
   )
-  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, multiple: true, noClick: true })
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({ onDrop, accept: { 'application/pdf': ['.pdf'] }, multiple: true, noClick: true, noDrag: true })
   return (
     <div {...getRootProps()} className={clsx('flex h-full flex-col items-center justify-center p-8 transition', isDragActive && 'bg-brand-50 dark:bg-brand-950/30')}>
       <input {...getInputProps({ id: 'v-open-input-empty' })} />
@@ -809,11 +846,12 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       {dialog === 'readaloud' && <ReadAloud onClose={() => useViewer.getState().setDialog(null)} />}
       <SecurityBanners fileId={fileId} security={security} />
       {!presenting && <TrialBanner className="mx-3 my-2" />}
-      {dirty > 0 && <UnsavedBanner count={dirty} onSave={() => void save()} saving={saving} />}
       <div className="relative flex min-h-0 flex-1">
         {/* Left: the tools panel (open whenever a document is open). The quick-tool strip that used
             to sit beside it duplicated the toolbar, so the page gets that width instead. */}
         {!presenting && <ToolsPanel />}
+        {/* Sign / Stamp tools: recent signatures or stamps to drag onto a page (renders nothing otherwise). */}
+        {!presenting && <RecentPlacePanel />}
         {/* Pages keep left-to-right geometry even when the interface is right-to-left. */}
         <div className="relative min-w-0 flex-1" dir="ltr">
           {center}
@@ -960,30 +998,6 @@ function OriginChip() {
       </Link>
       <button type="button" aria-label={t('common.dismiss')} onClick={() => useViewer.getState().setOrigin(null)} className="grid size-5 place-items-center rounded-full text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-white">
         <X size={12} />
-      </button>
-    </div>
-  )
-}
-
-function UnsavedBanner({ count, onSave, saving }: { count: number; onSave: () => void; saving: boolean }) {
-  const tr = useT()
-  return (
-    <div className="flex h-8 items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-      <AlertTriangle size={14} />
-      <span>
-        {tr('viewer.viewerPage.countUnsavedChangeValue', { count, value: count === 1 ? '' : 's' })}
-      </span>
-      <button type="button" onClick={onSave} disabled={saving} className="rounded bg-amber-600 px-2 py-0.5 font-medium text-white hover:bg-amber-700 disabled:opacity-50">
-        {saving ? tr('viewer.viewerPage.saving') : tr('viewer.viewerPage.saveNow')}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          if (window.confirm(tr('viewer.viewerPage.discardAllPendingChanges'))) useViewer.getState().clearEdits()
-        }}
-        className="rounded px-2 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900/40"
-      >
-        {tr('viewer.viewerPage.discard')}
       </button>
     </div>
   )

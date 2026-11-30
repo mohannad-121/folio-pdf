@@ -4,13 +4,14 @@
  */
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { uploadFiles, type FileOut } from '../../lib/api'
+import { runTool, uploadFiles, type FileOut } from '../../lib/api'
 import { handleGatingError } from '../../lib/upgrade'
 import { useRecentFiles } from '../../tools/store'
 import { normaliseUrlInput, openFromUrl } from '../api'
 import { useShell } from '../shell'
 import { useViewer } from '../store'
 import { useT } from '../../lib/i18n'
+import { d } from '../../lib/drafts/store'
 
 export function isPdfFile(f: { name: string; type: string }): boolean {
   return f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
@@ -76,5 +77,33 @@ export function useOpenDocuments() {
     [navigate, t],
   )
 
-  return { openFiles, openUrl, busy, progress }
+  /** Upload local PDFs, merge them in the given order and open the combined PDF in a tab. */
+  const combineFiles = useCallback(
+    async (files: File[]): Promise<void> => {
+      const pdfs = files.filter(isPdfFile)
+      if (pdfs.length < 2) return openFiles(files)
+      setBusy(true)
+      setProgress(0)
+      const notify = useViewer.getState().notify
+      notify('info', d('combine.working', 'Combining {n} PDFs…', { n: pdfs.length }))
+      try {
+        const outs = await uploadFiles(pdfs, setProgress)
+        const r = await runTool('/api/organize/merge', { file_ids: outs.map((o) => o.file_id) })
+        const out = r.outputs[0]
+        if (!out) throw new Error('The merge returned no file')
+        useRecentFiles.getState().add(out, 'upload')
+        useShell.getState().openTab(out.file_id, { title: d('combine.title', 'Combined PDF') })
+        navigate(`/view/${out.file_id}`)
+        useViewer.getState().notify('success', d('combine.done', 'Combined {n} PDFs into one', { n: pdfs.length }))
+      } catch (e) {
+        if (!handleGatingError(e)) useViewer.getState().notify('error', `${d('combine.failed', 'Could not combine the files')}: ${(e as Error).message}`)
+        throw e
+      } finally {
+        setBusy(false)
+      }
+    },
+    [navigate, openFiles],
+  )
+
+  return { openFiles, combineFiles, openUrl, busy, progress }
 }

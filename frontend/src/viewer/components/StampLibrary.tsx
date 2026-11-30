@@ -13,6 +13,7 @@ import { apiFetch, getJson, postJson, sendJson } from '../../lib/api'
 import { useT, translate } from '../../lib/i18n'
 import type { StampPick } from '../designTypes'
 import { errorText } from '../docSwap'
+import { rememberStamp } from '../recentStamps'
 import { useViewer } from '../store'
 import { PopoverButton } from './Popover'
 import { inputCls } from './ui'
@@ -116,7 +117,7 @@ function thumbnail(id: string): Promise<{ url: string; aspect: number }> {
   return p
 }
 
-function Thumb({ id, alt, className }: { id: string; alt: string; className?: string }) {
+export function Thumb({ id, alt, className }: { id: string; alt: string; className?: string }) {
   const [src, setSrc] = useState<string | null>(thumbs.get(id)?.url ?? null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -154,6 +155,7 @@ export default function StampLibraryRow({ textControls }: { textControls: React.
     }
     const p: StampPick = { id: x.id, label: x.label, dynamic: x.dynamic, custom: x.custom, aspect }
     s.setStampPick(p)
+    rememberStamp(p)
     close()
   }
 

@@ -22,6 +22,7 @@ import { MeasureShape } from './MeasureLayer'
 import { placeLibraryStamp } from '../stampActions'
 import { rememberSignatureSize, signatureSize } from '../signatureSize'
 import { useT } from '../../lib/i18n'
+import { PLACE_EVENT, type PlaceDetail } from '../placeDrop'
 
 // Mode layers, loaded on first use (they are only needed while their tool is active).
 const PathEditLayer = lazy(() => import('./PathEditLayer'))
@@ -290,6 +291,30 @@ export default function OverlayLayer({ page, geom, cssW, cssH }: Props) {
     const rect = clampRect(geom, roundRect([pdfP[0] - w / 2, pdfP[1] - h / 2, pdfP[0] + w / 2, pdfP[1] + h / 2]))
     s.addOp({ type: 'stamp', page, rect, text, ...(subtext ? { subtext } : {}), color: st.color, opacity: st.opacity, rotate: st.rotate })
   }
+
+  // Drop from the Recent panel: the item is already armed; place it where it was dropped, through
+  // the same code as a click (signature size memory, undo and save behave identically).
+  const placeDropped = (d: PlaceDetail) => {
+    const s = useViewer.getState()
+    if (s.editingOpId) s.setEditingOpId(null)
+    const r = ref.current!.getBoundingClientRect()
+    let p: PointT = [d.clientX - r.left, d.clientY - r.top]
+    if (!d.free) p = snap.point(p)
+    p = [Math.max(0, Math.min(cssW, p[0])), Math.max(0, Math.min(cssH, p[1]))]
+    if (s.mode === 'sign') placeSignature(cssToPdf(geom, p))
+    else if (s.mode === 'stamp') placeStamp(cssToPdf(geom, p))
+  }
+  const placeDroppedRef = useRef(placeDropped)
+  useEffect(() => {
+    placeDroppedRef.current = placeDropped
+  })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const on = (e: Event) => placeDroppedRef.current((e as CustomEvent<PlaceDetail>).detail)
+    el.addEventListener(PLACE_EVENT, on)
+    return () => el.removeEventListener(PLACE_EVENT, on)
+  }, [])
 
   const onBackgroundClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget && !capture) useViewer.getState().select(null)

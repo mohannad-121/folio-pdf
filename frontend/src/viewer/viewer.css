@@ -70,6 +70,8 @@
   user-select: none;
 }
 .v-page canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Page under a signature / stamp dragged from the Recent panel */
+.v-page.v-drop-target { box-shadow: 0 0 0 3px var(--color-brand-500), 0 8px 24px -12px rgba(0, 0, 0, 0.35); }
 .v-page.mode-markup { cursor: text; }
 .v-page.mode-draw { cursor: crosshair; }
 .v-page.mode-eraser { cursor: cell; }

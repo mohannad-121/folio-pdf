@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SavedSignature } from '../types'
 
 const KEY = 'folio.signatures.v1'
+const MAX = 12
 
 function load(): SavedSignature[] {
   try {
@@ -14,12 +15,16 @@ function load(): SavedSignature[] {
   }
 }
 
+/** Every mounted hook in this tab (the dialog and the Recent panel stay in step). */
+const listeners = new Set<(list: SavedSignature[]) => void>()
+
 function save(list: SavedSignature[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(list))
   } catch {
     /* storage full or unavailable */
   }
+  listeners.forEach((f) => f(list))
 }
 
 /** Signatures saved in the browser (file ids live on the server). */
@@ -31,23 +36,19 @@ export function useLocalSignatures() {
       if (e.key === KEY) setSignatures(load())
     }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    listeners.add(setSignatures)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      listeners.delete(setSignatures)
+    }
   }, [])
 
   const add = useCallback((sig: SavedSignature) => {
-    setSignatures((prev) => {
-      const next = [sig, ...prev.filter((s) => s.id !== sig.id)].slice(0, 12)
-      save(next)
-      return next
-    })
+    save([sig, ...load().filter((s) => s.id !== sig.id)].slice(0, MAX))
   }, [])
 
   const remove = useCallback((id: string) => {
-    setSignatures((prev) => {
-      const next = prev.filter((s) => s.id !== id)
-      save(next)
-      return next
-    })
+    save(load().filter((s) => s.id !== id))
   }, [])
 
   return { signatures, add, remove }

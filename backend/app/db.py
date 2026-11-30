@@ -267,9 +267,37 @@ def init_db(url: str | None = None) -> Engine:
 
     _models.load_all()
     Base.metadata.create_all(_engine)
+    _add_missing_columns(_engine, schema)
     if schema:
         _harden_postgres_schema(_engine, schema)
     return _engine
+
+
+def _add_missing_columns(engine: Engine, schema: str | None) -> None:
+    """Add columns a model gained after its table was created (create_all only creates tables).
+
+    Each column is added as nullable, so existing rows stay valid; values come from the model's
+    Python-side defaults on new rows. Best effort per column: a failure is logged, not raised.
+    """
+    from sqlalchemy import inspect  # noqa: PLC0415
+
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        try:
+            have = {c["name"] for c in insp.get_columns(table.name, schema=schema or table.schema)}
+        except Exception:  # noqa: BLE001 - table missing or not inspectable
+            continue
+        for col in table.columns:
+            if col.name in have:
+                continue
+            ctype = col.type.compile(dialect=engine.dialect)
+            qualified = f'"{schema}"."{table.name}"' if schema else f'"{table.name}"'
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text(f'ALTER TABLE {qualified} ADD COLUMN "{col.name}" {ctype}'))
+                log.info("Added missing column %s.%s", table.name, col.name)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Could not add column %s.%s: %s", table.name, col.name, str(e).splitlines()[0])
 
 
 # Mirrors supabase/migrations/*_folio_schema.sql for databases created by create_all: RLS on with no

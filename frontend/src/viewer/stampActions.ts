@@ -3,6 +3,7 @@ import { postJson, type ToolResult } from '../lib/api'
 import { translate } from '../lib/i18n'
 import { clampRect, roundRect, type PageGeom } from './coords'
 import { runServerChange } from './docSwap'
+import { rememberStamp } from './recentStamps'
 import { useViewer } from './store'
 import type { PointT } from './types'
 
@@ -11,6 +12,7 @@ export function placeLibraryStamp(page: number, p: PointT, geom: PageGeom): void
   const s = useViewer.getState()
   const pick = s.stampPick
   if (!pick) return
+  rememberStamp(pick)
   const w = Math.min(s.stamp.libWidth, geom.width)
   const h = w / Math.max(0.1, pick.aspect)
   const r = roundRect(clampRect(geom, [p[0] - w / 2, p[1] - h / 2, p[0] + w / 2, p[1] + h / 2]))
