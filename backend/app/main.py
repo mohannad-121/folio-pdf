@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
@@ -123,6 +124,10 @@ async def lifespan(app: FastAPI):
         _fonts.start_local_starter()
     except Exception:  # noqa: BLE001 - optional module; never blocks start-up
         pass
+    if settings.desktop_plans:  # desktop app: wake the hosted plan server before the user signs in
+        from . import desktop_plan
+
+        threading.Thread(target=desktop_plan.warm_up, name="plan-warm-up", daemon=True).start()
     yield
     task.cancel()
 

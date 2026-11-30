@@ -159,6 +159,7 @@ def hosted(accounts_on, monkeypatch, tmp_path):
     cache = tmp_path / "desktop-entitlement.json"
     monkeypatch.setattr(desktop_plan, "cache_path", lambda: cache)
     monkeypatch.setattr(desktop_plan, "_transport", httpx.MockTransport(fake))
+    monkeypatch.setattr(desktop_plan, "warm_up", lambda: None)  # start-up wake-up ping is not under test
     desktop_plan.reset()
     fake.cache = cache
     yield fake
@@ -374,3 +375,24 @@ def test_no_entitlement_url_keeps_self_hosted_behaviour(client):
 def test_no_entitlement_url_keeps_hosted_behaviour(bclient):
     m = signup(bclient)
     assert "desktop" not in m and m["accounts_enabled"] is True and m["user"]["created_at"]
+
+
+def test_warm_up_pings_health(monkeypatch):
+    seen = []
+    monkeypatch.setattr(settings, "entitlement_url", "https://hosted.test")
+    def record(request):
+        seen.append(request.url.path)
+        return httpx.Response(200)
+
+    monkeypatch.setattr(desktop_plan, "_transport", httpx.MockTransport(record))
+    desktop_plan.warm_up()
+    assert seen == ["/api/health"]
+
+
+def test_warm_up_ignores_errors(monkeypatch):
+    def boom(request):
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(settings, "entitlement_url", "https://hosted.test")
+    monkeypatch.setattr(desktop_plan, "_transport", httpx.MockTransport(boom))
+    desktop_plan.warm_up()  # must not raise

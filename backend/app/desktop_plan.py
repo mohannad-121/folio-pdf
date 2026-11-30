@@ -59,8 +59,10 @@ ALGORITHM = "EdDSA"
 ISSUER = "am-pdf-editor"
 AUDIENCE = "am-pdf-editor-desktop"
 CACHE_FILE = "desktop-entitlement.json"
-FETCH_TIMEOUT_SECONDS = 8.0
-RETRY_AFTER_FAILURE_SECONDS = 60  # offline: don't retry the hosted server on every request
+# The hosted API may be asleep (free hosting plans spin down when idle and need up to ~60 s to wake),
+# so the read timeout is generous; the engine also wakes it at start-up (warm_up()).
+FETCH_TIMEOUT = httpx.Timeout(75.0, connect=15.0)
+RETRY_AFTER_FAILURE_SECONDS = 20  # offline: don't retry the hosted server on every request
 FORCED_REFRESH_MIN_SECONDS = 5  # "Refresh plan" / window focus spam
 LEEWAY_SECONDS = 60
 
@@ -370,7 +372,7 @@ def fetch_token(access_token: str) -> str:
     """Ask the hosted server for a signed entitlement with the user's own Supabase token."""
     base = settings.entitlement_url.strip().rstrip("/")
     try:
-        with httpx.Client(timeout=FETCH_TIMEOUT_SECONDS, transport=_transport) as client:
+        with httpx.Client(timeout=FETCH_TIMEOUT, transport=_transport) as client:
             resp = client.get(
                 f"{base}/api/auth/entitlement",
                 headers={"Authorization": f"Bearer {access_token}", "Accept": "application/json"},
@@ -388,6 +390,19 @@ def fetch_token(access_token: str) -> str:
     if not isinstance(token, str) or not token:
         raise EntitlementOffline("the plan server sent no token")
     return token
+
+
+def warm_up() -> None:
+    """Wake the hosted API (it may be asleep) as soon as the desktop engine starts, so the first plan
+    check after sign-in answers quickly. Best effort: errors are ignored."""
+    base = settings.entitlement_url.strip().rstrip("/")
+    if not base:
+        return
+    try:
+        with httpx.Client(timeout=httpx.Timeout(90.0, connect=15.0), transport=_transport) as client:
+            client.get(f"{base}/api/health")
+    except httpx.HTTPError:
+        pass
 
 
 def entitlement_for(user_id: str, access_token: str | None, *, force: bool = False) -> Entitlement | None:
