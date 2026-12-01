@@ -32,7 +32,11 @@ export function TrialPrivacyNotice({ className }: { className?: string }) {
   )
 }
 
-export default function TrialBanner({ className }: { className?: string }) {
+/**
+ * `locked`: the document on screen is not the trial's PDF (the free PDF went to another file),
+ * so the strip asks to sign up for this one instead of talking about the free PDF.
+ */
+export default function TrialBanner({ className, locked = false }: { className?: string; locked?: boolean }) {
   const t = useT()
   const me = useAuth((s) => s.me)
   const status = useTrial((s) => s.status)
@@ -46,7 +50,8 @@ export default function TrialBanner({ className }: { className?: string }) {
 
   if (!signedOut || !status?.enabled || !status.state) return null
 
-  const used = status.state === 'used'
+  const used = status.state === 'used' || locked
+  const active = status.state === 'active' && !locked
   const until = formatTime(status.session_ends_at, t.lang)
   return (
     <div className={clsx('space-y-1.5', className)} role="status">
@@ -58,13 +63,13 @@ export default function TrialBanner({ className }: { className?: string }) {
             : 'border-[color-mix(in_oklab,var(--color-brand-500)_30%,var(--color-border))] bg-[color-mix(in_oklab,var(--color-brand-500)_7%,var(--color-surface))]',
         )}
       >
-        {status.state === 'active' ? <Timer size={16} className="shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" /> : <Gift size={16} className={clsx('shrink-0', used ? '' : 'text-brand-600 dark:text-brand-300')} aria-hidden="true" />}
+        {active ? <Timer size={16} className="shrink-0 text-brand-600 dark:text-brand-300" aria-hidden="true" /> : <Gift size={16} className={clsx('shrink-0', used ? '' : 'text-brand-600 dark:text-brand-300')} aria-hidden="true" />}
         <span className="min-w-0 flex-1 font-medium">
-          {status.state === 'available' && t('trial.bannerAvailable')}
-          {status.state === 'active' && (until ? t('trial.bannerActiveUntil', { time: until }) : t('trial.bannerActive'))}
-          {used && t('trial.bannerUsed')}
+          {status.state === 'available' && !locked && t('trial.bannerAvailable')}
+          {active && (until ? t('trial.bannerActiveUntil', { time: until }) : t('trial.bannerActive'))}
+          {locked ? t('trial.bannerLocked') : used && t('trial.bannerUsed')}
         </span>
-        {(used || status.state === 'active') && (
+        {(used || active) && (
           <span className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => openAuth('signup')} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-500">
               <UserPlus size={14} aria-hidden="true" /> {t('trial.signUp')}

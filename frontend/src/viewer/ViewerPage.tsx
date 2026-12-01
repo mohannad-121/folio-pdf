@@ -882,7 +882,7 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       <Toolbar actions={actions} />
       {dialog === 'readaloud' && <ReadAloud onClose={() => useViewer.getState().setDialog(null)} />}
       <SecurityBanners fileId={fileId} security={security} />
-      {!presenting && <TrialBanner className="mx-3 my-2" />}
+      {!presenting && <TrialBanner className="mx-3 my-2" locked={trialLocked} />}
       <div className="relative flex min-h-0 flex-1">
         {/* Left: the tools panel (open whenever a document is open). The quick-tool strip that used
             to sit beside it duplicated the toolbar, so the page gets that width instead. */}

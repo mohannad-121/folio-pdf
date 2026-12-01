@@ -7600,6 +7600,7 @@ export const ar: Partial<Record<MessageKey, string>> = {
   'trial.bannerActive': 'ملف PDF المجاني — نزّله قبل أن تغادر',
   'trial.bannerActiveUntil': 'ملف PDF المجاني — نزّله قبل أن تغادر (حتى {time})',
   'trial.bannerUsed': 'لقد استخدمت ملف PDF المجاني على هذا الجهاز.',
+  'trial.bannerLocked': 'لقد استخدمت ملف PDF المجاني — أنشئ حسابًا مجانيًا لتعديل هذا الملف',
   'trial.notice': 'نستخدم معرّفًا للجهاز للحدّ من التجربة المجانية.',
   'trial.noticeLink': 'اعرف المزيد',
   'trial.signUp': 'سجّل مجانًا',

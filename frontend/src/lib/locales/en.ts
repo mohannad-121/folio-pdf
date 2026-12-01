@@ -8155,6 +8155,7 @@ export const en = {
   'trial.bannerActive': 'Your free PDF — download it before you leave',
   'trial.bannerActiveUntil': 'Your free PDF — download it before you leave (until {time})',
   'trial.bannerUsed': "You've used your free PDF on this device.",
+  'trial.bannerLocked': 'Your free PDF is used — sign up free to edit this one',
   'trial.notice': 'We use a device identifier to limit the free trial.',
   'trial.noticeLink': 'Learn more',
   'trial.signUp': 'Sign up free',
