@@ -154,15 +154,20 @@ export default function SignatureDialog({ onClose }: { onClose: () => void }) {
             style={{ aspectRatio: `${W} / ${H}`, cursor: 'crosshair' }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
-              drawing.current = [pt(e)]
-              setPaths((p) => [...p, drawing.current!])
+              const stroke = [pt(e)]
+              drawing.current = stroke
+              setPaths((p) => [...p, stroke.slice()])
             }}
             onPointerMove={(e) => {
-              if (!drawing.current) return
-              drawing.current.push(pt(e))
-              setPaths((p) => [...p.slice(0, -1), drawing.current!.slice()])
+              const stroke = drawing.current
+              if (!stroke) return
+              stroke.push(pt(e))
+              // Copy now: the updater runs later, after pointerup may have cleared drawing.current.
+              const snapshot = stroke.slice()
+              setPaths((p) => [...p.slice(0, -1), snapshot])
             }}
             onPointerUp={() => (drawing.current = null)}
+            onPointerCancel={() => (drawing.current = null)}
           />
           <div className="flex items-center gap-3 text-xs text-neutral-600 dark:text-neutral-300">
             <label className="flex items-center gap-1">

@@ -7607,6 +7607,8 @@ export const ar: Partial<Record<MessageKey, string>> = {
   'crash.updatedBody': 'يتوفر إصدار جديد. أعد التحميل للمتابعة.',
   'crash.reload': 'إعادة التحميل',
   'crash.home': 'الذهاب إلى الرئيسية',
+  'mtab.home': 'الرئيسية',
+  'mtab.auto': 'تلقائي',
   'trial.notice': 'نستخدم معرّفًا للجهاز للحدّ من التجربة المجانية.',
   'trial.noticeLink': 'اعرف المزيد',
   'trial.signUp': 'سجّل مجانًا',

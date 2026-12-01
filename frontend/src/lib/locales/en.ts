@@ -8163,6 +8163,9 @@ export const en = {
   'crash.updatedBody': 'A new version is available. Reload to continue.',
   'crash.reload': 'Reload',
   'crash.home': 'Go to home',
+  // ---- phone tab bar (components/MobileTabBar.tsx)
+  'mtab.home': 'Home',
+  'mtab.auto': 'Automatic',
   'trial.notice': 'We use a device identifier to limit the free trial.',
   'trial.noticeLink': 'Learn more',
   'trial.signUp': 'Sign up free',

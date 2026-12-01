@@ -24,6 +24,7 @@ import ToolIcon from '../components/ToolIcon'
 import { toast } from '../components/ui'
 import { loadAllTools } from './allToolsLoader'
 import { d } from '../lib/drafts/store'
+import { usePendingOpen } from '../components/MobileTabBar'
 
 // Returning visitors only: both render nothing for a first visit, so they stay out of the entry chunk.
 const WorkspaceStrip = lazy(() => import('../components/WorkspaceStrip').then((m) => ({ default: m.WorkspaceStrip })))
@@ -97,6 +98,15 @@ function Hero() {
     }
   }
 
+  // A PDF picked from the phone tab bar's Open button (components/MobileTabBar).
+  const pending = usePendingOpen((s) => s.files)
+  useEffect(() => {
+    if (!pending) return
+    usePendingOpen.getState().set(null)
+    if (progress === null) void open(pending)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending])
+
   const onDrag = (e: DragEvent) => {
     if (!e.dataTransfer.types.includes('Files')) return
     e.preventDefault()
@@ -118,8 +128,8 @@ function Hero() {
       className="relative isolate border-b border-border/60"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-full bg-[radial-gradient(60%_70%_at_50%_0%,color-mix(in_oklab,var(--color-brand-500)_13%,transparent),transparent)]" aria-hidden="true" />
-      <div className="mx-auto max-w-3xl px-4 pt-12 pb-12 text-center sm:pt-20 sm:pb-16">
-        <h1 className="text-display text-[2.1rem] leading-[1.1] text-balance sm:text-5xl lg:text-6xl">{t('landing.title')}</h1>
+      <div className="mx-auto max-w-3xl px-4 pt-8 pb-10 text-center sm:pt-20 sm:pb-16">
+        <h1 className="text-display text-[1.85rem] leading-[1.1] text-balance sm:text-5xl lg:text-6xl">{t('landing.title')}</h1>
         <p className="mx-auto mt-4 max-w-[52ch] text-base leading-relaxed text-muted text-pretty sm:text-lg">{t('landing.subtitle')}</p>
 
         <div

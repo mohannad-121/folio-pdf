@@ -489,3 +489,22 @@
   color: var(--c4);
   background: color-mix(in oklab, var(--c5) 22%, transparent);
 }
+
+/* ---- phone app shell (components/MobileTabBar.tsx); nothing here applies at md and above ---- */
+.mobile-tabbar {
+  background: var(--glass);
+  backdrop-filter: saturate(1.6) blur(18px);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (max-width: 767.98px) {
+  html.has-tabbar .above-tabbar {
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.has-tabbar body {
+    overscroll-behavior-y: none;
+  }
+}

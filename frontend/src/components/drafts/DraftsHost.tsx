@@ -112,7 +112,7 @@ function DraftToast() {
   }, [toast, hide])
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[105] flex justify-center p-4 sm:justify-start" aria-live="polite">
+    <div className="above-tabbar pointer-events-none fixed inset-x-0 bottom-0 z-[105] flex justify-center p-4 sm:justify-start" aria-live="polite">
       <AnimatePresence>
         {toast && (
           <motion.div

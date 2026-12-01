@@ -27,6 +27,7 @@ import { DesktopLibraryBridge, InstallAppMenuItem } from './services/HeaderServi
 import { useLibraryAccess } from './services/access'
 import DraftsHost from './drafts/DraftsHost'
 import DraftsMenu from './drafts/DraftsMenu'
+import MobileTabBar from './MobileTabBar'
 
 export { BrandMark }
 
@@ -85,7 +86,7 @@ export default function Layout() {
           <Link to="/" className="group flex shrink-0 items-center gap-2.5 rounded-md font-semibold tracking-tight whitespace-nowrap">
             <BrandMark />
             <span>
-              AM<span className="hidden text-muted-2 transition-colors group-hover:text-brand-500 sm:inline"> PDF Editor</span>
+              AM<span className="text-muted-2 transition-colors group-hover:text-brand-500"> PDF Editor</span>
             </span>
           </Link>
 
@@ -115,15 +116,15 @@ export default function Layout() {
             <button type="button" onClick={() => openPalette(true)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg sm:hidden" aria-label={t('layout.searchTools')}>
               <Search size={18} />
             </button>
-            <ThemeToggle compact />
+            <ThemeToggle compact className="max-md:hidden" />
             {workspace && (
               <ServiceBoundary failed={null}>
                 <LazyNotificationsBell />
               </ServiceBoundary>
             )}
-            <LanguageSwitcher />
+            <LanguageSwitcher className="max-md:hidden" />
             <UserMenu />
-            <button type="button" onClick={() => setMenu((m) => !m)} className="grid size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg lg:hidden" aria-label={menu ? t('layout.closeMenu') : t('layout.openMenu')} aria-expanded={menu} aria-controls="mobile-menu">
+            <button type="button" onClick={() => setMenu((m) => !m)} className="hidden size-9 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-fg md:grid lg:hidden" aria-label={menu ? t('layout.closeMenu') : t('layout.openMenu')} aria-expanded={menu} aria-controls="mobile-menu">
               {menu ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
@@ -187,7 +188,7 @@ export default function Layout() {
       </header>
       )}
 
-      <main id="main" className={clsx('flex-1', isViewer ? 'flex min-h-0 flex-col overflow-hidden' : 'overflow-x-clip')}>
+      <main id="main" className={clsx('flex-1', isViewer ? 'flex min-h-0 flex-col overflow-hidden' : 'overflow-x-clip max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]')}>
         {isViewer ? (
           outlet
         ) : (
@@ -200,7 +201,7 @@ export default function Layout() {
       </main>
 
       {!isViewer && (
-        <footer className="border-t border-border">
+        <footer className="border-t border-border max-md:hidden">
           <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-muted sm:flex-row">
             <div className="flex items-center gap-2">
               <BrandMark size="sm" />
@@ -222,6 +223,7 @@ export default function Layout() {
         </footer>
       )}
 
+      {!isViewer && <MobileTabBar more={[...NAV.filter((n) => n.to !== '/tools' && n.to !== '/library' && n.to !== '/pricing'), ...MORE]} billing={billing} />}
       <CommandPalette />
       <AuthDialog />
       <UpgradeDialog />

@@ -65,7 +65,7 @@ export default function Toaster() {
   const reduce = useReducedMotion()
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[110] flex flex-col items-end gap-2 p-4 sm:inset-x-auto sm:right-0" aria-live="polite" aria-atomic="false">
+    <div className="above-tabbar pointer-events-none fixed inset-x-0 bottom-0 z-[110] flex flex-col items-end gap-2 p-4 sm:inset-x-auto sm:right-0" aria-live="polite" aria-atomic="false">
       <AnimatePresence initial={false}>
         {toasts.map((t) => {
           const Icon = icons[t.kind]

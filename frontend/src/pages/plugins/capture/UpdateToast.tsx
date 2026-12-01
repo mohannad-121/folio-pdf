@@ -146,7 +146,7 @@ export default function UpdateToast() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-[105] flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-start sm:pl-[max(1rem,env(safe-area-inset-left))]"
+      className="above-tabbar pointer-events-none fixed inset-x-0 bottom-0 z-[105] flex flex-col items-center gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-start sm:pl-[max(1rem,env(safe-area-inset-left))]"
       aria-live="polite"
     >
       {!online && (
