@@ -446,7 +446,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
                   <UploadStep tool={tool} files={files} onAdd={addLocal} onRemove={removeFile} onReorder={setFiles} onAddStored={addStored} />
                 </section>
 
-                <AnimatePresence initial={false}>{error && <ErrorPanel key="error" error={error} reduce={!!reduce} />}</AnimatePresence>
+                <AnimatePresence initial={false}>{error && <ErrorPanel key="error" error={error} reduce={!!reduce} tool={tool} />}</AnimatePresence>
 
                 <AnimatePresence initial={false}>
                   {showOptions && !tool.opensViewer && (
@@ -613,11 +613,19 @@ function Dots() {
   )
 }
 
-function ErrorPanel({ error, reduce }: { error: Error; reduce: boolean }) {
+function ErrorPanel({ error, reduce, tool }: { error: Error; reduce: boolean; tool: ToolDef }) {
   const tr = useT()
   const status = error instanceof ApiError ? error.status : 0
-  const msg = error.message
+  // Missing options: name them with this form's own labels ("Please fill in: Find text").
+  const missing = error instanceof ApiError && Array.isArray(error.data?.missing) ? (error.data.missing as string[]) : []
+  const labels = missing.map((k) => tool.options?.find((o) => o.key === k)?.label ?? k.replace(/_/g, ' '))
+  const msg = labels.length ? tr('tools.err.fillIn', { fields: labels.join(', ') }) : error.message
   const missingBinary = status === 501 || /libreoffice|tesseract|not installed|not available/i.test(msg)
+  // 4xx: something about this file or these options (the message says what). Calm, not alarming.
+  const userFixable = !missingBinary && status >= 400 && status < 500
+  const network = status === 0 && !missingBinary
+  const title = missingBinary ? tr('tools.err.unavailable') : network ? tr('tools.err.network') : userFixable ? tr('tools.err.input') : tr('tools.err.server')
+  const hint = missingBinary ? tr('tools.err.unavailableBody') : network ? tr('tools.err.networkBody') : userFixable ? null : tr('tools.err.serverBody')
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${status ? `HTTP ${status}: ` : ''}${msg}`)
@@ -632,33 +640,28 @@ function ErrorPanel({ error, reduce }: { error: Error; reduce: boolean }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduce ? undefined : { opacity: 0, height: 0 }}
       transition={spring}
-      className="overflow-hidden rounded-2xl border border-red-200 bg-linear-to-br from-red-50 to-surface p-5 text-sm text-red-900 shadow-soft dark:border-red-500/30 dark:from-red-500/10 dark:to-surface dark:text-red-100"
+      className={clsx(
+        'overflow-hidden rounded-2xl border p-5 text-sm shadow-soft',
+        userFixable
+          ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100'
+          : 'border-red-200 bg-linear-to-br from-red-50 to-surface text-red-900 dark:border-red-500/30 dark:from-red-500/10 dark:to-surface dark:text-red-100',
+      )}
       role="alert"
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-red-500/15 text-red-600 dark:text-red-400">
+        <span className={clsx('grid size-9 shrink-0 place-items-center rounded-xl', userFixable ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300' : 'bg-red-500/15 text-red-600 dark:text-red-400')}>
           <CircleExclamationPoint size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="font-semibold">{missingBinary ? tr('tools.toolPage.thisToolNeedsAnExtra') : tr('common.somethingWentWrong')}</div>
-            {status > 0 && (
-              <Badge tone="danger" className="tabular">
-                {tr('tools.toolPage.httpStatus', { status })}
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 wrap-break-word text-red-800 dark:text-red-200">{msg}</p>
-          {missingBinary && (
-            <div className="mt-3 rounded-xl border border-red-200/70 bg-surface/70 p-3 text-xs text-fg dark:border-red-500/20">
-              <p className="text-muted">{tr('tools.toolPage.conversionsUseLibreofficeAndOcr')}</p>
-            </div>
-          )}
-          {status === 0 && !missingBinary && <p className="mt-1 text-red-700 dark:text-red-300">{tr('tools.toolPage.isTheBackendRunningCheck')}</p>}
+          <div className="font-semibold">{title}</div>
+          {msg && <p className="mt-1 wrap-break-word opacity-90">{msg}</p>}
+          {hint && <p className="mt-1 opacity-80">{hint}</p>}
         </div>
-        <Button variant="ghost" size="xs" onClick={copy} aria-label={tr('tools.toolPage.copyErrorDetails')} className="shrink-0 text-red-700 hover:bg-red-500/10 dark:text-red-300">
-          <Copy /> {tr('common.copy')}
-        </Button>
+        {!userFixable && (
+          <Button variant="ghost" size="xs" onClick={copy} aria-label={tr('tools.toolPage.copyErrorDetails')} className="shrink-0 text-red-700 hover:bg-red-500/10 dark:text-red-300">
+            <Copy /> {tr('common.copy')}
+          </Button>
+        )}
       </div>
     </motion.div>
   )

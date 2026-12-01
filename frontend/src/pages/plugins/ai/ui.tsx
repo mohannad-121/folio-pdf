@@ -8,6 +8,7 @@ import clsx from 'clsx'
 import { Card } from '../../../components/ui'
 import { getStatus, type AiStatus, type Citation, type Segment } from './aiClient'
 import { useT } from '../../../lib/i18n'
+import { useAuth } from '../../../lib/auth'
 
 // ---- status --------------------------------------------------------------------------------------
 
@@ -37,6 +38,22 @@ export function useAiStatus(): { status: AiStatus | null; error: string | null; 
 
 export function SetupScreen({ status }: { status: AiStatus | null }) {
   const t = useT()
+  // The hosted website (accounts on): visitors cannot configure the server, so no setup steps.
+  const hosted = useAuth((s) => !!(s.accountsEnabled ?? s.me?.accounts_enabled))
+  if (hosted)
+    return (
+      <Card className="mx-auto max-w-2xl">
+        <div className="flex items-start gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+            <Sparkles size={22} aria-hidden="true" />
+          </span>
+          <div className="min-w-0 space-y-2 text-sm">
+            <h2 className="text-lg font-semibold">{t('ai.ui.comingSoon')}</h2>
+            <p className="text-muted">{t('ai.ui.comingSoonBody')}</p>
+          </div>
+        </div>
+      </Card>
+    )
   return (
     <Card className="mx-auto max-w-2xl">
       <div className="flex items-start gap-4">

@@ -124,7 +124,8 @@ const CORE_TOOLS: ToolDef[] = [
         type: 'select',
         key: 'mode',
         label: 'Split mode',
-        default: 'ranges',
+        // Works with no further input (custom ranges needs the Ranges box filled in).
+        default: 'single',
         options: [
           { value: 'ranges', label: 'Custom page ranges' },
           { value: 'every', label: 'Every N pages' },

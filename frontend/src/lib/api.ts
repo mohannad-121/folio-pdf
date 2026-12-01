@@ -90,8 +90,17 @@ export function apiErrorFrom(status: number, body: unknown, fallback: string): A
   }
   if (Array.isArray(detail)) {
     // FastAPI validation errors: [{loc, msg, type}]
-    const msgs = detail.map((x) => (x && typeof x === 'object' && 'msg' in x ? String((x as { msg: unknown }).msg) : JSON.stringify(x)))
-    return new ApiError(status, msgs.join('; ') || fallback)
+    // Name the field ("find: Field required"), and keep the missing keys so a form can say
+    // "Please fill in: Find text" with its own labels.
+    const items = detail.filter((x): x is { loc?: unknown[]; msg?: unknown; type?: unknown } => !!x && typeof x === 'object')
+    const field = (x: { loc?: unknown[] }) => (Array.isArray(x.loc) ? String(x.loc.filter((p) => p !== 'body').slice(-1)[0] ?? '') : '')
+    const missing = items.filter((x) => x.type === 'missing').map(field).filter(Boolean)
+    const msgs = items.map((x) => {
+      const f = field(x)
+      const m = String(x.msg ?? '')
+      return f ? `${f.replace(/_/g, ' ')}: ${m}` : m
+    })
+    return new ApiError(status, [...new Set(msgs)].join('; ') || fallback, 'validation_error', { missing })
   }
   return new ApiError(status, fallback)
 }

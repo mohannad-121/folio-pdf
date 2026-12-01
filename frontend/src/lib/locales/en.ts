@@ -1066,6 +1066,14 @@ export const en = {
   'fd.barcodeSaved': 'Use the Regenerate barcodes tool after filling to refresh this barcode.',
   'stl.placed': '“{label}” stamp placed',
   // Recent panel (sign / stamp tools)
+  'tools.err.fillIn': 'Please fill in: {fields}',
+  'tools.err.input': 'This tool could not run on your file',
+  'tools.err.server': 'Something went wrong on our side',
+  'tools.err.serverBody': 'Please try again. If it keeps happening, copy the details and send them to us.',
+  'tools.err.network': 'Could not reach the server',
+  'tools.err.networkBody': 'It may be starting up, which can take up to a minute. Please try again shortly.',
+  'tools.err.unavailable': 'This tool is not available right now',
+  'tools.err.unavailableBody': 'It needs a component that is not installed on the server yet.',
   // ---- automatic Library saves (lib/autoLibrary.ts)
   'autolib.savedOne': 'Saved “{name}” to your Library',
   'autolib.savedMany': 'Saved {count} files to your Library',
@@ -3194,6 +3202,8 @@ export const en = {
   'ai.summaryTab.copyText': 'Copy text',
 
   // ---- pages/plugins/ai/ui.tsx
+  'ai.ui.comingSoon': 'AI Assistant is coming soon',
+  'ai.ui.comingSoonBody': 'AI features are not switched on yet. Every other tool works as usual.',
   'ai.ui.setUpAiOnThis': 'Set up AI on this server',
   'ai.ui.aiFeaturesAreOptionalAnd': 'AI features are optional and switched off until an AI provider is configured. Nothing is sent anywhere until you do.',
   'ai.ui.claudeRecommended': 'Claude (recommended)',
@@ -4526,8 +4536,8 @@ export const en = {
   'esign.signPage.forYourSecurityVerifyYour': 'For your security, verify your identity again to download the signed document.',
   'esign.signPage.downloadTheSignedDocument': 'Download the signed document',
   'esign.signPage.youreDone': 'You\'re done',
-  'esign.signPage.everyoneHasFinishedWeEmailed': 'Everyone has finished. We emailed you the signed document.',
-  'esign.signPage.thanksWeWillEmailYou': 'Thanks. We will email you the signed document when everyone has finished.',
+  'esign.signPage.everyoneHasFinishedWeEmailed': 'Everyone has finished signing. You can download your signed copy below.',
+  'esign.signPage.thanksWeWillEmailYou': 'Thanks, your part is done. The sender is told, and the signed document is ready once everyone has finished.',
   'esign.signPage.takingYouToHostIn': 'Taking you to {host} in {seconds}s. ',
   'esign.signPage.redirecting': 'Redirecting… ',
   'esign.signPage.continueNow': 'Continue now',
