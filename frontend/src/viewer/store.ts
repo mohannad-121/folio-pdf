@@ -839,7 +839,12 @@ export function createViewerStore(seed: UiSeed = {}): DocStore {
       },
       addField: (f) => set((s) => ({ newFields: [...s.newFields, f] })),
       removeField: (index) => set((s) => ({ newFields: s.newFields.filter((_, i) => i !== index) })),
-      select: (selection) => set({ selection, propsOpen: selection ? true : get().propsOpen }),
+      // Selecting opens the Properties panel, except for signatures and stamps: they have nothing to
+      // set there (move / resize on the page, delete with the button beside the box or the Delete key).
+      select: (selection) => {
+        const plainImage = selection?.kind === 'op' && get().ops.find((p) => p.id === selection.id)?.op.type === 'signature'
+        set({ selection, propsOpen: plainImage ? false : selection ? true : get().propsOpen })
+      },
       setEditingOpId: (editingOpId) => set({ editingOpId }),
 
       setAnnotations: (annotations) => set({ annotations }),

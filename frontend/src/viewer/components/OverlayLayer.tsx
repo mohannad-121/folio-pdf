@@ -636,7 +636,31 @@ function OpView({ po, geom, selected, interactive, snap = NO_SNAP }: { po: Pendi
         {resizable && text && !editing && <RotateHandle angle={angle} onRotate={onRotate} />}
       </div>
       {resizable && text && !editing && !draftOp && <TextActions id={po.id} op={op} box={box} angle={angle} />}
+      {resizable && op.type === 'signature' && !draftOp && <ImageBoxActions id={po.id} box={box} />}
     </>
+  )
+}
+
+/** Signature / stamp selected: a small Delete button just above its top-right corner. */
+function ImageBoxActions({ id, box }: { id: string; box: CssRect }) {
+  const tr = useT()
+  return (
+    <button
+      type="button"
+      aria-label={tr('common.delete')}
+      title={tr('common.delete')}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation()
+        const s = useViewer.getState()
+        s.removeOp(id)
+        s.select(null)
+      }}
+      className="absolute z-20 grid size-7 place-items-center rounded-full border border-neutral-200 bg-white text-red-600 shadow-md hover:bg-red-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-red-950/50"
+      style={{ left: box.left + box.width - 14, top: Math.max(0, box.top - 34) }}
+    >
+      <Trash2 size={14} aria-hidden="true" />
+    </button>
   )
 }
 
