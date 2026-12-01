@@ -17,7 +17,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, TypeDecorator, UniqueConstraint, cast
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..db import Base, utcnow
@@ -27,8 +27,47 @@ def _uuid() -> str:
     return str(uuid.uuid4())
 
 
-# Same column type as ``users.id`` (native uuid on Postgres, CHAR(32) on SQLite) so joins work.
-_UserId = Uuid(as_uuid=False)
+class UserIdType(TypeDecorator):
+    """A user id stored as text.
+
+    The hosted Postgres tables were created with VARCHAR user ids (hyphenated), so binding them as
+    ``uuid`` fails there ("operator does not exist: character varying = uuid"). On SQLite the value
+    is stored like ``Uuid(as_uuid=False)`` stores ``users.id`` (32 hex digits), so plain joins with
+    ``users.id`` keep working; on Postgres those joins go through :func:`user_id_matches`.
+    Values read back are always the hyphenated form.
+    """
+
+    impl = String(36)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        v = str(value).strip().lower()
+        hexed = v.replace("-", "")
+        if dialect.name == "sqlite" and len(hexed) == 32 and all(c in "0123456789abcdef" for c in hexed):
+            return hexed
+        return v
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        v = str(value).strip().lower()
+        h = v.replace("-", "")
+        if len(h) == 32 and all(c in "0123456789abcdef" for c in h):
+            return f"{h[:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:]}"
+        return value
+
+
+def user_id_matches(db, user_id_col, other_col):
+    """``users.id = <text user id column>`` for any database (Postgres needs the uuid as text)."""
+    bind = db.get_bind()
+    if bind.dialect.name == "postgresql":
+        return cast(user_id_col, String) == other_col
+    return user_id_col == other_col
+
+
+_UserId = UserIdType()
 
 
 class Organization(Base):

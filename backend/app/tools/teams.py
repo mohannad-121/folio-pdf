@@ -67,7 +67,7 @@ from .. import mailer, plans
 from ..auth import ACTIVE_STATUSES, AdminError, Principal, admin_request, client_ip, has_verified_factor, require_user
 from ..config import settings
 from ..db import User, get_db, iso, session_scope, to_naive_utc, utcnow, valid_uuid
-from ..models.teams import Invitation, Membership, Organization, SharedResource, TeamAuditEvent
+from ..models.teams import Invitation, Membership, Organization, SharedResource, TeamAuditEvent, user_id_matches
 
 log = logging.getLogger("folio.teams")
 
@@ -820,7 +820,7 @@ def list_members(org_id: str, principal: Principal = Depends(require_user), db: 
     org, m = _access(db, org_id, principal)
     rows = db.execute(
         select(Membership, User)
-        .outerjoin(User, User.id == Membership.user_id)
+        .outerjoin(User, user_id_matches(db, User.id, Membership.user_id))
         .where(Membership.org_id == org.id)
         .order_by(Membership.joined_at, Membership.id)
     ).all()
@@ -973,7 +973,7 @@ def invite(org_id: str, body: InviteIn, principal: Principal = Depends(require_u
             continue
         existing_member = db.scalar(
             select(Membership.id)
-            .join(User, User.id == Membership.user_id)
+            .join(User, user_id_matches(db, User.id, Membership.user_id))
             .where(Membership.org_id == org.id, func.lower(User.email) == email)
         )
         if existing_member:
@@ -1031,7 +1031,7 @@ def list_invitations(
     db: Session = Depends(get_db),
 ):
     org, _me = _access(db, org_id, principal, ADMINS)
-    q = select(Invitation, User).outerjoin(User, User.id == Invitation.invited_by).where(Invitation.org_id == org.id)
+    q = select(Invitation, User).outerjoin(User, user_id_matches(db, User.id, Invitation.invited_by)).where(Invitation.org_id == org.id)
     if status == "pending":
         q = q.where(Invitation.accepted_at.is_(None), Invitation.revoked_at.is_(None))
     rows = db.execute(q.order_by(Invitation.created_at.desc()).limit(500)).all()
@@ -1220,7 +1220,7 @@ def _parse_since(value: str | None, field: str) -> datetime | None:
 def _audit_query(db: Session, org_id: str, action: str | None, actor: str | None, since, until):
     q = (
         select(TeamAuditEvent, User)
-        .outerjoin(User, User.id == TeamAuditEvent.actor_user_id)
+        .outerjoin(User, user_id_matches(db, User.id, TeamAuditEvent.actor_user_id))
         .where(TeamAuditEvent.org_id == org_id)
     )
     if action:
@@ -1416,7 +1416,7 @@ def list_shared(
     org, _me = _access(db, org_id, principal)
     q = (
         select(SharedResource, User)
-        .outerjoin(User, User.id == SharedResource.shared_by)
+        .outerjoin(User, user_id_matches(db, User.id, SharedResource.shared_by))
         .where(SharedResource.org_id == org.id)
     )
     if kind:
