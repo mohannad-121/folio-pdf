@@ -1,4 +1,5 @@
 /** Helpers to reason about EditOps geometrically (bounds, move, resize). */
+import { isStampFile } from './stampFiles'
 import { roundRect, unionRects } from './coords'
 import type { EditOp, LinkKind, LinkSpec, PendingOp, RectT } from './types'
 import { translate } from '../lib/i18n'
@@ -119,6 +120,7 @@ export function canResize(op: EditOp): boolean {
 }
 
 export function opLabel(op: EditOp): string {
+  if (op.type === 'signature' && isStampFile(op.image_file_id)) return translate('v.stamp')
   const names: Record<EditOp['type'], string> = {
     highlight: translate('common.highlight'),
     underline: translate('common.underline'),
