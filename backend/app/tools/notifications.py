@@ -157,6 +157,7 @@ def notify(
     body: str = "",
     link: str = "",
     data: dict | None = None,
+    email: bool = True,
 ) -> Notification:
     """Create a notification for ``owner`` (see the module docstring)."""
     n = Notification(
@@ -171,7 +172,7 @@ def notify(
     db.add(n)
     db.flush()
     _prune(db, n.owner)
-    if notify_settings.email:
+    if email and notify_settings.email:
         _queue_email(db, n)
     return n
 

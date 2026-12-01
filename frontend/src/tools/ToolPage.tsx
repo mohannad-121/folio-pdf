@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, Check, ChevronRight, CircleExclamationPoint, Copy, Lock, Sparkles, TriangleExclamationPoint } from 'lucide-react'
 import clsx from 'clsx'
 import { ApiError, getFile, getPdfInfo, runTool, uploadFiles, type FileOut, type ToolResult } from '../lib/api'
+import { autoSaveFile, autoSaveFiles } from '../lib/autoLibrary'
 import { CATEGORY_LABELS, TOOLS, TOOLS_BY_ID, type ToolDef } from '../lib/tools'
 import { CATEGORY_META, categoryAccent } from '../lib/theme'
 import { fade, instant, spring, step, tween } from '../lib/motion'
@@ -192,7 +193,9 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
               size: out.size,
             })
             addRecent(out, 'upload')
-            if (tool.opensViewer) goToViewer(out.file_id)
+            // Signed in: every upload is kept in the Library (a viewer tool opens it as that document).
+            if (tool.opensViewer) void autoSaveFile(out, 'upload').then((doc) => goToViewer(out.file_id, doc?.id))
+            else void autoSaveFile(out, 'upload')
           })
           .catch((e: unknown) => {
             const msg = e instanceof Error ? e.message : tr('common.uploadFailed')
@@ -320,6 +323,7 @@ function ToolPageInner({ tool }: { tool: ToolDef }) {
       setResult(res)
       setElapsedMs(took)
       res.outputs?.forEach((o) => addRecent(o, 'output'))
+      if (res.outputs?.length) void autoSaveFiles(res.outputs, `tool:${tool.id}`)
       setPhase('done')
       window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
     } catch (e) {

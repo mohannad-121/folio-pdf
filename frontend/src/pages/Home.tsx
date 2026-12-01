@@ -14,6 +14,7 @@ import { TOOLS, TOOLS_BY_ID, type ToolDef } from '../lib/tools'
 import { categoryAccent } from '../lib/theme'
 import { searchTools } from '../lib/search'
 import { uploadFiles } from '../lib/api'
+import { autoSaveFile } from '../lib/autoLibrary'
 import { handleGatingError } from '../lib/upgrade'
 import { useAccountsEnabled } from '../lib/auth'
 import { useT } from '../lib/i18n'
@@ -91,7 +92,9 @@ function Hero() {
     try {
       const [out] = await uploadFiles([file], setProgress)
       useRecentFiles.getState().add(out, 'upload')
-      navigate(`/view/${out.file_id}`)
+      // Signed in: kept in the Library too, and opened as that document (Save = new version).
+      const doc = await autoSaveFile(out, 'upload')
+      navigate(doc ? `/view/${out.file_id}?library=${encodeURIComponent(doc.id)}` : `/view/${out.file_id}`)
     } catch (e) {
       setProgress(null)
       if (!handleGatingError(e)) toast.error(t('landing.openFailed'), e instanceof Error ? e.message : undefined)

@@ -44,6 +44,8 @@ export async function saveLibraryVersion(fileId: string): Promise<LibraryDoc | n
     const r = await saveVersion(tab.library, fileId, '', 'save')
     useShell.getState().setTabLibrary(fileId, tab.library, true)
     notifyIn(fileId, 'success', translate('svc.savedVersion', { version: r.version.version }))
+    // The server added a "New version saved" entry to the notification bell.
+    window.dispatchEvent(new Event('folio:notifications-changed'))
     return r.document
   } catch (e) {
     libraryFailed(fileId, e)

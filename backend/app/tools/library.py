@@ -918,6 +918,28 @@ def _find_duplicate(db: Session, owner: str, sha: str) -> LibraryDocument | None
     )
 
 
+def _tell(db: Session, principal: Principal, owner: str, kind: str, title: str, body: str, doc_id: str) -> None:
+    """Bell notification for a library save (signed-in users only; never e-mailed, never fatal)."""
+    if principal.user is None or owner != principal.user.id:
+        return
+    try:
+        from .notifications import notify
+
+        notify(db, owner, kind, title, body, f"/library?doc={doc_id}", {"document_id": doc_id}, email=False)
+    except Exception:  # noqa: BLE001 - a notification must never fail the save
+        log.debug("library notification failed", exc_info=True)
+
+
+def _source_phrase(source: str) -> str:
+    if source == "upload":
+        return "uploaded"
+    if source == "save":
+        return "saved"
+    if source.startswith("tool"):
+        return "created with a tool"
+    return "added"
+
+
 @router.post("/documents/import")
 def import_document(
     body: ImportIn,
@@ -944,6 +966,7 @@ def import_document(
         tags=body.tags,
         tier=principal.tier,
     )
+    _tell(db, principal, owner, "library-saved", f"Saved to your Library: {doc.name}", f"You {_source_phrase(body.source)} “{doc.name}”. It is kept in your Library.", doc.id)
     return {**doc_out(doc), "deduplicated": False}
 
 
@@ -978,6 +1001,7 @@ async def upload_document(
             note=note,
             tier=principal.tier,
         )
+        _tell(db, principal, owner, "library-saved", f"Saved to your Library: {doc.name}", f"You uploaded “{doc.name}”. It is kept in your Library.", doc.id)
         return {**doc_out(doc), "deduplicated": False}
     finally:
         store.delete(sf.file_id)
@@ -1234,6 +1258,7 @@ def add_document_version(
     sf = store.get(body.file_id)
     ver = service.add_version(db, owner, doc_id, sf.fs_path, body.source, body.note, name=sf.name, tier=principal.tier)
     doc = service.get_document(db, owner, doc_id)
+    _tell(db, principal, owner, "library-version", f"New version saved: {doc.name}", f"Your changes to “{doc.name}” were saved to your Library as version {ver.version}.", doc.id)
     return {"version": version_out(ver, doc.current_version), "document": doc_out(doc)}
 
 
@@ -1261,6 +1286,7 @@ async def upload_document_version(
             db, owner, doc_id, sf.fs_path, source, note, name=file.filename or sf.name, tier=principal.tier
         )
         doc = service.get_document(db, owner, doc_id)
+        _tell(db, principal, owner, "library-version", f"New version saved: {doc.name}", f"Your changes to “{doc.name}” were saved to your Library as version {ver.version}.", doc.id)
         return {"version": version_out(ver, doc.current_version), "document": doc_out(doc)}
     finally:
         store.delete(sf.file_id)

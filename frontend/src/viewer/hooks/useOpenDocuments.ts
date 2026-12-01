@@ -5,6 +5,7 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { runTool, uploadFiles, type FileOut } from '../../lib/api'
+import { autoSaveFile, autoSaveFiles } from '../../lib/autoLibrary'
 import { handleGatingError } from '../../lib/upgrade'
 import { useRecentFiles } from '../../tools/store'
 import { normaliseUrlInput, openFromUrl } from '../api'
@@ -45,6 +46,8 @@ export function useOpenDocuments() {
         outs.forEach((o, i) => shell.openTab(o.file_id, { title: o.name.replace(/\.pdf$/i, ''), activate: i === outs.length - 1 }))
         const last = outs[outs.length - 1]
         if (last) navigate(`/view/${last.file_id}`)
+        // Signed in: keep the files in the Library; the tabs become those documents (Save = new version).
+        void autoSaveFiles(outs, 'upload').then((docs) => docs.forEach((doc, i) => doc && useShell.getState().setTabLibrary(outs[i].file_id, doc.id, true)))
       } catch (e) {
         if (!handleGatingError(e)) useViewer.getState().notify('error', `Upload failed: ${(e as Error).message}`)
         throw e
@@ -67,6 +70,7 @@ export function useOpenDocuments() {
         useRecentFiles.getState().add(out, 'upload')
         useShell.getState().openTab(out.file_id, { title: out.name.replace(/\.pdf$/i, '') })
         navigate(`/view/${out.file_id}`)
+        void autoSaveFile(out, 'upload').then((doc) => doc && useShell.getState().setTabLibrary(out.file_id, doc.id, true))
       } catch (e) {
         if (handleGatingError(e)) throw new Error(t('viewer.hooks.useOpenDocuments.openingFromAUrlNeeds'), { cause: e })
         throw e
@@ -95,6 +99,7 @@ export function useOpenDocuments() {
         useShell.getState().openTab(out.file_id, { title: d('combine.title', 'Combined PDF') })
         navigate(`/view/${out.file_id}`)
         useViewer.getState().notify('success', d('combine.done', 'Combined {n} PDFs into one', { n: pdfs.length }))
+        void autoSaveFile({ file_id: out.file_id, name: out.name || 'Combined PDF.pdf' }, 'tool:merge').then((doc) => doc && useShell.getState().setTabLibrary(out.file_id, doc.id, true))
       } catch (e) {
         if (!handleGatingError(e)) useViewer.getState().notify('error', `${d('combine.failed', 'Could not combine the files')}: ${(e as Error).message}`)
         throw e

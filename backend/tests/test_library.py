@@ -437,3 +437,27 @@ def test_local_disk_library_uses_local_quota(monkeypatch):
     monkeypatch.setattr(lib.library_settings, "quota_free_mb", 1)
     monkeypatch.setattr(lib.library_settings, "local_quota_mb", 7)
     assert lib.service.quota_bytes(None, "someone", "free") == 7 * 1024 * 1024
+
+
+def test_saves_tell_the_user_in_notifications(aclient):
+    """Every library save (upload, edit save, new version) lands in the user's notifications."""
+    signup(aclient, email="nina@example.com", name="Nina")
+    doc = _import(aclient, name="lease.pdf", source="upload")
+    items = aclient.get("/api/notifications").json()["items"]
+    saved = [n for n in items if n["kind"] == "library-saved"]
+    assert saved and "lease.pdf" in saved[0]["title"] and "uploaded" in saved[0]["body"]
+    assert saved[0]["link"].startswith("/library")
+
+    f = upload(aclient, make_pdf(3), "lease.pdf")
+    r = aclient.post(f"{P}/documents/{doc['id']}/versions", json={"file_id": f["file_id"], "source": "save"})
+    assert r.status_code == 200, r.text
+    kinds = [n["kind"] for n in aclient.get("/api/notifications").json()["items"]]
+    assert "library-version" in kinds
+
+    # Uploading the same bytes again (dedupe) adds nothing and says nothing new.
+    before = aclient.get("/api/notifications").json()["total"]
+    same = _bytes_of(aclient, aclient.post(f"{P}/documents/{doc['id']}/open").json())
+    f2 = upload(aclient, same, "lease-again.pdf")
+    r = aclient.post(f"{P}/documents/import", json={"file_id": f2["file_id"], "dedupe": True})
+    assert r.json()["deduplicated"] is True
+    assert aclient.get("/api/notifications").json()["total"] == before

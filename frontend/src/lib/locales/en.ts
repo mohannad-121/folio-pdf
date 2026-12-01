@@ -1066,6 +1066,15 @@ export const en = {
   'fd.barcodeSaved': 'Use the Regenerate barcodes tool after filling to refresh this barcode.',
   'stl.placed': '“{label}” stamp placed',
   // Recent panel (sign / stamp tools)
+  // ---- automatic Library saves (lib/autoLibrary.ts)
+  'autolib.savedOne': 'Saved “{name}” to your Library',
+  'autolib.savedMany': 'Saved {count} files to your Library',
+  'autolib.versionSaved': 'Saved a new version of “{name}” (v{version})',
+  'autolib.fromUpload': 'You uploaded it. Find it any time in Library.',
+  'autolib.fromSave': 'You saved your changes. Find it any time in Library.',
+  'autolib.fromTool': 'You created it with a tool. Find it any time in Library.',
+  'autolib.full': 'Your Library is full',
+  'autolib.fullDesc': 'New files are not being kept in your Library. Delete old files or upgrade for more space.',
   'rp.titleBoth': 'Signatures & stamps',
   'rp.sigSection': 'Signatures',
   'rp.stampSection': 'Stamps',

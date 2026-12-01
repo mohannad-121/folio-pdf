@@ -62,6 +62,7 @@ import type { Mode } from './types'
 import { acquireWakeLock } from './wakeLock'
 import { AssistantDock, LibraryOpenDialog, ViewerServicesHost } from './services'
 import { requestSignatures, saveDocumentToLibrary, saveLibraryVersion } from './serviceActions'
+import { autoLibraryOn, autoSaveFile } from '../lib/autoLibrary'
 import './viewer.css'
 
 const TrustManagerDialog = lazy(() => import('./components/TrustManagerDialog'))
@@ -743,9 +744,15 @@ function Viewer({ fileId, tool }: { fileId: string; tool: string | null }) {
       const next = docStore(fid)?.getState()
       for (const w of warnings) next?.notify('warning', w)
       // A document from the library gets a new version ("Saved to Library vN"), else "Saved".
-      const inLibrary = !!useShell.getState().tabs.find((tb) => tb.fileId === fid)?.library
-      if (!inLibrary) next?.notify('success', 'Saved')
-      else if (!(await saveLibraryVersion(fid))) next?.notify('success', 'Saved')
+      // Not in the Library yet and signed in: the saved document goes into the Library now
+      // (pop-up + bell entry); later saves of this tab become new versions.
+      const tab = useShell.getState().tabs.find((tb) => tb.fileId === fid)
+      if (!tab?.library) {
+        const title = tab?.title && tab.title !== 'Loading…' ? tab.title : 'Document'
+        const doc = autoLibraryOn() ? await autoSaveFile({ file_id: fid, name: /\.pdf$/i.test(title) ? title : `${title}.pdf` }, 'save') : null
+        if (doc) useShell.getState().setTabLibrary(fid, doc.id, true)
+        else next?.notify('success', 'Saved')
+      } else if (!(await saveLibraryVersion(fid))) next?.notify('success', 'Saved')
       return fid
     } catch (e) {
       if (handleGatingError(e)) s.notify('info', 'Saving these edits needs a higher plan')
