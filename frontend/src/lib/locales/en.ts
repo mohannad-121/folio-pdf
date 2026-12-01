@@ -8156,6 +8156,13 @@ export const en = {
   'trial.bannerActiveUntil': 'Your free PDF — download it before you leave (until {time})',
   'trial.bannerUsed': "You've used your free PDF on this device.",
   'trial.bannerLocked': 'Your free PDF is used — sign up free to edit this one',
+  // ---- crash screen (components/AppErrorBoundary.tsx)
+  'crash.title': 'Something went wrong',
+  'crash.body': 'This page hit an error. Reload to continue — your saved work is safe.',
+  'crash.updatedTitle': 'AM PDF Editor was updated',
+  'crash.updatedBody': 'A new version is available. Reload to continue.',
+  'crash.reload': 'Reload',
+  'crash.home': 'Go to home',
   'trial.notice': 'We use a device identifier to limit the free trial.',
   'trial.noticeLink': 'Learn more',
   'trial.signUp': 'Sign up free',
