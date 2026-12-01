@@ -1,11 +1,13 @@
 /**
- * "Recent" column at the left of the pages while the Sign or Stamp tool is active: the saved
- * signatures (sign) or the recently used library stamps (stamp) as thumbnails. Drag one onto a
+ * "Signatures & stamps" column at the left of the pages while the Sign or Stamp tool is active:
+ * the saved signatures and the recently used stamps as thumbnails, in one place. Drag one onto a
  * page to place it there (pointer events, so mouse, pen and touch all work), or click it to arm it
- * for click-to-place. Placement goes through the page overlay's own click code (see placeDrop.ts).
+ * for click-to-place; choosing a stamp while signing (or the reverse) switches the tool. Each
+ * section can upload a file the user already has (button, or drop an image from the computer):
+ * see uploadMarks.ts. Placement goes through the page overlay's own click code (placeDrop.ts).
  */
 import clsx from 'clsx'
-import { ChevronsLeft, History, Plus, X } from 'lucide-react'
+import { ChevronsLeft, History, Loader2, Plus, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { downloadUrl } from '../../lib/api'
@@ -18,6 +20,8 @@ import { useViewer } from '../store'
 import type { SavedSignature } from '../types'
 import { useNarrow } from '../workspace/store'
 import { Thumb } from './StampLibrary'
+import { ensureLocalStampFile, ensureSignatureFile, isImageFile, isPdfFile, localPick, uploadSignatureFile, uploadStampFile } from '../uploadMarks'
+import { isLocalStampId, removeLocalStamp, useLocalStamps } from '../localStamps'
 
 const COLLAPSED_KEY = 'folio.viewer.recentPanel.collapsed'
 
@@ -42,10 +46,16 @@ function armSignature(sig: SavedSignature) {
   const s = useViewer.getState()
   s.setActiveSignature(sig)
   if (s.signPlacement === 'date') s.setSignPlacement('signature')
+  if (s.mode !== 'sign') s.setMode('sign')
+  // Re-upload the image if the server lost it (temporary files); updates the active signature.
+  void ensureSignatureFile(sig).catch(() => undefined)
 }
 
 function armStamp(pick: StampPick) {
-  useViewer.getState().setStampPick(pick)
+  const s = useViewer.getState()
+  s.setStampPick(pick)
+  if (s.mode !== 'stamp') s.setMode('stamp')
+  if (pick.local) void ensureLocalStampFile(pick).catch(() => undefined)
 }
 
 export default function RecentPlacePanel() {
@@ -70,14 +80,28 @@ export default function RecentPlacePanel() {
   }
 
   return (
-    <aside aria-label={mode === 'sign' ? t('rp.signatures') : t('rp.stamps')} className="flex h-full w-44 shrink-0 flex-col border-e border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
+    <aside aria-label={t('rp.titleBoth')} className="flex h-full w-48 shrink-0 flex-col border-e border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-950">
       <div className="flex items-center gap-1 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
-        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{t('rp.title')}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{t('rp.titleBoth')}</h2>
         <button type="button" onClick={() => toggle(true)} aria-label={t('rp.collapse')} data-tip={t('rp.collapse')} data-tip-side="bottom" className="v-tip grid size-6 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:hover:bg-neutral-800 dark:hover:text-white">
           <ChevronsLeft size={15} className="rtl:rotate-180" />
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">{mode === 'sign' ? <SignatureList /> : <StampList />}</div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-2">
+        {/* The current tool's section comes first. */}
+        {mode === 'sign' ? (
+          <>
+            <SignatureList />
+            <StampList />
+          </>
+        ) : (
+          <>
+            <StampList />
+            <SignatureList />
+          </>
+        )}
+        <p className="px-0.5 text-[11px] leading-snug text-neutral-400">{t('rp.hint')}</p>
+      </div>
     </aside>
   )
 }
@@ -85,58 +109,136 @@ export default function RecentPlacePanel() {
 function SignatureList() {
   const t = useT()
   const { signatures, remove } = useLocalSignatures()
-  const active = useViewer((s) => (s.signPlacement === 'date' ? null : s.activeSignature?.id))
+  const active = useViewer((s) => (s.mode !== 'sign' || s.signPlacement === 'date' ? null : s.activeSignature?.id))
   return (
-    <div className="flex flex-col gap-2">
-      <button type="button" onClick={() => useViewer.getState().setDialog('signature')} className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-dashed border-neutral-300 text-xs font-medium text-neutral-700 hover:border-brand-400 hover:bg-brand-50/60 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-brand-950/30 dark:hover:text-brand-200">
-        <Plus size={14} /> {t('rp.newSignature')}
-      </button>
+    <Section
+      title={t('rp.sigSection')}
+      lead={
+        <button type="button" onClick={() => useViewer.getState().setDialog('signature')} className={addBtn}>
+          <Plus size={14} /> {t('rp.newSignature')}
+        </button>
+      }
+      accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" acceptFile={isImageFile} upload={uploadSignatureFile} uploadLabel={t('rp.uploadSignature')} done={t('rp.signatureAdded')}>
       {signatures.length === 0 ? (
-        <p className="px-1 py-4 text-center text-[11px] leading-relaxed text-neutral-400">{t('rp.noSignatures')}</p>
+        <p className="px-1 py-2 text-center text-[11px] leading-relaxed text-neutral-400">{t('rp.noSignatures')}</p>
       ) : (
-        <>
-          <p className="px-0.5 text-[11px] leading-snug text-neutral-400">{t('rp.hint')}</p>
-          <ul className="flex flex-col gap-1.5">
-            {signatures.map((sig) => (
-              <li key={sig.id}>
-                <DragItem
-                  label={sig.label}
-                  active={active === sig.id}
-                  onArm={() => armSignature(sig)}
-                  removeLabel={t('rp.removeSignature')}
-                  onRemove={() => remove(sig.id)}
-                  ghost={<img src={sig.preview || downloadUrl(sig.file_id, true)} alt="" className="h-full w-full object-contain" draggable={false} />}
-                >
-                  <img src={sig.preview || downloadUrl(sig.file_id, true)} alt={sig.label} className="h-12 w-full object-contain" draggable={false} />
-                </DragItem>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="flex flex-col gap-1.5">
+          {signatures.map((sig) => (
+            <li key={sig.id}>
+              <DragItem
+                label={sig.label}
+                active={active === sig.id}
+                onArm={() => armSignature(sig)}
+                removeLabel={t('rp.removeSignature')}
+                onRemove={() => remove(sig.id)}
+                ghost={<img src={sig.preview || downloadUrl(sig.file_id, true)} alt="" className="h-full w-full object-contain" draggable={false} />}
+              >
+                <img src={sig.preview || downloadUrl(sig.file_id, true)} alt={sig.label} className="h-12 w-full object-contain" draggable={false} />
+              </DragItem>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+    </Section>
   )
 }
 
 function StampList() {
   const t = useT()
-  const stamps = useRecentStamps()
-  const active = useViewer((s) => s.stampPick?.id)
-  if (!stamps.length) return <p className="px-1 py-4 text-center text-[11px] leading-relaxed text-neutral-400">{t('rp.noStamps')}</p>
+  const recent = useRecentStamps()
+  const locals = useLocalStamps()
+  // Stamps kept in this browser always show (first); then the recent library stamps.
+  const stamps = [...locals.map(localPick), ...recent.filter((p) => !isLocalStampId(p.id))]
+  const active = useViewer((s) => (s.mode === 'stamp' ? s.stampPick?.id : null))
   return (
-    <div className="flex flex-col gap-2">
-      <p className="px-0.5 text-[11px] leading-snug text-neutral-400">{t('rp.hint')}</p>
-      <ul className="flex flex-col gap-1.5">
-        {stamps.map((p) => (
-          <li key={p.id}>
-            <DragItem label={p.label} active={active === p.id} onArm={() => armStamp(p)} removeLabel={t('rp.remove')} onRemove={() => forgetStamp(p.id)} ghost={<Thumb id={p.id} alt="" className="h-full w-full" />}>
-              <Thumb id={p.id} alt={p.label} className="h-10 w-full" />
-              <span className="mt-0.5 block w-full truncate text-center text-[10px] text-neutral-500">{p.label}</span>
-            </DragItem>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Section title={t('rp.stampSection')} accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,application/pdf,.pdf" acceptFile={(f) => isImageFile(f) || isPdfFile(f)} upload={uploadStampFile} uploadLabel={t('rp.uploadStamp')} done={t('rp.stampAdded')}>
+      {!stamps.length ? (
+        <p className="px-1 py-2 text-center text-[11px] leading-relaxed text-neutral-400">{t('rp.noStamps')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {stamps.map((p) => (
+            <li key={p.id}>
+              <DragItem
+                label={p.label}
+                active={active === p.id}
+                onArm={() => armStamp(p)}
+                removeLabel={p.local ? t('rp.deleteStamp') : t('rp.remove')}
+                onRemove={() => {
+                  forgetStamp(p.id)
+                  if (p.local) removeLocalStamp(p.id)
+                }}
+                ghost={p.local ? <img src={p.local.preview} alt="" className="h-full w-full object-contain" draggable={false} /> : <Thumb id={p.id} alt="" className="h-full w-full" />}
+              >
+                {p.local ? <img src={p.local.preview} alt={p.label} className="h-10 w-full object-contain" draggable={false} /> : <Thumb id={p.id} alt={p.label} className="h-10 w-full" />}
+                <span className="mt-0.5 block w-full truncate text-center text-[10px] text-neutral-500">{p.label}</span>
+              </DragItem>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+const addBtn =
+  'inline-flex h-8 w-full items-center justify-center gap-1 rounded-md border border-dashed border-neutral-300 text-xs font-medium text-neutral-700 hover:border-brand-400 hover:bg-brand-50/60 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-brand-950/30 dark:hover:text-brand-200'
+
+/**
+ * One section of the panel with an Upload button and a drop area for files from the computer
+ * (`data-own-drop` keeps the viewer from opening dropped files as documents).
+ */
+function Section({ title, lead, accept, acceptFile, upload, uploadLabel, done, children }: { title: string; lead?: ReactNode; accept: string; acceptFile: (f: File) => boolean; upload: (f: File) => Promise<unknown>; uploadLabel: string; done: string; children: ReactNode }) {
+  const t = useT()
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [over, setOver] = useState(false)
+  const run = async (file: File | undefined) => {
+    if (!file || busy) return
+    const notify = useViewer.getState().notify
+    if (!acceptFile(file)) {
+      notify('error', t('rp.wrongFile'))
+      return
+    }
+    setBusy(true)
+    try {
+      await upload(file)
+      notify('success', done)
+    } catch (e) {
+      notify('error', `${t('rp.uploadFailed')} ${(e as Error).message ?? ''}`.trim())
+    } finally {
+      setBusy(false)
+    }
+  }
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files')
+  return (
+    <section
+      data-own-drop
+      aria-label={title}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        if (!over) setOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
+      }}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return
+        e.preventDefault()
+        setOver(false)
+        void run(e.dataTransfer.files[0])
+      }}
+      className={clsx('flex flex-col gap-1.5 rounded-lg p-1 transition', over && 'bg-brand-50 ring-2 ring-brand-400 dark:bg-brand-950/40')}
+    >
+      <h3 className="px-0.5 text-[11px] font-semibold text-neutral-700 dark:text-neutral-200">{title}</h3>
+      {lead}
+      <input ref={input} type="file" accept={accept} className="hidden" onChange={(e) => void run(e.target.files?.[0]).finally(() => (e.target.value = ''))} />
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={addBtn}>
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />} {busy ? t('rp.uploading') : uploadLabel}
+      </button>
+      {over ? <p className="rounded-md border-2 border-dashed border-brand-400 px-1 py-4 text-center text-[11px] font-medium text-brand-700 dark:text-brand-200">{t('rp.dropHere')}</p> : children}
+    </section>
   )
 }
 

@@ -20,7 +20,8 @@ function titleFor(req: UpgradeRequest, planName: string): string {
     case 'daily_limit':
       return translate('cmp.upgradeDialog.youHaveUsedTodaysFree')
     default:
-      return req.feature ? translate('cmp.upgradeDialog.featureIsPartOfPlanname', { feature: req.feature, planName }) : translate('cmp.upgradeDialog.thisIsAPlannameFeature', { planName })
+      // The server sometimes sends an internal id ("signature", "custom_stamps"): not a title.
+      return req.feature && !/^[a-z0-9_-]+$/.test(req.feature) ? translate('cmp.upgradeDialog.featureIsPartOfPlanname', { feature: req.feature, planName }) : translate('cmp.upgradeDialog.thisIsAPlannameFeature', { planName })
   }
 }
 

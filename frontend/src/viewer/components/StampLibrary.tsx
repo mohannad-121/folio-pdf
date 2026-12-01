@@ -89,6 +89,11 @@ function useLibrary(): { lib: Library | null; error: string | null; reload: () =
   }
 }
 
+/** Reload the library (a custom stamp was added from the Recent panel). Errors are left to the row. */
+export function refreshStampLibrary(): void {
+  loadLibrary(true).catch(() => undefined)
+}
+
 const thumbs = new Map<string, { url: string; aspect: number }>()
 const pending = new Map<string, Promise<{ url: string; aspect: number }>>()
 

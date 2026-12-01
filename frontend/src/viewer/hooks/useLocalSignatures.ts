@@ -27,6 +27,16 @@ function save(list: SavedSignature[]) {
   listeners.forEach((f) => f(list))
 }
 
+/** Save a signature at the front of the list (outside React: uploads from the Recent panel). */
+export function addSignature(sig: SavedSignature): void {
+  save([sig, ...load().filter((s) => s.id !== sig.id)].slice(0, MAX))
+}
+
+/** Replace a saved signature in place (its image was uploaded again under a new file id). */
+export function replaceSignature(id: string, next: SavedSignature): void {
+  save(load().map((s) => (s.id === id ? next : s)))
+}
+
 /** Signatures saved in the browser (file ids live on the server). */
 export function useLocalSignatures() {
   const [signatures, setSignatures] = useState<SavedSignature[]>(() => load())

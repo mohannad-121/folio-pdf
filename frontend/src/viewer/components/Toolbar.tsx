@@ -579,6 +579,10 @@ function ModeOptions() {
             {activeSignature ? <img src={activeSignature.preview} alt="" className="h-5 max-w-16 object-contain" /> : null}
             {activeSignature ? tr('viewer.toolbar.changeSignature') : tr('viewer.toolbar.createSignature')}
           </button>
+          {/* Signing and stamping live together: one click to the stamps. */}
+          <button type="button" className="inline-flex items-center gap-1.5 rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800" onClick={() => useViewer.getState().setMode('stamp')}>
+            <Stamp size={14} /> {tr('v.stamp')}
+          </button>
           {hint(signPlacement === 'date' ? tr('viewer.toolbar.clickToStampTodaysDate') : activeSignature ? tr('viewer.toolbar.clickOnThePageTo3') : tr('viewer.toolbar.createASignatureToStart'))}
         </div>
       )
@@ -586,6 +590,9 @@ function ModeOptions() {
     case 'stamp':
       return (
         <div className={row}>
+          <button type="button" className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-neutral-300 px-2 py-0.5 hover:bg-neutral-50 dark:border-neutral-600 dark:hover:bg-neutral-800" onClick={() => useViewer.getState().setMode('sign')}>
+            <FileSignature size={14} /> {tr('common.signature')}
+          </button>
           <StampLibraryRow textControls={<StampControls />} />
         </div>
       )

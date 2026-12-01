@@ -16,6 +16,11 @@ export function placeLibraryStamp(page: number, p: PointT, geom: PageGeom): void
   const w = Math.min(s.stamp.libWidth, geom.width)
   const h = w / Math.max(0.1, pick.aspect)
   const r = roundRect(clampRect(geom, [p[0] - w / 2, p[1] - h / 2, p[0] + w / 2, p[1] + h / 2]))
+  if (pick.local) {
+    // A stamp kept in this browser (free plan): an image on the page, movable until saved.
+    s.addOp({ type: 'signature', page, rect: r, image_file_id: pick.local.file_id })
+    return
+  }
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
   void runServerChange(
     (fid, pw) =>

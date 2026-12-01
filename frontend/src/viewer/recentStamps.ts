@@ -31,6 +31,8 @@ function save(list: StampPick[]) {
 
 /** Move `pick` to the front of the recent stamps. */
 export function rememberStamp(pick: StampPick): void {
+  // Stamps kept in this browser have their own list (localStamps.ts), always shown.
+  if (pick.local) return
   save([pick, ...load().filter((p) => p.id !== pick.id)].slice(0, MAX))
 }
 

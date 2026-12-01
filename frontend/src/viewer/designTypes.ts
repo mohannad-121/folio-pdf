@@ -110,6 +110,8 @@ export interface StampPick {
   custom: boolean
   /** width / height of the preview image. */
   aspect: number
+  /** A stamp uploaded into this browser (free plan, see localStamps.ts): placed as an image. */
+  local?: { file_id: string; preview: string }
 }
 
 /** Last POST /api/certs/verify result for the active version. */
